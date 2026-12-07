@@ -1,0 +1,208 @@
+# Selected by Mike — Product Requirements
+
+| | |
+|---|---|
+| **Product** | Selected by Mike (SBM), the first storefront on the Petals commerce engine |
+| **Owner** | Irshad (Petals Group of Companies) |
+| **Status** | Pre-launch, in build (Sprint 0) |
+| **Last updated** | 8 Dec 2026 |
+| **Sources** | Notion: *MVP Scope, Phases & Epics*, *Backend-First Sprint Plan*, *Selected by Mike: Seller Flow & Dashboard Notes*, *Plan & Decisions*. Designs: *Selected by Mike — Storefront Pages* and the *Selected by Mike* design system |
+
+When this file and Notion disagree, the newer Notion decision wins. Update this file in the same PR that acts on the change.
+
+---
+
+## 1. Purpose
+
+Selected by Mike is a **curated marketplace** for fashion and beauty in India. Independent sellers (boutiques, small makers, brands) list their products. Mike hand-picks what goes live. Shoppers buy from one trusted storefront, and each seller ships their own package.
+
+Two promises set it apart from open marketplaces:
+
+1. **Hand-picked by Mike.** Every product is reviewed before it is listed, and Mike explains why it was picked.
+2. **Verified sellers.** Every seller passes KYC (GSTIN, PAN, bank check, documents) before they can sell.
+
+Products keep their **own brand names**. Selected by Mike curates; it never rebrands.
+
+> Wording rule: say "Hand-picked by Mike" and "Verified sellers". Never "checked by Mike", because Mike does not inspect each order.
+
+### Why now
+
+Small Indian sellers with an Instagram following but no website have two poor choices: open marketplaces where they are lost in noise and fee slabs, or running their own store. A curated store with a strong point of view gives them a trusted shop window. It gives shoppers a short, reliable list instead of endless search.
+
+### Why a custom engine
+
+The engine is Medusa.js (backend) plus a Next.js storefront, chosen in Nov 2026 over WordPress/WooCommerce/Dokan for security and maintainability. It is built to be **reused across future brands** (Phase 4) and is domain-agnostic: fashion and beauty are the first use, not a limit.
+
+---
+
+## 2. Users
+
+| User | Who they are | Where they work |
+|---|---|---|
+| **Shopper** | Indian online shoppers, mobile-first, who want curated fashion and beauty they can trust and are tired of fakes and endless choice. Includes boutiques buying fabric in bulk (B2B, with a GSTIN). | Storefront (web, responsive) |
+| **Seller** | Boutiques, small makers and brands, often run from a phone, with a printer for labels. | Seller Centre |
+| **Mike (curator / admin)** | Approves sellers and products, sets curation content, watches quality. | Medusa admin + custom admin screens |
+| **Ops / support** | Handles tickets, returns disputes, seller claims, grievances. | Admin |
+
+---
+
+## 3. Jobs to be done
+
+### Shopper
+
+- When I want something to wear or a skin-care product, **I want a short list of things someone with taste has already vetted**, so I don't waste time and money on fakes or bad quality.
+- When I'm unsure about a product, **I want to know why it was picked, what it pairs with, how it fits and (for skin and hair care) its lab report**, so I can buy with confidence.
+- When I check out, **I want to sign in with my mobile number, see delivery cost and dates per seller, and pay how I like (Razorpay or COD where allowed)**, with no surprises.
+- After I buy, **I want to track each package and return things easily** within the return window.
+
+### Seller
+
+- When I join, **I want to sign up in a few steps from my phone and get verified quickly**, so I can start selling.
+- When I list products, **I want to know exactly what I'll be paid after fees before I list**, and see where my listing is in review.
+- When an order comes in, **I want an instant alert, a one-tap pickup booking, and a printed label and invoice**, so shipping takes minutes.
+- Every week, **I want a clear payout and GST paperwork I can hand to my CA.**
+
+### Mike / admin
+
+- **I want every seller and product to pass my review before shoppers see it**, and a big price change after approval to come back to me.
+- **I want to tell each product's story** (Mike's pick badge, "Why Mike picked it", "Pairs well with") so the curation is visible.
+- **I want bad sellers caught by the data** (late dispatch, defects, swapped returns), not by me noticing.
+
+---
+
+## 4. Scope
+
+### Phases
+
+| Phase | What | Public? |
+|---|---|---|
+| **1 – MVP** | One storefront (Selected by Mike) on the shared engine, with the full shopper flow | No, internal milestone |
+| **2 – Influencers** | Influencer dashboard, referral tracking, commissions | — |
+| **3 – Multi-vendor** | Seller onboarding, Seller Centre, approvals, payouts (now planned as Seller S1–S5) | — |
+| **4 – Second brand** | A new brand on the same engine (new sales channel, key, config, theme) | — |
+
+**Public release happens only when the multi-vendor and influencer features are finished.** The business runs with **no own inventory** for at least the first 1–2 years: sellers list, ship and receive returns.
+
+### Build order (decided 7 Dec 2026)
+
+Seller and admin side first, built front and back together:
+
+Sprint 0 → Sprint 1 (+ seller model) → Seller S1 → Seller S2 (with Sprint 2) → Sprints 3–5 → Seller S3 → S4 → S5 → Sprints 6–7.
+
+Goals in order: a working app locally (after Seller S5), then the dev server (Sprint 7), then the live domain (pre-launch). The sprint board's *Work order* view is the source of truth for what's next.
+
+### Categories at launch
+
+Men's and women's wear, ethnic wear and fabrics, accessories, footwear, bags, skin care, hair care.
+
+### In scope (MVP + seller side)
+
+**Shopper storefront** (designed in *Selected by Mike — Storefront Pages*)
+
+1. **Homepage:** curated picks, banners, newsletter sign-up, "Request a product".
+2. **Category and search:** listing, sorting, search. Shared filters (category, brand, colour, price, highlights) always show. Size and type filters appear only after a category is chosen, because sizing differs by category.
+3. **Product page:** variants (size, colour, shade, volume), brand, seller name and city, Mike's pick badge, "Why Mike picked it", size guide, "Pairs well with", returnable flag, low-stock label, ships-in days, pincode delivery check.
+4. **Skin- and hair-care product page:** everything above plus ingredients, net quantity, expiry or best-before, manufacturer details, and the **lab report** (lab, NABL certificate no., date, batch, PDF). Lab reports are required for these categories.
+5. **Bag:** add, update, remove; persistent for signed-in shoppers; guest cart merges on sign-in; items grouped into **one package per seller**.
+6. **Checkout:** address, per-seller delivery charge and estimate, optional GSTIN (B2B), Razorpay, cash on delivery where allowed, confirmation.
+7. **Account:** mobile + one-time-code sign-in (no passwords; the same code creates the account), optional verified email, profile (birthday, sizes, change number), saved addresses, wishlist, orders, per-package tracking, returns, message preferences, delete account and download data.
+8. **Help:** help centre, support tickets, grievance form with escalation to the grievance officer.
+9. **System states:** empty, loading, error, no internet, slow network, no results, permission denied, session expired, form validation, success.
+10. **Legal pages:** terms, privacy, refund and shipping policies (needed for payment gateway approval).
+
+**Seller Centre** (Seller S1–S5)
+
+1. **Onboarding:** 5-step sign-up with save and resume (business, pickup address, bank, documents, agreement). GSTIN and PAN lookup that fills details, ₹1 penny-drop bank check with name match, encrypted document upload, agreement e-sign. Changes to bank or GST details go back through verification.
+2. **Catalogue:** products table with status tabs (All, Active, Inactive, Pending approval, Rejected), stock and price edited in place, add-product form by category, fee preview, CSV bulk upload.
+3. **Product approval:** Draft → Pending review → Live, or sent back with a reason. A price change over 30% after approval goes back to review.
+4. **Batch stock** for skin and hair care: batch, manufacturing and expiry dates, first-expiry-first-out, auto off-sale under 6 months of shelf life.
+5. **Orders and shipping:** order queue with accept time limits, pack-and-ship with volumetric weight, platform courier (Shiprocket first) or self-ship with tracking, label and GST invoice, dispatch deadlines from working days and cut-off, vacation mode.
+6. **Fees, payouts and tax:** commission engine, 7-day payout cycle, TCS (0.5%) and GSTR-8 data, monthly fee invoice and credit notes, GSTR-1 reports (B2B, B2C, HSN).
+7. **Health and claims:** return review and claims with tag-code check, performance metrics (warning → restricted → paused) with appeals, repeat-account detection.
+8. **Home and help:** orders to ship, today's sales, account health, next payout, announcements, editable help tips and per-page FAQs.
+
+**Admin (Mike and ops)**
+
+Seller verification queue, product review screen, curation fields, order status management, returns and return-abuse flags, courier and pincode rules (exclusions, COD blocklist, RTO tracking), help content, audit trail of admin actions, price changes and refunds.
+
+### Out of scope for now
+
+- Own inventory and warehousing.
+- Free delivery (decided Dec 2026; see open decisions).
+- Direct seller-to-shopper chat. Shopper messages go through our support team.
+- Seller advertising, paid services and seller-funded coupons.
+- B2B (business) pricing.
+- Google login (stretch goal in Sprint 3).
+- Heavy or bulky items over a set weight.
+- Malayalam UI (help content is stored so it can be added later without code changes).
+
+---
+
+## 5. Key rules
+
+### Delivery
+
+- Each seller ships separately. The delivery charge is the sum of each seller's charge, shown per package.
+- The rate card is editable in admin, or we pass on the aggregator's real rate. Nothing hard-coded.
+- Pincode check gives deliverability and a delivery estimate.
+
+### Cash on delivery
+
+COD shows only when **all** of these are true. Otherwise it shows as "Not available for this order" with the reason.
+
+1. The shopper is eligible: verified phone, account history, delivered orders, no past refused or returned COD parcels (risk score).
+2. Every item is COD-enabled, set by admin per product, category or seller.
+3. The order total is within the COD limit, and the courier supports COD at that pincode.
+
+A COD fee applies.
+
+### Returns
+
+- The return window and rules come from the brand's return-policy config.
+- Return-abuse controls from day one: flag shoppers with a high return rate.
+- Fabrics and bags carry a Selected by Mike tag with a unique code. A return without the tag, or with the wrong code, is refused or treated as a swap. Skin and hair care returns are matched on batch number.
+
+### Tax
+
+- HSN, GST rate and unit live on the product. Invoices are frozen once issued; corrections go through credit notes.
+- Same state: CGST + SGST. Different states: IGST. Union territories: UTGST.
+- Every fee charged to sellers carries 18% GST on a proper tax invoice.
+
+### Security and privacy
+
+- No passwords for shoppers. OTP limits: resend timer, 3 wrong attempts then a 15-minute wait. Rate limiting and short-lived tokens on auth routes.
+- Admin users use 2FA (enforced at Cloudflare Access when deployed). Sellers get two-step login.
+- Sellers only ever see their own products, orders and payouts.
+- Seller documents are encrypted and visible to the onboarding team only.
+
+---
+
+## 6. Success measures
+
+**Build (per sprint):** each sprint ends with its demo working through the API and admin (see the sprint plan). Definition of Done: code reviewed, CI green (lint, typecheck, tests, dependency scan), integration tests for new endpoints, docs updated, no secrets in code, works in Docker locally.
+
+**Business (to set before launch):**
+
+| Measure | Target |
+|---|---|
+| Sellers live at launch | ~10 (from the original plan; to confirm) |
+| Seller verification time | To set |
+| Late dispatch rate | Under 2% (default, editable) |
+| Pre-fulfilment cancel rate | Under 2% (default, editable) |
+| Valid tracking rate (self-ship) | Over 95% (default, editable) |
+| Order defect rate (60 days) | Under 1% (default, editable) |
+| Average order value, conversion, return rate | To set |
+
+---
+
+## 7. Open decisions
+
+| Decision | Notes |
+|---|---|
+| Fee model | Commission slabs by category and price vs a small flat per-order fee. Amazon charges 0% referral under ₹1,000 in most of our categories. |
+| Free-delivery threshold | Off for now. Earlier idea: free above ~₹1,500 for single-seller orders, with a different rule for multi-seller orders. |
+| Shipping aggregator | Shiprocket first; compare COD and RTO charges and wallet rules with NimbusPost, Shipway and iThink. |
+| Return disputes | Deadline and evidence rules for seller claims. |
+| Unit economics | AOV and commission levels that support paid acquisition. |
+| Tax | A CA to confirm GST rates, TCS and filing dates. |
+| OTP channel | SMS (needs DLT registration) or WhatsApp. |
