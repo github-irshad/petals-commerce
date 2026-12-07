@@ -1,0 +1,206 @@
+# Selected by Mike — App Flow
+
+Every screen in the MVP and the steps between them, for shoppers, sellers and admins.
+
+| | |
+|---|---|
+| **Design source** | *Selected by Mike — Storefront Pages* design canvas (Claude artifact). Frame names in this doc match the canvas. |
+| **Scope source** | [PRD.md](./PRD.md) |
+| **Last updated** | 8 Dec 2026 |
+
+**Breakpoints designed:** 344 (Fold cover), 360 (budget Android), 393 (iPhone), 412 (Pixel/Galaxy), 690 (Fold open), 800/820 (tablet portrait), 1180/1280 (tablet landscape) and 1440 (desktop, fluid). The account, help, seller and system-state screens are designed at 393 and 1440.
+
+**Routes** are the planned Next.js App Router paths. The starter keeps a `[countryCode]` segment; we sell in India only, so it is always `/in`, and it is left out below. Routes marked *(starter)* already exist in the scaffold and will be reworked.
+
+---
+
+## 1. Shopper storefront
+
+### 1.1 Main journey
+
+```mermaid
+flowchart LR
+  Home[Homepage] --> Cat[Category]
+  Home --> Search[Search]
+  Home --> PDP[Product page]
+  Cat --> PDP
+  Search --> PDP
+  Search -->|no results| Req[Request a product]
+  PDP -->|Add to bag| Bag[Bag]
+  PDP -->|Save| Wish[Wishlist]
+  Bag --> CO1[Checkout 1 · Sign in with mobile]
+  CO1 --> CO2[Checkout 2 · Delivery address]
+  CO2 --> CO3[Checkout 3 · Packages and payment]
+  CO3 -->|Razorpay or COD| Placed[Order placed]
+  Placed --> Orders[Account · Orders]
+  Orders --> Detail[Order detail and tracking]
+  Detail --> Return[Return request]
+  Detail --> Help[Report a problem]
+```
+
+### 1.2 Screens
+
+| Screen | Canvas frames | Route | What happens |
+|---|---|---|---|
+| **Homepage** | Home · 344–1440 | `/` *(starter)* | Hero ("Things worth keeping"), Shop by category, **Mike's picks** this week, Meet Mike, The brands, "How we select", newsletter ("Mike's picks, once a week"). Header: search, Account, Wishlist, Track order, Bag. |
+| **Category** | Category · 360–1440 | `/categories/[...category]` *(starter)* | Breadcrumb, title and intro, filter panel (desktop) or Filter sheet (phone), sort (Newest, Price ↑, Price ↓), active-filter chips with Clear all, product grid, "Showing N of M" + Load more. |
+| **Search** | Search · 360–1440 | `/search?q=` *(starter: `/search`)* | Same layout as Category. Shared filters always show: Category, Brand, Colour, Price, Highlights. Size and Type filters show only once a category is picked ("Shoes, bags and belts are sized differently"). |
+| **Product page** | Product · 344–1440 | `/products/[handle]` *(starter)* | Gallery (swipe on phone), Mike's pick badge, brand, name, price "Inclusive of all taxes", colour, size + Size guide, Add to bag (needs a size first), **Why Mike picked it**, pincode **Check delivery**, "Hand-picked by Mike", return text, "Ships in N days", "Sold and shipped by [Seller], [City]. Returns go back to the seller." Accordions: Details, Size and fit, Care, Returns, Seller. **Pairs well with**. Sticky add-to-bag bar on phone. |
+| **Skin-care product page** | Skin-care product · 360–1180 | `/products/[handle]` (same route, beauty layout by category) | Everything on the product page, plus unit price, key facts, **Lab tested** block (lab, NABL cert no., report date, batch, test results, View full report PDF, "Check the batch no. on your pack"). |
+| **Bag** | Bag · 360–1440 | `/cart` *(starter)* | Items grouped as **one package per seller** ("Package 1 · Sold by [Seller A], Kochi"), quantity −/+, Move to wishlist, Remove, coupon, order summary with a delivery line per package, Total incl. GST, Checkout. Empty state links to Mike's picks and the wishlist. |
+| **Checkout** | Checkout · 360–1440 | `/checkout?step=` *(starter)* | Step 1 **Mobile number** (send and verify a one-time code; signed-in shoppers skip this). Step 2 **Delivery address** (saved addresses, + Add a new address, pincode check). Step 3 **Packages and payment**: arrival date and cost per package, payment methods UPI, card, net banking and **COD** (with fee, or "Not available for this order" and the reason), billing address with optional **GSTIN** and name on invoice, Pay / Place order. |
+| **Checkout · billing differs, COD available** | CheckoutAlt · 393, 1440 | same | A variant of step 3. |
+| **Order placed** | State · orderPlaced | `/order/[id]/confirmed` *(starter)* | Confirmation with order number and packages. |
+
+### 1.3 Account (mobile + one-time code, no passwords)
+
+```mermaid
+flowchart LR
+  A[Sign in · mobile number] -->|valid| B[Sign in · one-time code]
+  A -->|bad number| Aerr[Wrong number error]
+  B -->|existing customer| Hub[Account · Orders]
+  B -->|first time| C[Sign up · first-time details]
+  C --> Hub
+  B -->|3 wrong codes| Wait[Wait 15 minutes]
+  Hub --> Detail[Order detail and tracking]
+  Hub --> Wish[Wishlist]
+  Hub --> Addr[Addresses]
+  Hub --> Prof[Profile and messages]
+  Hub --> Out[Sign out · confirmation]
+  Detail --> Ret[Return request]
+```
+
+| Screen | Canvas frames | Route | What happens |
+|---|---|---|---|
+| **Sign in · mobile number** | Acct-login | `/account` *(starter: `@login`)* | +91 mobile number, Send code. "New here? The same code creates your account." |
+| **Sign in · wrong number** | Acct-loginerror | same | Inline error on the number. |
+| **Sign in · one-time code** | Acct-otp | same | 6-digit code, Verify and continue, resend timer, Change number. After 3 tries: wait 15 minutes. |
+| **Sign up · first-time details** | Acct-signup | same | Full name, optional email, consents, Create account. Birthday and sizes come later in Profile. |
+| **Orders** | Acct-orders | `/account/orders` *(starter)* | List of orders: number, date, item count, total, status per package. |
+| **Order detail and tracking** | Acct-detail | `/account/orders/details/[id]` *(starter)* | Per package: seller, courier, AWB and a status timeline. Items with return eligibility, actions (Return, Help), delivery address, payment summary, invoice per package. |
+| **Return request** | Acct-return | `/account/orders/[id]/return` | 1 · pick items; 2 · reason and photos per item (required for some reasons); 3 · pickup address, seller's courier, refund method and timing. Shows the return window close date and packing rules (original box, tags on). |
+| **Wishlist** | Acct-wishlist | `/account/wishlist` | Saved products with price and Add to bag. |
+| **Addresses** | Acct-addresses | `/account/addresses` *(starter)* | List, Default tag, Edit, Set as default, Remove, + Add address. |
+| **Profile and messages** | Acct-profile | `/account/profile` *(starter)* | Name, verified mobile (Change number needs a new code), optional email, message preferences, **Download my data**, **Delete my account**. |
+| **Sign out · confirmation** | Acct-signout | dialog | Option to sign out on other devices too. |
+
+### 1.4 Help
+
+| Screen | Canvas frames | Route | What happens |
+|---|---|---|---|
+| **Help centre** | Help-home | `/help` | Search help, help with a recent order, Report a problem, topics, common questions, Still need help, **grievance officer** details (acknowledge in 48 hours, resolve within a month) and the National Consumer Helpline. |
+| **Report a problem** | Help-ticket | `/help/new` | 1 · topic; 2 · which order; description (20+ characters); photos; reply channel; Send to support. Confirmation shows the ticket number and reply time. |
+| **Report a problem · errors** | Help-ticketerror | same | Error summary plus inline errors. |
+| **My tickets** | Help-tickets | `/help/tickets` | Ticket list and thread, Reply, **Escalate to the grievance officer**, Mark as solved, "Was this sorted out?" |
+
+### 1.5 System states
+
+Each one is designed at 393 and 1440 and is built once as a shared component (board #82).
+
+| State | Canvas frame | Used when |
+|---|---|---|
+| Empty bag | State-emptyCart | Bag has no items |
+| Empty wishlist | State-emptyWishlist | Wishlist has no items |
+| No orders yet | State-noOrders | Account has no orders |
+| No results | State-noResults | Search finds nothing. Offers suggestions, **Request a product** and Mike's picks. |
+| Loading | State-skeletonGrid, State-skeletonProduct | Grid and product skeletons |
+| Slow network | State-slow | Request is taking long. Offers Retry. |
+| Offline | State-offline | No connection |
+| Form validation | State-formErrors | Error summary ("2 things need fixing") plus inline errors, e.g. checkout address and undeliverable pincode |
+| Permission denied | State-noAccess | 403 |
+| Not found | State-notfound | 404 |
+| Unavailable | State-unavailable | Product or page no longer available |
+| Session expired | State-sessionExpired | Signed out after 30 minutes idle. Bag and wishlist are kept. |
+| Order placed | State-orderPlaced | Success |
+
+### 1.6 Pages without a canvas frame
+
+Terms, privacy, refund, shipping and returns policies (starter has `/terms`, `/privacy`, `/returns`, `/shipping`), Contact, "How Mike selects", and the newsletter confirmation. They use the shared layout.
+
+---
+
+## 2. Seller Centre
+
+Separate app area for verified sellers (Seller S1–S5). Mobile-first: side nav on desktop, tab bar on phone. Login with two-step verification.
+
+### 2.1 Onboarding and approval
+
+```mermaid
+flowchart LR
+  S1[1 · Business] --> S2[2 · Pickup address] --> S3[3 · Bank] --> S4[4 · Documents] --> S5[5 · Agreement]
+  S5 --> R[Application under review]
+  R -->|docs need fixing| S4
+  R --> D[Documents check] --> M[Mike reviews sample products] --> L[Agreement and go live]
+  L --> Dash[Dashboard]
+```
+
+- **Save and finish later** on every step. The application continues where it stopped.
+- Step 1 fills business details from the **GSTIN and PAN** lookup. Step 3 runs the **₹1 penny drop** with a name match. Step 4 uploads are encrypted, PDF or photo up to 10 MB, and seen only by the onboarding team.
+- **Application under review** shows application number, steps, expected time (3–5 working days) and requests from our team (e.g. "re-upload your licence, the photo is blurry"). Updates go by WhatsApp and email.
+
+### 2.2 Screens
+
+| Screen | Canvas frames | What happens |
+|---|---|---|
+| **Seller sign-up** (steps 1–5) | Seller-apply, Seller-business, Seller-bank, Seller-documents | As above. |
+| **Application under review** | Seller-review | Status of each check. |
+| **Dashboard** | Seller-dashboard | Greeting, today's numbers, + Add product, **Needs your attention** (orders to accept, returns to review, batches to update), Your standards (dispatch, cancellation rules), next payout. |
+| **Products** | Seller-products | Status tabs, stock and price edited in place ("MRP · You get ₹X"), Bulk upload, + Add product. A price change over 30% goes back to Mike. |
+| **Add product** | Seller-addproduct | 1 · Category; 2 · Basics; 3 · category attributes and variants; 4 · lab report and label (skin and hair care: one report per batch, ingredient list); photo rules; COD request; **Save draft** or **Send to Mike for review**. |
+| **Stock by batch** | Seller-batches | Batches per variant with expiry, Add batch, Upload lab report. First-expiry ships first; under 6 months left goes off sale on its own. |
+| **Orders to accept and pack** | Seller-orders | Queue of new orders. Unaccepted orders cancel after 2 hours. |
+| **Pack and ship** | Seller-ship | 1 · what's in the box (SBM pouch and tag code per item); 2 · packed size and weight (volumetric worked out live); 3 · how it ships: platform courier or self-ship with a **required** tracking number; what you earn; Print label and invoice. |
+| **Return review** | Seller-returnreview | Customer reason and photos, customer history and return risk, decision with a reason the customer sees. Rejected returns go to our team for a second look. |
+| **Return claim** | Seller-claim | For a refunded return that came back wrong: reason, evidence, **tag code sent vs tag code returned** (batch for beauty), description. Must be filed within 7 days; decided within 5 working days. |
+| **Payouts and tax** | Seller-payouts | Next payout (7 days after delivery), on hold, past payouts with statements, monthly **tax documents** (fee invoice, TCS, GSTR-1 data) by month. |
+| **Performance** | Seller-performance | Account health and each metric against its target, what happens if a number slips (warning → restricted → paused), appeals. |
+| **Settings** | Seller-settings | Working days, order cut-off, time to pack, holidays (own plus platform-wide), **vacation mode**, default shipping and pickup address. Also profile, bank, GST and notification settings. |
+
+### 2.3 Order lifecycle (seller and shopper view)
+
+```mermaid
+stateDiagram-v2
+  [*] --> Placed: payment captured / COD confirmed
+  Placed --> Accepted: seller accepts (within 2 h)
+  Placed --> Cancelled: not accepted in time / shopper cancels
+  Accepted --> Packed: pack and ship
+  Packed --> Shipped: tracking number added
+  Shipped --> Delivered
+  Shipped --> RTO: failed delivery, returned to origin
+  Delivered --> ReturnRequested: within return window
+  ReturnRequested --> ReturnApproved: seller approves
+  ReturnRequested --> ReturnRejected: seller rejects → team review
+  ReturnApproved --> Refunded: item received and checked
+  Refunded --> Claim: seller disputes the returned item
+  Delivered --> [*]
+```
+
+Each package (one per seller) moves through this on its own. An order is complete when every package is.
+
+---
+
+## 3. Admin (Mike and ops)
+
+No canvas frames yet. These are built on the Medusa admin, with custom routes and widgets in `apps/backend/src/admin/`.
+
+| Area | What happens | Sprint |
+|---|---|---|
+| **Seller verification queue** | Review applications: GST and PAN result, penny-drop result, documents. Approve, ask for a fix, or reject. | Seller S1 |
+| **Product review** (for Mike) | Pending listings: approve to Live, or send back with a reason. Price changes over 30% come back here. Set curation fields (Mike's pick badge, Why Mike picked it, Pairs well with). | Seller S1, Sprint 2 |
+| **Catalogue** | Products, categories, collections, attribute sets, price lists, promotions and coupons (Medusa core). | Sprint 2 |
+| **Orders** | Order list and detail with packages per seller, status updates, cancellations, refunds. | Sprint 5 |
+| **Returns** | Return-abuse flags, rejected returns for a second look, seller claims. | Sprint 5, Seller S5 |
+| **Shipping rules** | Rate card, courier exclusions by pincode, COD blocklist, RTO rate per pincode, platform holidays. | Seller S3 |
+| **Fees and payouts** | Commission rules, payout runs, fee invoices, TCS and GSTR reports. | Seller S4 |
+| **Seller health** | Metrics, warnings, restrictions, appeals, repeat-account flags. | Seller S5 |
+| **Help content** | Help tips, per-page FAQs, announcements. Stored centrally so Malayalam can be added later. | Seller S2 |
+| **Support** | Tickets, escalations to the grievance officer. | Sprint 5 |
+| **Audit trail** | Log of admin actions, price changes and refunds. | Sprint 6 |
+
+Admin users sign in with 2FA, enforced at Cloudflare Access when deployed.
+
+---
+
+## 4. Affiliates (Phase 2, designed but not in MVP)
+
+The canvas already has the affiliate programme: landing page, sign-up (5 steps), log in, onboarding (channels), application under review, dashboard, links and codes, payouts. It is listed here so the routes and auth are planned for, but it is built after the seller side.
