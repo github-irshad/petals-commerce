@@ -1,0 +1,256 @@
+# Selected by Mike — Architecture
+
+| | |
+|---|---|
+| **Sources** | Notion: *Multi-Brand Reusable Architecture*, *Zero-Cost Infrastructure Plan*, *Architecture Diagrams*, *Backend-First Sprint Plan*, *Seller Flow & Dashboard Notes* |
+| **Related** | [PRD.md](./PRD.md), [app-flow.md](./app-flow.md) |
+| **Last updated** | 8 Dec 2026 |
+
+Decisions with lasting impact also get an ADR in [`docs/adr/`](./adr/) (ADR-001 Medusa, ADR-002 multi-brand via sales channels: board #23).
+
+---
+
+## 1. Principles
+
+1. **One engine, many brands.** Selected by Mike is the first brand. Each brand is configuration: name, logo, colours, domain, homepage content, policies. It is not new code.
+2. **Never hard-code product attributes.** Each category defines its own attribute set (fashion: size, colour, fabric; beauty: shade, volume, batch and expiry). This matters most for reuse.
+3. **Ownership on every record.** Products, orders and customers carry their brand (sales channel). Products, orders, payouts and stock carry their **seller**, from day one.
+4. **Every outside service sits behind an adapter**: payments, shipping, notifications, file storage and KYC. Use Medusa provider modules where they exist. Custom modules (approvals, fraud, commission) talk only to our own interfaces, never to vendor APIs.
+5. **Zero-cost infrastructure without weaker security.** The domain is the only planned paid item. Free tiers are chosen so the perimeter stays strong.
+6. **Works locally first.** Everything runs in Docker on a laptop before it goes to a server.
+
+---
+
+## 2. System overview
+
+```mermaid
+flowchart TB
+  Shopper["Shopper (phone / desktop)"]
+  Seller["Seller (phone / desktop)"]
+  Admin["Mike and ops"]
+
+  subgraph CF["Cloudflare (free)"]
+    Edge["DNS · CDN · WAF · DDoS · Turnstile"]
+    SF["Next.js storefront + Seller Centre\n(Workers / Pages)"]
+    Access["Cloudflare Access\n(admin gate)"]
+    Tunnel["Cloudflare Tunnel\n(no open inbound ports)"]
+    R2["R2\nimages, documents, backups"]
+  end
+
+  subgraph VM["Oracle Cloud A1 VM (arm64, Docker)"]
+    API["Medusa server\nStore API · Admin API · custom /v1 routes"]
+    Worker["Medusa worker\njobs, events, subscribers"]
+    PG[("PostgreSQL 17")]
+    VK[("Valkey\ncache, events, locks")]
+  end
+
+  subgraph EXT["Providers (behind adapters)"]
+    Pay["Razorpay"]
+    Ship["Shiprocket"]
+    Notify["Email · SMS · WhatsApp"]
+    KYC["GSTIN / PAN lookup · penny drop"]
+  end
+
+  Obs["Sentry · uptime monitor · audit trail"]
+
+  Shopper --> Edge --> SF
+  Seller --> Edge
+  SF -->|publishable key| Tunnel
+  Admin --> Access --> Tunnel
+  Tunnel --> API
+  API <--> PG
+  API <--> VK
+  Worker <--> PG
+  Worker <--> VK
+  API --> R2
+  SF --> R2
+  API <-->|payments + webhooks| Pay
+  Worker <--> Ship
+  Worker --> Notify
+  API <--> KYC
+  API -.-> Obs
+  SF -.-> Obs
+```
+
+**Request path:** shopper → Cloudflare → storefront → Cloudflare Tunnel → Medusa → Postgres. Card data never touches us: Razorpay's hosted checkout handles it.
+
+---
+
+## 3. Components
+
+### 3.1 Backend: Medusa 2.x (`petals/apps/backend`)
+
+- **Version:** `@medusajs/medusa` 2.22.x on Node 22 (TypeScript), from the Medusa DTC starter.
+- **Two processes from one codebase:** `server` (HTTP APIs and admin) and `worker` (background jobs, event subscribers, scheduled jobs). They are deployed as separate containers so they can scale apart.
+- **APIs:**
+  - `/store/*`: shopper API, scoped by the storefront's **publishable API key**.
+  - `/admin/*`: admin API, used by the Medusa admin dashboard.
+  - Custom routes are prefixed **`/v1`** from day one, e.g. `/store/v1/...` and `/admin/v1/...`. Built-in routes follow Medusa's own versioning.
+  - Seller Centre routes run under their own auth actor (`seller`). Every query is filtered by the signed-in seller.
+- **Where code goes:** see `petals/AGENTS.md`. Business logic is in **workflows** (with compensation steps), data in **modules**, cross-module relations in **links**, and side effects in **subscribers** and **jobs**.
+
+#### Custom modules (planned)
+
+| Module | Holds | Sprint |
+|---|---|---|
+| `brand-config` | Per-brand settings: return window, shipping rules, notification templates, theme reference | 1 |
+| `attribute-set` | Attribute definitions per category | 1 |
+| `seller` | Seller, seller users, business and KYC details, status; linked to product, order, stock location and payout | 1, Seller S1 |
+| `product-approval` | Listing status (draft → pending → live / sent back), reviews, price-change triggers | Seller S1 |
+| `curation` | Mike's pick, "Why Mike picked it", pairs-well-with, size guide, lab report | 2 |
+| `batch` | Batches per variant (number, mfg and expiry dates, lab report), FEFO allocation | Seller S2 |
+| `wishlist` | Saved products per customer | 3 |
+| `otp-auth` | Mobile + one-time-code auth provider, rate limits | 3 |
+| `cod-rules` | Shopper risk score, per-product/category/seller COD flags, limits | 4 |
+| `returns-risk` | Return-rate flags, tag codes, claims | 5, Seller S5 |
+| `support` | Tickets, grievances, escalation | 5 |
+| `commission` / `payout` | Fee rules, payout ledger, TCS, invoices, GSTR data | Seller S4 |
+| `seller-health` | Metrics, warnings, restrictions, appeals | Seller S5 |
+| `audit-log` | Admin actions, price changes, refunds | 6 |
+| `help-content` | Help tips, FAQs, announcements (multi-language ready) | Seller S2 |
+
+`docs/backend-schema.md` (board #17) will hold the entity details.
+
+#### Providers (adapters)
+
+| Concern | Provider now | Medusa extension point |
+|---|---|---|
+| Payments | Razorpay (community plugin or our own, decided in Sprint 4) | Payment module provider |
+| Shipping | Shiprocket first; self-ship as a manual provider | Fulfillment module provider |
+| Files | S3-compatible: MinIO locally, Cloudflare R2 in staging and production | File module provider (`@medusajs/file-s3`) |
+| Email | Resend or Brevo | Notification module provider |
+| SMS / WhatsApp | To choose (SMS needs DLT registration) | Notification module provider |
+| KYC | GSTIN/PAN lookup and penny drop (vendor to choose) | Custom module behind our own interface |
+| Cache, events, locks | Valkey (Redis-compatible) | Caching, event bus and locking module providers |
+
+### 3.2 Storefront and Seller Centre: Next.js (`petals/apps/storefront`)
+
+- **Next.js (App Router)** from the Medusa starter, React Server Components, Tailwind, and `@medusajs/js-sdk` for API calls. Data calls live in `src/lib/data/`, and feature UI in `src/modules/<feature>/`.
+- Talks to the backend **only** through the Store API with the brand's publishable key. It never touches the database.
+- **Theme per brand:** components read design tokens from a theme file (from the *Selected by Mike* design system). A new brand means a new theme, not new components.
+- **Seller Centre** is planned as its own route group in this app (`/seller/...`), with its own layout and auth. If it grows apart from the storefront, it can move into `apps/seller` without backend changes.
+- Breakpoints: 360, 393, 412, 690, 820, 1180, 1440 (fluid). See `docs/frontend-guidelines.md` (board #57).
+
+### 3.3 Admin
+
+- The **Medusa admin dashboard**, served by the backend at `/app`, extended with widgets and custom routes in `apps/backend/src/admin/` (seller verification queue, product review, curation fields, shipping rules, payouts, seller health).
+- Protected by **Cloudflare Access** in staging and production, plus 2FA.
+
+### 3.4 Data
+
+| Store | Use | Local | Staging / production |
+|---|---|---|---|
+| PostgreSQL 17 | All commerce and custom-module data | Docker (`127.0.0.1:5433`) | Docker on the Oracle VM *(Neon/Supabase free tier is the fallback)* |
+| Valkey 8 | Cache, event bus, workflow locks, sessions | Docker (`127.0.0.1:6379`) | Docker on the Oracle VM *(Upstash is the fallback)* |
+| Object storage | Product images (WebP), seller documents (encrypted, private bucket), lab report PDFs, DB backups | MinIO (`127.0.0.1:9100`, bucket `petals-media`) | Cloudflare R2 |
+
+Rules:
+- Money is stored in the smallest unit using Medusa's pricing types, and the currency is INR.
+- HSN code, GST rate and unit live on the product (variant), not on the order line. Issued invoices are frozen; corrections go through credit notes.
+- Seller documents and bank details go in a **private** bucket or encrypted columns, readable by the onboarding role only.
+- Daily automated database backups go to R2, and restores are tested (Sprint 6).
+
+---
+
+## 4. Multi-brand and multi-seller
+
+```mermaid
+flowchart LR
+  subgraph Storefronts
+    SBM["selectedbymike.in\nkey → SBM sales channel"]
+    B2["Future brand\nkey → its sales channel"]
+  end
+  subgraph Engine["One Medusa backend · one database · one admin"]
+    SC["Sales channels"]
+    Cfg["brand-config"]
+    Sel["sellers"]
+    Core["catalogue · cart · orders · returns"]
+  end
+  SBM --> SC
+  B2 --> SC
+  SC --> Core
+  Core <--> Cfg
+  Core <--> Sel
+```
+
+- **Brand** = sales channel + publishable API key + `brand-config` record + storefront theme and domain. The key tells the backend which brand a request belongs to.
+- **Seller** = a `seller` record linked to its products, stock locations, orders and payouts. A seller user sees only their own data. This check is enforced in the API layer and tested.
+- **One order, many packages.** A cart with items from several sellers becomes one order with one fulfilment (package) per seller. Each package has its own shipping charge, tracking, invoice and return flow.
+- **Trade-off:** shared infrastructure means one outage hits every brand. A brand that outgrows it can move to its own server running the same code.
+
+---
+
+## 5. Key flows (technical)
+
+| Flow | How |
+|---|---|
+| **Shopper sign-in** | `otp-auth` provider: send code (SMS or WhatsApp adapter) → verify → Medusa auth identity linked to the customer by mobile number. Resend timer, 3 wrong tries → 15-minute lock, rate limiting on the routes, short-lived tokens. |
+| **Checkout and payment** | Cart grouped by seller → shipping options per seller → payment session with Razorpay → Razorpay webhook (signature checked, idempotent) → `completeCartWorkflow` creates the order → order events trigger notifications. COD goes through `cod-rules` before it is offered. |
+| **Product approval** | Seller creates or edits a product → status `pending` (not in the sales channel) → Mike approves → product published to the channel. A price change over 30% sets it back to `pending`. |
+| **Batch stock** | Variant stock = sum of live batches. Allocation is first-expiry-first-out. A daily job takes batches under 6 months' shelf life off sale. |
+| **Seller payout** | Order delivered → return window passes → ledger entry (sale − fees − TCS) → weekly payout run → monthly fee invoice and GST reports on the 1st. |
+
+---
+
+## 6. Environments
+
+| | Local | Staging (Sprint 7) | Production (pre-launch) |
+|---|---|---|---|
+| Where | Laptop, `docker compose up` + `npm run dev` | Oracle A1 VM (Mumbai or Hyderabad), arm64 Docker | Same VM to start |
+| Storefront | `localhost:8000` | Cloudflare Workers/Pages | Cloudflare Workers/Pages, live domain |
+| Backend | `localhost:9000` | Behind Cloudflare Tunnel | Behind Cloudflare Tunnel |
+| Admin | `localhost:9000/app` | Cloudflare Access + 2FA | Cloudflare Access + 2FA |
+| Payments | Razorpay test mode | Razorpay test mode | Razorpay live |
+| Files | MinIO | R2 (staging bucket) | R2 |
+
+**Deploy:** merging to `develop` deploys to staging; a tagged release deploys to production. Builds run on the server or a self-hosted runner to save Actions minutes. Smoke tests run after each deploy, and there is a written rollback procedure.
+
+---
+
+## 7. Security
+
+- **Perimeter:** Cloudflare WAF and DDoS protection; Turnstile on public forms (sign-in, newsletter, request a product, seller sign-up); the VM has **no open inbound ports** (Tunnel only); admin behind Access.
+- **VM:** SSH keys only, firewall, automatic security updates, containers run as non-root.
+- **App:** strict CORS per environment, security headers, validation on every custom route (Zod via Medusa middlewares), rate limiting on auth and OTP routes, short-lived tokens, ownership checks for customer and seller data.
+- **Secrets:** never in the repo (gitleaks runs in CI). `.env` files locally; Infisical or Doppler for servers.
+- **Supply chain:** Dependabot, OSV-Scanner on every PR, lockfile committed.
+- **Audit:** admin actions, price changes and refunds are logged (Sprint 6).
+- **Privacy:** shoppers can download their data and delete their account. Order and invoice records are kept as long as tax law requires.
+
+---
+
+## 8. Observability
+
+- **Errors:** Sentry for the backend and storefront (Sprint 6).
+- **Logs:** structured JSON logs from Medusa.
+- **Uptime:** UptimeRobot or Better Stack checks on the storefront and API.
+- **Alerts:** failed-login spikes, payment webhook failures, worker queue backlog, backup failures.
+- **Performance:** k6 load tests against key endpoints, with a response-time budget (Sprint 6).
+
+---
+
+## 9. Repository layout
+
+```text
+petals-commerce/
+├── .github/            CI, OSV-Scanner, Dependabot, PR template
+├── docs/               PRD, app flow, architecture, ADRs, guidelines
+├── docker-compose.yml  Postgres, Valkey, MinIO for local dev
+├── Graphics/           Brand assets (logos, favicons, social image)
+└── petals/             Turborepo (npm workspaces)
+    ├── apps/backend/      Medusa server, worker and admin extensions
+    └── apps/storefront/   Next.js storefront (+ Seller Centre)
+```
+
+---
+
+## 10. Open questions
+
+| Question | Notes |
+|---|---|
+| Seller Centre: route group or its own app | Starting as `/seller` in the storefront app; split if needed. |
+| Postgres and Valkey: on the VM or managed free tiers | Compose mirrors the VM setup; Neon and Upstash are fallbacks. |
+| Razorpay: community plugin vs our own provider | Decided in Sprint 4. |
+| SMS vs WhatsApp for OTP | SMS needs DLT registration. |
+| KYC vendor for GSTIN/PAN lookup and penny drop | Seller S1. |
+| Storefront hosting: Next.js on Cloudflare Workers | Netlify is the fallback if Cloudflare has trouble with this Next.js version. |
