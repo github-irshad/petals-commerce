@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [develop]
+  workflow_dispatch: # lets us re-run CI on develop by hand, e.g. after a GitHub outage
 
 concurrency:
   group: ci-${{ github.ref }}
