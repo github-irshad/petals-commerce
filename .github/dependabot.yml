@@ -6,6 +6,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Major upgrades (React 19 admin, Medusa minors that need it, @types/node)
+    # are planned by hand. Security updates still come through.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Medusa packages move together and are upgraded by hand.
+      - dependency-name: "@medusajs/*"
     groups:
       medusa:
         patterns: ["@medusajs/*"]
