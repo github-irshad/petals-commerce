@@ -5,6 +5,7 @@ Curated fashion and beauty marketplace on Medusa 2.x and Next.js. Read these fir
 - [docs/PRD.md](docs/PRD.md): what we're building and why
 - [docs/app-flow.md](docs/app-flow.md): every screen and step
 - [docs/architecture.md](docs/architecture.md): system design, modules, environments
+- [docs/frontend-guidelines.md](docs/frontend-guidelines.md): design tokens, components, breakpoints, UI states
 - [petals/AGENTS.md](petals/AGENTS.md): Medusa monorepo layout, commands, where code goes, off-limits paths. **Follow it for all code under `petals/`.**
 
 ## How we work
