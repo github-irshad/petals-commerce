@@ -122,6 +122,7 @@ Entity details: [backend-schema.md](backend-schema.md).
 | SMS / WhatsApp | To choose (SMS needs DLT registration) | Notification module provider |
 | KYC | GSTIN/PAN lookup and penny drop (vendor to choose) | Custom module behind our own interface |
 | Cache, events, locks | Valkey (Redis-compatible) | Caching, event bus and locking module providers |
+| Tax (GST) | Our own `gst` provider (`src/modules/gst-tax`, registered as `tp_gst_india`): rate per product type with the ₹2,500 slab from the rate's metadata, CGST + SGST or IGST by delivery state. Prices include GST | Tax module provider |
 
 ### 3.2 Storefront and Seller Centre: Next.js (`petals/apps/storefront`)
 

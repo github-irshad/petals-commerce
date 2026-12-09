@@ -12,5 +12,23 @@ module.exports = defineConfig({
       jwtSecret: process.env.JWT_SECRET,
       cookieSecret: process.env.COOKIE_SECRET,
     }
-  }
+  },
+  modules: [
+    {
+      resolve: '@medusajs/medusa/tax',
+      options: {
+        providers: [
+          {
+            // Registered as tax provider "tp_gst_india" (see src/modules/gst-tax).
+            resolve: './src/modules/gst-tax',
+            id: 'india',
+            options: {
+              origin_state: process.env.GST_ORIGIN_STATE || 'KL',
+              prices_include_tax: true,
+            },
+          },
+        ],
+      },
+    },
+  ],
 })
