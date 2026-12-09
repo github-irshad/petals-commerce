@@ -48,6 +48,28 @@ npm run lint && npm run typecheck && npm run test
 
 The package manager is **npm**. Don't add another lockfile.
 
+## Claude Code setup
+
+The repo's `.claude/settings.json` turns on these plugins for everyone who opens the project in Claude Code (you'll be asked to trust the folder and install them the first time):
+
+| Plugin | What it adds |
+|---|---|
+| `superpowers` | Brainstorming, planning, TDD and systematic debugging skills |
+| `security-guidance` | Security warnings on edits and a review of Claude's changes |
+| `frontend-design` | Frontend design skill for building UI |
+| `marketing-skills` (marketplace `coreyhaines31/marketingskills`) | Copywriting, SEO, launch and growth skills |
+| `context7` | Current library docs (Medusa, Next.js and others) through MCP |
+| `playwright` | Browser automation through MCP, for checking pages and E2E work |
+| `github` | GitHub MCP: issues, PRs, Actions |
+| `notion` | Notion MCP: the sprint board and plan pages |
+
+Sign-ins, once per machine:
+
+- **Context7 and Notion:** run `/mcp` in Claude Code and sign in to each.
+- **GitHub:** create a fine-grained personal access token limited to this repository and export it as `GITHUB_PERSONAL_ACCESS_TOKEN` in your shell profile (`~/.zshrc`). Never put it in `.env` or commit it.
+
+gstack is not included: it is not a plugin and installs by running its own setup script, so add it by hand only if you need it.
+
 ## Repository layout
 
 ```text
