@@ -84,7 +84,7 @@ petals-commerce/
 ├── .github/            CI, OSV-Scanner, Dependabot, PR template
 ├── docs/               PRD, app flow, architecture, schema, guidelines, plan, ADRs
 ├── docker-compose.yml  Postgres, Valkey, MinIO for local dev
-├── Graphics/           Brand assets (logos, favicons, social image)
+├── brand/              Brand master files (logos, favicons, social image)
 └── petals/             Turborepo (npm workspaces)
     ├── apps/backend/      Medusa server, worker and admin extensions
     └── apps/storefront/   Next.js storefront (+ Seller Centre)
