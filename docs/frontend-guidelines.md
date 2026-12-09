@@ -153,7 +153,7 @@ Lucide at 1.5px stroke, 24px box, square line caps, `ink` (`band-ink` on bands).
 
 ### Logo
 
-Use the files from `Graphics/selected_by_mike/` (horizontal and stacked wordmarks, the four-star mark, the favicon on ink). Ink on light surfaces, ivory on `band` and dark photos. Wordmark at least 24px tall, mark at least 32px. Never cognac, never recoloured, stretched, outlined or shadowed. Clear space at least the height of the "M" in "Mike". The header link has `aria-label="Selected by Mike, home"`.
+Use the files in `petals/apps/storefront/public/brand/` (horizontal and stacked wordmarks, the four-star mark, ink and ivory), served at `/brand/<file>.svg`. Masters live in `brand/selected-by-mike/`. Ink on light surfaces, ivory on `band` and dark photos. Wordmark at least 24px tall, mark at least 32px. Never cognac, never recoloured, stretched, outlined or shadowed. Clear space at least the height of the "M" in "Mike". The header link has `aria-label="Selected by Mike, home"`.
 
 ### Images
 

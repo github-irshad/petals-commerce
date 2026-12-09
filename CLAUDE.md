@@ -11,7 +11,7 @@ Curated fashion and beauty marketplace on Medusa 2.x and Next.js. Read these fir
 ## How we work
 
 - **Pick work from the Notion sprint board** (*🏃 E-Commerce Sprint Board*, *Work order* view): build order first, then priority. Don't jump ahead of the sprint order without asking.
-- **Design source of truth:** the *Selected by Mike — Storefront Pages* design canvas and the *Selected by Mike* design system (Claude artifacts). Brand files are in `Graphics/selected_by_mike/`; follow its README (ink `#1A1714`, ivory `#F7F5F0`, wordmark at least 24 px tall).
+- **Design source of truth:** the *Selected by Mike — Storefront Pages* design canvas and the *Selected by Mike* design system (Claude artifacts). Brand master files are in `brand/selected-by-mike/` (copies used by the storefront are in `petals/apps/storefront/public/brand/` and `src/app/`); follow its README (ink `#1A1714`, ivory `#F7F5F0`, wordmark at least 24 px tall).
 - **Branches:** short-lived branch from `develop` → PR into `develop`. Merge only when CI is green. Nothing is pushed straight to `develop`.
 - **Commits and PR titles:** conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `ci:`, `test:`, `refactor:`). Fill in the PR template.
 - **Definition of Done:** CI green (lint, typecheck, tests, OSV-Scanner, gitleaks), integration tests for new endpoints, docs updated, no secrets in code, works with `docker compose up` locally.
