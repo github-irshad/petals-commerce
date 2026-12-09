@@ -42,6 +42,48 @@ jobs:
       - name: Unit tests
         run: npm run test
 
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: petals
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres # throwaway CI-only database
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # "localhost", not 127.0.0.1: Medusa's test runner enables SSL for other hosts.
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      MEDUSA_DISABLE_TELEMETRY: "true"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.x"
+          cache: npm
+          cache-dependency-path: petals/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Integration tests (HTTP + modules)
+        run: npm run test:integration
+
   secret-scan:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest

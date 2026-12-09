@@ -3,6 +3,7 @@
 .env.*
 !.env.template
 !.env.example
+!.env.test.template
 
 # Dependencies / build output
 node_modules/
