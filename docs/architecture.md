@@ -109,7 +109,7 @@ flowchart TB
 | `audit-log` | Admin actions, price changes, refunds | 6 |
 | `help-content` | Help tips, FAQs, announcements (multi-language ready) | Seller S2 |
 
-`docs/backend-schema.md` (board #17) will hold the entity details.
+Entity details: [backend-schema.md](backend-schema.md).
 
 #### Providers (adapters)
 
@@ -129,7 +129,7 @@ flowchart TB
 - Talks to the backend **only** through the Store API with the brand's publishable key. It never touches the database.
 - **Theme per brand:** components read design tokens from a theme file (from the *Selected by Mike* design system). A new brand means a new theme, not new components.
 - **Seller Centre** is planned as its own route group in this app (`/seller/...`), with its own layout and auth. If it grows apart from the storefront, it can move into `apps/seller` without backend changes.
-- Breakpoints: 360, 393, 412, 690, 820, 1180, 1440 (fluid). See `docs/frontend-guidelines.md` (board #57).
+- Breakpoints: 360, 393, 412, 690, 820, 1180, 1440 (fluid). See [frontend-guidelines.md](frontend-guidelines.md).
 
 ### 3.3 Admin
 
