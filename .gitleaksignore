@@ -1,3 +1,4 @@
-# False positive: "Valkey 8, S3-compatible" in a README table matched generic-api-key.
-# The line was reworded in the next commit; this entry only covers the original commit.
+# False positive in the README stack table (a product name followed by a version number
+# was read as a generic API key). The line was reworded; this entry covers only that commit.
 78d80924359dd8d37ebd4e6033aef3001e8b7970:README.md:generic-api-key:27
+52f41cdbabbd35f392e7f12f64532b1ef599d9d9:.gitleaksignore:generic-api-key:1
