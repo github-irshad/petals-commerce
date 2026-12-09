@@ -1,0 +1,56 @@
+name: Security review
+
+# Claude reviews each PR's changed code for vulnerabilities and comments on
+# the PR. The action is not hardened against prompt injection, so it runs only
+# on PRs opened from this repository by people with write access (never forks
+# or bots), and the API key is never exposed to untrusted code.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: security-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  claude-security-review:
+    name: Claude security review
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write # to comment findings on the PR
+    steps:
+      - name: Check the API key is set
+        id: key
+        env:
+          HAS_KEY: ${{ secrets.CLAUDE_API_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::warning::CLAUDE_API_KEY secret is not set, so the security review was skipped."
+          fi
+          echo "present=$HAS_KEY" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.key.outputs.present == 'true'
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+
+      - uses: anthropics/claude-code-security-review@0c6a49f1fa56a1d472575da86a94dbc1edb78eda # main, 2026-02-11
+        if: steps.key.outputs.present == 'true'
+        with:
+          claude-api-key: ${{ secrets.CLAUDE_API_KEY }}
+          claude-model: claude-sonnet-5-5
+          comment-pr: true
+          exclude-directories: Graphics,petals/node_modules,petals/apps/storefront/public
+          custom-security-scan-instructions: .github/security-review-instructions.txt
