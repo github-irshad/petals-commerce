@@ -46,6 +46,13 @@ cd petals
 npm run lint && npm run typecheck && npm run test
 ```
 
+Integration tests boot Medusa against a throwaway database on the local Postgres. Copy `petals/apps/backend/.env.test.template` to `.env.test`, fill in the database user and password from your root `.env`, then:
+
+```bash
+cd petals
+npm run test:integration
+```
+
 The package manager is **npm**. Don't add another lockfile.
 
 ## Claude Code setup

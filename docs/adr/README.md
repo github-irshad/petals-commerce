@@ -1,0 +1,10 @@
+# Architecture decision records
+
+One file per decision that is hard to reverse. Copy `template.md`, give it the next number, and open it in the same PR as the change it explains.
+
+| # | Decision | Status |
+|---|---|---|
+| [001](0001-medusa-platform.md) | Medusa 2.x + Next.js as the commerce engine | Accepted |
+| [002](0002-multi-brand-via-sales-channels.md) | Multi-brand through Medusa sales channels on one backend | Accepted |
+
+Statuses: Proposed, Accepted, Superseded by ADR-NNN, Rejected. Never edit an accepted ADR's decision; write a new one that supersedes it.
