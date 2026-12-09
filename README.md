@@ -26,7 +26,7 @@ Private repository. Not yet public: release happens after the multi-vendor and i
 | Admin | Medusa dashboard at `/app`, with our widgets and routes |
 | Data | PostgreSQL 17 · Valkey 8 · S3-compatible storage (MinIO locally, Cloudflare R2 later) |
 | Tooling | Turborepo with npm workspaces, ESLint, TypeScript, Jest |
-| CI | GitHub Actions: lint, typecheck, tests, gitleaks, OSV-Scanner; Dependabot |
+| CI | GitHub Actions: lint, typecheck, unit and integration tests, gitleaks, OSV-Scanner, Claude security review; Dependabot |
 
 ## Run it locally
 

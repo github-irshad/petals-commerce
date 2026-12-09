@@ -1,0 +1,10 @@
+Project-specific rules for Selected by Mike (Medusa 2.x backend + Next.js storefront and Seller Centre). Flag any change that breaks one of these:
+
+- Ownership: every query on customer data (orders, addresses, wishlist, returns, tickets, profile) must be scoped to the signed-in customer; every query on seller data (products, stock, orders, returns, claims, payouts) must be scoped to the signed-in seller. Sequential order, invoice, return and ticket numbers must never be enough to read another account's record (IDOR).
+- Auth: tokens only in HTTP-only, secure cookies, never localStorage. OTP sign-in must keep the resend timer, 3-attempt limit with a 15-minute lock, short expiry, and hashed codes. Rate limits on sign-in, OTP, sign-up and checkout routes.
+- Input: every custom route validates its body and query with Zod; updates whitelist the fields they change and never save the whole request body. No SQL string concatenation.
+- Output: seller-supplied rich text or HTML is sanitised before rendering. No stack traces or raw errors returned to users.
+- Payments: Razorpay webhook signatures are verified; order placement, webhooks and payouts use idempotency keys. Stock is reserved only at checkout.
+- Files and secrets: no secrets in code or client bundles (anything in NEXT_PUBLIC_* is public). Uploads check type and size and never trust file names. Invoices, KYC and GST documents, bank details and lab report originals stay in private storage; only product images are public. Bank and KYC fields are encrypted.
+- Outside services are called only through our adapters/providers, each with a timeout. CORS allows only our own domains.
+- Custom routes live under /store/v1, /admin/v1 or the seller actor, and seller routes must authenticate the seller actor.
