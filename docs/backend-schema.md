@@ -1,0 +1,257 @@
+# Backend schema
+
+The data we add on top of Medusa 2.x: custom modules, their entities, the links to Medusa's own modules, and indexes. Medusa's built-in tables (product, cart, order, customer, inventory, pricing, sales channel and so on) are not repeated here. See the [Medusa data model docs](https://docs.medusajs.com/resources/commerce-modules) for those.
+
+Related: [architecture.md](architecture.md) (module list and sprints), [PRD.md](PRD.md), root [CLAUDE.md](../CLAUDE.md).
+
+> **Status:** planned. Each module is designed in full when its sprint starts. Update this file in the same PR as the module's models and migrations, and keep it matching the code.
+
+---
+
+## 1. Conventions
+
+| Rule | Detail |
+|---|---|
+| Where | One folder per module in `petals/apps/backend/src/modules/<module>/`, models in `models/`, generated migrations in `migrations/` |
+| Models | `model.define()` from `@medusajs/framework/utils`. Medusa adds `created_at`, `updated_at` and `deleted_at` (soft delete) to every model |
+| IDs | `model.id({ prefix })` with a short prefix per entity (listed below), e.g. `sel_01J…` |
+| Table names | snake_case, singular (`seller`, `seller_user`) |
+| Cross-module relations | **Module links** (`defineLink` in `src/links/`), never foreign keys between modules. Query across them with `query.graph` |
+| Money | Medusa `bigNumber` in INR, the same way Medusa stores prices. Percentages as `bigNumber` (e.g. `18` for 18%) |
+| Dates | `dateTime`, stored in UTC; shown in IST |
+| Enums | `model.enum([...])`. Add new values; never rename or remove a value in use |
+| Seller ownership | Every seller-owned record carries `seller_id` (own model) or a link to `seller` (Medusa model). Every seller route filters by the signed-in seller |
+| Sensitive data | Bank and KYC fields encrypted at the application layer; document files in the **private** bucket, stored as file keys, never public URLs |
+| Indexes | On every foreign key and common filter: `seller_id`, `customer_id`, `status`, `sales_channel_id`, dates used in jobs |
+| Migrations | Backward-compatible only: add first, remove in a later release. Never edit a migration that may have run |
+
+---
+
+## 2. Module map
+
+```mermaid
+erDiagram
+  SALES_CHANNEL ||--|| BRAND_CONFIG : "link"
+  PRODUCT_CATEGORY ||--o| ATTRIBUTE_SET : "link"
+  ATTRIBUTE_SET ||--|{ ATTRIBUTE : has
+  PRODUCT ||--o{ ATTRIBUTE_VALUE : "link"
+  SELLER ||--|{ SELLER_USER : has
+  SELLER ||--o{ PRODUCT : "link"
+  SELLER ||--o{ STOCK_LOCATION : "link"
+  SELLER ||--o{ ORDER : "link (per package)"
+  PRODUCT ||--o| LISTING : "link"
+  PRODUCT ||--o| CURATION : "link"
+  PRODUCT_VARIANT ||--o{ BATCH : "link"
+  CUSTOMER ||--o{ WISHLIST_ITEM : "link"
+  SELLER ||--o{ PAYOUT_LEDGER_ENTRY : has
+```
+
+Sprint numbers follow the board's build order: Sprint 1 → Seller S1 → Seller S2 + Sprint 2 → Sprints 3–5 → Seller S3–S5 → Sprint 6.
+
+---
+
+## 3. Sprint 1: multi-brand core
+
+### 3.1 `brand-config` (board #26)
+
+One record per brand. A brand = sales channel + publishable key + this record + a storefront theme.
+
+**`brand_config`** (prefix `bcfg`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | id | |
+| `handle` | text, unique | `selected-by-mike` |
+| `name` | text | Display name |
+| `domain` | text, nullable | `selectedbymike.in` |
+| `theme_key` | text | Which storefront theme file to load |
+| `return_window_days` | number | Default window; products can be stricter |
+| `return_rules` | json | Non-returnable categories, tag-code rule, batch match for beauty |
+| `shipping_rules` | json | Rate card reference, weight limit, COD fee |
+| `cod_enabled` | boolean | Brand-level switch; `cod-rules` decides per order |
+| `support_email`, `support_phone` | text | Shown in emails and help |
+| `grievance_officer` | json | Name, email, address (legal requirement) |
+| `notification_templates` | json | Template ids per event, per channel |
+
+Link: `sales_channel` 1–1 `brand_config`. Read in routes from the publishable key's sales channel.
+
+### 3.2 `attribute-set` (board #27)
+
+Product attributes per category, so no attribute is hard-coded (fabric, fit, skin type, shade, volume…).
+
+**`attribute_set`** (prefix `aset`): `id`, `name`, `handle` (unique), `description`.
+
+**`attribute`** (prefix `attr`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | id | |
+| `attribute_set` | belongsTo | |
+| `code` | text | `fabric`, `skin_type`; unique within the set |
+| `label` | text | Shown to shoppers and sellers |
+| `type` | enum | `text`, `number`, `boolean`, `select`, `multi_select` |
+| `options` | json, nullable | Allowed values for select types |
+| `unit` | text, nullable | `ml`, `g`, `cm` |
+| `is_required` | boolean | Seller form blocks submit when missing |
+| `is_filterable` | boolean | Shown as a storefront filter after a category is chosen |
+| `is_variant_axis` | boolean | Used as a Medusa product option (size, shade, volume) |
+| `rank` | number | Order in forms |
+
+**`attribute_value`** (prefix `aval`): `id`, `attribute` (belongsTo), `value` (json: string, number, boolean or array). Indexed on `attribute_id`.
+
+Links: `product_category` 1–1 `attribute_set` (children inherit the nearest parent's set); `product` 1–many `attribute_value`.
+
+Validation: a Zod schema is built from the set at request time. Seed script loads sets for each launch category.
+
+### 3.3 `seller` (board #96, extended in Seller S1)
+
+**`seller`** (prefix `sel`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | id | |
+| `handle` | text, unique | Public seller page slug |
+| `display_name` | text | Shown on product pages |
+| `city`, `state` | text | "[Seller A] · Kochi" |
+| `status` | enum | `draft`, `submitted`, `in_review`, `needs_changes`, `approved`, `restricted`, `paused`, `suspended` |
+| `business_type` | enum | `individual`, `proprietorship`, `partnership`, `llp`, `private_limited` |
+| `legal_name` | text | From GST records |
+| `gstin`, `pan` | text, encrypted | Unique (on a hash) to catch repeat accounts |
+| `gstin_verified_at`, `pan_verified_at` | dateTime, nullable | |
+| `onboarding_step` | number | 1–5, for save and resume |
+| `vacation_until` | dateTime, nullable | |
+| `dispatch_settings` | json | Working days, cut-off time, packing days |
+| `approved_at` | dateTime, nullable | |
+
+**`seller_user`** (prefix `selu`): `id`, `seller` (belongsTo), `name`, `phone`, `email`, `role` (`owner`, `staff`). Linked to a Medusa auth identity with actor type `seller`. Indexed on `seller_id`, unique on `phone`.
+
+**`seller_bank_account`** (prefix `sbank`): `id`, `seller`, `account_holder`, `account_number` (encrypted), `ifsc`, `penny_drop_status` (`pending`, `matched`, `mismatch`, `failed`), `name_match_score`, `verified_at`, `is_active`. Changing it sets the seller back to review for payouts.
+
+**`seller_address`** (prefix `sadr`): pickup and registered addresses. `type` (`pickup`, `registered`), address fields, `pincode`. A pickup address maps to a Medusa stock location.
+
+**`seller_document`** (prefix `sdoc`): `id`, `seller`, `type` (`gst_certificate`, `pan`, `cancelled_cheque`, `fssai_or_cosmetic_licence`, `brand_authorisation`, `other`), `file_key` (private bucket), `status` (`uploaded`, `accepted`, `rejected`), `review_note`, `reviewed_by`, `reviewed_at`.
+
+**`seller_agreement`** (prefix `sagr`): `id`, `seller`, `version`, `signed_at`, `signed_by`, `ip`, `esign_reference`.
+
+Links (Medusa modules): `seller` 1–many `product`, `seller` 1–many `stock_location`, `seller` 1–many `order` (one order per seller package, see 5.2), `seller_user` 1–1 auth identity.
+
+Indexes: `seller.status`, `seller_user.seller_id`, `seller_document(seller_id, status)`.
+
+---
+
+## 4. Seller S1–S2 and Sprint 2: catalogue
+
+### 4.1 `product-approval` (board #104)
+
+**`listing`** (prefix `lst`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | id | |
+| `status` | enum | `draft`, `pending`, `live`, `sent_back`, `inactive` |
+| `submitted_at`, `reviewed_at` | dateTime, nullable | |
+| `reviewed_by` | text, nullable | Admin user id |
+| `sent_back_reason` | text, nullable | Shown to the seller |
+| `approved_price_snapshot` | json | Prices at approval; a change over 30% sets `pending` |
+
+**`listing_review`** (prefix `lrev`): history of each decision (`listing`, `decision`, `reason`, `reviewer`, `at`).
+
+Link: `product` 1–1 `listing`. Only `live` products are added to the brand's sales channel. Index on `status`.
+
+### 4.2 `curation` (board #84, #85)
+
+**`curation`** (prefix `cur`): `id`, `is_mikes_pick` (boolean), `why_picked` (text, max 70), `size_guide_id` (nullable), `pairs_with_product_ids` (json array), `lab_report` (json, nullable: lab name, NABL certificate no., test date, batch no., `file_key`). Link: `product` 1–1 `curation`. Lab report required when the product's category is skin or hair care.
+
+**`size_guide`** (prefix `szg`): `id`, `name`, `category_handle`, `table` (json), `how_to_measure` (text).
+
+### 4.3 `batch` (board #110)
+
+**`batch`** (prefix `bat`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | id | |
+| `batch_number` | text | Unique per variant |
+| `mfg_date`, `expiry_date` | dateTime | |
+| `quantity` | number | Units left in this batch |
+| `status` | enum | `live`, `off_sale`, `expired`, `recalled` |
+| `lab_report_key` | text, nullable | Private bucket |
+
+Link: `product_variant` 1–many `batch`. Variant stock = sum of `live` batches (kept in sync with Medusa inventory by a workflow). Allocation is first-expiry-first-out. A daily job moves batches with under 6 months' shelf life to `off_sale`. Index on `(expiry_date, status)`.
+
+### 4.4 `help-content` (board #112)
+
+**`help_item`** (prefix `help`): `id`, `audience` (`seller`, `shopper`), `type` (`tip`, `faq`, `announcement`), `page_key`, `locale` (default `en`), `title`, `body` (sanitised rich text), `rank`, `published_at`. Index on `(audience, page_key, locale)`.
+
+---
+
+## 5. Sprints 3–5: shopper side
+
+### 5.1 Auth and accounts
+
+**`otp-auth`** provider (board #33): **`otp_challenge`** (prefix `otp`): `id`, `phone_hash`, `code_hash`, `purpose` (`sign_in`, `checkout`, `change_number`), `attempts`, `locked_until`, `expires_at`, `consumed_at`, `ip`. Codes are hashed, expire in minutes, 3 wrong tries lock for 15 minutes. Index on `(phone_hash, created_at)`. Rows older than 30 days are deleted by a job.
+
+**`wishlist`** (board #86): **`wishlist_item`** (prefix `wli`): `id`, `customer_id`, `product_id`, `variant_id` (nullable). Unique on `(customer_id, product_id, variant_id)`. Every query is scoped to the signed-in customer.
+
+Customer profile extras (birthday, sizes, consent, 18+ confirmation) go in Medusa customer `metadata` until they need filtering; then they move to a small `customer-profile` module.
+
+### 5.2 Orders, delivery and COD
+
+- **One package per seller.** At checkout the cart is split by seller; each seller's items become their own Medusa order in an **order group** (`order_group`, prefix `ogrp`: `id`, `display_id` (sequential, shown to the shopper), `customer_id`, `cart_id`, `payment_reference`). Link: `order_group` 1–many `order`; `seller` 1–many `order`. *To confirm in Sprint 4 against Medusa's split-order options before building.*
+- **`cod-rules`** (board #89): `cod_rule` (prefix `codr`): `scope` (`product`, `category`, `seller`, `pincode`), `scope_id`, `allowed` (boolean), `max_order_value`. `customer_risk` (prefix `crisk`): `customer_id` (unique), `score`, `delivered_count`, `refused_cod_count`, `return_rate`, `updated_at`.
+- **`pincode_rule`** (board #117): `pincode`, `courier`, `deliverable`, `cod_allowed`, `eta_days`. Index on `pincode`.
+
+### 5.3 Returns and support
+
+**`returns-risk`** (board #45, #128): `return_flag` (prefix `rflag`): `customer_id`, `reason`, `score`, `created_by`. `tag_code` (prefix `tag`): `code` (unique), `order_line_item_id`, `issued_at`, `returned_code_matched` (boolean, nullable). Medusa's own return and claim models hold the return itself.
+
+**`support`** (board #47, #93): `ticket` (prefix `tkt`): `display_id` (sequential), `customer_id`, `order_id` (nullable), `type` (`question`, `grievance`), `status` (`open`, `waiting`, `escalated`, `resolved`), `subject`, `acknowledged_at`, `resolve_by`. `ticket_message` (prefix `tmsg`): `ticket`, `author_type` (`customer`, `agent`), `body`, `attachments` (file keys). Index on `(customer_id, status)`.
+
+---
+
+## 6. Seller S3–S5: fees, payouts and health
+
+**`commission`** (board #119): `fee_rule` (prefix `fee`): `category_handle` (nullable), `price_min`, `price_max`, `percent`, `fixed_fee`, `valid_from`, `valid_to`. GST on fees (18%) is calculated, not stored on the rule.
+
+**`payout`** (board #121–#124)
+
+| Entity | Prefix | Key fields |
+|---|---|---|
+| `payout_ledger_entry` | `ple` | `seller_id`, `order_id`, `type` (`sale`, `commission`, `fixed_fee`, `shipping_fee`, `gst_on_fees`, `tcs`, `refund`, `adjustment`), `amount` (signed), `available_on`, `payout_id` (nullable) |
+| `payout` | `pay` | `seller_id`, `period_start`, `period_end`, `amount`, `status` (`scheduled`, `processing`, `paid`, `failed`), `idempotency_key` (unique), `bank_reference` |
+| `fee_invoice` | `finv` | `seller_id`, `number` (sequential), `month`, totals, `file_key`, `issued_at` (frozen once issued) |
+| `fee_credit_note` | `fcn` | `fee_invoice_id`, `number`, `amount`, `reason` |
+
+Indexes: `payout_ledger_entry(seller_id, available_on)`, `payout(seller_id, status)`. Ledger rows are never updated or deleted; corrections are new rows.
+
+**`seller-health`** (board #129, #130): `seller_metric` (prefix `smet`): `seller_id`, `period`, `late_dispatch_rate`, `cancel_rate`, `valid_tracking_rate`, `order_defect_rate`. `seller_action` (prefix `sact`): `seller_id`, `level` (`warning`, `restricted`, `paused`), `reason`, `appeal_status`, `starts_at`, `ends_at`.
+
+---
+
+## 7. Sprint 6: `audit-log` (board #49)
+
+**`audit_event`** (prefix `aud`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | id | |
+| `actor_type` | enum | `admin`, `seller`, `customer`, `system` |
+| `actor_id` | text | |
+| `action` | text | `product.price_changed`, `refund.created`, `seller.approved` |
+| `entity_type`, `entity_id` | text | What was changed |
+| `before`, `after` | json, nullable | Changed fields only; no secrets or full bank numbers |
+| `ip`, `user_agent` | text, nullable | |
+| `occurred_at` | dateTime | |
+
+Written by a subscriber on domain events, never by the request handler directly. Append-only: no update or delete routes. Indexes on `(entity_type, entity_id)`, `(actor_id, occurred_at)`. Kept for at least 180 days (CERT-In), longer for refunds and price changes.
+
+---
+
+## 8. Open points
+
+| Question | Decide in |
+|---|---|
+| Order split per seller: separate Medusa orders in a group, or one order with per-seller fulfilments | Sprint 4 (spike before building) |
+| Field-level encryption approach (pgcrypto vs app-level with a KMS key) | Seller S1 |
+| Customer profile extras: `metadata` vs own module | Sprint 3 |
+| Attribute values: own table (above) vs product `metadata` for small sets | Sprint 1 |
