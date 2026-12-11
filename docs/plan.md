@@ -2,7 +2,7 @@
 
 A copy of the Notion **🏃 E-Commerce Sprint Board** (*Work order* view), so the plan can be read from the repo. **Notion is the source of truth.** If this file and the board disagree, the board wins. Refresh this file when a sprint closes.
 
-Snapshot: **9 Dec 2026.** Status: ✅ Done · 🔄 In progress · ⛔ Blocked · blank = To do.
+Snapshot: **9 Dec 2026** (execution order updated 11 Dec 2026). Status: ✅ Done · 🔄 In progress · ⛔ Blocked · blank = To do.
 
 Related: [PRD.md](PRD.md) (scope and build order), [architecture.md](architecture.md), [backend-schema.md](backend-schema.md).
 
@@ -15,6 +15,34 @@ Goals in order: a working app locally (after Seller S5), then the dev server (Sp
 Phase 0 (business and legal setup) runs alongside the build and is tracked on the board only.
 
 ---
+
+## Execution order (agreed 11 Dec 2026)
+
+Rule: **a task starts only when every card in its "Blocked by" field on the board is Done.** Decisions are brainstormed with Claude, written into the PRD, and only then built on. Phase 0 business setup runs in parallel (owner) and only gates live payments and launch.
+
+**Gates (decisions and docs that other work waits on)**
+
+| Gate | Blocks |
+|---|---|
+| D1 Seller verification approach + KYC interface | #97 sign-up API, #98 GSTIN/PAN, #99 penny drop |
+| D2 Unit economics | D3, D4, #89 COD rules |
+| D3 Seller fee model | #103 seller agreement, #108 products table, #109 add product, #119 commission engine, #120 fee preview |
+| D4 Delivery charge model | #103 seller agreement, #40 cart + shipping, #88 packages + charges, #89 COD rules, #114 shipping interface, #119, #61 policy pages |
+| D5 Return dispute rules | #103 seller agreement, #45 returns, #127 return review, #128 claims, #61 policy pages |
+| L Lifecycles doc | #40, #44 order lifecycle, #45 returns, #88, #127 |
+
+**Order**
+
+1. **Decisions and docs (start of Seller S1):** D1 → D2 → D3 → D4 → D5 → lifecycles doc → OpenAPI spec (P1).
+2. **Seller S1:** #97 sign-up API → #98 GSTIN/PAN → #99 bank check → #100 documents → #101 sign-up UI → #102 verification queue → #103 agreement + e-sign → #104 product approval → #105 product review → #106 notifications, admin brand settings screen (P1) → ERD, admin seller picker (P2).
+3. **Seller S2 + Sprint 2 (together):** Valkey for events/cache → #28 product CRUD → #29 Legal Metrology → #30 images on MinIO → #31 pricing/coupons → #84 curation → #85 lab reports → #32 store API + filters → #107 Seller Centre shell → #108 products table → #109 add product → #110 batch stock → shopper epic **Browse and discover** (product card → header/homepage → category → search → product page → beauty page) → #94, #111, #112 → #95 (P2).
+4. **Sprint 3:** #33 OTP sign-in → #36 rate limits + Turnstile → #37 admin 2FA → #39 DPDP → #35 profile/addresses → #86 wishlist → #34 email verification → shopper epic **Sign-in and account** → #38 Google login (P2).
+5. **Sprint 4:** GST by seller state → #40 cart + shipping options → #41 payment interface → #42 webhooks + idempotency → #79 cart merge + limits → #87 pincode check → #88 packages + charges → #89 COD rules → shopper epic **Bag and checkout**. (#43 gateway KYC once Phase 0 GST and bank account exist.)
+6. **Sprint 5:** #44 order lifecycle → #90 billing + invoices → #91 courier tracking → #45 returns → #46 emails → #47 grievance → #93 help + tickets → #92 order messages → #80 cart retention → shopper epic **Orders, returns and help**.
+7. **Seller S3:** #114 shipping interface → #113 order queue → #115 pack and ship → #116 dispatch deadlines → #117 pincode rules → #118 shipping ops.
+8. **Seller S4:** #126 CA review (start early, runs in parallel) → #119 commission engine → #120 fee preview → #121 payout ledger → #122 TCS → #123 fee invoices → #124 GSTR-1 → #125 payouts UI.
+9. **Seller S5:** #127 return review → #128 claims → #129 performance → #130 repeat accounts → #131 seller settings.
+10. **Sprint 6 → Sprint 7 → Phase 1b (storefront polish) → Pre-launch** (incl. replacing placeholder contacts and business IDs) → Post-launch.
 
 ## Sprint 0: Foundation
 
