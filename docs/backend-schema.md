@@ -105,7 +105,10 @@ Links: `product_category` 1–1 `attribute_set` (children inherit the nearest pa
 
 Validation: a Zod schema is built from the set at request time. Seed script loads sets for each launch category.
 
-### 3.3 `seller` (board #96, extended in Seller S1)
+### 3.3 `seller` (board #96, extended in Seller S1) ✅ core built
+
+Built in #96: `seller` (handle, display name, legal name, city, state, status) and `seller_user` (email, name, phone, role, status), links seller ↔ product / stock location / order, and the rule that every product has a seller (`src/workflows/hooks/product-seller.ts`: product creation needs `additional_data.seller_id`, otherwise it is rolled back). Seller Centre API under `/seller/v1/*` with auth actor type **`seller_user`**; every route resolves the seller with `getSellerContext()` and filters by it (other sellers' records are 404). Admin: `GET/POST /admin/v1/sellers`, `GET /admin/v1/sellers/:id`, `POST /admin/v1/sellers/:id/users` (invite). Still to come in Seller S1: KYC fields, bank, documents, agreement, linking a user's sign-in (two-step login, `authenticate(..., { requireMfa })`), CORS for `/seller`. Orders get their seller when checkout splits the cart (Sprint 4).
+
 
 **`seller`** (prefix `sel`)
 

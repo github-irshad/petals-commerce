@@ -86,7 +86,7 @@ flowchart TB
   - `/store/*`: shopper API, scoped by the storefront's **publishable API key**.
   - `/admin/*`: admin API, used by the Medusa admin dashboard.
   - Custom routes are prefixed **`/v1`** from day one, e.g. `/store/v1/...` and `/admin/v1/...`. Built-in routes follow Medusa's own versioning.
-  - Seller Centre routes run under their own auth actor (`seller`). Every query is filtered by the signed-in seller.
+  - Seller Centre routes live under `/seller/v1` with their own auth actor (`seller_user`). Every query is filtered by the signed-in user's seller (`getSellerContext()`).
 - **Where code goes:** see `petals/AGENTS.md`. Business logic is in **workflows** (with compensation steps), data in **modules**, cross-module relations in **links**, and side effects in **subscribers** and **jobs**.
 
 #### Custom modules (planned)

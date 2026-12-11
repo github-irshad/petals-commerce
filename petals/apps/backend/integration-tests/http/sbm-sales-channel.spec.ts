@@ -7,6 +7,7 @@ import {
   linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
 import regionIndiaGst from "../../src/migration-scripts/region-india-gst"
+import { ensureDemoSeller } from "../../src/lib/demo-seller"
 import salesChannelSbm from "../../src/migration-scripts/sales-channel-sbm"
 import { SBM } from "../../src/lib/sbm-channel"
 
@@ -82,6 +83,7 @@ medusaIntegrationTestRunner({
       })
       await createProductsWorkflow(container).run({
         input: {
+          additional_data: { seller_id: await ensureDemoSeller(container) },
           products: [
             product("Linen shirt (SBM)", sbmChannelId),
             product("Desk lamp (other brand)", otherChannel.id),
