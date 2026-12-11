@@ -22,16 +22,18 @@ export const SBM = {
 
 /**
  * Starting brand settings for Selected by Mike. Edit them in admin
- * (POST /admin/v1/brand-configs/:id) after setup; support contacts and the
- * grievance officer are left empty until they are decided.
+ * (POST /admin/v1/brand-configs/:id) after setup. Support contacts and the
+ * grievance officer are PLACEHOLDERS (example.com, 00000): replace them
+ * before launch (board: "Pre-launch: replace placeholder contacts").
  */
 export const SBM_BRAND_CONFIG = {
   handle: "selected-by-mike",
   name: "Selected by Mike",
   domain: "selectedbymike.in",
   theme_key: "sbm",
-  // Placeholder default; each product page shows its own return window.
-  return_window_days: 7,
+  // Default return window (decided 11 Dec 2026); editable per brand in admin,
+  // and a product can be stricter or not returnable.
+  return_window_days: 3,
   return_rules: {
     // PRD §5 Returns: tag code on fabrics and bags, batch match on beauty
     tag_code_required_categories: ["fabrics", "bags"],
@@ -39,8 +41,12 @@ export const SBM_BRAND_CONFIG = {
   },
   shipping_rules: null,
   cod_enabled: false,
-  support_email: null,
-  support_phone: null,
-  grievance_officer: null,
+  support_email: "support@example.com",
+  support_phone: "+91 00000 00000",
+  grievance_officer: {
+    name: "Grievance Officer (placeholder)",
+    email: "grievance@example.com",
+    address: "Placeholder address, Kerala, India",
+  },
   notification_templates: null,
 }

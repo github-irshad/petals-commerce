@@ -45,8 +45,8 @@ flowchart TB
   end
 
   subgraph EXT["Providers (behind adapters)"]
-    Pay["Razorpay"]
-    Ship["Shiprocket"]
+    Pay["Payment providers"]
+    Ship["Shipping providers"]
     Notify["Email · SMS · WhatsApp"]
     KYC["GSTIN / PAN lookup · penny drop"]
   end
@@ -72,7 +72,7 @@ flowchart TB
   SF -.-> Obs
 ```
 
-**Request path:** shopper → Cloudflare → storefront → Cloudflare Tunnel → Medusa → Postgres. Card data never touches us: Razorpay's hosted checkout handles it.
+**Request path:** shopper → Cloudflare → storefront → Cloudflare Tunnel → Medusa → Postgres. Card data never touches us: the payment provider's hosted checkout handles it.
 
 ---
 
@@ -115,11 +115,11 @@ Entity details: [backend-schema.md](backend-schema.md).
 
 | Concern | Provider now | Medusa extension point |
 |---|---|---|
-| Payments | Razorpay (community plugin or our own, decided in Sprint 4) | Payment module provider |
-| Shipping | Shiprocket first; self-ship as a manual provider | Fulfillment module provider |
+| Payments | Any gateway behind our payment interface; several can be active at once (e.g. Razorpay, Cashfree, PayU), chosen per region or method. COD is its own provider | Payment module providers |
+| Shipping | Any aggregator or courier behind our shipping interface; several at once (e.g. Shiprocket, NimbusPost, Delhivery), plus self-ship as a manual provider | Fulfillment module providers |
 | Files | S3-compatible: MinIO locally, Cloudflare R2 in staging and production | File module provider (`@medusajs/file-s3`) |
-| Email | Resend or Brevo | Notification module provider |
-| SMS / WhatsApp | To choose (SMS needs DLT registration) | Notification module provider |
+| Email | Any email service behind our notification interface | Notification module providers |
+| SMS / WhatsApp / OTP | Any SMS or WhatsApp service behind our notification interface; several at once with fallback (SMS needs DLT registration) | Notification module providers |
 | KYC | GSTIN/PAN lookup and penny drop (vendor to choose) | Custom module behind our own interface |
 | Cache, events, locks | Valkey (Redis-compatible) | Caching, event bus and locking module providers |
 | Tax (GST) | Our own `gst` provider (`src/modules/gst-tax`, registered as `tp_gst_india`): rate per product type with the ₹2,500 slab from the rate's metadata, CGST + SGST or IGST by delivery state. Prices include GST | Tax module provider |
@@ -185,8 +185,8 @@ flowchart LR
 
 | Flow | How |
 |---|---|
-| **Shopper sign-in** | `otp-auth` provider: send code (SMS or WhatsApp adapter) → verify → Medusa auth identity linked to the customer by mobile number. Resend timer, 3 wrong tries → 15-minute lock, rate limiting on the routes, short-lived tokens. |
-| **Checkout and payment** | Cart grouped by seller → shipping options per seller → payment session with Razorpay → Razorpay webhook (signature checked, idempotent) → `completeCartWorkflow` creates the order → order events trigger notifications. COD goes through `cod-rules` before it is offered. |
+| **Shopper sign-in** | `otp-auth` provider: send code through the OTP channel interface (SMS, WhatsApp or both, with fallback) → verify → Medusa auth identity linked to the customer by mobile number. Resend timer, 3 wrong tries → 15-minute lock, rate limiting on the routes, short-lived tokens. |
+| **Checkout and payment** | Cart grouped by seller → shipping options per seller → payment session with the chosen payment provider → provider webhook (signature checked, idempotent) → `completeCartWorkflow` creates the order → order events trigger notifications. COD goes through `cod-rules` before it is offered. |
 | **Product approval** | Seller creates or edits a product → status `pending` (not in the sales channel) → Mike approves → product published to the channel. A price change over 30% sets it back to `pending`. |
 | **Batch stock** | Variant stock = sum of live batches. Allocation is first-expiry-first-out. A daily job takes batches under 6 months' shelf life off sale. |
 | **Seller payout** | Order delivered → return window passes → ledger entry (sale − fees − TCS) → weekly payout run → monthly fee invoice and GST reports on the 1st. |
@@ -201,7 +201,7 @@ flowchart LR
 | Storefront | `localhost:8000` | Cloudflare Workers/Pages | Cloudflare Workers/Pages, live domain |
 | Backend | `localhost:9000` | Behind Cloudflare Tunnel | Behind Cloudflare Tunnel |
 | Admin | `localhost:9000/app` | Cloudflare Access + 2FA | Cloudflare Access + 2FA |
-| Payments | Razorpay test mode | Razorpay test mode | Razorpay live |
+| Payments | Providers in test mode | Providers in test mode | Providers live |
 | Files | MinIO | R2 (staging bucket) | R2 |
 
 **Deploy:** merging to `develop` deploys to staging; a tagged release deploys to production. Builds run on the server or a self-hosted runner to save Actions minutes. Smoke tests run after each deploy, and there is a written rollback procedure.
@@ -251,7 +251,6 @@ petals-commerce/
 |---|---|
 | Seller Centre: route group or its own app | Starting as `/seller` in the storefront app; split if needed. |
 | Postgres and Valkey: on the VM or managed free tiers | Compose mirrors the VM setup; Neon and Upstash are fallbacks. |
-| Razorpay: community plugin vs our own provider | Decided in Sprint 4. |
-| SMS vs WhatsApp for OTP | SMS needs DLT registration. |
+| Which payment, shipping and messaging vendors to start with | Code never depends on one vendor (ADR-003); pick per environment and add more later. |
 | KYC vendor for GSTIN/PAN lookup and penny drop | Seller S1. |
 | Storefront hosting: Next.js on Cloudflare Workers | Netlify is the fallback if Cloudflare has trouble with this Next.js version. |

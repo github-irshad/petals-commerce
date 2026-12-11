@@ -85,7 +85,7 @@ medusaIntegrationTestRunner({
           handle: "selected-by-mike",
           name: "Selected by Mike",
           theme_key: "sbm",
-          return_window_days: 7,
+          return_window_days: 3,
           cod_enabled: false,
         })
         // Internal settings are not exposed to shoppers.

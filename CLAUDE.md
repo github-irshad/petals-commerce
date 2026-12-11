@@ -56,8 +56,8 @@ The package manager is **npm** (see `petals/package.json`). Never add another lo
 
 ### Payments and orders
 
-- Verify Razorpay webhook signatures.
-- Use idempotency keys on order placement, Razorpay webhooks and seller payouts.
+- Verify every payment provider's webhook signatures.
+- Use idempotency keys on order placement, payment webhooks and seller payouts.
 - Never reserve stock on add-to-cart, only at checkout. Cap items per cart and active sessions per account.
 - Issued invoices are frozen. Corrections go through credit notes.
 
@@ -69,7 +69,7 @@ The package manager is **npm** (see `petals/package.json`). Never add another lo
 
 ### External services
 
-- Every outside service (payments, shipping, notifications, storage, KYC) sits behind an adapter or provider module. Custom modules call our own interfaces, never vendor APIs directly.
+- Every outside service (payments, shipping, notifications, OTP, storage, KYC) sits behind an adapter or provider module. Custom modules call our own interfaces, never vendor APIs directly. Never assume one vendor: several providers can be active at once (ADR-003).
 - Every external API call has a timeout.
 
 ## Backend rules (Medusa)

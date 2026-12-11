@@ -52,7 +52,7 @@ The engine is Medusa.js (backend) plus a Next.js storefront, chosen in Nov 2026 
 
 - When I want something to wear or a skin-care product, **I want a short list of things someone with taste has already vetted**, so I don't waste time and money on fakes or bad quality.
 - When I'm unsure about a product, **I want to know why it was picked, what it pairs with, how it fits and (for skin and hair care) its lab report**, so I can buy with confidence.
-- When I check out, **I want to sign in with my mobile number, see delivery cost and dates per seller, and pay how I like (Razorpay or COD where allowed)**, with no surprises.
+- When I check out, **I want to sign in with my mobile number, see delivery cost and dates per seller, and pay how I like (UPI, card, net banking or COD where allowed)**, with no surprises.
 - After I buy, **I want to track each package and return things easily** within the return window.
 
 ### Seller
@@ -104,7 +104,7 @@ Men's and women's wear, ethnic wear and fabrics, accessories, footwear, bags, sk
 3. **Product page:** variants (size, colour, shade, volume), brand, seller name and city, Mike's pick badge, "Why Mike picked it", size guide, "Pairs well with", returnable flag, low-stock label, ships-in days, pincode delivery check.
 4. **Skin- and hair-care product page:** everything above plus ingredients, net quantity, expiry or best-before, manufacturer details, and the **lab report** (lab, NABL certificate no., date, batch, PDF). Lab reports are required for these categories.
 5. **Bag:** add, update, remove; persistent for signed-in shoppers; guest cart merges on sign-in; items grouped into **one package per seller**.
-6. **Checkout:** address, per-seller delivery charge and estimate, optional GSTIN (B2B), Razorpay, cash on delivery where allowed, confirmation.
+6. **Checkout:** address, per-seller delivery charge and estimate, optional GSTIN (B2B), online payment through our payment providers, cash on delivery where allowed, confirmation.
 7. **Account:** mobile + one-time-code sign-in (no passwords; the same code creates the account), optional verified email, profile (birthday, sizes, change number), saved addresses, wishlist, orders, per-package tracking, returns, message preferences, delete account and download data.
 8. **Help:** help centre, support tickets, grievance form with escalation to the grievance officer.
 9. **System states:** empty, loading, error, no internet, slow network, no results, permission denied, session expired, form validation, success.
@@ -116,7 +116,7 @@ Men's and women's wear, ethnic wear and fabrics, accessories, footwear, bags, sk
 2. **Catalogue:** products table with status tabs (All, Active, Inactive, Pending approval, Rejected), stock and price edited in place, add-product form by category, fee preview, CSV bulk upload.
 3. **Product approval:** Draft → Pending review → Live, or sent back with a reason. A price change over 30% after approval goes back to review.
 4. **Batch stock** for skin and hair care: batch, manufacturing and expiry dates, first-expiry-first-out, auto off-sale under 6 months of shelf life.
-5. **Orders and shipping:** order queue with accept time limits, pack-and-ship with volumetric weight, platform courier (Shiprocket first) or self-ship with tracking, label and GST invoice, dispatch deadlines from working days and cut-off, vacation mode.
+5. **Orders and shipping:** order queue with accept time limits, pack-and-ship with volumetric weight, platform courier through our shipping providers or self-ship with tracking, label and GST invoice, dispatch deadlines from working days and cut-off, vacation mode.
 6. **Fees, payouts and tax:** commission engine, 7-day payout cycle, TCS (0.5%) and GSTR-8 data, monthly fee invoice and credit notes, GSTR-1 reports (B2B, B2C, HSN).
 7. **Health and claims:** return review and claims with tag-code check, performance metrics (warning → restricted → paused) with appeals, repeat-account detection.
 8. **Home and help:** orders to ship, today's sales, account health, next payout, announcements, editable help tips and per-page FAQs.
@@ -201,8 +201,9 @@ A COD fee applies.
 |---|---|
 | Fee model | Commission slabs by category and price vs a small flat per-order fee. Amazon charges 0% referral under ₹1,000 in most of our categories. |
 | Free-delivery threshold | Off for now. Earlier idea: free above ~₹1,500 for single-seller orders, with a different rule for multi-seller orders. |
-| Shipping aggregator | Shiprocket first; compare COD and RTO charges and wallet rules with NimbusPost, Shipway and iThink. |
+| Shipping vendors | Provider-neutral (ADR-003). Compare COD and RTO charges and wallet rules across Shiprocket, NimbusPost, Shipway, iThink and others; can run several. |
+| Delivery charge model | Not fixed. To brainstorm: pass through the aggregator's rate, flat slabs by weight/zone, seller-set charges, or a mix. |
 | Return disputes | Deadline and evidence rules for seller claims. |
 | Unit economics | AOV and commission levels that support paid acquisition. |
 | Tax | A CA to confirm GST rates, TCS and filing dates. |
-| OTP channel | SMS (needs DLT registration) or WhatsApp. |
+| OTP channel | Provider-neutral: SMS (needs DLT registration), WhatsApp or both with fallback. |
