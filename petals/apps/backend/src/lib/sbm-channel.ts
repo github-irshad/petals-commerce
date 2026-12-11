@@ -19,3 +19,28 @@ export const SBM = {
   // Placeholder until per-seller delivery charges (board #88); editable in admin.
   standardShipping: { name: "Standard delivery", amount: 99, code: "standard" },
 } as const
+
+/**
+ * Starting brand settings for Selected by Mike. Edit them in admin
+ * (POST /admin/v1/brand-configs/:id) after setup; support contacts and the
+ * grievance officer are left empty until they are decided.
+ */
+export const SBM_BRAND_CONFIG = {
+  handle: "selected-by-mike",
+  name: "Selected by Mike",
+  domain: "selectedbymike.in",
+  theme_key: "sbm",
+  // Placeholder default; each product page shows its own return window.
+  return_window_days: 7,
+  return_rules: {
+    // PRD §5 Returns: tag code on fabrics and bags, batch match on beauty
+    tag_code_required_categories: ["fabrics", "bags"],
+    batch_match_required_categories: ["skin-care", "hair-care"],
+  },
+  shipping_rules: null,
+  cod_enabled: false,
+  support_email: null,
+  support_phone: null,
+  grievance_officer: null,
+  notification_templates: null,
+}

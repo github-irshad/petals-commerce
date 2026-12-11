@@ -1,0 +1,31 @@
+import { model } from "@medusajs/framework/utils"
+
+/**
+ * Per-brand settings (ADR-002). One record per brand, linked 1–1 to the
+ * brand's sales channel. Code reads brand behaviour from here, never from
+ * hard-coded brand checks. See docs/backend-schema.md §3.1.
+ */
+const BrandConfig = model.define("brand_config", {
+  id: model.id({ prefix: "bcfg" }).primaryKey(),
+  handle: model.text().unique(),
+  name: model.text(),
+  domain: model.text().nullable(),
+  // Which storefront theme file to load
+  theme_key: model.text(),
+  // Default return window; a product can be stricter or not returnable
+  return_window_days: model.number().default(7),
+  // e.g. non-returnable categories, tag-code rule, batch match for beauty
+  return_rules: model.json().nullable(),
+  // e.g. rate card reference, weight limit, COD fee
+  shipping_rules: model.json().nullable(),
+  // Brand-level switch; per-order rules come in board #89
+  cod_enabled: model.boolean().default(false),
+  support_email: model.text().nullable(),
+  support_phone: model.text().nullable(),
+  // { name, email, address }: legally required, shown on the grievance page
+  grievance_officer: model.json().nullable(),
+  // Template ids per event and channel
+  notification_templates: model.json().nullable(),
+})
+
+export default BrandConfig
