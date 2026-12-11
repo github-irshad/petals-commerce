@@ -1,0 +1,114 @@
+import type { AttributeType } from "./attributes"
+
+/**
+ * The launch catalogue structure (PRD §4): categories and the attribute set
+ * each one uses. This is only the seed; after setup, sets and attributes are
+ * data, edited in admin, never hard-coded in product logic.
+ */
+type AttributeSeed = {
+  code: string
+  label: string
+  type: AttributeType
+  options?: string[]
+  unit?: string
+  is_required?: boolean
+  is_filterable?: boolean
+  is_variant_axis?: boolean
+}
+
+export type AttributeSetSeed = { handle: string; name: string; attributes: AttributeSeed[] }
+
+const SIZES_APPAREL = ["XS", "S", "M", "L", "XL", "XXL"]
+const SIZES_FOOTWEAR = ["UK 3", "UK 4", "UK 5", "UK 6", "UK 7", "UK 8", "UK 9", "UK 10", "UK 11", "UK 12"]
+
+export const ATTRIBUTE_SETS: AttributeSetSeed[] = [
+  {
+    handle: "apparel",
+    name: "Apparel",
+    attributes: [
+      { code: "size", label: "Size", type: "select", options: SIZES_APPAREL, is_variant_axis: true, is_filterable: true },
+      { code: "colour", label: "Colour", type: "text", is_variant_axis: true, is_filterable: true },
+      { code: "fabric", label: "Fabric", type: "select", options: ["Cotton", "Linen", "Silk", "Wool", "Denim", "Rayon", "Khadi", "Polyester blend"], is_required: true, is_filterable: true },
+      { code: "fit", label: "Fit", type: "select", options: ["Slim", "Regular", "Relaxed", "Oversized"], is_filterable: true },
+      { code: "sleeve", label: "Sleeve", type: "select", options: ["Sleeveless", "Short", "Three-quarter", "Full"] },
+      { code: "care", label: "Care", type: "text" },
+    ],
+  },
+  {
+    handle: "footwear",
+    name: "Footwear",
+    attributes: [
+      { code: "size", label: "Size", type: "select", options: SIZES_FOOTWEAR, is_variant_axis: true, is_filterable: true },
+      { code: "colour", label: "Colour", type: "text", is_variant_axis: true, is_filterable: true },
+      { code: "upper_material", label: "Upper", type: "select", options: ["Leather", "Suede", "Canvas", "Synthetic", "Fabric"], is_required: true, is_filterable: true },
+      { code: "sole_material", label: "Sole", type: "select", options: ["Rubber", "Leather", "TPR", "EVA"] },
+      { code: "closure", label: "Closure", type: "select", options: ["Lace-up", "Slip-on", "Buckle", "Velcro", "Zip"], is_filterable: true },
+    ],
+  },
+  {
+    handle: "bags",
+    name: "Bags",
+    attributes: [
+      { code: "colour", label: "Colour", type: "text", is_variant_axis: true, is_filterable: true },
+      { code: "material", label: "Material", type: "select", options: ["Leather", "Canvas", "Jute", "Cotton", "Synthetic"], is_required: true, is_filterable: true },
+      { code: "closure", label: "Closure", type: "select", options: ["Zip", "Magnetic", "Button", "Drawstring", "Open"] },
+      { code: "dimensions", label: "Size (L × W × H)", type: "text", unit: "cm" },
+      { code: "compartments", label: "Compartments", type: "number" },
+    ],
+  },
+  {
+    handle: "fabrics",
+    name: "Fabrics",
+    attributes: [
+      { code: "colour", label: "Colour", type: "text", is_variant_axis: true, is_filterable: true },
+      { code: "fabric", label: "Fabric", type: "select", options: ["Cotton", "Silk", "Linen", "Chanderi", "Georgette", "Crepe", "Khadi"], is_required: true, is_filterable: true },
+      { code: "weave", label: "Weave", type: "select", options: ["Handloom", "Powerloom", "Printed", "Embroidered"], is_filterable: true },
+      { code: "length_m", label: "Length", type: "number", unit: "m", is_required: true },
+      { code: "width_cm", label: "Width", type: "number", unit: "cm" },
+      { code: "blouse_piece", label: "Blouse piece included", type: "boolean" },
+    ],
+  },
+  {
+    handle: "accessories",
+    name: "Accessories",
+    attributes: [
+      { code: "colour", label: "Colour", type: "text", is_variant_axis: true, is_filterable: true },
+      { code: "type", label: "Type", type: "select", options: ["Belt", "Wallet", "Watch", "Sunglasses", "Jewellery", "Scarf", "Cap"], is_required: true, is_filterable: true },
+      { code: "material", label: "Material", type: "text" },
+    ],
+  },
+  {
+    handle: "skin-care",
+    name: "Skin care",
+    attributes: [
+      { code: "volume", label: "Size", type: "text", is_variant_axis: true },
+      { code: "skin_type", label: "Skin type", type: "multi_select", options: ["Dry", "Oily", "Combination", "Normal", "Sensitive"], is_required: true, is_filterable: true },
+      { code: "concern", label: "Concern", type: "multi_select", options: ["Acne", "Pigmentation", "Dryness", "Ageing", "Dullness", "Sun protection"], is_filterable: true },
+      { code: "key_ingredients", label: "Key ingredients", type: "text", is_required: true },
+    ],
+  },
+  {
+    handle: "hair-care",
+    name: "Hair care",
+    attributes: [
+      { code: "volume", label: "Size", type: "text", is_variant_axis: true },
+      { code: "hair_type", label: "Hair type", type: "multi_select", options: ["Straight", "Wavy", "Curly", "Coily"], is_required: true, is_filterable: true },
+      { code: "concern", label: "Concern", type: "multi_select", options: ["Hair fall", "Dandruff", "Frizz", "Dryness", "Colour care"], is_filterable: true },
+      { code: "key_ingredients", label: "Key ingredients", type: "text", is_required: true },
+    ],
+  },
+]
+
+export type CategorySeed = { handle: string; name: string; attributeSet: string; parent?: string }
+
+export const CATEGORIES: CategorySeed[] = [
+  { handle: "mens-wear", name: "Men's wear", attributeSet: "apparel" },
+  { handle: "womens-wear", name: "Women's wear", attributeSet: "apparel" },
+  { handle: "ethnic-wear", name: "Ethnic wear", attributeSet: "apparel" },
+  { handle: "fabrics", name: "Fabrics", attributeSet: "fabrics", parent: "ethnic-wear" },
+  { handle: "footwear", name: "Footwear", attributeSet: "footwear" },
+  { handle: "bags", name: "Bags", attributeSet: "bags" },
+  { handle: "accessories", name: "Accessories", attributeSet: "accessories" },
+  { handle: "skin-care", name: "Skin care", attributeSet: "skin-care" },
+  { handle: "hair-care", name: "Hair care", attributeSet: "hair-care" },
+]

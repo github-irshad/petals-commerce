@@ -77,7 +77,10 @@ One record per brand. A brand = sales channel + publishable key + this record + 
 
 Link: `sales_channel` 1–1 `brand_config`. Read in routes from the publishable key's sales channel.
 
-### 3.2 `attribute-set` (board #27)
+### 3.2 `attribute-set` (board #27) ✅ built
+
+Module `attribute_set` (`src/modules/attribute-set`), links category ↔ set and product ↔ values (values cascade-delete with the product). `getAttributeSetForCategory()` walks up to the nearest parent with a set; `buildAttributeSchema()` makes a strict Zod schema from it; `setProductAttributesWorkflow` validates and replaces a product's values (nothing saved on failure). Routes: `GET /admin/v1/attribute-sets`, `GET/POST /admin/v1/products/:id/attributes`, `GET /store/v1/products/:id/attributes`, `GET /store/v1/product-categories/:id/filters`. Launch categories and sets: migration script `sbm-catalogue-structure.ts` (data in `src/lib/catalogue.ts`). Demo catalogue: `npx medusa exec ./src/scripts/seed-sbm-demo.ts` (14 products, Demo seller). Variant-axis attributes (size, colour, volume) are product options, not stored values.
+
 
 Product attributes per category, so no attribute is hard-coded (fabric, fit, skin type, shade, volume…).
 
@@ -259,4 +262,4 @@ Written by a subscriber on domain events, never by the request handler directly.
 | Order split per seller: separate Medusa orders in a group, or one order with per-seller fulfilments | Sprint 4 (spike before building) |
 | Field-level encryption approach (pgcrypto vs app-level with a KMS key) | Seller S1 |
 | Customer profile extras: `metadata` vs own module | Sprint 3 |
-| Attribute values: own table (above) vs product `metadata` for small sets | Sprint 1 |
+| ~~Attribute values: own table vs product `metadata`~~ | Decided in #27: own table, linked to the product |

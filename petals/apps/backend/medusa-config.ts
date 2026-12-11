@@ -21,6 +21,9 @@ module.exports = defineConfig({
       resolve: './src/modules/seller',
     },
     {
+      resolve: './src/modules/attribute-set',
+    },
+    {
       resolve: '@medusajs/medusa/tax',
       options: {
         providers: [
