@@ -233,6 +233,8 @@ The admin keeps Medusa's own UI (`@medusajs/ui`). Don't restyle it with our toke
 
 ## 9. Implementation notes
 
+- **Shared UI kit (built, board #82):** `petals/apps/storefront/src/modules/ui`, imported as `@modules/ui`. Buttons, `Field`, `FormErrorSummary`, `Price`/`formatInr`, `MikesPickBadge`, `CapsLabel`, `Signature`, `Icon`, skeletons, `StatePanel` and the ready-made states (`EmptyState`, `ErrorState`, `NotFoundState`, `ServiceUnavailableState`, `NoResultsState`, `NoAccessState`, `SessionExpiredState`, `SuccessState`), plus `OfflineBanner` and `SlowNetworkNotice`. Preview every component and state at `/in/ui-kit` in development (not served in production).
+
 - **Tokens in code:** add the colour, spacing, radius, shadow and font tokens to `petals/apps/storefront/tailwind.config.js` (`theme.extend`) with the exact names above (`bg-surface-100`, `text-ink-muted`, `p-space-4` or the matching Tailwind step), and expose them as CSS variables in `src/styles/globals.css` for non-Tailwind CSS. One source; no hex values in components.
 - **Breakpoints in Tailwind:** replace the starter's `screens` with the ranges in 3.1 (`sm: 600px`, `md: 768px`, `lg: 1024px`, `xl: 1440px`), mobile first.
 - **Starter code:** the Medusa starter ships its own grey palette, rounded corners and components. Replace them as each screen is rebuilt; don't mix starter styles and ours on one screen.

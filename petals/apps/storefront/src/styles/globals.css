@@ -2,6 +2,25 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
+:root {
+  /* Selected by Mike design tokens (docs/frontend-guidelines.md §2). */
+  --surface-0: #ffffff;
+  --surface-100: #f7f5f0;
+  --surface-200: #efece6;
+  --photo-bg: #eceae6;
+  --line: #ddd8cf;
+  --line-strong: #8c8477;
+  --ink: #1a1714;
+  --ink-muted: #5e574f;
+  --band: #1c1916;
+  --band-ink: #f3efe8;
+  --band-muted: #b9b0a3;
+  --cognac: #9a5b2e;
+  --success: #2f6b45;
+  --error: #a33a2e;
+}
+
+
 @layer utilities {
   /* Chrome, Safari and Opera */
   .no-scrollbar::-webkit-scrollbar {
