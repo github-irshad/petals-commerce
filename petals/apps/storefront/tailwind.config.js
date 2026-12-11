@@ -19,7 +19,23 @@ module.exports = {
         visibility: "visibility",
         padding: "padding-top padding-right padding-bottom padding-left",
       },
+      // Selected by Mike design tokens (docs/frontend-guidelines.md §2).
+      // Values live in src/styles/globals.css as CSS variables.
       colors: {
+        "surface-0": "var(--surface-0)",
+        "surface-100": "var(--surface-100)",
+        "surface-200": "var(--surface-200)",
+        "photo-bg": "var(--photo-bg)",
+        line: "var(--line)",
+        "line-strong": "var(--line-strong)",
+        ink: "var(--ink)",
+        "ink-muted": "var(--ink-muted)",
+        band: "var(--band)",
+        "band-ink": "var(--band-ink)",
+        "band-muted": "var(--band-muted)",
+        cognac: "var(--cognac)",
+        success: "var(--success)",
+        error: "var(--error)",
         grey: {
           0: "#FFFFFF",
           5: "#F9FAFB",
@@ -45,7 +61,15 @@ module.exports = {
       maxWidth: {
         "8xl": "100rem",
       },
+      boxShadow: {
+        overlay: "0 12px 40px rgba(26, 23, 20, 0.12)",
+      },
       screens: {
+        // Design breakpoints, mobile first (frontend-guidelines §3.1)
+        sm: "600px",
+        md: "768px",
+        lg: "1024px",
+        xl: "1440px",
         "2xsmall": "320px",
         xsmall: "512px",
         small: "1024px",
@@ -56,9 +80,25 @@ module.exports = {
       },
       fontSize: {
         "3xl": "2rem",
+        "display-xl": ["72px", { lineHeight: "72px", letterSpacing: "-0.01em", fontWeight: "600" }],
+        "display-xl-phone": ["44px", { lineHeight: "48px", letterSpacing: "-0.01em", fontWeight: "600" }],
+        "display-l": ["48px", { lineHeight: "52px", fontWeight: "600" }],
+        "display-l-phone": ["34px", { lineHeight: "40px", fontWeight: "600" }],
+        heading: ["32px", { lineHeight: "38px", fontWeight: "600" }],
+        "heading-s": ["24px", { lineHeight: "30px", fontWeight: "600" }],
+        "body-l": ["17px", { lineHeight: "28px" }],
+        body: ["15px", { lineHeight: "24px" }],
+        "body-s": ["13px", { lineHeight: "20px" }],
+        label: ["11px", { lineHeight: "16px", letterSpacing: "0.16em", fontWeight: "600" }],
+        price: ["15px", { lineHeight: "20px", fontWeight: "500" }],
+        button: ["12px", { lineHeight: "16px", letterSpacing: "0.12em", fontWeight: "600" }],
+        signature: ["28px", { lineHeight: "28px", fontWeight: "700" }],
       },
       fontFamily: {
+        display: ["var(--font-display)", "Georgia", "Times New Roman", "serif"],
+        script: ["var(--font-script)", "Segoe Script", "cursive"],
         sans: [
+          "var(--font-sans)",
           "Inter",
           "-apple-system",
           "BlinkMacSystemFont",
