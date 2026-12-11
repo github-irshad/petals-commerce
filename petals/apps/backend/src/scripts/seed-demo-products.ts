@@ -14,6 +14,7 @@ import {
   createProductTagsWorkflow,
   createProductsWorkflow,
 } from '@medusajs/medusa/core-flows'
+import { ensureDemoSeller } from '../lib/demo-seller'
 import {
   ContainerRegistrationKeys,
   MedusaError,
@@ -317,12 +318,14 @@ export default async function seedDemoProducts({ container }: ExecArgs) {
   // ---- Create them --------------------------------------------------------
 
   let created = 0
+  // Every product needs a seller (board #96).
+  const sellerId = await ensureDemoSeller(container)
 
   for (let start = 0; start < products.length; start += BATCH_SIZE) {
     const batch = products.slice(start, start + BATCH_SIZE)
 
     await createProductsWorkflow(container).run({
-      input: { products: batch as never },
+      input: { products: batch as never, additional_data: { seller_id: sellerId } },
     })
 
     created += batch.length

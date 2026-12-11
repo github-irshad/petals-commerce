@@ -18,6 +18,9 @@ module.exports = defineConfig({
       resolve: './src/modules/brand-config',
     },
     {
+      resolve: './src/modules/seller',
+    },
+    {
       resolve: '@medusajs/medusa/tax',
       options: {
         providers: [

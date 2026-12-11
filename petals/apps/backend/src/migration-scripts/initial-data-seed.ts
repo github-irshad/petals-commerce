@@ -1,5 +1,6 @@
 import { MedusaContainer } from "@medusajs/framework";
 import { DEFAULT_REGION_STORE_POLICIES } from "../lib/region-store-policies";
+import { ensureDemoSeller } from "../lib/demo-seller";
 import {
   ContainerRegistrationKeys,
   ModuleRegistrationName,
@@ -816,6 +817,8 @@ export default async function initial_data_seed({
           ],
         },
       ],
+      // Every product needs a seller (board #96).
+      additional_data: { seller_id: await ensureDemoSeller(container) },
     },
   });
   logger.info("Finished seeding product data.");

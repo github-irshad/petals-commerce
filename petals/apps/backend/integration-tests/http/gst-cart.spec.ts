@@ -7,6 +7,7 @@ import {
   linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
 import regionIndiaGst from "../../src/migration-scripts/region-india-gst"
+import { ensureDemoSeller } from "../../src/lib/demo-seller"
 
 jest.setTimeout(3 * 60 * 1000)
 
@@ -58,6 +59,7 @@ medusaIntegrationTestRunner({
 
       const { result: products } = await createProductsWorkflow(container).run({
         input: {
+          additional_data: { seller_id: await ensureDemoSeller(container) },
           products: [
             {
               title: "Cotton kurta",
