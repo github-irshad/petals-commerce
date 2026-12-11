@@ -1,4 +1,5 @@
 import { z } from "@medusajs/framework/zod"
+import { MedusaError } from "@medusajs/framework/utils"
 
 export const AdminCreateSeller = z
   .object({
@@ -38,3 +39,13 @@ export const AdminListQuery = z
 export type AdminCreateSellerType = z.infer<typeof AdminCreateSeller>
 export type AdminCreateSellerUserType = z.infer<typeof AdminCreateSellerUser>
 export type AdminListQueryType = z.infer<typeof AdminListQuery>
+
+const SellerId = z.string().regex(/^sel_[0-9A-Z]{26}$/)
+
+/** The :id path param must look like a seller id; anything else is a 404. */
+export function parseSellerId(id: string): string {
+  if (!SellerId.safeParse(id).success) {
+    throw new MedusaError(MedusaError.Types.NOT_FOUND, "Seller not found.")
+  }
+  return id
+}

@@ -33,6 +33,8 @@ medusaIntegrationTestRunner({
     let sellerA: Headers
     let sellerB: Headers
     let disabledUser: Headers
+    let invitedUser: Headers
+    let draftSeller: Headers
     let admin: Headers
     let productA: string
     let productB: string
@@ -44,13 +46,16 @@ medusaIntegrationTestRunner({
       const auth = container.resolve(Modules.AUTH)
 
       const [a, b] = await sellers.createSellers([
-        { handle: "kochi-looms", display_name: "Kochi Looms", state: "KL" },
-        { handle: "jaipur-leather", display_name: "Jaipur Leather", state: "RJ" },
+        { handle: "kochi-looms", display_name: "Kochi Looms", state: "KL", status: "approved" },
+        { handle: "jaipur-leather", display_name: "Jaipur Leather", state: "RJ", status: "approved" },
       ])
-      const [userA, userB, userOff] = await sellers.createSellerUsers([
+      const draft = await sellers.createSellers({ handle: "new-seller", display_name: "New seller" })
+      const [userA, userB, userOff, userInvited, userDraft] = await sellers.createSellerUsers([
         { email: "a@kochilooms.test", seller_id: a.id, status: "active" },
         { email: "b@jaipurleather.test", seller_id: b.id, status: "active" },
         { email: "old@kochilooms.test", seller_id: a.id, status: "disabled" },
+        { email: "new@kochilooms.test", seller_id: a.id, status: "invited" },
+        { email: "owner@newseller.test", seller_id: draft.id, status: "active" },
       ])
       const identity = async (email: string) =>
         (await auth.createAuthIdentities({ provider_identities: [{ provider: "emailpass", entity_id: email }] })).id
@@ -58,6 +63,8 @@ medusaIntegrationTestRunner({
       sellerA = tokenFor(container, SELLER_ACTOR, userA.id, await identity(userA.email))
       sellerB = tokenFor(container, SELLER_ACTOR, userB.id, await identity(userB.email))
       disabledUser = tokenFor(container, SELLER_ACTOR, userOff.id, await identity(userOff.email))
+      invitedUser = tokenFor(container, SELLER_ACTOR, userInvited.id, await identity(userInvited.email))
+      draftSeller = tokenFor(container, SELLER_ACTOR, userDraft.id, await identity(userDraft.email))
 
       const adminUser = await container.resolve(Modules.USER).createUsers({ email: "admin@test.local" })
       admin = tokenFor(container, "user", adminUser.id, await identity("admin@test.local"))
@@ -130,9 +137,15 @@ medusaIntegrationTestRunner({
         expect((await api.get("/seller/v1/products", admin).catch(fail)).status).toBe(401)
       })
 
-      it("refuses a disabled seller user", async () => {
-        const res = await api.get("/seller/v1/products", disabledUser).catch(fail)
-        expect(res.status).toBe(403)
+      it("refuses disabled and not-yet-active seller users", async () => {
+        expect((await api.get("/seller/v1/products", disabledUser).catch(fail)).status).toBe(403)
+        expect((await api.get("/seller/v1/me", invitedUser).catch(fail)).status).toBe(403)
+      })
+
+      it("lets an unapproved seller open /me but not catalogue routes", async () => {
+        const me = await api.get("/seller/v1/me", draftSeller)
+        expect(me.data.seller.status).toBe("draft")
+        expect((await api.get("/seller/v1/products", draftSeller).catch(fail)).status).toBe(403)
       })
     })
 
@@ -187,7 +200,10 @@ medusaIntegrationTestRunner({
         expect(invited.data.seller_user).toMatchObject({ email: "owner@mumbaimills.test", status: "invited" })
 
         const list = await api.get("/admin/v1/sellers?limit=10", admin)
-        expect(list.data.count).toBe(3)
+        expect(list.data.count).toBe(4)
+
+        const badId = await api.get("/admin/v1/sellers/not-an-id", admin).catch(fail)
+        expect(badId.status).toBe(404)
       })
 
       it("rejects unknown fields and bad handles", async () => {

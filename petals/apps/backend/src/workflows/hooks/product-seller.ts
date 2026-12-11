@@ -11,6 +11,11 @@ import type SellerModuleService from "../../modules/seller/service"
  *
  * This applies to every way products are created: the admin API, imports,
  * scripts and (Seller S2) Seller Centre.
+ *
+ * SECURITY: `seller_id` is trusted here because only admins and trusted
+ * scripts can call product creation today. Seller Centre routes (Seller S2)
+ * must take the seller from getSellerContext(), never from the request body,
+ * or a seller could create products under another seller.
  */
 createProductsWorkflow.hooks.productsCreated(
   async ({ products, additional_data }, { container }) => {
