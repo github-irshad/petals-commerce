@@ -53,6 +53,14 @@ cd petals
 npm run test:integration
 ```
 
+Demo catalogue (14 products across the launch categories, owned by a "Demo seller"):
+
+```bash
+cd petals/apps/backend
+npx medusa db:migrate
+npx medusa exec ./src/scripts/seed-sbm-demo.ts
+```
+
 The package manager is **npm**. Don't add another lockfile.
 
 ## Claude Code setup
