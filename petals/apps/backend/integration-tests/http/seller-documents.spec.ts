@@ -108,7 +108,7 @@ medusaIntegrationTestRunner({
       const sellers = getContainer().resolve("seller") as { listSellerDocuments: Function }
       const [stored] = await sellers.listSellerDocuments({ seller_id: sellerId, type: "pan_card", status: "uploaded" })
       expect(stored.file_key).not.toContain("pan-v2")
-      const raw = (getPrivateStorage() as unknown as { raw(k: string): Buffer }).raw(stored.file_key)
+      const raw = await getPrivateStorage().get(stored.file_key)
       expect(raw.includes(Buffer.from("MARKER-PAN"))).toBe(false)
 
       // Admin download returns the original, as an attachment.
