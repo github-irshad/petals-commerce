@@ -218,7 +218,9 @@ Built in #96: `seller` (handle, display name, legal name, city, state, status) a
 
 **`seller_user`** (prefix `selu`): `id`, `seller` (belongsTo), `name`, `phone`, `email`, `role` (`owner`, `staff`). Linked to a Medusa auth identity with actor type `seller`. Indexed on `seller_id`, unique on `phone`.
 
-**`seller_bank_account`** (prefix `sbank`): `id`, `seller`, `account_holder`, `account_number` (encrypted), `ifsc`, `penny_drop_status` (`pending`, `matched`, `mismatch`, `failed`), `name_match_score`, `verified_at`, `is_active`. Changing it sets the seller back to review for payouts.
+**`seller_check`** (prefix `schk`): one row per verification check, so manual and automatic checks share one model (decided 12 Dec 2026: manual at launch). `id`, `seller`, `type` (`gstin`, `pan`, `bank_account`, `document`, `identity_call`), `subject_id` (bank account or document id, nullable), `status` (`pending`, `verified`, `rejected`), `method` (`manual`, `provider`), `provider_id` (nullable, e.g. a future GSTIN-lookup vendor), `result` (json, provider response, nullable), `notes`, `checked_by` (admin user id), `checked_at`. A seller can be approved only when every required check is `verified`. Index on `(seller_id, type)`.
+
+**`seller_bank_account`** (prefix `sbank`): `id`, `seller`, `account_holder`, `account_number` (encrypted), `ifsc`, `verified_at`, `is_active` (verification lives in `seller_check`; penny-drop results are stored there when that provider is added). Changing it sets the seller back to review for payouts.
 
 **`seller_address`** (prefix `sadr`): pickup and registered addresses. `type` (`pickup`, `registered`), address fields, `pincode`. A pickup address maps to a Medusa stock location.
 

@@ -112,7 +112,7 @@ Men's and women's wear, ethnic wear and fabrics, accessories, footwear, bags, sk
 
 **Seller Centre** (Seller S1–S5)
 
-1. **Onboarding:** 5-step sign-up with save and resume (business, pickup address, bank, documents, agreement). GSTIN and PAN lookup that fills details, ₹1 penny-drop bank check with name match, encrypted document upload, agreement e-sign. Changes to bank or GST details go back through verification.
+1. **Onboarding:** 5-step sign-up with save and resume (business, pickup address, bank, documents, agreement). Encrypted document upload, agreement e-sign. **At launch, Irshad verifies each seller, their GSTIN, PAN and bank details personally (in person or by call)** and marks each check verified in the admin queue (decided 12 Dec 2026). Automatic GSTIN/PAN lookup and the ₹1 penny-drop bank check are later enhancements behind the same KYC interface. Changes to bank or GST details go back through verification.
 2. **Catalogue:** products table with status tabs (All, Active, Inactive, Pending approval, Rejected), stock and price edited in place, add-product form by category, fee preview, CSV bulk upload.
 3. **Product approval:** Draft → Pending review → Live, or sent back with a reason. A price change over 30% after approval goes back to review.
 4. **Batch stock** for skin and hair care: batch, manufacturing and expiry dates, first-expiry-first-out, auto off-sale under 6 months of shelf life.
