@@ -12,6 +12,11 @@ export const SELLER_PRODUCT_FIELDS = [
   "product.thumbnail",
   "product.created_at",
   "product.updated_at",
+  // Approval status (board #104); the reason shows when it was sent back
+  "product.listing.status",
+  "product.listing.sent_back_reason",
+  "product.listing.submitted_at",
+  "product.listing.reviewed_at",
 ]
 
 /** GET /seller/v1/products: only the signed-in seller's products, paginated. */
