@@ -11,6 +11,7 @@ import { PRODUCT_APPROVAL_MODULE } from "../modules/product-approval"
 import type ProductApprovalModuleService from "../modules/product-approval/service"
 import SellerProductLink from "../links/seller-product"
 import { SELLER_MODULE } from "../modules/seller"
+import type SellerModuleService from "../modules/seller/service"
 import { PRODUCT_STATUS, planMove, priceSnapshot, type ListingMove, type ListingStatus } from "../lib/listing"
 
 /**
@@ -68,7 +69,7 @@ const moveListingStep = createStep(
         filters: { seller_id: input.seller_id, product_id: input.product_id },
       })
       if (!data[0]) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Product not found.")
-      const sellers = container.resolve(SELLER_MODULE)
+      const sellers: SellerModuleService = container.resolve(SELLER_MODULE)
       const seller = await sellers.retrieveSeller(input.seller_id, { select: ["status"] })
       if (input.move === "submit" && seller.status !== "approved") {
         throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Your seller account must be approved before products can go for review.")
