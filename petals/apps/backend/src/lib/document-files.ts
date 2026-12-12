@@ -60,14 +60,24 @@ export function pdfHasActiveContent(buf: Buffer): boolean {
   while ((match = streams.exec(raw))) {
     const start = match.index + match[0].length
     const end = raw.indexOf("endstream", start)
-    if (end < 0) break
-    try {
-      const out = inflateSync(buf.subarray(start, end), { maxOutputLength: MAX_INFLATED_BYTES })
-      inflated += out.length
-      if (inflated > MAX_INFLATED_BYTES) return true // decompression bomb
-      if (ACTIVE.test(decodeNames(out.toString("latin1")))) return true
-    } catch {
-      // Not Flate data (images, fonts with other filters): nothing to scan.
+    if (end < 0) return true // malformed: fail closed
+    // The stream's dictionary sits just before "stream".
+    const dict = decodeNames(raw.slice(Math.max(0, match.index - 1024), match.index))
+    const filters = (dict.slice(dict.lastIndexOf("<<")).match(/\/(\w+Decode)\b/g) ?? []).map((f) => f.slice(1))
+    const IMAGE = ["DCTDecode", "JPXDecode", "CCITTFaxDecode", "JBIG2Decode"]
+    if (filters.length === 0 || filters.every((f) => IMAGE.includes(f))) {
+      // Uncompressed (already scanned as text) or a plain image stream.
+    } else if (filters.length === 1 && filters[0] === "FlateDecode") {
+      try {
+        const out = inflateSync(buf.subarray(start, end), { maxOutputLength: MAX_INFLATED_BYTES })
+        inflated += out.length
+        if (inflated > MAX_INFLATED_BYTES) return true // decompression bomb
+        if (ACTIVE.test(decodeNames(out.toString("latin1")))) return true
+      } catch {
+        return true // can't inspect it: fail closed
+      }
+    } else {
+      return true // filters we don't decode (ASCII85, LZW, chains): fail closed
     }
     streams.lastIndex = end
   }
