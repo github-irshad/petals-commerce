@@ -27,24 +27,109 @@ Related: [architecture.md](architecture.md) (module list and sprints), [PRD.md](
 
 ---
 
-## 2. Module map
+## 2. ERD
+
+### 2.1 Built (Sprint 1)
+
+Custom tables in full; Medusa tables (upper case) show only the columns we rely on. Dashed lines are **module links** (separate link tables, no foreign keys across modules); solid lines are relations inside one module. Every table also has `created_at`, `updated_at` and `deleted_at`.
 
 ```mermaid
 erDiagram
-  SALES_CHANNEL ||--|| BRAND_CONFIG : "link"
-  PRODUCT_CATEGORY ||--o| ATTRIBUTE_SET : "link"
-  ATTRIBUTE_SET ||--|{ ATTRIBUTE : has
-  PRODUCT ||--o{ ATTRIBUTE_VALUE : "link"
-  SELLER ||--|{ SELLER_USER : has
-  SELLER ||--o{ PRODUCT : "link"
-  SELLER ||--o{ STOCK_LOCATION : "link"
-  SELLER ||--o{ ORDER : "link (per package)"
-  PRODUCT ||--o| LISTING : "link"
-  PRODUCT ||--o| CURATION : "link"
-  PRODUCT_VARIANT ||--o{ BATCH : "link"
-  CUSTOMER ||--o{ WISHLIST_ITEM : "link"
-  SELLER ||--o{ PAYOUT_LEDGER_ENTRY : has
+  SALES_CHANNEL ||..o| brand_config : "link 1–1"
+  API_KEY }o..o{ SALES_CHANNEL : "publishable key scope"
+  brand_config {
+    text id PK "bcfg_"
+    text handle UK
+    text name
+    text domain
+    text theme_key
+    int return_window_days "default 3 for SBM"
+    jsonb return_rules
+    jsonb shipping_rules
+    bool cod_enabled
+    text support_email
+    text support_phone
+    jsonb grievance_officer
+    jsonb notification_templates
+  }
+
+  seller ||--o{ seller_user : has
+  seller ||..o{ PRODUCT : "link 1–many"
+  seller ||..o{ STOCK_LOCATION : "link 1–many"
+  seller ||..o{ ORDER : "link 1–many (per package)"
+  seller {
+    text id PK "sel_"
+    text handle UK
+    text display_name
+    text legal_name
+    text city
+    text state "KL, MH…"
+    enum status "draft…approved…suspended"
+  }
+  seller_user {
+    text id PK "selu_"
+    text seller_id FK
+    text email UK
+    text name
+    text phone
+    enum role "owner | staff"
+    enum status "invited | active | disabled"
+  }
+
+  PRODUCT_CATEGORY }o..o| attribute_set : "link many–1"
+  attribute_set ||--o{ attribute : has
+  attribute ||--o{ attribute_value : has
+  PRODUCT ||..o{ attribute_value : "link 1–many, cascade delete"
+  attribute_set {
+    text id PK "aset_"
+    text handle UK
+    text name
+    text description
+  }
+  attribute {
+    text id PK "attr_"
+    text attribute_set_id FK
+    text code "unique per set"
+    text label
+    enum type "text | number | boolean | select | multi_select"
+    jsonb options
+    text unit
+    bool is_required
+    bool is_filterable
+    bool is_variant_axis
+    int rank
+  }
+  attribute_value {
+    text id PK "aval_"
+    text attribute_id FK
+    jsonb value
+  }
+
+  PRODUCT ||--o{ PRODUCT_VARIANT : has
+  PRODUCT }o--o| PRODUCT_TYPE : "GST rate rule"
+  PRODUCT }o--o{ PRODUCT_CATEGORY : in
+  PRODUCT }o--o{ SALES_CHANNEL : "sold in"
+  STOCK_LOCATION }o--o{ SALES_CHANNEL : serves
+  TAX_REGION ||--o{ TAX_RATE : "India, provider tp_gst_india"
+  TAX_RATE }o--o{ PRODUCT_TYPE : "rule (Apparel, Footwear, Fabrics)"
 ```
+
+### 2.2 Planned
+
+```mermaid
+erDiagram
+  PRODUCT ||..o| listing : "link (Seller S1)"
+  PRODUCT ||..o| curation : "link (Sprint 2)"
+  PRODUCT_VARIANT ||..o{ batch : "link (Seller S2)"
+  CUSTOMER ||..o{ wishlist_item : "link (Sprint 3)"
+  order_group ||..o{ ORDER : "link (Sprint 4, ⚑ spike)"
+  seller ||--o{ payout_ledger_entry : "Seller S4"
+  seller ||--o{ payout : "Seller S4"
+  ORDER ||..o{ shipment_event : "Sprint 5 (lifecycles §3)"
+  RETURN ||..o| claim : "Seller S5 (lifecycles §8)"
+```
+
+Statuses for every entity are in [lifecycles.md](lifecycles.md).
 
 Sprint numbers follow the board's build order: Sprint 1 → Seller S1 → Seller S2 + Sprint 2 → Sprints 3–5 → Seller S3–S5 → Sprint 6.
 

@@ -6,6 +6,8 @@ Curated fashion and beauty marketplace on Medusa 2.x and Next.js. Read these fir
 - [docs/app-flow.md](docs/app-flow.md): every screen and step
 - [docs/architecture.md](docs/architecture.md): system design, modules, environments
 - [docs/frontend-guidelines.md](docs/frontend-guidelines.md): design tokens, components, breakpoints, UI states
+- [docs/lifecycles.md](docs/lifecycles.md): every status and allowed move (order, package, delivery, payment, return, refund, claim, stock)
+- [docs/api/openapi.json](docs/api/openapi.json): spec for our custom API routes
 - [petals/AGENTS.md](petals/AGENTS.md): Medusa monorepo layout, commands, where code goes, off-limits paths. **Follow it for all code under `petals/`.**
 
 ## How we work
@@ -75,7 +77,9 @@ The package manager is **npm** (see `petals/package.json`). Never add another lo
 ## Backend rules (Medusa)
 
 - Business logic goes in **workflows**, with compensation for anything that can fail halfway. Data goes in **modules**, cross-module relations in **links**, and side effects in **subscribers** and **jobs**.
-- Prefix custom API routes with **`/v1`** (e.g. `/store/v1/...`, `/admin/v1/...`). Built-in `/store` and `/admin` routes follow Medusa's own versioning.
+- Prefix custom API routes with **`/v1`** (e.g. `/store/v1/...`, `/admin/v1/...`, `/seller/v1/...`). Built-in `/store` and `/admin` routes follow Medusa's own versioning.
+- Every new or changed custom route updates `docs/api/openapi.json` in the same PR (`npm run check:openapi`, also in CI).
+- Status changes follow `docs/lifecycles.md`; a move it doesn't allow is rejected.
 - **Never hard-code product attributes.** Use category attribute sets.
 - Products, orders, stock and payouts carry their **seller**. Brand-specific behaviour reads from the brand's sales channel and `brand-config`.
 - Migrations must be backward-compatible: add first, remove in a later release, so the previous version still runs after a rollback. Never rewrite a migration that may have run.

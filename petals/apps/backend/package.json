@@ -22,7 +22,8 @@
     "test:unit": "TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest --silent --runInBand --forceExit",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit -- --passWithNoTests",
-    "test:integration": "npm run test:integration:http && npm run test:integration:modules -- --passWithNoTests"
+    "test:integration": "npm run test:integration:http && npm run test:integration:modules -- --passWithNoTests",
+    "check:openapi": "node scripts/check-openapi.mjs"
   },
   "dependencies": {
     "@medusajs/admin-sdk": "2.22.7",

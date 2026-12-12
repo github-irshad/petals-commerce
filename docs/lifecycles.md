@@ -1,0 +1,261 @@
+# Lifecycles
+
+Every status an order, package, delivery, payment, return, refund, claim and stock unit can be in: who moves it, which moves are allowed, what shoppers and sellers see, and how it maps to Medusa's own statuses. Board #188.
+
+Related: [app-flow.md](app-flow.md) (screens), [backend-schema.md](backend-schema.md) (tables), [PRD.md](PRD.md) §5 (rules), ADR-003 (provider-neutral integrations).
+
+> **Open points are marked ⚑ and are not decided here.** They wait on the decision cards: D3 seller fee model, D4 delivery charge model, D5 return dispute rules, and the Sprint 4 order-split spike. Timers marked *default* are configurable per brand.
+
+---
+
+## 0. How statuses are stored
+
+- **Money and stock stay in Medusa.** Order, payment, fulfilment, return and inventory statuses use Medusa's own fields, so totals, refunds and reservations stay correct.
+- **Marketplace steps Medusa doesn't have** (seller accepted, NDR, RTO, claim, batch off-sale) live in our own fields: a `package_status` and timestamps per package, a normalised `shipment_event` log from shipping providers, and the `claim` and `batch` models.
+- **One package = one seller's part of an order.** ⚑ Whether a package is a separate Medusa order inside an order group or a fulfilment of one order is the Sprint 4 spike (backend-schema §8). The statuses below are the same either way.
+- **Every change is an event** (`package.accepted`, `return.received`…) written to the audit log and used for notifications. Moves not listed as allowed are rejected.
+- **Wording:** shoppers and sellers see the labels in the tables, never the internal codes.
+
+---
+
+## 1. Order (what the shopper bought in one checkout)
+
+The order's status is **worked out from its packages**; nothing sets it directly.
+
+| Status | When | Shopper sees | Medusa `order.status` |
+|---|---|---|---|
+| `placed` | Payment captured, or COD order confirmed | Order placed | `pending` |
+| `in_progress` | At least one package accepted, none finished | In progress | `pending` |
+| `completed` | Every package is delivered, cancelled or returned and the return window has closed | Completed | `completed` |
+| `cancelled` | Every package cancelled before shipping | Cancelled | `canceled` |
+| `partially_cancelled` | Some packages cancelled, the rest still going | Some items cancelled | `pending` |
+
+An order that needs payment again (e.g. a failed UPI capture) is `requires_action` in Medusa and is not shown as placed.
+
+---
+
+## 2. Package (one seller's items in an order)
+
+```mermaid
+stateDiagram-v2
+  [*] --> placed
+  placed --> accepted: seller accepts
+  placed --> cancelled: shopper cancels / seller can't fulfil / not accepted in time
+  accepted --> ready_to_ship: packed, label created
+  accepted --> cancelled: shopper cancels / seller can't fulfil
+  ready_to_ship --> shipped: courier picks up
+  ready_to_ship --> cancelled: seller can't fulfil (rare, penalised)
+  shipped --> out_for_delivery
+  out_for_delivery --> delivered
+  out_for_delivery --> delivery_failed: NDR (not home, refused, wrong address)
+  delivery_failed --> out_for_delivery: re-attempt
+  delivery_failed --> rto: attempts used up / shopper refused
+  shipped --> lost_or_damaged: courier reports loss or damage
+  rto --> rto_delivered: back at the seller
+  delivered --> [*]
+  rto_delivered --> [*]
+  cancelled --> [*]
+```
+
+| Status | Moved by | Shopper sees | Seller sees | Medusa fulfilment |
+|---|---|---|---|---|
+| `placed` | Checkout | Order placed | New order, accept by [time] | `not_fulfilled` |
+| `accepted` | Seller | Seller is packing | To pack | `not_fulfilled` |
+| `ready_to_ship` | Seller (pack and ship screen) | Packed | Ready for pickup | `fulfilled` (fulfilment created, `packed_at`) |
+| `shipped` | Shipping provider event | Shipped · [courier] [AWB] | In transit | `shipped` (`shipped_at`) |
+| `out_for_delivery` | Shipping provider event | Out for delivery | Out for delivery | `shipped` |
+| `delivered` | Shipping provider event (or seller proof for self-ship) | Delivered on [date] | Delivered | `delivered` (`delivered_at`) |
+| `delivery_failed` | Shipping provider event (NDR) | Delivery attempt failed · [reason] · Reschedule | Delivery failed | `shipped` |
+| `rto` | Shipping provider event / attempts used up | Returning to seller | Coming back (RTO) | `shipped` |
+| `rto_delivered` | Shipping provider event / seller confirms | Cancelled · refund on the way | Back with you, check the item | `canceled` |
+| `lost_or_damaged` | Shipping provider event / ops | We're sorting this out · refund on the way | Lost in transit, claim with courier | `canceled` |
+| `cancelled` | Shopper, seller or system | Cancelled · reason | Cancelled · reason | `canceled` |
+
+**Timers** (defaults, per brand):
+
+| Timer | Default | What happens |
+|---|---|---|
+| Accept window | 2 hours (working hours) | Auto-cancel, full refund, counts against seller health |
+| Dispatch deadline | From the seller's working days, cut-off time and packing days (#116) | Late dispatch is recorded; repeated late dispatch → warning → restricted |
+| NDR re-attempts | Set by the shipping provider (usually 2–3) | Then RTO |
+
+---
+
+## 3. Delivery events (from any shipping provider)
+
+Every shipping provider (aggregator, courier or self-ship) is mapped to this one list (ADR-003). Raw provider codes are stored next to the normalised event for support.
+
+| Normalised event | Package status after |
+|---|---|
+| `pickup_scheduled` | `ready_to_ship` |
+| `picked_up` | `shipped` |
+| `in_transit` | `shipped` |
+| `out_for_delivery` | `out_for_delivery` |
+| `delivered` | `delivered` |
+| `delivery_attempted` (+ NDR reason) | `delivery_failed` |
+| `rto_initiated` | `rto` |
+| `rto_in_transit` | `rto` |
+| `rto_delivered` | `rto_delivered` |
+| `lost` / `damaged` | `lost_or_damaged` |
+| `cancelled_by_courier` | stays `ready_to_ship` (seller re-books) |
+
+Events can arrive late or twice: each is applied once (idempotency on provider + AWB + event + time) and never moves a package backwards.
+
+---
+
+## 4. Cancellation rules by stage
+
+| Package status | Shopper can cancel? | Seller can cancel ("can't fulfil")? | Refund | Seller impact |
+|---|---|---|---|---|
+| `placed` | Yes, instantly | Yes, with reason | Full | Counts towards cancellation rate |
+| `accepted` | Yes, instantly | Yes, with reason | Full | Counts towards cancellation rate |
+| `ready_to_ship` | Request only; approved if not yet picked up | Only for stock problems | Full | Counts; label fee ⚑ D4 |
+| `shipped` and later | No: refuse delivery or return after delivery | No | Via RTO or return | — |
+
+- Who pays fees on a cancelled or RTO package (gateway fee, label, forward and return shipping) ⚑ **D3 fee model + D4 delivery charge model**.
+- COD packages refused at the door go to RTO and raise the shopper's COD risk score (#89).
+
+---
+
+## 5. Payment (per checkout)
+
+| Status | Meaning | Medusa payment collection | Medusa order `payment_status` |
+|---|---|---|---|
+| `pending` | Payment started with the provider | `awaiting` | `awaiting` |
+| `authorised` | Provider confirmed the payment, not yet captured | `authorized` | `authorized` |
+| `captured` | Money taken; order is placed | `completed` | `captured` |
+| `failed` | Declined, timed out or cancelled by the shopper | `failed` / `canceled` | `not_paid` |
+| `partially_refunded` | Some packages cancelled or returned | `completed` | `partially_refunded` |
+| `refunded` | Everything refunded | `completed` | `refunded` |
+
+- **Online payments** are captured at checkout (no separate capture step), unless a provider requires delayed capture.
+- **Cash on delivery** is its own payment provider: `cod_pending` (order placed, nothing paid) → `cod_collected` (courier collected on delivery) → `cod_remitted` (shipping provider paid us). A COD package that goes to RTO ends `cod_cancelled`.
+- Payment events come from the provider's webhook, signature-checked and idempotent (CLAUDE.md). The order is placed only on a confirmed capture or a confirmed COD order, never on the browser redirect alone.
+- Stock reserved at checkout is released if payment `failed` or nothing arrives within 30 minutes (*default*).
+
+---
+
+## 6. Return (per package, shopper-initiated)
+
+```mermaid
+stateDiagram-v2
+  [*] --> requested: within the return window
+  requested --> approved: seller approves (or auto-approve rule)
+  requested --> rejected: seller rejects with reason
+  rejected --> team_review: shopper appeals / auto for some reasons
+  team_review --> approved
+  team_review --> closed: rejection upheld
+  approved --> pickup_scheduled
+  pickup_scheduled --> picked_up
+  pickup_scheduled --> cancelled: shopper cancels / pickup failed twice
+  picked_up --> received: seller receives
+  received --> accepted: inspection passes
+  received --> claim_raised: item came back wrong
+  accepted --> refunded
+  claim_raised --> refunded: claim settled (who bears the loss ⚑ D5)
+  refunded --> [*]
+  closed --> [*]
+  cancelled --> [*]
+```
+
+| Status | Moved by | Shopper sees | Medusa return |
+|---|---|---|---|
+| `requested` | Shopper | Return requested | `requested` |
+| `approved` | Seller / rule / team | Return approved · pickup on [date] | `requested` |
+| `rejected` | Seller | Return not accepted · reason · Ask us to review | `canceled` (after review) |
+| `team_review` | System | We're reviewing your return | `requested` |
+| `pickup_scheduled` / `picked_up` | Shipping provider events | Pickup scheduled / Picked up | `requested` |
+| `received` | Seller / shipping event | Received by the seller | `received` (or `partially_received`) |
+| `accepted` | Seller (inspection) | Refund on the way | `received` |
+| `claim_raised` | Seller | Refund on the way (the claim is between us and the seller) | `received` |
+| `refunded` | Refund completes | Refunded on [date] | `received` + refund recorded |
+| `cancelled` / `closed` | Shopper / system / team | Return cancelled / closed | `canceled` |
+
+- **Window:** from `delivered_at`, `return_window_days` in the brand config (Selected by Mike: 3 days). Each product shows "Returnable within N days" or "Not returnable" (PRD §5).
+- **Checks:** fabrics and bags need the Selected by Mike tag code; skin and hair care are matched on batch number (PRD §5).
+- **Exchange** is a return plus a new package for the replacement size, when the seller has stock; otherwise a refund.
+- Return deadlines for the seller (approve within N hours, inspect within N days after receipt), evidence, and who pays return shipping ⚑ **D5 return dispute rules + D4 delivery charge model**.
+
+---
+
+## 7. Refund
+
+| Status | Meaning |
+|---|---|
+| `pending` | Triggered by a cancellation, RTO, lost package or accepted return |
+| `processing` | Sent to the payment provider |
+| `refunded` | Provider confirmed |
+| `failed` | Provider rejected; ops retries or pays out manually, shopper is told |
+
+- **Online payments** are refunded to the original method. **COD** refunds need the shopper's UPI ID or bank account, collected on the return screen and checked before paying.
+- Each refund is linked to its package, return and payment, uses an idempotency key, and is written to the audit log.
+- Target times shown to shoppers (e.g. "5–7 working days") come from the payment provider ⚑ confirm per provider.
+
+---
+
+## 8. Seller claim (return came back wrong)
+
+| Status | Meaning |
+|---|---|
+| `filed` | Seller files within the deadline with evidence |
+| `under_review` | Our team checks the evidence, tag code or batch number |
+| `approved` | Seller is compensated (how ⚑ D5) |
+| `rejected` | Seller bears the loss |
+| `withdrawn` | Seller withdraws |
+
+Deadlines (app-flow currently says file within 7 days, decided within 5 working days), required evidence and who bears the loss ⚑ **D5 return dispute rules**.
+
+---
+
+## 9. Inventory buckets
+
+Medusa keeps three numbers per item and stock location; available stock is worked out.
+
+| Bucket | Meaning | Where it lives |
+|---|---|---|
+| **On hand** | Physically with the seller and sellable | Medusa `stocked_quantity` |
+| **Reserved** | Held for orders placed but not yet shipped. Reserved **at checkout, never on add-to-bag** (CLAUDE.md) | Medusa `reserved_quantity` |
+| **Available** | On hand − reserved. What the storefront sells | Worked out by Medusa |
+| **Incoming** | Restock on its way to the seller | Medusa `incoming_quantity` |
+| **In return transit** | Returned items on their way back | Return lines (`picked_up`), not added to on hand |
+| **Quarantine** | Came back damaged, used or wrong; not sellable until the seller decides | A "Returns hold" stock location per seller |
+| **Off sale (batch)** | Skin and hair care batches under 6 months' shelf life, expired or recalled | `batch.status` (`off_sale`, `expired`, `recalled`); not counted in on hand |
+
+Moves:
+
+| Event | Effect |
+|---|---|
+| Payment captured / COD confirmed | + reserved |
+| Payment failed or timed out, package cancelled before shipping | − reserved |
+| Package shipped | − reserved, − on hand |
+| RTO delivered, item fine | + on hand (seller confirms) |
+| Return received, inspection passes | + on hand (seller confirms) |
+| Return received, item not sellable | + quarantine |
+| Batch near expiry (daily job) | batch off sale, − on hand |
+| Seller edits stock | on hand set; can't go below reserved |
+
+Variant stock for skin and hair care is the sum of `live` batches; allocation is first-expiry-first-out (backend-schema §4.3).
+
+---
+
+## 10. Other statuses (defined elsewhere)
+
+| Thing | Statuses | Where |
+|---|---|---|
+| Seller | draft, submitted, in_review, needs_changes, approved, restricted, paused, suspended | backend-schema §3.3 (built) |
+| Seller user | invited, active, disabled | backend-schema §3.3 (built) |
+| Listing (product approval) | draft, pending, live, sent_back, inactive | backend-schema §4.1 |
+| Support ticket | open, waiting, escalated, resolved | backend-schema §5.3 |
+| Payout | scheduled, processing, paid, failed | backend-schema §6 (amounts ⚑ D3) |
+
+---
+
+## 11. Open points
+
+| ⚑ | Question | Decided in |
+|---|---|---|
+| 1 | Who pays gateway, label and shipping fees on cancelled, RTO and returned packages | D3 fee model, D4 delivery charge model |
+| 2 | Return deadlines for sellers, evidence, who decides, who bears the loss on a bad return | D5 return dispute rules |
+| 3 | Claim deadlines and compensation | D5 return dispute rules |
+| 4 | Package = separate Medusa order or a fulfilment | Sprint 4 order-split spike |
+| 5 | Refund timing shown per payment provider | Payment provider setup (Sprint 4) |
