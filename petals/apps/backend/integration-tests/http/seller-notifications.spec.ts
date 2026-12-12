@@ -53,8 +53,8 @@ medusaIntegrationTestRunner({
       const s = await sellers.createSellers({ handle: "kochi-looms", display_name: "Kochi Looms", status: "submitted" })
       sellerId = s.id
       const [o, st] = await sellers.createSellerUsers([
-        { email: "anu@kochi.test", phone: "9847012345", seller_id: s.id, status: "active", role: "owner" },
-        { email: "staff@kochi.test", seller_id: s.id, status: "active", role: "staff" },
+        { email: "anu@kochi.test", phone: "9847012345", seller_id: s.id, status: "active", email_verified_at: new Date(), role: "owner" },
+        { email: "staff@kochi.test", seller_id: s.id, status: "active", email_verified_at: new Date(), role: "staff" },
       ])
       owner = tokenFor(container, SELLER_ACTOR, o.id, await identity(o.email))
       staff = tokenFor(container, SELLER_ACTOR, st.id, await identity(st.email))

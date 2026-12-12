@@ -1,4 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import crypto from "node:crypto"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { SELLER_MODULE } from "../../src/modules/seller"
@@ -38,6 +39,11 @@ medusaIntegrationTestRunner({
         bearer(reg.token)
       )
       const { data: login } = await api.post("/auth/seller_user/emailpass", { email, password })
+      // Confirm the email with the code we "sent" (#201).
+      const spy = jest.spyOn(crypto, "randomInt").mockImplementation((() => 424242) as never)
+      await api.post("/seller/v1/email/send-code", {}, bearer(login.token))
+      spy.mockRestore()
+      await api.post("/seller/v1/email/verify", { code: "424242" }, bearer(login.token))
       return { registerToken: reg.token as string, token: login.token as string, created: created.data }
     }
 

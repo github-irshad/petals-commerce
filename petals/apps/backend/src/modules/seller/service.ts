@@ -4,6 +4,7 @@ import SellerAddress from "./models/seller-address"
 import SellerBankAccount from "./models/seller-bank-account"
 import SellerCheck from "./models/seller-check"
 import SellerDocument from "./models/seller-document"
+import SellerEmailCode from "./models/seller-email-code"
 import SellerUser from "./models/seller-user"
 
 class SellerModuleService extends MedusaService({
@@ -13,6 +14,7 @@ class SellerModuleService extends MedusaService({
   SellerBankAccount,
   SellerDocument,
   SellerCheck,
+  SellerEmailCode,
 }) {}
 
 export default SellerModuleService

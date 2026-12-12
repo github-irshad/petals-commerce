@@ -258,3 +258,25 @@ export async function saveDocumentProfile(input: {
   if (Object.keys(errors).length) return fail(errors)
   return call("/seller/v1/onboarding/documents/profile", v)
 }
+
+// ---------------------------------------------------------------------------
+// Email confirmation by code (#201)
+// ---------------------------------------------------------------------------
+
+export async function sendEmailCode(): Promise<ActionResult & { sentTo?: string }> {
+  const token = await getSellerToken()
+  if (!token) return { ok: false, sessionExpired: true }
+  const res = await backend<{ sent_to: string }>("/seller/v1/email/send-code", { token, body: {} })
+  if (res.ok) return { ok: true, sentTo: res.data.sent_to }
+  return { ok: false, sessionExpired: res.status === 401, message: res.message }
+}
+
+export async function verifyEmailCode(input: { code: string }): Promise<ActionResult> {
+  const code = digitsOnly(str(input.code, 12))
+  if (!/^\d{6}$/.test(code)) return fail({ code: "Enter the 6-digit code from the email." })
+  const token = await getSellerToken()
+  if (!token) return { ok: false, sessionExpired: true }
+  const res = await backend("/seller/v1/email/verify", { token, body: { code } })
+  if (res.ok) return { ok: true }
+  return { ok: false, sessionExpired: res.status === 401, errors: { code: res.message } }
+}

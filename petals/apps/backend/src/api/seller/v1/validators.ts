@@ -16,3 +16,8 @@ export const SellerNotificationSettings = z
   .strict()
 
 export type SellerNotificationSettingsType = z.infer<typeof SellerNotificationSettings>
+
+// Email confirmation code (board #201)
+export const SellerEmailVerify = z.object({ code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code.") }).strict()
+
+export type SellerEmailVerifyType = z.infer<typeof SellerEmailVerify>

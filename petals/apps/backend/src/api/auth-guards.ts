@@ -6,6 +6,7 @@ import {
 } from "@medusajs/framework/http"
 import { SELLER_ACTOR } from "../lib/seller-context"
 import { assertHuman } from "../lib/human-check"
+import { releaseUnverifiedSellerEmailWorkflow } from "../workflows/release-unverified-seller-email"
 import { clientIp } from "../lib/rate-limit"
 
 /**
@@ -109,4 +110,20 @@ export async function loginStepUp(req: MedusaRequest, res: MedusaResponse, next:
   } catch (error) {
     next(error)
   }
+}
+
+/**
+ * Before a seller sign-up: if the email is held by an old sign-up that
+ * never confirmed it, release it so the real owner can register (#201).
+ */
+export async function releaseUnverifiedSellerEmail(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
+  const email = typeof (req.body as { email?: unknown })?.email === "string" ? (req.body as { email: string }).email.trim().toLowerCase() : ""
+  if (email) {
+    try {
+      await releaseUnverifiedSellerEmailWorkflow(req.scope).run({ input: { email } })
+    } catch {
+      // Never block sign-up because of this; the normal "already exists" applies.
+    }
+  }
+  next()
 }

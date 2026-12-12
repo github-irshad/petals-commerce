@@ -31,6 +31,8 @@ export default async function OnboardingStep({ params }: { params: Promise<{ cou
   const result = await getOnboarding()
   // Under review or approved: details are locked, show the status page.
   if (result.state === "ok" && !result.onboarding.editable) redirect(`/${countryCode}/seller/onboarding`)
+  // The email must be confirmed before any step (#201).
+  if (result.state === "ok" && result.onboarding.email_verified === false) redirect(`/${countryCode}/seller/onboarding/verify-email`)
 
   return (
     <SellerGate countryCode={countryCode} result={result}>

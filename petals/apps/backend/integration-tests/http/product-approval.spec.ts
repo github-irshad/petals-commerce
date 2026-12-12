@@ -59,8 +59,8 @@ medusaIntegrationTestRunner({
         { handle: "jaipur-leather", display_name: "Jaipur Leather", state: "RJ", status: "approved" },
       ])
       const [ua, ub] = await sellers.createSellerUsers([
-        { email: "a@kochi.test", seller_id: a.id, status: "active" },
-        { email: "b@jaipur.test", seller_id: b.id, status: "active" },
+        { email: "a@kochi.test", seller_id: a.id, status: "active", email_verified_at: new Date() },
+        { email: "b@jaipur.test", seller_id: b.id, status: "active", email_verified_at: new Date() },
       ])
       seller = tokenFor(container, SELLER_ACTOR, ua.id, await identity(ua.email))
       otherSeller = tokenFor(container, SELLER_ACTOR, ub.id, await identity(ub.email))

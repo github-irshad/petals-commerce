@@ -13,6 +13,9 @@ export type Address = {
 export type DocumentStatus = "missing" | "uploaded" | "accepted" | "rejected"
 
 export type Onboarding = {
+  /** Has the signed-in user confirmed their email by code (#201) */
+  email_verified: boolean | null
+  email: string | null
   status: "draft" | "submitted" | "in_review" | "needs_changes" | "approved" | "restricted" | "paused" | "suspended"
   editable: boolean
   review_note: string | null

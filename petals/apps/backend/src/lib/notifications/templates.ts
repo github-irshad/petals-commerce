@@ -10,6 +10,7 @@ export const SELLER_TEMPLATES = [
   "seller-product-sent-back",
   "seller-product-price-review",
   "seller-new-order",
+  "seller-email-code",
 ] as const
 export type SellerTemplate = (typeof SELLER_TEMPLATES)[number]
 
@@ -66,6 +67,14 @@ export function renderTemplate(template: string, data: Record<string, unknown>):
         [`You have a new order ${str(data.order_number, 40)}. Accept it within the time shown in Seller Centre.`],
         { label: "Open the order", path: "" }
       )
+    case "seller-email-code": {
+      const code = str(data.code, 6)
+      return message(
+        `${code} is your Seller Centre code`,
+        [`Your code is ${code}. It works for 10 minutes.`, "If you didn't sign up to sell on Selected by Mike, ignore this email."],
+        { label: "Open Seller Centre", path: "/onboarding" }
+      )
+    }
     default:
       return message("Update from Selected by Mike", ["There is an update in Seller Centre."], { label: "Open Seller Centre", path: "" })
   }
