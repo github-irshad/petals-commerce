@@ -7,5 +7,6 @@ One file per decision that is hard to reverse. Copy `template.md`, give it the n
 | [001](0001-medusa-platform.md) | Medusa 2.x + Next.js as the commerce engine | Accepted |
 | [002](0002-multi-brand-via-sales-channels.md) | Multi-brand through Medusa sales channels on one backend | Accepted |
 | [003](0003-provider-neutral-integrations.md) | Provider-neutral integrations, several providers at once | Accepted |
+| [004](0004-one-order-per-seller.md) | One Medusa order per seller, grouped under one checkout | Accepted |
 
 Statuses: Proposed, Accepted, Superseded by ADR-NNN, Rejected. Never edit an accepted ADR's decision; write a new one that supersedes it.
