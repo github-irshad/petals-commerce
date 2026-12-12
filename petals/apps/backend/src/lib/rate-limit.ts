@@ -27,10 +27,13 @@ export function rateLimit({
     const key = `${name}:${keyOf(req)}`
     const entry = hits.get(key)
     if (!entry || entry.resetAt <= now) {
-      hits.set(key, { count: 1, resetAt: now + windowMs })
-      if (hits.size > 10_000) {
-        for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k)
+      hits.delete(key)
+      if (hits.size >= 10_000) {
+        // Hard size limit: evict the oldest entry (Map keeps insertion order).
+        const oldest = hits.keys().next().value
+        if (oldest !== undefined) hits.delete(oldest)
       }
+      hits.set(key, { count: 1, resetAt: now + windowMs })
       return next()
     }
     entry.count += 1
