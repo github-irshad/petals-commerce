@@ -99,7 +99,12 @@ export default defineMiddlewares({
           name: 'seller-auth-login-email',
           windowMs: 15 * 60 * 1000,
           max: 10,
-          key: (req) => String((req.body as { email?: unknown })?.email ?? '').toLowerCase(),
+          // IP + email, so a stranger can't lock a seller out by spamming their email.
+          key: (req) =>
+            `${req.ip ?? 'unknown'}:${String((req.body as { email?: unknown })?.email ?? '')
+              .trim()
+              .toLowerCase()
+              .slice(0, 254)}`,
         }),
       ],
     },
