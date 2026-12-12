@@ -39,6 +39,12 @@ const Seller = model
     addresses: model.hasMany(() => SellerAddress, { mappedBy: "seller" }),
     bank_accounts: model.hasMany(() => SellerBankAccount, { mappedBy: "seller" }),
   })
-  .indexes([{ on: ["status"] }, { on: ["gstin_hash"] }, { on: ["pan_hash"] }])
+  .indexes([
+    { on: ["status"] },
+    // One seller per GSTIN and per PAN, enforced by the database so two
+    // sign-ups at the same moment can't both pass the check.
+    { on: ["gstin_hash"], unique: true, where: "deleted_at IS NULL AND gstin_hash IS NOT NULL" },
+    { on: ["pan_hash"], unique: true, where: "deleted_at IS NULL AND pan_hash IS NOT NULL" },
+  ])
 
 export default Seller

@@ -358,22 +358,22 @@
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_seller_status\" ON \"seller\" (\"status\") WHERE deleted_at IS NULL"
         },
         {
-          "keyName": "IDX_seller_gstin_hash",
+          "keyName": "IDX_seller_gstin_hash_unique",
           "columnNames": [],
           "composite": false,
           "constraint": false,
           "primary": false,
           "unique": false,
-          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_seller_gstin_hash\" ON \"seller\" (\"gstin_hash\") WHERE deleted_at IS NULL"
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_seller_gstin_hash_unique\" ON \"seller\" (\"gstin_hash\") WHERE deleted_at IS NULL AND gstin_hash IS NOT NULL"
         },
         {
-          "keyName": "IDX_seller_pan_hash",
+          "keyName": "IDX_seller_pan_hash_unique",
           "columnNames": [],
           "composite": false,
           "constraint": false,
           "primary": false,
           "unique": false,
-          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_seller_pan_hash\" ON \"seller\" (\"pan_hash\") WHERE deleted_at IS NULL"
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_seller_pan_hash_unique\" ON \"seller\" (\"pan_hash\") WHERE deleted_at IS NULL AND pan_hash IS NOT NULL"
         },
         {
           "keyName": "seller_pkey",
@@ -1017,6 +1017,22 @@
             "disabled"
           ],
           "mappedType": "enum"
+        },
+        "email_verified_at": {
+          "name": "email_verified_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
         },
         "seller_id": {
           "name": "seller_id",

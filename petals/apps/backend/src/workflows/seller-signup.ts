@@ -47,13 +47,16 @@ const createSellerAndOwnerStep = createStep(
       display_name: input.display_name,
       status: "draft",
     })
-    const user = await sellers.createSellerUsers({
+    const user = await uniqueOr(() => sellers.createSellerUsers({
       seller_id: seller.id,
       email: input.email,
       name: input.name,
       phone: input.phone,
       role: "owner",
       status: "active",
+    }), "A seller account already uses this email.").catch(async (error) => {
+      await sellers.deleteSellers(seller.id)
+      throw error
     })
     return new StepResponse({ seller, user }, { sellerId: seller.id, userId: user.id })
   },
@@ -111,6 +114,19 @@ export type SaveStepInput =
 
 const STEP_NUMBER = { business: 1, pickup_address: 2, bank: 3 } as const
 
+/** Turns a unique-index violation (two sign-ups at once) into a clear error. */
+async function uniqueOr<T>(work: () => Promise<T>, message: string): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    const text = `${(error as { code?: string })?.code ?? ""} ${(error as Error)?.message ?? ""}`
+    if (/23505|unique|duplicate/i.test(text)) {
+      throw new MedusaError(MedusaError.Types.DUPLICATE_ERROR, message)
+    }
+    throw error
+  }
+}
+
 const saveStep = createStep(
   "save-seller-onboarding-step",
   async (input: SaveStepInput, { container }) => {
@@ -145,7 +161,7 @@ const saveStep = createStep(
         pan_encrypted: before.pan_encrypted, pan_hash: before.pan_hash, pan_last4: before.pan_last4,
         city: before.city, state: before.state, onboarding_step: before.onboarding_step,
       }
-      await sellers.updateSellers({
+      await uniqueOr(() => sellers.updateSellers({
         id: input.seller_id,
         business_type: d.business_type,
         legal_name: d.legal_name,
@@ -159,7 +175,7 @@ const saveStep = createStep(
         city: d.city,
         state: d.state,
         onboarding_step: nextStep,
-      })
+      }), "This GSTIN or PAN is already registered with another seller account.")
     }
 
     if (input.step === "pickup_address") {

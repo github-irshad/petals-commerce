@@ -117,6 +117,16 @@ medusaIntegrationTestRunner({
       expect(res.data.message).toContain("already registered")
     })
 
+    it("enforces one seller per GSTIN in the database, not only in code", async () => {
+      const sellers: SellerModuleService = getContainer().resolve(SELLER_MODULE)
+      const [a, b] = await sellers.createSellers([
+        { handle: "race-a", display_name: "A" },
+        { handle: "race-b", display_name: "B" },
+      ])
+      await sellers.updateSellers({ id: a.id, gstin_hash: "same-hash" })
+      await expect(sellers.updateSellers({ id: b.id, gstin_hash: "same-hash" })).rejects.toThrow()
+    })
+
     it("locks the details once under review, and keeps catalogue routes closed until approved", async () => {
       const { token, created } = await signUp("owner3@kochilooms.test")
       expect((await api.get("/seller/v1/products", bearer(token)).catch(fail)).status).toBe(403)
