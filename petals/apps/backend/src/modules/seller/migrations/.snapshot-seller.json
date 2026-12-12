@@ -326,6 +326,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "notification_channels": {
+          "name": "notification_channels",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
         "selling_categories": {
           "name": "selling_categories",
           "type": "jsonb",

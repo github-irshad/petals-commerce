@@ -9,3 +9,10 @@ export const SellerListQuery = z
   .strict()
 
 export type SellerListQueryType = z.infer<typeof SellerListQuery>
+
+// Notification channels (board #106)
+export const SellerNotificationSettings = z
+  .object({ channels: z.array(z.enum(["email", "whatsapp", "sms"])).min(1, "Keep at least one channel.").max(3) })
+  .strict()
+
+export type SellerNotificationSettingsType = z.infer<typeof SellerNotificationSettings>

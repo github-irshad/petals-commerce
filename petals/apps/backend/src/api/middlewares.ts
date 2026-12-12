@@ -14,7 +14,7 @@ import {
   AdminRecordSellerCheck,
   AdminSellerDecision,
 } from './admin/v1/sellers/validators'
-import { SellerListQuery } from './seller/v1/validators'
+import { SellerListQuery, SellerNotificationSettings } from './seller/v1/validators'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { clientIp, rateLimit } from '../lib/rate-limit'
@@ -190,6 +190,11 @@ export default defineMiddlewares({
       method: ['GET'],
       matcher: '/seller/v1/products',
       middlewares: [validateAndTransformQuery(SellerListQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/settings/notifications',
+      middlewares: [validateAndTransformBody(SellerNotificationSettings)],
     },
     {
       method: ['GET'],

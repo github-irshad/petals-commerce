@@ -19,6 +19,15 @@ services:
       timeout: 3s
       retries: 10
 
+
+  # Catches every email the backend sends in development (board #106).
+  # Web inbox: http://localhost:8025 · SMTP: localhost:1025. Nothing leaves the machine.
+  mailpit:
+    image: axllent/mailpit:v1.35.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
   valkey:
     image: valkey/valkey:8-alpine
     restart: unless-stopped

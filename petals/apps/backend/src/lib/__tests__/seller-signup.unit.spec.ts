@@ -167,3 +167,15 @@ describe("listing rules", () => {
     expect(priceChangedTooMuch(null, { v1: { inr: 5 } })).toBe(false)
   })
 })
+
+describe("seller notification templates", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { renderTemplate } = require("../notifications/templates") as typeof import("../notifications/templates")
+  it("escapes what sellers typed", () => {
+    const m = renderTemplate("seller-product-sent-back", { product_title: "<script>x</script>", reason: "a & b" })
+    expect(m.html).not.toContain("<script>")
+    expect(m.html).toContain("&lt;script&gt;")
+    expect(m.text).toContain("Reason: a & b")
+    expect(m.short.length).toBeLessThanOrEqual(480)
+  })
+})

@@ -36,7 +36,7 @@ You need Node 22, npm and Docker.
 
 ```bash
 cp .env.example .env              # then fill in values
-docker compose up -d              # Postgres :5433, Valkey :6379, MinIO :9100 (console :9101)
+docker compose up -d              # Postgres :5433, Valkey :6379, MinIO :9100 (console :9101), Mailpit :8025 (catches email)
 cd petals && npm install
 npm run dev                       # backend :9000 (admin /app), storefront :8000
 ```
