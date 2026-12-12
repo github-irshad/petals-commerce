@@ -1227,6 +1227,215 @@
           }
         }
       }
+    },
+    "/seller/v1/onboarding/documents/profile": {
+      "post": {
+        "summary": "Save what you sell and the grievance contact (step 4)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Decides the required documents: brand authorisation if you sell other brands, cosmetic licence for skin or hair care. Owner only; refused once under review.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerDocumentProfile"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "onboarding": {
+                      "$ref": "#/components/schemas/SellerOnboarding"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/onboarding/documents": {
+      "post": {
+        "summary": "Upload one sign-up document (step 4)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "PDF or photo (JPG, PNG, WebP) up to 10 MB, checked by its bytes (the file name and browser type are ignored). PDFs with scripts or attachments are refused. Encrypted and stored in the private bucket; a new upload of the same type replaces the old one.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "type",
+                  "file"
+                ],
+                "properties": {
+                  "type": {
+                    "$ref": "#/components/schemas/SellerDocumentType"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Updated progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "onboarding": {
+                      "$ref": "#/components/schemas/SellerOnboarding"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/admin/v1/sellers/{id}/documents": {
+      "get": {
+        "summary": "A seller's sign-up documents for review",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Required list, profile and documents (no file contents)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSellerDocuments"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/sellers/{id}/documents/{documentId}/file": {
+      "get": {
+        "summary": "Download one document",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Decrypted original, always as an attachment with no-store and a sandbox CSP. The document must belong to the seller in the URL.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/pdf": {},
+              "image/jpeg": {},
+              "image/png": {},
+              "image/webp": {}
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2235,6 +2444,204 @@
               },
               "ifsc": {
                 "type": "string"
+              }
+            }
+          },
+          "documents": {
+            "type": "object",
+            "properties": {
+              "selling_categories": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "sells_other_brands": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "grievance_contact": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "required": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "$ref": "#/components/schemas/SellerDocumentType"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "missing",
+                        "uploaded",
+                        "accepted",
+                        "rejected"
+                      ]
+                    },
+                    "review_note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "SellerDocumentType": {
+        "type": "string",
+        "enum": [
+          "gst_certificate",
+          "pan_card",
+          "cancelled_cheque",
+          "brand_authorisation",
+          "cosmetic_licence"
+        ]
+      },
+      "SellerDocumentProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "selling_categories",
+          "sells_other_brands",
+          "grievance_contact"
+        ],
+        "properties": {
+          "selling_categories": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "mens-wear",
+                "womens-wear",
+                "ethnic-wear",
+                "fabrics",
+                "footwear",
+                "bags",
+                "accessories",
+                "skin-care",
+                "hair-care"
+              ]
+            }
+          },
+          "sells_other_brands": {
+            "type": "boolean"
+          },
+          "grievance_contact": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "phone",
+              "email"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "phone": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string",
+                "format": "email"
+              }
+            }
+          }
+        }
+      },
+      "AdminSellerDocuments": {
+        "type": "object",
+        "properties": {
+          "required": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "$ref": "#/components/schemas/SellerDocumentType"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "selling_categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sells_other_brands": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "grievance_contact": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "$ref": "#/components/schemas/SellerDocumentType"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "uploaded",
+                    "accepted",
+                    "rejected",
+                    "replaced"
+                  ]
+                },
+                "mime_type": {
+                  "type": "string"
+                },
+                "size_bytes": {
+                  "type": "integer"
+                },
+                "uploaded_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "review_note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
               }
             }
           }

@@ -78,3 +78,38 @@ export type SellerRegisterType = z.infer<typeof SellerRegister>
 export type SellerBusinessStepType = z.infer<typeof SellerBusinessStep>
 export type SellerPickupStepType = z.infer<typeof SellerPickupStep>
 export type SellerBankStepType = z.infer<typeof SellerBankStep>
+
+const SELLING_CATEGORIES = [
+  "mens-wear",
+  "womens-wear",
+  "ethnic-wear",
+  "fabrics",
+  "footwear",
+  "bags",
+  "accessories",
+  "skin-care",
+  "hair-care",
+] as const
+
+export const SellerDocumentProfile = z
+  .object({
+    selling_categories: z.array(z.enum(SELLING_CATEGORIES)).min(1).max(SELLING_CATEGORIES.length),
+    sells_other_brands: z.boolean(),
+    grievance_contact: z
+      .object({
+        name: text(120),
+        phone: zMobile,
+        email: z.email().transform((e) => e.toLowerCase()),
+      })
+      .strict(),
+  })
+  .strict()
+
+export const SellerDocumentUpload = z
+  .object({
+    type: z.enum(["gst_certificate", "pan_card", "cancelled_cheque", "brand_authorisation", "cosmetic_licence"]),
+  })
+  .strict()
+
+export type SellerDocumentProfileType = z.infer<typeof SellerDocumentProfile>
+export type SellerDocumentUploadType = z.infer<typeof SellerDocumentUpload>
