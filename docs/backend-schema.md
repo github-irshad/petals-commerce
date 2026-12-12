@@ -122,7 +122,7 @@ erDiagram
   PRODUCT ||..o| curation : "link (Sprint 2)"
   PRODUCT_VARIANT ||..o{ batch : "link (Seller S2)"
   CUSTOMER ||..o{ wishlist_item : "link (Sprint 3)"
-  order_group ||..o{ ORDER : "link (Sprint 4, ⚑ spike)"
+  order_group ||..o{ ORDER : "link (Sprint 4, ADR-004)"
   seller ||--o{ payout_ledger_entry : "Seller S4"
   seller ||--o{ payout : "Seller S4"
   ORDER ||..o{ shipment_event : "Sprint 5 (lifecycles §3)"
@@ -290,7 +290,7 @@ Customer profile extras (birthday, sizes, consent, 18+ confirmation) go in Medus
 
 ### 5.2 Orders, delivery and COD
 
-- **One package per seller.** At checkout the cart is split by seller; each seller's items become their own Medusa order in an **order group** (`order_group`, prefix `ogrp`: `id`, `display_id` (sequential, shown to the shopper), `customer_id`, `cart_id`, `payment_reference`). Link: `order_group` 1–many `order`; `seller` 1–many `order`. *To confirm in Sprint 4 against Medusa's split-order options before building.*
+- **One package per seller.** At checkout the cart is split by seller; each seller's items become their own Medusa order in an **order group** (`order_group`, prefix `ogrp`: `id`, `display_id` (sequential, shown to the shopper), `customer_id`, `cart_id`, `payment_reference`). Link: `order_group` 1–many `order`; `seller` 1–many `order`. Decided 12 Dec 2026 (ADR-004). The group also records the payment allocation per seller order (`payment_allocation`: `order_id`, `amount`), so refunds and payouts stay per seller.
 - **`cod-rules`** (board #89): `cod_rule` (prefix `codr`): `scope` (`product`, `category`, `seller`, `pincode`), `scope_id`, `allowed` (boolean), `max_order_value`. `customer_risk` (prefix `crisk`): `customer_id` (unique), `score`, `delivered_count`, `refused_cod_count`, `return_rate`, `updated_at`.
 - **`pincode_rule`** (board #117): `pincode`, `courier`, `deliverable`, `cod_allowed`, `eta_days`. Index on `pincode`.
 
@@ -344,7 +344,7 @@ Written by a subscriber on domain events, never by the request handler directly.
 
 | Question | Decide in |
 |---|---|
-| Order split per seller: separate Medusa orders in a group, or one order with per-seller fulfilments | Sprint 4 (spike before building) |
+| ~~Order split per seller~~ | Decided 12 Dec 2026: one Medusa order per seller in an order group (ADR-004) |
 | Field-level encryption approach (pgcrypto vs app-level with a KMS key) | Seller S1 |
 | Customer profile extras: `metadata` vs own module | Sprint 3 |
 | ~~Attribute values: own table vs product `metadata`~~ | Decided in #27: own table, linked to the product |

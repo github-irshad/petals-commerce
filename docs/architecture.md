@@ -176,7 +176,7 @@ flowchart LR
 
 - **Brand** = sales channel + publishable API key + `brand-config` record + storefront theme and domain. The key tells the backend which brand a request belongs to.
 - **Seller** = a `seller` record linked to its products, stock locations, orders and payouts. A seller user sees only their own data. This check is enforced in the API layer and tested.
-- **One order, many packages.** A cart with items from several sellers becomes one order with one fulfilment (package) per seller. Each package has its own shipping charge, tracking, invoice and return flow.
+- **One checkout, one order per seller (ADR-004).** A cart with items from several sellers becomes one **order group** (the order number and single payment the shopper sees) holding one Medusa order per seller. Each seller order has its own status, shipping charge, tracking, invoice, refunds and return flow.
 - **Trade-off:** shared infrastructure means one outage hits every brand. A brand that outgrows it can move to its own server running the same code.
 
 ---

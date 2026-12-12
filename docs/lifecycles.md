@@ -4,7 +4,7 @@ Every status an order, package, delivery, payment, return, refund, claim and sto
 
 Related: [app-flow.md](app-flow.md) (screens), [backend-schema.md](backend-schema.md) (tables), [PRD.md](PRD.md) §5 (rules), ADR-003 (provider-neutral integrations).
 
-> **Open points are marked ⚑ and are not decided here.** They wait on the decision cards: D3 seller fee model, D4 delivery charge model, D5 return dispute rules, and the Sprint 4 order-split spike. Timers marked *default* are configurable per brand.
+> **Open points are marked ⚑ and are not decided here.** They wait on the decision cards: D3 seller fee model, D4 delivery charge model, D5 return dispute rules. Timers marked *default* are configurable per brand.
 
 ---
 
@@ -12,17 +12,17 @@ Related: [app-flow.md](app-flow.md) (screens), [backend-schema.md](backend-schem
 
 - **Money and stock stay in Medusa.** Order, payment, fulfilment, return and inventory statuses use Medusa's own fields, so totals, refunds and reservations stay correct.
 - **Marketplace steps Medusa doesn't have** (seller accepted, NDR, RTO, claim, batch off-sale) live in our own fields: a `package_status` and timestamps per package, a normalised `shipment_event` log from shipping providers, and the `claim` and `batch` models.
-- **One package = one seller's part of an order.** ⚑ Whether a package is a separate Medusa order inside an order group or a fulfilment of one order is the Sprint 4 spike (backend-schema §8). The statuses below are the same either way.
+- **One package = one seller's Medusa order** (ADR-004, decided 12 Dec 2026). A checkout with items from several sellers creates one Medusa order per seller, all linked to one **order group** that holds the shopper-facing order number and the single payment. Example: checkout SBM-1001 → order SBM-1001-A (Seller A, saree) and SBM-1001-B (Seller B, serum). Each seller order uses Medusa's own statuses, refunds and returns.
 - **Every change is an event** (`package.accepted`, `return.received`…) written to the audit log and used for notifications. Moves not listed as allowed are rejected.
 - **Wording:** shoppers and sellers see the labels in the tables, never the internal codes.
 
 ---
 
-## 1. Order (what the shopper bought in one checkout)
+## 1. Order group (what the shopper bought in one checkout)
 
-The order's status is **worked out from its packages**; nothing sets it directly.
+The shopper sees one order (the **order group**, e.g. SBM-1001). Its status is **worked out from its seller orders**; nothing sets it directly. Each seller order is a normal Medusa order whose own `order.status` is shown in the last column.
 
-| Status | When | Shopper sees | Medusa `order.status` |
+| Group status | When | Shopper sees | Each seller order (`order.status`) |
 |---|---|---|---|
 | `placed` | Payment captured, or COD order confirmed | Order placed | `pending` |
 | `in_progress` | At least one package accepted, none finished | In progress | `pending` |
@@ -30,11 +30,11 @@ The order's status is **worked out from its packages**; nothing sets it directly
 | `cancelled` | Every package cancelled before shipping | Cancelled | `canceled` |
 | `partially_cancelled` | Some packages cancelled, the rest still going | Some items cancelled | `pending` |
 
-An order that needs payment again (e.g. a failed UPI capture) is `requires_action` in Medusa and is not shown as placed.
+A checkout whose payment needs another step (e.g. a failed UPI capture) has no seller orders yet; nothing is shown as placed until the payment is confirmed.
 
 ---
 
-## 2. Package (one seller's items in an order)
+## 2. Package (one seller's order)
 
 ```mermaid
 stateDiagram-v2
@@ -117,9 +117,11 @@ Events can arrive late or twice: each is applied once (idempotency on provider +
 
 ---
 
-## 5. Payment (per checkout)
+## 5. Payment (one per checkout, split across seller orders)
 
-| Status | Meaning | Medusa payment collection | Medusa order `payment_status` |
+The shopper pays once for the whole order group. The captured amount is **allocated** to each seller order (its items, delivery charge and taxes), recorded per seller order so refunds, payouts and invoices stay per seller. A refund on one seller order refunds only that seller order's share, through the same provider payment.
+
+| Status | Meaning | Medusa payment collection | Each seller order `payment_status` |
 |---|---|---|---|
 | `pending` | Payment started with the provider | `awaiting` | `awaiting` |
 | `authorised` | Provider confirmed the payment, not yet captured | `authorized` | `authorized` |
@@ -257,5 +259,5 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 | 1 | Who pays gateway, label and shipping fees on cancelled, RTO and returned packages | D3 fee model, D4 delivery charge model |
 | 2 | Return deadlines for sellers, evidence, who decides, who bears the loss on a bad return | D5 return dispute rules |
 | 3 | Claim deadlines and compensation | D5 return dispute rules |
-| 4 | Package = separate Medusa order or a fulfilment | Sprint 4 order-split spike |
+| 4 | ~~Package = separate Medusa order or a fulfilment~~ | **Decided 12 Dec 2026: one Medusa order per seller in an order group (ADR-004)** |
 | 5 | Refund timing shown per payment provider | Payment provider setup (Sprint 4) |
