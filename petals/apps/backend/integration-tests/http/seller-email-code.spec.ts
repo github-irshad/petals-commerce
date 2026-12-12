@@ -108,6 +108,15 @@ medusaIntegrationTestRunner({
       expect(fresh.data.token).toBeTruthy()
       expect(await sellers().listSellerUsers({ email: "taken@kochi.test" })).toHaveLength(0)
 
+      // An unconfirmed sign-up that saved details is never released.
+      await signUp("saved@kochi.test")
+      const [savedUser] = await sellers().listSellerUsers({ email: "saved@kochi.test" }, { relations: ["seller"] })
+      await sellers().updateSellers({ id: savedUser.seller!.id, onboarding_step: 1, gstin_hash: "h-saved" })
+      await pg.raw(`update seller_user set created_at = now() - interval '30 days' where email = 'saved@kochi.test'`)
+      const keep = await api.post("/auth/seller_user/emailpass/register", { email: "saved@kochi.test", password: "another-pass-2026" }).catch(fail)
+      expect(keep.status).toBeGreaterThanOrEqual(400)
+      expect(await sellers().listSellerUsers({ email: "saved@kochi.test" })).toHaveLength(1)
+
       // A confirmed account is never released, however old.
       const token = await signUp("kept@kochi.test")
       await sendCode(token, 112233)

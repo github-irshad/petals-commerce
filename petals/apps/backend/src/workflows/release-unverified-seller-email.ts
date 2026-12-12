@@ -7,8 +7,9 @@ import type SellerModuleService from "../modules/seller/service"
  * Frees an email held by a sign-up that never confirmed it (board #201), so
  * the real owner can register. Only when the login is older than
  * SELLER_UNVERIFIED_RELEASE_DAYS (default 3) and the account never got past
- * a draft: an unconfirmed owner of a draft seller with no other users, or a
- * login that never became a seller. Anything else is left alone.
+ * a draft: an unconfirmed owner of a draft seller with no other users and
+ * nothing saved (no business details, address, bank or document), or a login
+ * that never became a seller. Anything else is left alone.
  */
 export const releaseDays = () => Math.max(1, Number(process.env.SELLER_UNVERIFIED_RELEASE_DAYS || 3))
 
@@ -31,12 +32,24 @@ const releaseStep = createStep("release-unverified-seller-email", async (input: 
   const otherActors = Object.keys(meta).filter((k) => k.endsWith("_id") && k !== "seller_user_id")
   if (otherActors.length) return new StepResponse({ released: false })
 
-  const [user] = await sellers.listSellerUsers({ email: input.email }, { relations: ["seller", "seller.users"] })
+  const [user] = await sellers.listSellerUsers(
+    { email: input.email },
+    { relations: ["seller", "seller.users", "seller.addresses", "seller.bank_accounts", "seller.documents"] }
+  )
   if (user) {
     const seller = user.seller
     const alone = (seller?.users ?? []).filter(Boolean).length <= 1
     const old = new Date(user.created_at).getTime() < cutoff
-    if (user.email_verified_at || !old || !alone || !seller || seller.status !== "draft") {
+    // Never release a sign-up that saved anything: an unconfirmed account
+    // can't save details now, so real data means a real person's draft.
+    const savedNothing =
+      !!seller &&
+      (seller.onboarding_step ?? 0) === 0 &&
+      !seller.gstin_hash &&
+      !(seller.addresses ?? []).filter(Boolean).length &&
+      !(seller.bank_accounts ?? []).filter(Boolean).length &&
+      !(seller.documents ?? []).filter(Boolean).length
+    if (user.email_verified_at || !old || !alone || !seller || seller.status !== "draft" || !savedNothing) {
       return new StepResponse({ released: false })
     }
     await sellers.softDeleteSellerUsers([user.id])

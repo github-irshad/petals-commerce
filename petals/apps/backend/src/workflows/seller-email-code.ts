@@ -83,7 +83,13 @@ const sendStep = createStep("send-seller-email-code", async (input: { seller_use
   if (id) {
     // updateNotifications is generated on the service but not in its public type.
     const service = notifications as unknown as { updateNotifications(d: { id: string; data: object }): Promise<unknown> }
-    await service.updateNotifications({ id, data: { code: "••••••" } })
+    try {
+      await service.updateNotifications({ id, data: { code: "••••••" } })
+    } catch {
+      // The email has gone out; don't fail the request over the log. The code
+      // expires in 10 minutes and only works for this user.
+      container.resolve(ContainerRegistrationKeys.LOGGER).warn("send-seller-email-code: could not blank the code in the notification log")
+    }
   }
   return new StepResponse({ sent_to: user.email, expires_at: row.expires_at })
 })
