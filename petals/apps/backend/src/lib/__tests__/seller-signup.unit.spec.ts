@@ -60,3 +60,31 @@ describe("rateLimit", () => {
     delete process.env.RATE_LIMIT_IN_TESTS
   })
 })
+
+describe("pdfHasActiveContent", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { pdfHasActiveContent } = require("../document-files") as typeof import("../document-files")
+  const { deflateSync } = require("node:zlib") as typeof import("node:zlib")
+
+  it("passes a plain PDF", () => {
+    expect(pdfHasActiveContent(Buffer.from("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF"))).toBe(false)
+  })
+
+  it("catches escaped names", () => {
+    expect(pdfHasActiveContent(Buffer.from("%PDF-1.4\n<< /S /Java#53cript /J#53 (x) >>\n%%EOF"))).toBe(true)
+  })
+
+  it("catches actions hidden in compressed object streams", () => {
+    const hidden = deflateSync(Buffer.from("<< /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>"))
+    const pdf = Buffer.concat([
+      Buffer.from("%PDF-1.5\n5 0 obj << /Type /ObjStm /Filter /FlateDecode >>\nstream\n"),
+      hidden,
+      Buffer.from("\nendstream\nendobj\n%%EOF"),
+    ])
+    expect(pdfHasActiveContent(pdf)).toBe(true)
+  })
+
+  it("refuses encrypted PDFs", () => {
+    expect(pdfHasActiveContent(Buffer.from("%PDF-1.4\ntrailer << /Encrypt 7 0 R >>\n%%EOF"))).toBe(true)
+  })
+})
