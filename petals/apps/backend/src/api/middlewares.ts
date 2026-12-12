@@ -15,7 +15,7 @@ import { SellerListQuery } from './seller/v1/validators'
 import { AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { rateLimit } from '../lib/rate-limit'
-import { humanCheck, sellerPasswordRule } from './auth-guards'
+import { humanCheck, sellerAuth, sellerPasswordRule } from './auth-guards'
 import {
   SellerBankStep,
   SellerBusinessStep,
@@ -85,27 +85,39 @@ export default defineMiddlewares({
       ],
     },
     {
+      // Password change after a reset link: same strength rule.
+      method: ['POST'],
+      matcher: `/auth/${SELLER_ACTOR}/emailpass/update`,
+      middlewares: [rateLimit({ name: 'seller-auth-update', windowMs: 60 * 60 * 1000, max: 10 }), sellerPasswordRule],
+    },
+    {
       method: ['POST'],
       matcher: `/auth/${SELLER_ACTOR}/emailpass`,
-      middlewares: [rateLimit({ name: 'seller-auth-login', windowMs: 15 * 60 * 1000, max: 20 })],
+      middlewares: [
+        rateLimit({ name: 'seller-auth-login', windowMs: 15 * 60 * 1000, max: 20 }),
+        rateLimit({
+          name: 'seller-auth-login-email',
+          windowMs: 15 * 60 * 1000,
+          max: 10,
+          key: (req) => String((req.body as { email?: unknown })?.email ?? '').toLowerCase(),
+        }),
+      ],
+    },
+    // Seller Centre API: deny by default. Every /seller/v1 route needs a
+    // registered seller user; the only exception is /seller/v1/register,
+    // which accepts a new login that has no seller yet.
+    {
+      matcher: '/seller/v1*',
+      middlewares: [sellerAuth],
     },
     {
       method: ['POST'],
       matcher: '/seller/v1/register',
       middlewares: [
         rateLimit({ name: 'seller-register', windowMs: 60 * 60 * 1000, max: 10 }),
-        authenticate(SELLER_ACTOR, ['session', 'bearer'], { allowUnregistered: true }),
         validateAndTransformBody(SellerRegister),
       ],
     },
-    // Seller Centre API: every other route needs a registered seller user.
-    // (Each handler also calls getSellerContext(), which re-checks the actor.)
-    ...['/seller/v1/me*', '/seller/v1/products*', '/seller/v1/stock-locations*', '/seller/v1/onboarding*'].map(
-      (matcher) => ({
-        matcher,
-        middlewares: [authenticate(SELLER_ACTOR, ['session', 'bearer'])],
-      })
-    ),
     ...(
       [
         ['/seller/v1/onboarding/business', SellerBusinessStep],

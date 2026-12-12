@@ -152,7 +152,7 @@ const saveStep = createStep(
       if (clash.some((s) => s.id !== input.seller_id)) {
         throw new MedusaError(
           MedusaError.Types.DUPLICATE_ERROR,
-          "This GSTIN or PAN is already registered with another seller account."
+          "We couldn't accept these GSTIN and PAN details online. Please contact seller support and we'll check them with you."
         )
       }
       undo.sellerFields = {
@@ -175,7 +175,7 @@ const saveStep = createStep(
         city: d.city,
         state: d.state,
         onboarding_step: nextStep,
-      }), "This GSTIN or PAN is already registered with another seller account.")
+      }), "We couldn't accept these GSTIN and PAN details online. Please contact seller support and we'll check them with you.")
     }
 
     if (input.step === "pickup_address") {
