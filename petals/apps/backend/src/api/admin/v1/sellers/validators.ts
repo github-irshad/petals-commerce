@@ -31,6 +31,8 @@ export const AdminCreateSellerUser = z
 
 export const AdminListQuery = z
   .object({
+    // Name or handle contains (case-insensitive), for pickers (#192)
+    q: z.string().trim().max(80).optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
     offset: z.coerce.number().int().min(0).default(0),
   })
@@ -81,3 +83,7 @@ export const AdminSellerDecision = z
 export type AdminVerificationQueueQueryType = z.infer<typeof AdminVerificationQueueQuery>
 export type AdminRecordSellerCheckType = z.infer<typeof AdminRecordSellerCheck>
 export type AdminSellerDecisionType = z.infer<typeof AdminSellerDecision>
+
+// Move a product to another seller (board #192)
+export const AdminSetProductSeller = z.object({ seller_id: z.string().startsWith("sel_").max(60) }).strict()
+export type AdminSetProductSellerType = z.infer<typeof AdminSetProductSeller>

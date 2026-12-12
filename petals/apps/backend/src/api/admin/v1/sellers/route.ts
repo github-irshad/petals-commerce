@@ -9,10 +9,10 @@ export async function GET(
   req: AuthenticatedMedusaRequest<unknown, AdminListQueryType>,
   res: MedusaResponse
 ) {
-  const { limit, offset } = req.validatedQuery as AdminListQueryType
+  const { q, limit, offset } = req.validatedQuery as AdminListQueryType
   const sellers: SellerModuleService = req.scope.resolve(SELLER_MODULE)
   const [rows, count] = await sellers.listAndCountSellers(
-    {},
+    q ? { $or: [{ display_name: { $ilike: `%${q}%` } }, { handle: { $ilike: `%${q}%` } }] } : {},
     { skip: offset, take: limit, order: { created_at: "DESC" } }
   )
   res.json({ sellers: rows, count, limit, offset })
