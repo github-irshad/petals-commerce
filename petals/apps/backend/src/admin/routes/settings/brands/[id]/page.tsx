@@ -1,0 +1,155 @@
+import { Button, Container, Heading, Input, Label, Switch, Text, Textarea, toast } from "@medusajs/ui"
+import { FormEvent, useEffect, useState } from "react"
+import { Link, useParams } from "react-router-dom"
+import { toForm, toUpdate, useBrandConfig, useUpdateBrandConfig, validate, type BrandForm } from "../../../../lib/brand-configs"
+
+/** Settings → Brands → one brand: edit its settings (board #194). */
+const BrandEditPage = () => {
+  const { id = "" } = useParams()
+  const { data, isLoading, isError, error } = useBrandConfig(id)
+  const save = useUpdateBrandConfig(id)
+  const [form, setForm] = useState<BrandForm | null>(null)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    if (data?.brand_config) setForm(toForm(data.brand_config))
+  }, [data])
+
+  if (isLoading || (!form && !isError)) return <Container><Text className="text-ui-fg-subtle">Loading brand…</Text></Container>
+  if (isError || !form || !data) return <Container><Text className="text-ui-fg-error">{(error as Error)?.message ?? "Couldn't load this brand."}</Text></Container>
+
+  const set = (k: keyof BrandForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setForm({ ...form, [k]: e.target.value })
+    if (errors[k]) setErrors(({ [k]: _x, ...rest }) => rest)
+  }
+  const blur = (k: keyof BrandForm) => () => {
+    const msg = validate(form)[k]
+    if (msg) setErrors((p) => ({ ...p, [k]: msg }))
+  }
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const errs = validate(form)
+    setErrors(errs)
+    if (Object.keys(errs).length) {
+      toast.error(`${Object.keys(errs).length === 1 ? "1 thing needs" : `${Object.keys(errs).length} things need`} fixing.`)
+      document.getElementById(Object.keys(errs)[0])?.focus()
+      return
+    }
+    save.mutate(toUpdate(form), {
+      onSuccess: () => toast.success("Brand settings saved."),
+      onError: (err) => toast.error((err as Error).message),
+    })
+  }
+
+  const field = (k: keyof BrandForm, label: string, hint?: string, props: Record<string, unknown> = {}) => (
+    <div className="flex flex-col gap-y-1">
+      <Label htmlFor={k} size="small" weight="plus">
+        {label}
+      </Label>
+      <Input
+        id={k}
+        value={form[k] as string}
+        onChange={set(k)}
+        onBlur={blur(k)}
+        aria-invalid={!!errors[k]}
+        aria-describedby={errors[k] ? `${k}-error` : undefined}
+        {...props}
+      />
+      {errors[k] ? (
+        <Text id={`${k}-error`} size="small" className="text-ui-fg-error">
+          {errors[k]}
+        </Text>
+      ) : (
+        hint && <Text size="small" className="text-ui-fg-subtle">{hint}</Text>
+      )}
+    </div>
+  )
+
+  const b = data.brand_config
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-y-3">
+      <Container className="flex flex-col gap-y-1 px-6 py-4">
+        <Link to="/settings/brands" className="text-ui-fg-subtle text-small">
+          ← Brands
+        </Link>
+        <Heading level="h1">{b.name}</Heading>
+        <Text size="small" className="text-ui-fg-subtle">
+          Handle {b.handle} · sales channel {b.sales_channel?.name ?? "—"} · theme {b.theme_key}
+        </Text>
+      </Container>
+
+      <Container className="flex flex-col gap-y-4 px-6 py-4">
+        <Heading level="h2">Brand</Heading>
+        {field("name", "Brand name")}
+        {field("domain", "Domain", "Without https://, e.g. selectedbymike.in. Leave empty until the site is live.")}
+      </Container>
+
+      <Container className="flex flex-col gap-y-4 px-6 py-4">
+        <Heading level="h2">Returns and payment</Heading>
+        {field(
+          "return_window_days",
+          "Return window (days)",
+          "Counted from delivery. Shown on each product as 'Returnable within N days'. 0 means no returns. A product can be stricter.",
+          { inputMode: "numeric" }
+        )}
+        <div className="flex items-start gap-x-3">
+          <Switch id="cod_enabled" checked={form.cod_enabled} onCheckedChange={(v) => setForm({ ...form, cod_enabled: v })} />
+          <div className="flex flex-col">
+            <Label htmlFor="cod_enabled" size="small" weight="plus">
+              Cash on delivery
+            </Label>
+            <Text size="small" className="text-ui-fg-subtle">
+              Brand-wide switch. Order-level COD rules (limits, pincodes) come later.
+            </Text>
+          </div>
+        </div>
+      </Container>
+
+      <Container className="flex flex-col gap-y-4 px-6 py-4">
+        <Heading level="h2">Customer support</Heading>
+        {field("support_email", "Support email", undefined, { type: "email" })}
+        {field("support_phone", "Support phone", undefined, { inputMode: "tel" })}
+      </Container>
+
+      <Container className="flex flex-col gap-y-4 px-6 py-4">
+        <div>
+          <Heading level="h2">Grievance officer</Heading>
+          <Text size="small" className="text-ui-fg-subtle">
+            Required by the Consumer Protection (E-Commerce) Rules. Shown on the grievance page.
+          </Text>
+        </div>
+        {field("officer_name", "Name")}
+        {field("officer_email", "Email", undefined, { type: "email" })}
+        <div className="flex flex-col gap-y-1">
+          <Label htmlFor="officer_address" size="small" weight="plus">
+            Postal address
+          </Label>
+          <Textarea
+            id="officer_address"
+            value={form.officer_address}
+            onChange={set("officer_address")}
+            onBlur={blur("officer_address")}
+            aria-invalid={!!errors.officer_address}
+          />
+          {errors.officer_address && (
+            <Text size="small" className="text-ui-fg-error">
+              {errors.officer_address}
+            </Text>
+          )}
+        </div>
+      </Container>
+
+      <div className="flex justify-end gap-x-2">
+        <Button type="button" variant="secondary" onClick={() => { setForm(toForm(b)); setErrors({}) }}>
+          Discard changes
+        </Button>
+        <Button type="submit" isLoading={save.isPending}>
+          Save
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+export default BrandEditPage

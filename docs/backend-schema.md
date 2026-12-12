@@ -139,7 +139,7 @@ Sprint numbers follow the board's build order: Sprint 1 → Seller S1 → Seller
 
 ### 3.1 `brand-config` (board #26) ✅ built
 
-Module `brand_config` in `src/modules/brand-config`. Read it with `getBrandConfigForSalesChannels()` (`src/lib/brand-config.ts`); shoppers get the public fields from `GET /store/v1/brand-config`, admins edit through `GET/POST /admin/v1/brand-configs[/:id]` (Zod whitelist, `updateBrandConfigWorkflow` with compensation).
+Module `brand_config` in `src/modules/brand-config`. Read it with `getBrandConfigForSalesChannels()` (`src/lib/brand-config.ts`); shoppers get the public fields from `GET /store/v1/brand-config`, admins edit through `GET/POST /admin/v1/brand-configs[/:id]` (Zod whitelist, `updateBrandConfigWorkflow` with compensation). Admin screen (board #194): **Settings → Brands** (`src/admin/routes/settings/brands`) edits name, domain, return window, cash on delivery, support contacts and the grievance officer with inline validation; return and shipping rule JSON stays API-only until their own screens.
 
 One record per brand. A brand = sales channel + publishable key + this record + a storefront theme.
 
