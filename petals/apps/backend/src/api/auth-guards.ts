@@ -1,4 +1,10 @@
-import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import {
+  authenticate,
+  type MedusaNextFunction,
+  type MedusaRequest,
+  type MedusaResponse,
+} from "@medusajs/framework/http"
+import { SELLER_ACTOR } from "../lib/seller-context"
 import { assertHuman } from "../lib/human-check"
 
 /**
@@ -34,4 +40,20 @@ export async function humanCheck(req: MedusaRequest, _res: MedusaResponse, next:
   } catch (error) {
     next(error)
   }
+}
+
+const requireSeller = authenticate(SELLER_ACTOR, ["session", "bearer"])
+const allowNewSellerLogin = authenticate(SELLER_ACTOR, ["session", "bearer"], { allowUnregistered: true })
+const REGISTER_PATH = "/seller/v1/register"
+
+/**
+ * Auth for every /seller/v1 route (deny by default). Only POST
+ * /seller/v1/register accepts a login that has no seller user yet.
+ */
+export function sellerAuth(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
+  const path = (req.originalUrl ?? req.url ?? "").split("?")[0].replace(/\/+$/, "")
+  if (req.method === "POST" && path === REGISTER_PATH) {
+    return allowNewSellerLogin(req, res, next)
+  }
+  return requireSeller(req, res, next)
 }

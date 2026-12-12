@@ -1,4 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { SELLER_MODULE } from "../../src/modules/seller"
 import type SellerModuleService from "../../src/modules/seller/service"
 
@@ -114,7 +116,7 @@ medusaIntegrationTestRunner({
       const second = await signUp("b@second.test")
       const res = await api.post("/seller/v1/onboarding/business", BUSINESS, bearer(second.token)).catch(fail)
       expect(res.status).toBeGreaterThanOrEqual(400)
-      expect(res.data.message).toContain("already registered")
+      expect(res.data.message).toContain("contact seller support")
     })
 
     it("enforces one seller per GSTIN in the database, not only in code", async () => {
@@ -136,6 +138,24 @@ medusaIntegrationTestRunner({
       const res = await api.post("/seller/v1/onboarding/business", BUSINESS, bearer(token)).catch(fail)
       expect(res.status).toBe(400)
       expect(res.data.message).toContain("under review")
+    })
+
+    it("denies every /seller/v1 route without a seller login (deny by default)", async () => {
+      const spec = JSON.parse(readFileSync(join(__dirname, "../../../../../docs/api/openapi.json"), "utf8"))
+      const paths = Object.entries(spec.paths as Record<string, Record<string, unknown>>).filter(([p]) =>
+        p.startsWith("/seller/v1/")
+      )
+      expect(paths.length).toBeGreaterThan(5)
+      for (const [path, ops] of paths) {
+        const url = path.replace(/\{[^}]+\}/g, "prod_TEST")
+        for (const method of Object.keys(ops)) {
+          const res =
+            method === "get"
+              ? await api.get(url).catch(fail)
+              : await api.post(url, {}).catch(fail)
+          expect([path, method, res.status]).toEqual([path, method, 401])
+        }
+      }
     })
 
     it("needs a registered seller login for onboarding", async () => {
