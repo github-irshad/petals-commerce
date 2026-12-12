@@ -1,6 +1,7 @@
 import { model } from "@medusajs/framework/utils"
 import SellerAddress from "./seller-address"
 import SellerBankAccount from "./seller-bank-account"
+import SellerCheck from "./seller-check"
 import SellerDocument from "./seller-document"
 import SellerUser from "./seller-user"
 
@@ -36,6 +37,11 @@ const Seller = model
     // Highest sign-up step completed (0 = none), for save and resume
     onboarding_step: model.number().default(0),
     submitted_at: model.dateTime().nullable(),
+    // Set by the verification queue (#102)
+    approved_at: model.dateTime().nullable(),
+    approved_by: model.text().nullable(),
+    // Message to the seller when changes are requested
+    review_note: model.text().nullable(),
     // Step 4: what they sell decides which documents are required
     selling_categories: model.json().nullable(),
     sells_other_brands: model.boolean().nullable(),
@@ -45,6 +51,7 @@ const Seller = model
     addresses: model.hasMany(() => SellerAddress, { mappedBy: "seller" }),
     bank_accounts: model.hasMany(() => SellerBankAccount, { mappedBy: "seller" }),
     documents: model.hasMany(() => SellerDocument, { mappedBy: "seller" }),
+    checks: model.hasMany(() => SellerCheck, { mappedBy: "seller" }),
   })
   .indexes([
     { on: ["status"] },

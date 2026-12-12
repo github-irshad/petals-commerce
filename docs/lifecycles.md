@@ -284,3 +284,15 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 | 3 | ~~Claim deadlines and compensation~~ | **Decided 12 Dec 2026: §8** (8% tolerance formula written down with D3) |
 | 4 | ~~Package = separate Medusa order or a fulfilment~~ | **Decided 12 Dec 2026: one Medusa order per seller in an order group (ADR-004)** |
 | 5 | Refund timing shown per payment provider | Payment provider setup (Sprint 4) |
+
+## 9. Seller application (board #102)
+
+| From | To | Who | Rule |
+|---|---|---|---|
+| `draft` | `submitted` | Seller (agreement step, #103) | Steps 1–4 done |
+| `submitted` | `in_review` | Admin | First check recorded |
+| `submitted`, `in_review` | `approved` | Admin | Every requirement verified: identity call, owner email, GSTIN, PAN, active bank account, each required document |
+| `submitted`, `in_review` | `needs_changes` | Admin | Note for the seller required; rejected items show their own notes |
+| `needs_changes` | `submitted` | Seller (#103) | After fixing; changed details need a new check |
+
+Every check and decision is an append-only `seller_check` row (who, when, notes). Later moves (`restricted`, `paused`, `suspended`) come with seller health (Seller S5).

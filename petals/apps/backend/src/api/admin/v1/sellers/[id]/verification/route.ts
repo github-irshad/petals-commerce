@@ -1,0 +1,60 @@
+import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { SELLER_MODULE } from "../../../../../../modules/seller"
+import type SellerModuleService from "../../../../../../modules/seller/service"
+import { decrypt } from "../../../../../../lib/sensitive-data"
+import { allVerified, verificationRequirements } from "../../../../../../lib/seller-verification"
+import { DOCUMENT_LABELS } from "../../../../../../lib/seller-documents"
+import { parseSellerId } from "../../validators"
+
+/**
+ * GET /admin/v1/sellers/:id/verification: everything the admin needs to
+ * verify a seller by call or in person. GSTIN, PAN and the account number
+ * are shown in full here only (admin, never cached); everywhere else they
+ * are last 4.
+ */
+export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
+  const sellers: SellerModuleService = req.scope.resolve(SELLER_MODULE)
+  const s = await sellers.retrieveSeller(parseSellerId(req.params.id), {
+    relations: ["users", "addresses", "bank_accounts", "documents", "checks"],
+  })
+  const requirements = verificationRequirements(s as never)
+  const owner = (s.users ?? []).find((u) => u?.role === "owner") ?? null
+  const bank = (s.bank_accounts ?? []).find((b) => b?.is_active) ?? null
+  const reveal = (v: string | null | undefined) => (v ? decrypt(v) : null)
+
+  res.setHeader("Cache-Control", "no-store")
+  res.json({
+    seller: {
+      id: s.id,
+      status: s.status,
+      display_name: s.display_name,
+      legal_name: s.legal_name,
+      business_type: s.business_type,
+      city: s.city,
+      state: s.state,
+      gstin: reveal(s.gstin_encrypted),
+      pan: reveal(s.pan_encrypted),
+      selling_categories: s.selling_categories ?? [],
+      sells_other_brands: s.sells_other_brands,
+      grievance_contact: s.grievance_contact,
+      submitted_at: s.submitted_at,
+      approved_at: s.approved_at,
+      review_note: s.review_note,
+    },
+    owner: owner && { id: owner.id, name: owner.name, email: owner.email, phone: owner.phone, email_verified_at: owner.email_verified_at },
+    addresses: (s.addresses ?? []).filter(Boolean).map((a) => ({
+      type: a!.type, contact_name: a!.contact_name, phone: a!.phone, address_1: a!.address_1, address_2: a!.address_2,
+      landmark: a!.landmark, city: a!.city, state: a!.state, pincode: a!.pincode,
+    })),
+    bank_account: bank && { id: bank.id, account_holder: bank.account_holder, account_number: reveal(bank.account_number_encrypted), ifsc: bank.ifsc },
+    documents: (s.documents ?? [])
+      .filter((d) => d && d.status !== "replaced")
+      .map((d) => ({ id: d!.id, type: d!.type, label: DOCUMENT_LABELS[d!.type], status: d!.status, mime_type: d!.mime_type, uploaded_at: d!.created_at })),
+    requirements,
+    can_approve: ["submitted", "in_review"].includes(s.status) && allVerified(requirements),
+    history: (s.checks ?? [])
+      .filter(Boolean)
+      .sort((a, b) => new Date(b!.checked_at).getTime() - new Date(a!.checked_at).getTime())
+      .map((c) => ({ id: c!.id, type: c!.type, subject_id: c!.subject_id, status: c!.status, method: c!.method, notes: c!.notes, checked_by: c!.checked_by, checked_at: c!.checked_at })),
+  })
+}

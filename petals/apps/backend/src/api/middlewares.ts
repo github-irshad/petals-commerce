@@ -10,6 +10,9 @@ import {
   AdminCreateSeller,
   AdminCreateSellerUser,
   AdminListQuery,
+  AdminVerificationQueueQuery,
+  AdminRecordSellerCheck,
+  AdminSellerDecision,
 } from './admin/v1/sellers/validators'
 import { SellerListQuery } from './seller/v1/validators'
 import { AdminSetProductAttributes } from './admin/v1/products/validators'
@@ -77,6 +80,22 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/admin/v1/sellers',
       middlewares: [validateAndTransformBody(AdminCreateSeller)],
+    },
+    // Seller verification queue (board #102)
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/seller-verification',
+      middlewares: [validateAndTransformQuery(AdminVerificationQueueQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/sellers/:id/verification/checks',
+      middlewares: [validateAndTransformBody(AdminRecordSellerCheck)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/sellers/:id/verification/decision',
+      middlewares: [validateAndTransformBody(AdminSellerDecision)],
     },
     {
       method: ['POST'],
