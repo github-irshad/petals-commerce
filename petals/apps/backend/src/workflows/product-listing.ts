@@ -5,7 +5,7 @@ import {
   transform,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { updateProductsWorkflow } from "@medusajs/medusa/core-flows"
+import { emitEventStep, updateProductsWorkflow } from "@medusajs/medusa/core-flows"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { PRODUCT_APPROVAL_MODULE } from "../modules/product-approval"
 import type ProductApprovalModuleService from "../modules/product-approval/service"
@@ -104,7 +104,7 @@ const moveListingStep = createStep(
       actor_type: input.actor_type,
       at: now,
     })
-    return new StepResponse({ listing_id: listing.id, status: rule.to }, { before: listing, review_id: review.id })
+    return new StepResponse({ listing_id: listing.id, status: rule.to, review_id: review.id }, { before: listing, review_id: review.id })
   },
   async (undo, { container }) => {
     if (!undo) return
@@ -122,5 +122,11 @@ export const moveListingWorkflow = createWorkflow("move-product-listing", (input
     update: { status: PRODUCT_STATUS[moved.status] },
   }))
   updateProductsWorkflow.runAsStep({ input: productUpdate })
+  // Seller notifications and other side effects listen for this (#106).
+  const event = transform({ input, moved }, ({ input, moved }) => ({
+    eventName: "listing.moved",
+    data: { product_id: input.product_id, move: input.move, status: moved.status, review_id: moved.review_id, reason: input.reason ?? null },
+  }))
+  emitEventStep(event)
   return new WorkflowResponse(moved)
 })

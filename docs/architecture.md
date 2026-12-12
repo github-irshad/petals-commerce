@@ -118,8 +118,8 @@ Entity details: [backend-schema.md](backend-schema.md).
 | Payments | Any gateway behind our payment interface; several can be active at once (e.g. Razorpay, Cashfree, PayU), chosen per region or method. COD is its own provider | Payment module providers |
 | Shipping | Any aggregator or courier behind our shipping interface; several at once (e.g. Shiprocket, NimbusPost, Delhivery), plus self-ship as a manual provider | Fulfillment module providers |
 | Files | S3-compatible: MinIO locally, Cloudflare R2 in staging and production | File module provider (`@medusajs/file-s3`) |
-| Email | Any email service behind our notification interface | Notification module providers |
-| SMS / WhatsApp / OTP | Any SMS or WhatsApp service behind our notification interface; several at once with fallback (SMS needs DLT registration) | Notification module providers |
+| Email | Any email service behind our notification interface. Built (#106): SMTP provider (`src/modules/notification-smtp`), so any service with SMTP works; Mailpit catches mail locally (http://localhost:8025) | Notification module providers |
+| SMS / WhatsApp / OTP | Any SMS or WhatsApp service behind our notification interface; several at once with fallback (SMS needs DLT registration). Until a provider is added these channels are logged in development and fail visibly in production | Notification module providers |
 | KYC | **Manual** provider at launch (admin marks checks verified); GSTIN/PAN lookup and penny-drop vendors plug in later | Custom module behind our own interface |
 | Cache, events, locks | Valkey (Redis-compatible) | Caching, event bus and locking module providers |
 | Tax (GST) | Our own `gst` provider (`src/modules/gst-tax`, registered as `tp_gst_india`): rate per product type with the ₹2,500 slab from the rate's metadata, CGST + SGST or IGST by delivery state. Prices include GST | Tax module provider |

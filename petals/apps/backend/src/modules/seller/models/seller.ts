@@ -42,6 +42,8 @@ const Seller = model
     approved_by: model.text().nullable(),
     // Message to the seller when changes are requested
     review_note: model.text().nullable(),
+    // { channels: ["email", "whatsapp", "sms"] } the seller chose (#106); null = email only
+    notification_channels: model.json().nullable(),
     // Step 4: what they sell decides which documents are required
     selling_categories: model.json().nullable(),
     sells_other_brands: model.boolean().nullable(),

@@ -2,8 +2,10 @@ import {
   createStep,
   createWorkflow,
   StepResponse,
+  transform,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
+import { emitEventStep } from "@medusajs/medusa/core-flows"
 import { MedusaError } from "@medusajs/framework/utils"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
@@ -163,7 +165,10 @@ const decisionStep = createStep(
     })
     // Rejected documents must be uploaded again before step 4 counts as done.
     if (input.action === "request_changes") await refreshDocumentStep(sellers, seller.id)
-    return new StepResponse({ status: input.action === "approve" ? "approved" : "needs_changes" }, { check_id: check.id, seller: before } as DecisionUndo)
+    return new StepResponse(
+      { status: input.action === "approve" ? "approved" : "needs_changes", check_id: check.id },
+      { check_id: check.id, seller: before } as DecisionUndo
+    )
   },
   async (undo: DecisionUndo | undefined, { container }) => {
     if (!undo) return
@@ -174,5 +179,12 @@ const decisionStep = createStep(
 )
 
 export const decideSellerApplicationWorkflow = createWorkflow("decide-seller-application", (input: DecisionInput) => {
-  return new WorkflowResponse(decisionStep(input))
+  const result = decisionStep(input)
+  // Seller notifications listen for this (#106).
+  const event = transform({ input, result }, ({ input, result }) => ({
+    eventName: "seller.application_decided",
+    data: { seller_id: input.seller_id, status: result.status, check_id: result.check_id, note: input.note ?? null },
+  }))
+  emitEventStep(event)
+  return new WorkflowResponse(result)
 })

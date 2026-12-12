@@ -1,0 +1,72 @@
+/**
+ * Seller notification texts (board #106). One place for the words, so each
+ * channel (email, WhatsApp, SMS) says the same thing. Values from the data
+ * are escaped for HTML; nothing a seller typed is rendered as markup.
+ */
+export const SELLER_TEMPLATES = [
+  "seller-application-approved",
+  "seller-application-changes",
+  "seller-product-approved",
+  "seller-product-sent-back",
+  "seller-product-price-review",
+  "seller-new-order",
+] as const
+export type SellerTemplate = (typeof SELLER_TEMPLATES)[number]
+
+const esc = (v: unknown) =>
+  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
+const str = (v: unknown, max = 300) => String(v ?? "").slice(0, max)
+
+const centre = () => (process.env.SELLER_CENTRE_URL || "http://localhost:8000/in/seller").replace(/\/$/, "")
+
+type Rendered = { subject: string; text: string; html: string; short: string }
+
+function message(subject: string, lines: string[], link: { label: string; path: string }): Rendered {
+  const url = `${centre()}${link.path}`
+  const text = [...lines, "", `${link.label}: ${url}`, "", "Selected by Mike · Seller Centre"].join("\n")
+  const html = `<div style="font-family:Inter,Arial,sans-serif;color:#1a1714;max-width:560px">
+${lines.map((l) => `<p style="font-size:15px;line-height:24px;margin:0 0 12px">${esc(l)}</p>`).join("\n")}
+<p style="margin:20px 0"><a href="${esc(url)}" style="background:#1a1714;color:#f7f5f0;padding:12px 20px;text-decoration:none;font-size:12px;letter-spacing:.12em;text-transform:uppercase">${esc(link.label)}</a></p>
+<p style="font-size:12px;color:#5e574f">Selected by Mike · Seller Centre</p></div>`
+  return { subject, text, html, short: `${subject}. ${lines[0] ?? ""} ${url}`.slice(0, 480) }
+}
+
+export function renderTemplate(template: string, data: Record<string, unknown>): Rendered {
+  const product = str(data.product_title, 120)
+  switch (template as SellerTemplate) {
+    case "seller-application-approved":
+      return message(
+        "Your seller application is approved",
+        ["Welcome to Selected by Mike. Your seller account is approved.", "You can start adding products in Seller Centre."],
+        { label: "Open Seller Centre", path: "/onboarding" }
+      )
+    case "seller-application-changes":
+      return message(
+        "A few things to fix in your application",
+        ["Our team looked at your application and needs a few changes.", ...(data.note ? [`Their note: ${str(data.note, 1000)}`] : [])],
+        { label: "See what to fix", path: "/onboarding" }
+      )
+    case "seller-product-approved":
+      return message(`${product} is live`, [`${product} is approved and now on sale.`], { label: "Open Seller Centre", path: "" })
+    case "seller-product-sent-back":
+      return message(
+        `${product} needs changes`,
+        [`${product} was sent back before going live.`, ...(data.reason ? [`Reason: ${str(data.reason, 1000)}`] : [])],
+        { label: "Fix it in Seller Centre", path: "" }
+      )
+    case "seller-product-price-review":
+      return message(
+        `${product} is back in review`,
+        [`The price of ${product} changed by more than 30% since it was approved, so it is hidden until our team checks it again.`],
+        { label: "Open Seller Centre", path: "" }
+      )
+    case "seller-new-order":
+      return message(
+        `New order ${str(data.order_number, 40)}`,
+        [`You have a new order ${str(data.order_number, 40)}. Accept it within the time shown in Seller Centre.`],
+        { label: "Open the order", path: "" }
+      )
+    default:
+      return message("Update from Selected by Mike", ["There is an update in Seller Centre."], { label: "Open Seller Centre", path: "" })
+  }
+}

@@ -2,6 +2,38 @@ import { loadEnv, defineConfig } from '@medusajs/framework/utils'
 
 loadEnv(process.env.NODE_ENV || 'development', process.cwd())
 
+// Notifications (board #106, ADR-003): one provider per channel, picked by
+// config. Email goes over SMTP when SMTP_HOST is set (Mailpit locally, any
+// provider's SMTP in production); otherwise it is only logged. WhatsApp and
+// SMS are logged until a provider is added; in production an unconfigured
+// channel fails and is recorded as failed, it is never silently "sent".
+const smtpEmail = process.env.SMTP_HOST && process.env.NODE_ENV !== 'test'
+const loggedChannels = [
+  'feed',
+  ...(smtpEmail ? [] : ['email']),
+  ...(process.env.NODE_ENV === 'production' ? [] : ['whatsapp', 'sms']),
+]
+const notificationProviders = [
+  { resolve: '@medusajs/medusa/notification-local', id: 'local', options: { channels: loggedChannels } },
+  ...(smtpEmail
+    ? [
+        {
+          resolve: './src/modules/notification-smtp',
+          id: 'smtp',
+          options: {
+            channels: ['email'],
+            host: process.env.SMTP_HOST,
+            port: Number(process.env.SMTP_PORT || 587),
+            secure: process.env.SMTP_SECURE === 'true',
+            user: process.env.SMTP_USER || undefined,
+            pass: process.env.SMTP_PASS || undefined,
+            from: process.env.NOTIFICATION_FROM_EMAIL,
+          },
+        },
+      ]
+    : []),
+]
+
 module.exports = defineConfig({
   projectConfig: {
     databaseUrl: process.env.DATABASE_URL,
@@ -25,6 +57,10 @@ module.exports = defineConfig({
     },
     {
       resolve: './src/modules/product-approval',
+    },
+    {
+      resolve: '@medusajs/medusa/notification',
+      options: { providers: notificationProviders },
     },
     {
       resolve: '@medusajs/medusa/tax',
