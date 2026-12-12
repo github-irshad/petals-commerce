@@ -13,9 +13,11 @@ const TYPES = new Set(["gst_certificate", "pan_card", "cancelled_cheque", "brand
 const MAX_BYTES = 10 * 1024 * 1024
 
 export async function POST(req: NextRequest) {
-  // Same-origin only (the session cookie is SameSite=Strict as well).
+  // Same-origin only (the session cookie is SameSite=Strict as well). A
+  // browser always sends Origin on a POST; a missing one is refused too.
   const origin = req.headers.get("origin")
-  if (origin && origin !== req.nextUrl.origin) {
+  const site = req.headers.get("sec-fetch-site")
+  if (origin !== req.nextUrl.origin || (site !== null && site !== "same-origin")) {
     return NextResponse.json({ ok: false, message: "This request isn't allowed." }, { status: 403 })
   }
   const token = await getSellerToken()
