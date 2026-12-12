@@ -239,6 +239,7 @@ Indexes: `seller.status`, `seller_user.seller_id`, `seller_document(seller_id, s
 ### 4.1 `product-approval` (board #104, built)
 
 Built as described below, plus: `listing_review` has `actor_type` (`admin`, `seller`, `system`) and the decision `price_change`; the listing decides the Medusa product status (draft → `draft`, pending → `proposed`, live → `published`, sent_back → `rejected`, inactive → `draft`), so the Store API (published only) shows live products only, and a status changed any other way is put back by the `listing-guard` subscriber. New products get a listing in the product-seller hook; existing ones from the `product-listings-backfill` migration script. Routes: `POST /seller/v1/products/:id/{submit,deactivate}`, `GET /admin/v1/listings`, `GET /admin/v1/products/:id/listing`, `POST /admin/v1/products/:id/listing/decision`.
+Admin screen (board #105): **Products → Review queue** (`src/admin/routes/product-review`), tabs per status, a drawer with photos, description, category, variants and prices, then Approve / Send back (reason) / Deactivate and the history; the same panel is a widget on each product page (`product.details.side`).
 
 **`listing`** (prefix `lst`)
 
