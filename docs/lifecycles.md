@@ -4,7 +4,7 @@ Every status an order, package, delivery, payment, return, refund, claim and sto
 
 Related: [app-flow.md](app-flow.md) (screens), [backend-schema.md](backend-schema.md) (tables), [PRD.md](PRD.md) §5 (rules), ADR-003 (provider-neutral integrations).
 
-> **Open points are marked ⚑ and are not decided here.** They wait on the decision cards: D3 seller fee model, D4 delivery charge model, D5 return dispute rules. Timers marked *default* are configurable per brand.
+> **Open points are marked ⚑.** Who pays on incomplete packages and the return/claim rules were decided on 12 Dec 2026 (§4.1, §6, §8). Fee and shipping *amounts* still come from D3 seller fee model and D4 delivery charge model. Timers marked *default* are configurable per brand.
 
 ---
 
@@ -109,11 +109,28 @@ Events can arrive late or twice: each is applied once (idempotency on provider +
 |---|---|---|---|---|
 | `placed` | Yes, instantly | Yes, with reason | Full | Counts towards cancellation rate |
 | `accepted` | Yes, instantly | Yes, with reason | Full | Counts towards cancellation rate |
-| `ready_to_ship` | Request only; approved if not yet picked up | Only for stock problems | Full | Counts; label fee ⚑ D4 |
+| `ready_to_ship` | Request only; approved if not yet picked up | Only for stock problems | Full | Counts towards cancellation rate (§4.1) |
 | `shipped` and later | No: refuse delivery or return after delivery | No | Via RTO or return | — |
 
-- Who pays fees on a cancelled or RTO package (gateway fee, label, forward and return shipping) ⚑ **D3 fee model + D4 delivery charge model**.
+- Who pays on a cancelled or RTO package: see §4.1.
 - COD packages refused at the door go to RTO and raise the shopper's COD risk score (#89).
+
+### 4.1 Who pays when a package doesn't complete (decided 12 Dec 2026)
+
+Defaults, all editable in admin (`brand_config` fee rules). Principle: sellers pay only for problems they caused; we absorb fraud and courier failures because we control COD rules, pincode rules and courier choice. To be reviewed once the business is running.
+
+| Case | Commission / fixed fee | Shipping cost |
+|---|---|---|
+| Shopper cancels before dispatch | Nothing charged | None |
+| Seller cancels or can't fulfil | Nothing charged; counts against cancellation rate (target under 2%); penalty only for repeat offenders | None |
+| Shopper cancels after dispatch, or refuses the parcel | Fee refunded to the seller | Seller pays forward and return shipping (as a return) |
+| RTO from a fake address or COD refusal | Fee refunded | **Platform pays**; feeds fraud scoring and the COD blocklist |
+| RTO because the courier failed (refused doorstep, fake "unavailable" attempts) | Fee refunded | **Platform pays** and claims it from the shipping provider; courier and pincode get auto-restricted |
+| Return, shopper's choice (size, changed mind) | Fee refunded in full: **no processing fee for now** (setting can switch one on) | Seller pays return shipping |
+| Return, seller's fault (wrong, damaged, expired item) | Fee kept | Seller pays both ways; counts toward defect rate |
+
+Settings: `cancel_penalty` (off), `return_processing_fee` (₹0), `platform_absorbs_fraud_rto` (on), `platform_absorbs_courier_rto` (on). The fee amounts themselves come from D3 (seller fee model); shipping amounts from D4 (delivery charge model).
+
 
 ---
 
@@ -154,7 +171,7 @@ stateDiagram-v2
   received --> accepted: inspection passes
   received --> claim_raised: item came back wrong
   accepted --> refunded
-  claim_raised --> refunded: claim settled (who bears the loss ⚑ D5)
+  claim_raised --> refunded: shopper refunded; claim settled separately (§8)
   refunded --> [*]
   closed --> [*]
   cancelled --> [*]
@@ -176,7 +193,7 @@ stateDiagram-v2
 - **Window:** from `delivered_at`, `return_window_days` in the brand config (Selected by Mike: 3 days). Each product shows "Returnable within N days" or "Not returnable" (PRD §5).
 - **Checks:** fabrics and bags need the Selected by Mike tag code; skin and hair care are matched on batch number (PRD §5).
 - **Exchange** is a return plus a new package for the replacement size, when the seller has stock; otherwise a refund.
-- Return deadlines for the seller (approve within N hours, inspect within N days after receipt), evidence, and who pays return shipping ⚑ **D5 return dispute rules + D4 delivery charge model**.
+- **Seller inspects within 48 hours** of the return arriving, then accepts it or opens a claim; after that it counts as accepted. Return shipping: §4.1.
 
 ---
 
@@ -201,11 +218,17 @@ stateDiagram-v2
 |---|---|
 | `filed` | Seller files within the deadline with evidence |
 | `under_review` | Our team checks the evidence, tag code or batch number |
-| `approved` | Seller is compensated (how ⚑ D5) |
+| `approved` | Seller is reimbursed (tolerance rule below); we recover from the shopper or courier where possible |
 | `rejected` | Seller bears the loss |
 | `withdrawn` | Seller withdraws |
 
-Deadlines (app-flow currently says file within 7 days, decided within 5 working days), required evidence and who bears the loss ⚑ **D5 return dispute rules**.
+Rules (decided 12 Dec 2026, all editable in admin):
+
+- **Inspect** within 48 hours of the return arriving; **file** a claim within **7 days** of arrival.
+- **Evidence:** photo of the sealed package with the label on, photos of the contents, an unboxing video for high-value items (threshold is a setting), and a reason from a fixed list.
+- **Automatic checks:** SBM tag code must match (missing or wrong code = swap); batch number must match for skin and hair care; courier weight records compared.
+- **Decision** within **5 working days**. Valid claims are reimbursed under the **8% tolerance rule** (agreed earlier; exact formula recorded with the D3 fee model). Repeat abusers are flagged through the return-abuse score.
+- **One appeal** per claim, then it is closed.
 
 ---
 
@@ -248,7 +271,7 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 | Seller user | invited, active, disabled | backend-schema §3.3 (built) |
 | Listing (product approval) | draft, pending, live, sent_back, inactive | backend-schema §4.1 |
 | Support ticket | open, waiting, escalated, resolved | backend-schema §5.3 |
-| Payout | scheduled, processing, paid, failed | backend-schema §6 (amounts ⚑ D3) |
+| Payout | scheduled, processing, paid, failed | backend-schema §6 (fee amounts from D3) |
 
 ---
 
@@ -256,8 +279,8 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 
 | ⚑ | Question | Decided in |
 |---|---|---|
-| 1 | Who pays gateway, label and shipping fees on cancelled, RTO and returned packages | D3 fee model, D4 delivery charge model |
-| 2 | Return deadlines for sellers, evidence, who decides, who bears the loss on a bad return | D5 return dispute rules |
-| 3 | Claim deadlines and compensation | D5 return dispute rules |
+| 1 | ~~Who pays on cancelled, RTO and returned packages~~ | **Decided 12 Dec 2026: §4.1** (fee amounts still from D3, shipping amounts from D4) |
+| 2 | ~~Return deadlines, evidence, who decides~~ | **Decided 12 Dec 2026: §6, §8** |
+| 3 | ~~Claim deadlines and compensation~~ | **Decided 12 Dec 2026: §8** (8% tolerance formula written down with D3) |
 | 4 | ~~Package = separate Medusa order or a fulfilment~~ | **Decided 12 Dec 2026: one Medusa order per seller in an order group (ADR-004)** |
 | 5 | Refund timing shown per payment provider | Payment provider setup (Sprint 4) |

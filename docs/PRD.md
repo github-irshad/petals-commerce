@@ -161,6 +161,9 @@ A COD fee applies.
 - The return window and rules come from the brand's return-policy config.
 - Return-abuse controls from day one: flag shoppers with a high return rate.
 - Fabrics and bags carry a Selected by Mike tag with a unique code. A return without the tag, or with the wrong code, is refused or treated as a swap. Skin and hair care returns are matched on batch number.
+- Default return window: 3 days from delivery (brand setting).
+- **Who pays on cancellations, RTO and returns** (decided 12 Dec 2026, admin-configurable): sellers pay only for what they caused. Shopper cancels before dispatch: nothing charged. Shopper cancels after dispatch / refuses: fee refunded, seller pays shipping both ways. Fraud/COD-refusal RTO and courier-failure RTO: **platform absorbs** for now (to review once running). Shopper-choice return: fee refunded in full, **no processing fee for now**, seller pays return shipping. Seller-fault return: fee kept, seller pays both ways. Details: [lifecycles.md §4.1](lifecycles.md).
+- **Seller claims** (decided 12 Dec 2026, admin-configurable): inspect within 48 h, file within 7 days, evidence (sealed-package photo, content photos, unboxing video above a value threshold, reason), automatic tag/batch/weight checks, decision within 5 working days, 8% tolerance rule, one appeal. Details: [lifecycles.md §8](lifecycles.md).
 
 ### Tax
 
@@ -203,7 +206,7 @@ A COD fee applies.
 | Free-delivery threshold | Off for now. Earlier idea: free above ~₹1,500 for single-seller orders, with a different rule for multi-seller orders. |
 | Shipping vendors | Provider-neutral (ADR-003). Compare COD and RTO charges and wallet rules across Shiprocket, NimbusPost, Shipway, iThink and others; can run several. |
 | Delivery charge model | Not fixed. To brainstorm: pass through the aggregator's rate, flat slabs by weight/zone, seller-set charges, or a mix. |
-| Return disputes | Deadline and evidence rules for seller claims. |
+| ~~Return disputes~~ | Decided 12 Dec 2026 (§5 Returns). |
 | Unit economics | AOV and commission levels that support paid acquisition. |
 | Tax | A CA to confirm GST rates, TCS and filing dates. |
 | OTP channel | Provider-neutral: SMS (needs DLT registration), WhatsApp or both with fallback. |
