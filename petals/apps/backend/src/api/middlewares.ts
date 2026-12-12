@@ -24,6 +24,12 @@ import {
 } from './seller/v1/onboarding/validators'
 import { z } from '@medusajs/framework/zod'
 
+const loginEmail = (req: { body?: unknown }) =>
+  String((req.body as { email?: unknown })?.email ?? '')
+    .trim()
+    .toLowerCase()
+    .slice(0, 254)
+
 // The product index declares filterable `status` and `sales_channel_ids`, so
 // the route narrows it to published products in the key's sales channels.
 export default defineMiddlewares({
@@ -99,12 +105,17 @@ export default defineMiddlewares({
           name: 'seller-auth-login-email',
           windowMs: 15 * 60 * 1000,
           max: 10,
-          // IP + email, so a stranger can't lock a seller out by spamming their email.
-          key: (req) =>
-            `${req.ip ?? 'unknown'}:${String((req.body as { email?: unknown })?.email ?? '')
-              .trim()
-              .toLowerCase()
-              .slice(0, 254)}`,
+          // IP + email: slows one source guessing one account.
+          key: (req) => `${req.ip ?? 'unknown'}:${loginEmail(req)}`,
+        }),
+        rateLimit({
+          // Email only, higher cap: stops guessing spread over many IPs while
+          // keeping deliberate lockouts of a seller hard. Proper per-account
+          // failure counting with a step-up check comes with #36.
+          name: 'seller-auth-login-account',
+          windowMs: 60 * 60 * 1000,
+          max: 50,
+          key: (req) => loginEmail(req),
         }),
       ],
     },
