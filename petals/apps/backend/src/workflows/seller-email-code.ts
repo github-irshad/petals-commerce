@@ -1,5 +1,5 @@
 import { createStep, createWorkflow, StepResponse, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import crypto from "node:crypto"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
@@ -7,11 +7,32 @@ import { lookupHash } from "../lib/sensitive-data"
 
 /**
  * Proves a seller user owns their sign-up email (board #201): a 6-digit code
- * by email, 10 minutes, 5 tries, one new code a minute and 5 an hour. Only
+ * by email, 10 minutes, 5 tries, one new code a minute and 5 an hour, and
+ * 10 wrong tries a day across all codes before a day's lock. Only
  * a keyed hash of the code is kept, and the copy in the notification record
  * is blanked once sent.
  */
-export const EMAIL_CODE = { ttlMs: 10 * 60_000, resendMs: 60_000, maxPerHour: 5, maxAttempts: 5 }
+export const EMAIL_CODE = {
+  ttlMs: 10 * 60_000,
+  resendMs: 60_000,
+  maxPerHour: 5,
+  maxAttempts: 5,
+  // Across all codes: 10 wrong tries a day, then no more codes or tries for a day.
+  maxDailyFailures: 10,
+}
+
+const DAY_MS = 24 * 60 * 60_000
+
+/** Wrong tries on all of a user's codes in the last 24 hours. */
+async function dailyFailures(sellers: SellerModuleService, userId: string) {
+  const codes = await sellers.listSellerEmailCodes(
+    { seller_user_id: userId, created_at: { $gte: new Date(Date.now() - DAY_MS) } },
+    { select: ["attempts", "used_at"] }
+  )
+  // A successful try also counts one attempt; only unused codes' tries are failures.
+  return codes.reduce((n, c) => n + (c.used_at ? Math.max(0, c.attempts - 1) : c.attempts), 0)
+}
+const lockedOut = "Too many wrong codes today. Please try again tomorrow or contact seller support."
 
 const hashCode = (userId: string, code: string) => lookupHash(`seller-email-code:${userId}:${code}`)
 
@@ -28,6 +49,9 @@ const sendStep = createStep("send-seller-email-code", async (input: { seller_use
   )
   if (recent[0] && Date.now() - new Date(recent[0].created_at).getTime() < EMAIL_CODE.resendMs) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "We just sent a code. You can ask for a new one in a minute.")
+  }
+  if ((await dailyFailures(sellers, user.id)) >= EMAIL_CODE.maxDailyFailures) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, lockedOut)
   }
   if (recent.length >= EMAIL_CODE.maxPerHour) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Too many codes. Please wait an hour and try again.")
@@ -82,19 +106,32 @@ const verifyStep = createStep(
     if (!latest || new Date(latest.expires_at).getTime() < Date.now()) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This code has expired. Ask for a new one.")
     }
-    if (latest.attempts >= EMAIL_CODE.maxAttempts) {
+    if ((await dailyFailures(sellers, user.id)) >= EMAIL_CODE.maxDailyFailures) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, lockedOut)
+    }
+    // Count the try before comparing, in one atomic statement, so parallel
+    // requests can't get more than 5 tries out of one code.
+    const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+    const claimed = await pg.raw(
+      `update seller_email_code set attempts = attempts + 1, updated_at = now()
+       where id = ? and used_at is null and deleted_at is null and attempts < ? and expires_at > now()
+       returning id`,
+      [latest.id, EMAIL_CODE.maxAttempts]
+    )
+    if (!claimed.rows?.length) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Too many wrong tries. Ask for a new code.")
     }
     const given = Buffer.from(hashCode(user.id, input.code))
     const stored = Buffer.from(latest.code_hash)
     const ok = given.length === stored.length && crypto.timingSafeEqual(given, stored)
-    if (!ok) {
-      await sellers.updateSellerEmailCodes({ id: latest.id, attempts: latest.attempts + 1 })
-      throw new MedusaError(MedusaError.Types.INVALID_DATA, wrong)
-    }
-    const now = new Date()
-    await sellers.updateSellerEmailCodes({ id: latest.id, used_at: now })
-    await sellers.updateSellerUsers({ id: user.id, email_verified_at: now })
+    if (!ok) throw new MedusaError(MedusaError.Types.INVALID_DATA, wrong)
+    // Use the code once, even if two right answers arrive together.
+    const used = await pg.raw(
+      `update seller_email_code set used_at = now(), updated_at = now() where id = ? and used_at is null returning id`,
+      [latest.id]
+    )
+    if (!used.rows?.length) return new StepResponse({ verified: true })
+    await sellers.updateSellerUsers({ id: user.id, email_verified_at: new Date() })
     return new StepResponse({ verified: true })
   }
 )

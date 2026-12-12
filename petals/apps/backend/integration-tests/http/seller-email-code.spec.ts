@@ -75,6 +75,27 @@ medusaIntegrationTestRunner({
       expect(expired.data.message).toContain("expired")
     })
 
+    it("counts parallel guesses, and caps wrong tries across codes per day", async () => {
+      const token = await signUp("par@kochi.test")
+      await sendCode(token, 777777)
+      const guesses = await Promise.all(
+        Array.from({ length: 12 }, (_, i) => api.post("/seller/v1/email/verify", { code: String(100000 + i) }, bearer(token)).catch(fail))
+      )
+      expect(guesses.every((g) => g.status === 400)).toBe(true)
+      const [code] = await sellers().listSellerEmailCodes({ seller_user_id: (await sellers().listSellerUsers({ email: "par@kochi.test" }))[0].id })
+      expect(code.attempts).toBe(5)
+      // Even the right code is refused once the 5 tries are used.
+      const right = await api.post("/seller/v1/email/verify", { code: "777777" }, bearer(token)).catch(fail)
+      expect(right.status).toBe(400)
+
+      // 10 wrong tries in a day (across codes) block new codes too.
+      await sellers().createSellerEmailCodes({ seller_user_id: code.seller_user_id, code_hash: "x", expires_at: new Date(Date.now() - 1000), attempts: 5 })
+      const pg = getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
+      await pg.raw(`update seller_email_code set created_at = now() - interval '2 minutes'`)
+      const blocked = await sendCode(token)
+      expect(blocked.data.message).toContain("Too many wrong codes today")
+    })
+
     it("frees an email held by an old unconfirmed sign-up, but not a recent or confirmed one", async () => {
       await signUp("taken@kochi.test")
       const retry = await api.post("/auth/seller_user/emailpass/register", { email: "taken@kochi.test", password: PASSWORD }).catch(fail)
