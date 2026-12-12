@@ -296,3 +296,15 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 | `needs_changes` | `submitted` | Seller (#103) | After fixing; changed details need a new check |
 
 Every check and decision is an append-only `seller_check` row (who, when, notes). Later moves (`restricted`, `paused`, `suspended`) come with seller health (Seller S5).
+
+## 10. Product listing (board #104)
+
+| From | To | Who | Rule |
+|---|---|---|---|
+| `draft`, `sent_back`, `inactive` | `pending` | Seller (approved account) | "Send for review" |
+| `pending` | `live` | Admin (Mike) | Approve; prices recorded |
+| `pending`, `live` | `sent_back` | Admin | Reason required, shown to the seller |
+| `pending`, `live` | `inactive` | Seller or admin | Off sale |
+| `live` | `pending` | System | A price moved more than 30% from the approved price |
+
+Only `live` products are published (visible in the Store API). Every move is a `listing_review` row (who, when, why).

@@ -148,3 +148,22 @@ describe("clientIp", () => {
     expect(clientIp(req({ "x-sbm-proxy-secret": "", "x-sbm-client-ip": "203.0.113.9" }))).toBe("10.0.0.1")
   })
 })
+
+describe("listing rules", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { planMove, priceChangedTooMuch } = require("../listing") as typeof import("../listing")
+  it("allows only lifecycle moves", () => {
+    expect(planMove("draft", "submit").to).toBe("pending")
+    expect(planMove("pending", "approve").to).toBe("live")
+    expect(() => planMove("draft", "approve")).toThrow("can't be approved")
+    expect(() => planMove("live", "submit")).toThrow()
+  })
+  it("flags price moves over 30% either way, and new prices", () => {
+    const approved = { v1: { inr: 1000 } }
+    expect(priceChangedTooMuch(approved, { v1: { inr: 1300 } })).toBe(false)
+    expect(priceChangedTooMuch(approved, { v1: { inr: 1301 } })).toBe(true)
+    expect(priceChangedTooMuch(approved, { v1: { inr: 690 } })).toBe(true)
+    expect(priceChangedTooMuch(approved, { v1: { inr: 1000 }, v2: { inr: 500 } })).toBe(true)
+    expect(priceChangedTooMuch(null, { v1: { inr: 5 } })).toBe(false)
+  })
+})

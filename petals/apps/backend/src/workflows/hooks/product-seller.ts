@@ -3,6 +3,8 @@ import { StepResponse } from "@medusajs/framework/workflows-sdk"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { SELLER_MODULE } from "../../modules/seller"
 import type SellerModuleService from "../../modules/seller/service"
+import { PRODUCT_APPROVAL_MODULE } from "../../modules/product-approval"
+import type ProductApprovalModuleService from "../../modules/product-approval/service"
 
 /**
  * Every product belongs to a seller (board #96). Product creation must pass
@@ -42,13 +44,30 @@ createProductsWorkflow.hooks.productsCreated(
       [Modules.PRODUCT]: { product_id: product.id },
     }))
     await link.create(links)
-    return new StepResponse(links, links)
+
+    // Every product also gets a listing (board #104). A product created
+    // already published (by an admin, who is the reviewer) starts live;
+    // everything else starts as a draft that must go through review.
+    const approval: ProductApprovalModuleService = container.resolve(PRODUCT_APPROVAL_MODULE)
+    const listings = await approval.createListings(
+      products.map((p) => ({ status: p.status === "published" ? ("live" as const) : ("draft" as const) }))
+    )
+    const listingLinks = products.map((p, i) => ({
+      [Modules.PRODUCT]: { product_id: p.id },
+      [PRODUCT_APPROVAL_MODULE]: { listing_id: listings[i].id },
+    }))
+    await link.create(listingLinks)
+    return new StepResponse(links, { links: [...links, ...listingLinks], listingIds: listings.map((l) => l.id) })
   },
-  async (links, { container }) => {
-    if (!links?.length) {
+  async (undo, { container }) => {
+    if (!undo?.links?.length) {
       return
     }
     const link = container.resolve(ContainerRegistrationKeys.LINK)
-    await link.dismiss(links)
+    await link.dismiss(undo.links)
+    if (undo.listingIds.length) {
+      const approval: ProductApprovalModuleService = container.resolve(PRODUCT_APPROVAL_MODULE)
+      await approval.deleteListings(undo.listingIds)
+    }
   }
 )

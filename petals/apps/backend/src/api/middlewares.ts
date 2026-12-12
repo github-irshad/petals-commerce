@@ -15,7 +15,7 @@ import {
   AdminSellerDecision,
 } from './admin/v1/sellers/validators'
 import { SellerListQuery } from './seller/v1/validators'
-import { AdminSetProductAttributes } from './admin/v1/products/validators'
+import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { clientIp, rateLimit } from '../lib/rate-limit'
 import { humanCheck, loginStepUp, sellerAuth, sellerPasswordRule } from './auth-guards'
@@ -64,6 +64,17 @@ export default defineMiddlewares({
       additionalDataValidator: {
         seller_id: z.string().startsWith('sel_').optional(),
       },
+    },
+    // Product review queue (board #104)
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/listings',
+      middlewares: [validateAndTransformQuery(AdminListingsQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/products/:id/listing/decision',
+      middlewares: [validateAndTransformBody(AdminListingDecision)],
     },
     {
       method: ['POST'],
