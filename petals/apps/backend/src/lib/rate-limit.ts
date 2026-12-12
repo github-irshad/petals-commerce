@@ -1,4 +1,24 @@
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { timingSafeEqual } from "node:crypto"
+import { isIP } from "node:net"
+
+/**
+ * The visitor's IP. Seller Centre calls arrive from the storefront's server,
+ * so they all share its IP; the storefront forwards the visitor's IP in
+ * x-sbm-client-ip together with a shared secret (STOREFRONT_PROXY_SECRET),
+ * and only then is that header believed. Otherwise the connection's IP.
+ */
+export function clientIp(req: MedusaRequest): string {
+  const secret = process.env.STOREFRONT_PROXY_SECRET
+  const sent = req.get?.("x-sbm-proxy-secret")
+  const forwarded = req.get?.("x-sbm-client-ip")?.trim()
+  if (secret && sent && forwarded && isIP(forwarded)) {
+    const a = Buffer.from(sent)
+    const b = Buffer.from(secret)
+    if (a.length === b.length && timingSafeEqual(a, b)) return forwarded
+  }
+  return req.ip ?? "unknown"
+}
 
 /**
  * Fixed-window rate limit per IP and route. In-memory, so it is per server
@@ -9,12 +29,12 @@ export function rateLimit({
   windowMs,
   max,
   name,
-  key: keyOf = (req) => req.ip ?? "unknown",
+  key: keyOf = clientIp,
 }: {
   windowMs: number
   max: number
   name: string
-  /** What to count by; defaults to the client IP. Needs `trust proxy` set per environment. */
+  /** What to count by; defaults to the visitor's IP (clientIp). */
   key?: (req: MedusaRequest) => string
 }) {
   const hits = new Map<string, { count: number; resetAt: number }>()

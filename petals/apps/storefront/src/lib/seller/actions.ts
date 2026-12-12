@@ -73,24 +73,18 @@ export async function signUpSeller(input: SignUpInput): Promise<ActionResult> {
     body: { email, password },
     headers: humanHeader(input.turnstile),
   })
-  let firstToken: string
-  if (reg.ok) {
-    firstToken = reg.data.token
-  } else {
-    // A login that exists already (e.g. step 2 failed last time): sign in and carry on.
-    // (The bot-check token is single-use and was spent on the step above.)
-    const login = await backend<{ token: string }>("/auth/seller_user/emailpass", { body: { email, password } })
-    if (!login.ok) {
-      return {
-        ok: false,
-        message:
-          reg.status === 400 || reg.status === 401
-            ? "There's already a seller account with this email. Sign in instead."
-            : reg.message,
-      }
+  // One message for every failure, so the form can't be used to find out
+  // which emails already have an account.
+  if (!reg.ok) {
+    return {
+      ok: false,
+      message:
+        reg.status === 429 || reg.status === 0
+          ? reg.message
+          : "We couldn't create this account. If you've applied before, sign in instead.",
     }
-    firstToken = login.data.token
   }
+  const firstToken = reg.data.token
   const seller = await backend("/seller/v1/register", { token: firstToken, body: { name, phone, display_name } })
   if (!seller.ok && !/already has a seller account/i.test(seller.message)) {
     return { ok: false, message: seller.message }
@@ -118,8 +112,22 @@ export async function signInSeller(input: { email: string; password: string; tur
       message: res.status === 401 ? "That email and password don't match. Try again, or contact seller support if you've forgotten your password." : res.message,
     }
   }
+  // A login whose sign-up stopped before the seller account was made.
+  if (!hasSellerActor(res.data.token)) {
+    return { ok: false, message: "Your sign-up didn't finish. Contact seller support and we'll complete it with you." }
+  }
   await setSellerToken(res.data.token)
   return { ok: true }
+}
+
+/** Reads (doesn't verify) the token's actor id; the backend verifies it on every call. */
+function hasSellerActor(token: string): boolean {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"))
+    return typeof payload?.actor_id === "string" && payload.actor_id.length > 0
+  } catch {
+    return false
+  }
 }
 
 export async function signOutSeller(): Promise<void> {

@@ -130,3 +130,21 @@ describe("reencodeDocument", () => {
     expect(await reencodeDocument(pdf, detectDocument(pdf))).toBe(pdf)
   })
 })
+
+describe("clientIp", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { clientIp } = require("../rate-limit") as typeof import("../rate-limit")
+  const req = (h: Record<string, string>) => ({ ip: "10.0.0.1", get: (k: string) => h[k] }) as never
+  afterEach(() => delete process.env.STOREFRONT_PROXY_SECRET)
+
+  it("believes the forwarded IP only with the storefront's secret", () => {
+    process.env.STOREFRONT_PROXY_SECRET = "s3cret-value"
+    expect(clientIp(req({ "x-sbm-proxy-secret": "s3cret-value", "x-sbm-client-ip": "203.0.113.9" }))).toBe("203.0.113.9")
+    expect(clientIp(req({ "x-sbm-proxy-secret": "wrong-value!", "x-sbm-client-ip": "203.0.113.9" }))).toBe("10.0.0.1")
+    expect(clientIp(req({ "x-sbm-proxy-secret": "s3cret-value", "x-sbm-client-ip": "not-an-ip" }))).toBe("10.0.0.1")
+  })
+
+  it("ignores the header when no secret is configured", () => {
+    expect(clientIp(req({ "x-sbm-proxy-secret": "", "x-sbm-client-ip": "203.0.113.9" }))).toBe("10.0.0.1")
+  })
+})

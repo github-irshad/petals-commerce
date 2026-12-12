@@ -1,5 +1,6 @@
 import "server-only"
-import { cookies } from "next/headers"
+import { cookies, headers as requestHeaders } from "next/headers"
+import { isIP } from "node:net"
 import type { Onboarding } from "./types"
 
 /**
@@ -32,6 +33,24 @@ export async function clearSellerToken() {
   ;(await cookies()).set(COOKIE, "", { maxAge: -1, path: "/" })
 }
 
+/**
+ * The visitor's IP, sent to the backend with a shared secret so its rate
+ * limits count per visitor instead of per storefront server. Read from the
+ * header our edge sets (Cloudflare's cf-connecting-ip), then x-real-ip,
+ * then the first x-forwarded-for entry.
+ */
+async function forwardedClient(): Promise<Record<string, string>> {
+  const secret = process.env.STOREFRONT_PROXY_SECRET
+  if (!secret) return {}
+  try {
+    const h = await requestHeaders()
+    const ip = (h.get("cf-connecting-ip") ?? h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0] ?? "").trim()
+    return isIP(ip) ? { "x-sbm-proxy-secret": secret, "x-sbm-client-ip": ip } : {}
+  } catch {
+    return {}
+  }
+}
+
 export type BackendResult<T> =
   | { ok: true; status: number; data: T }
   | { ok: false; status: number; message: string }
@@ -52,7 +71,7 @@ export async function backend<T>(
   path: string,
   init: { method?: string; body?: unknown; token?: string | null; headers?: Record<string, string>; form?: FormData } = {}
 ): Promise<BackendResult<T>> {
-  const headers: Record<string, string> = { ...(init.headers ?? {}) }
+  const headers: Record<string, string> = { ...(init.headers ?? {}), ...(await forwardedClient()) }
   if (init.token) headers.authorization = `Bearer ${init.token}`
   if (init.body !== undefined) headers["content-type"] = "application/json"
   try {

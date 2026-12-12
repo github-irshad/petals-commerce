@@ -17,7 +17,7 @@ import {
 import { SellerListQuery } from './seller/v1/validators'
 import { AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
-import { rateLimit } from '../lib/rate-limit'
+import { clientIp, rateLimit } from '../lib/rate-limit'
 import { humanCheck, loginStepUp, sellerAuth, sellerPasswordRule } from './auth-guards'
 import { documentUpload } from './uploads'
 import {
@@ -128,7 +128,7 @@ export default defineMiddlewares({
           windowMs: 15 * 60 * 1000,
           max: 10,
           // IP + email: slows one source guessing one account.
-          key: (req) => `${req.ip ?? 'unknown'}:${loginEmail(req)}`,
+          key: (req) => `${clientIp(req)}:${loginEmail(req)}`,
         }),
         // Per account: failed logins only, then a bot check instead of a block.
         loginStepUp,

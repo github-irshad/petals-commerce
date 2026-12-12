@@ -22,7 +22,13 @@ export async function POST(req: NextRequest) {
   if (!token) {
     return NextResponse.json({ ok: false, sessionExpired: true, message: "Your session has ended. Please sign in again." }, { status: 401 })
   }
-  const length = Number(req.headers.get("content-length") ?? 0)
+  // The body must declare its size, so a huge or endless upload is refused
+  // before anything is read (no chunked uploads here).
+  const declared = req.headers.get("content-length")
+  const length = declared === null ? NaN : Number(declared)
+  if (!Number.isFinite(length) || length <= 0) {
+    return NextResponse.json({ ok: false, message: "We couldn't read that upload. Please try again." }, { status: 411 })
+  }
   if (length > MAX_BYTES + 64 * 1024) {
     return NextResponse.json({ ok: false, message: "Files can be up to 10 MB." }, { status: 413 })
   }

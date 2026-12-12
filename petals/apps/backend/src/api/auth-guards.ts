@@ -6,6 +6,7 @@ import {
 } from "@medusajs/framework/http"
 import { SELLER_ACTOR } from "../lib/seller-context"
 import { assertHuman } from "../lib/human-check"
+import { clientIp } from "../lib/rate-limit"
 
 /**
  * Minimum password rule for seller logins (CLAUDE.md: where passwords exist,
@@ -35,7 +36,7 @@ export function sellerPasswordRule(req: MedusaRequest, res: MedusaResponse, next
 /** Bot check for public sign-up forms: token in the x-turnstile-token header. */
 export async function humanCheck(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
   try {
-    await assertHuman(req.get("x-turnstile-token") ?? undefined, req.ip)
+    await assertHuman(req.get("x-turnstile-token") ?? undefined, clientIp(req))
     next()
   } catch (error) {
     next(error)
@@ -103,7 +104,7 @@ export async function loginStepUp(req: MedusaRequest, res: MedusaResponse, next:
   }
   if (entry && entry.count <= FAILURES_BEFORE_CHECK) return next()
   try {
-    await assertHuman(req.get("x-turnstile-token") ?? undefined, req.ip)
+    await assertHuman(req.get("x-turnstile-token") ?? undefined, clientIp(req))
     next()
   } catch (error) {
     next(error)
