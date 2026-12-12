@@ -13,6 +13,7 @@ import {
   AdminVerificationQueueQuery,
   AdminRecordSellerCheck,
   AdminSellerDecision,
+  AdminSetProductSeller,
 } from './admin/v1/sellers/validators'
 import { SellerEmailVerify, SellerListQuery, SellerNotificationSettings } from './seller/v1/validators'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
@@ -64,6 +65,12 @@ export default defineMiddlewares({
       additionalDataValidator: {
         seller_id: z.string().startsWith('sel_').optional(),
       },
+    },
+    // Seller of a product (board #192)
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/products/:id/seller',
+      middlewares: [validateAndTransformBody(AdminSetProductSeller)],
     },
     // Product review queue (board #104)
     {
