@@ -60,56 +60,48 @@ export function sellerAuth(req: MedusaRequest, res: MedusaResponse, next: Medusa
 
 const FAILURE_WINDOW_MS = 60 * 60 * 1000
 const FAILURES_BEFORE_CHECK = 5
-// Backstop even with the bot check passed; high so a stranger can't use it
-// to lock a seller out in practice.
-const ATTEMPTS_HARD_CAP = 200
 const MAX_TRACKED = 10_000
 const loginAttempts = new Map<string, { count: number; resetAt: number }>()
 
+/** Returns the entry for this email, or null when the table is full of live entries. */
 function track(email: string, now: number) {
-  let entry = loginAttempts.get(email)
-  if (!entry || entry.resetAt <= now) {
-    loginAttempts.delete(email)
-    if (loginAttempts.size >= MAX_TRACKED) {
-      // Hard size limit: evict the oldest entry (Map keeps insertion order).
-      const oldest = loginAttempts.keys().next().value
-      if (oldest !== undefined) loginAttempts.delete(oldest)
-    }
-    entry = { count: 0, resetAt: now + FAILURE_WINDOW_MS }
-    loginAttempts.set(email, entry)
+  const entry = loginAttempts.get(email)
+  if (entry && entry.resetAt > now) return entry
+  loginAttempts.delete(email)
+  if (loginAttempts.size >= MAX_TRACKED) {
+    for (const [k, v] of loginAttempts) if (v.resetAt <= now) loginAttempts.delete(k)
   }
-  return entry
+  if (loginAttempts.size >= MAX_TRACKED) return null // never evict live counters
+  const fresh = { count: 0, resetAt: now + FAILURE_WINDOW_MS }
+  loginAttempts.set(email, fresh)
+  return fresh
 }
 
 /**
- * Per-account brute-force guard without lockouts. Every attempt is counted
- * when it arrives (so parallel guesses can't slip past), and a successful
- * login clears the count; other non-401 answers give the slot back. After 5
- * attempts in an hour that email needs the bot check (x-turnstile-token)
- * instead of being blocked; a high hard cap is the backstop. In-memory per
+ * Per-account brute-force guard that never locks an account. Every attempt
+ * is counted when it arrives (parallel guesses can't slip past); a
+ * successful login clears the count, other non-401 answers give the slot
+ * back. After 5 attempts in an hour that email needs the bot check
+ * (x-turnstile-token) for each further try, which stops automated guessing
+ * without letting a stranger block the real seller. If the table is full,
+ * untracked emails also need the bot check (fail closed). In-memory per
  * process until #36 moves it to Valkey with atomic counters.
  */
 export async function loginStepUp(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
   const email = String((req.body as { email?: unknown })?.email ?? "").trim().toLowerCase().slice(0, 254)
   if (!email) return next()
   const entry = track(email, Date.now())
-  entry.count += 1
-  const attempt = entry.count
-
-  res.on("finish", () => {
-    if (res.statusCode === 200) {
-      loginAttempts.delete(email)
-    } else if (res.statusCode !== 401) {
-      const current = loginAttempts.get(email)
-      if (current && current.count > 0) current.count -= 1
-    }
-  })
-
-  if (attempt > ATTEMPTS_HARD_CAP) {
-    res.status(429).json({ type: "too_many_requests", message: "Too many attempts. Please try again later or reset your password." })
-    return
+  if (entry) {
+    entry.count += 1
+    res.on("finish", () => {
+      if (res.statusCode === 200) {
+        loginAttempts.delete(email)
+      } else if (res.statusCode !== 401 && entry.count > 0) {
+        entry.count -= 1
+      }
+    })
   }
-  if (attempt <= FAILURES_BEFORE_CHECK) return next()
+  if (entry && entry.count <= FAILURES_BEFORE_CHECK) return next()
   try {
     await assertHuman(req.get("x-turnstile-token") ?? undefined, req.ip)
     next()
