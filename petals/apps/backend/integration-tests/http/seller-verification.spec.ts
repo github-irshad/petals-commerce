@@ -1,0 +1,180 @@
+import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { ContainerRegistrationKeys, generateJwtToken, Modules } from "@medusajs/framework/utils"
+import { SELLER_MODULE } from "../../src/modules/seller"
+import type SellerModuleService from "../../src/modules/seller/service"
+
+jest.setTimeout(3 * 60 * 1000)
+
+type Res = { status: number; data: Record<string, any> }
+const fail = (error: { response: Res }) => error.response
+const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } })
+
+const PDF = Buffer.from("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n")
+const BUSINESS = {
+  business_type: "private_limited",
+  legal_name: "Kochi Looms Private Limited",
+  display_name: "Kochi Looms",
+  gstin: "32AAACM1234F1Z5",
+  pan: "AAACM1234F",
+  city: "Kochi",
+  state: "KL",
+}
+const ADDRESS = { contact_name: "Anu Thomas", phone: "9847012345", address_1: "12 Loom Street", city: "Kochi", state: "KL", pincode: "682002" }
+const BANK = { account_holder: "Kochi Looms Pvt Ltd", account_number: "123456789012", confirm_account_number: "123456789012", ifsc: "SBIN0001234" }
+
+function form(type: string, file: Buffer) {
+  const fd = new FormData()
+  fd.append("type", type)
+  fd.append("file", new Blob([new Uint8Array(file)]), "doc.pdf")
+  return fd
+}
+
+medusaIntegrationTestRunner({
+  testSuite: ({ api, getContainer }) => {
+    let n = 0
+    async function adminToken(email: string) {
+      const container = getContainer()
+      const user = await container.resolve(Modules.USER).createUsers({ email })
+      const identity = await container.resolve(Modules.AUTH).createAuthIdentities({
+        provider_identities: [{ provider: "emailpass", entity_id: email }],
+      })
+      const { projectConfig } = container.resolve(ContainerRegistrationKeys.CONFIG_MODULE)
+      return {
+        id: user.id,
+        headers: bearer(
+          generateJwtToken(
+            { actor_id: user.id, actor_type: "user", auth_identity_id: identity.id, app_metadata: {} },
+            { secret: projectConfig.http.jwtSecret, expiresIn: "1h" }
+          )
+        ),
+      }
+    }
+
+    /** A seller who finished steps 1–4. Submitting is part of #103, so the test sets the status. */
+    async function submittedSeller() {
+      n += 1
+      const email = `owner${n}@verify.test`
+      const password = "kasavu-and-teak-2026"
+      const { data: reg } = await api.post("/auth/seller_user/emailpass/register", { email, password })
+      const { data } = await api.post("/seller/v1/register", { name: "Anu", phone: "9847012345", display_name: "Kochi Looms" }, bearer(reg.token))
+      const { data: login } = await api.post("/auth/seller_user/emailpass", { email, password })
+      const token = login.token as string
+      // Each seller needs its own GSTIN and PAN.
+      const pan = `AAAC${"KLMNPQRSTU"[n % 10]}1234F`
+      await api.post("/seller/v1/onboarding/business", { ...BUSINESS, pan, gstin: `32${pan}1Z5` }, bearer(token))
+      await api.post("/seller/v1/onboarding/pickup-address", { pickup: ADDRESS }, bearer(token))
+      await api.post("/seller/v1/onboarding/bank", BANK, bearer(token))
+      await api.post(
+        "/seller/v1/onboarding/documents/profile",
+        { selling_categories: ["womens-wear"], sells_other_brands: false, grievance_contact: { name: "Anu", phone: "9847012345", email } },
+        bearer(token)
+      )
+      for (const t of ["gst_certificate", "pan_card", "cancelled_cheque"]) {
+        await api.post("/seller/v1/onboarding/documents", form(t, PDF), bearer(token))
+      }
+      const sellers: SellerModuleService = getContainer().resolve(SELLER_MODULE)
+      await sellers.updateSellers({ id: data.seller.id, status: "submitted", submitted_at: new Date() })
+      return { token, sellerId: data.seller.id as string }
+    }
+
+    it("verifies every check, keeps an audit trail, then approves", async () => {
+      const admin = await adminToken("ops@verify.test")
+      const { sellerId } = await submittedSeller()
+
+      const queue = await api.get("/admin/v1/seller-verification", admin.headers)
+      expect(queue.data.sellers.map((s: { id: string }) => s.id)).toContain(sellerId)
+
+      const view = await api.get(`/admin/v1/sellers/${sellerId}/verification`, admin.headers)
+      expect(view.headers["cache-control"]).toBe("no-store")
+      expect(view.data.seller.gstin).toMatch(/^32AAAC[A-Z]1234F1Z5$/)
+      expect(view.data.seller.pan).toBe(view.data.seller.gstin.slice(2, 12))
+      expect(view.data.bank_account.account_number).toBe("123456789012")
+      expect(view.data.requirements.map((r: { type: string }) => r.type)).toEqual([
+        "identity_call", "email", "gstin", "pan", "bank_account", "document", "document", "document",
+      ])
+      expect(view.data.can_approve).toBe(false)
+
+      // Approving early is refused and names what's open.
+      const early = await api.post(`/admin/v1/sellers/${sellerId}/verification/decision`, { action: "approve" }, admin.headers).catch(fail)
+      expect(early.status).toBe(400)
+      expect(early.data.message).toContain("GSTIN")
+
+      for (const type of ["identity_call", "email", "gstin", "pan", "bank_account"]) {
+        const r = await api.post(`/admin/v1/sellers/${sellerId}/verification/checks`, { type, status: "verified", notes: "Checked on call" }, admin.headers)
+        expect(r.status).toBe(201)
+      }
+      for (const doc of view.data.documents) {
+        await api.post(`/admin/v1/sellers/${sellerId}/verification/checks`, { type: "document", subject_id: doc.id, status: "verified" }, admin.headers)
+      }
+
+      const ready = await api.get(`/admin/v1/sellers/${sellerId}/verification`, admin.headers)
+      expect(ready.data.seller.status).toBe("in_review")
+      expect(ready.data.owner.email_verified_at).toBeTruthy()
+      expect(ready.data.documents.every((d: { status: string }) => d.status === "accepted")).toBe(true)
+      expect(ready.data.can_approve).toBe(true)
+
+      const approved = await api.post(`/admin/v1/sellers/${sellerId}/verification/decision`, { action: "approve" }, admin.headers)
+      expect(approved.data.status).toBe("approved")
+
+      const after = await api.get(`/admin/v1/sellers/${sellerId}/verification`, admin.headers)
+      expect(after.data.seller.approved_at).toBeTruthy()
+      expect(after.data.history).toHaveLength(9) // 8 checks + the decision
+      expect(after.data.history.every((h: { checked_by: string }) => h.checked_by === admin.id)).toBe(true)
+      expect(after.data.history[0]).toMatchObject({ type: "decision", status: "approved" })
+
+      // Decided applications take no more checks.
+      const late = await api.post(`/admin/v1/sellers/${sellerId}/verification/checks`, { type: "gstin", status: "rejected", notes: "x" }, admin.headers).catch(fail)
+      expect(late.status).toBe(400)
+    })
+
+    it("sends the application back with what to fix, and the seller sees it", async () => {
+      const admin = await adminToken("ops2@verify.test")
+      const { token, sellerId } = await submittedSeller()
+      const view = await api.get(`/admin/v1/sellers/${sellerId}/verification`, admin.headers)
+      const cheque = view.data.documents.find((d: { type: string }) => d.type === "cancelled_cheque")
+
+      const noNote = await api.post(`/admin/v1/sellers/${sellerId}/verification/checks`, { type: "pan", status: "rejected" }, admin.headers).catch(fail)
+      expect(noNote.status).toBe(400)
+
+      await api.post(`/admin/v1/sellers/${sellerId}/verification/checks`, { type: "document", subject_id: cheque.id, status: "rejected", notes: "Name on the cheque is cut off." }, admin.headers)
+      await api.post(`/admin/v1/sellers/${sellerId}/verification/checks`, { type: "bank_account", status: "rejected", notes: "IFSC doesn't match the cheque." }, admin.headers)
+      const back = await api.post(`/admin/v1/sellers/${sellerId}/verification/decision`, { action: "request_changes", note: "Please fix your bank details." }, admin.headers)
+      expect(back.data.status).toBe("needs_changes")
+
+      const mine = await api.get("/seller/v1/onboarding", bearer(token))
+      expect(mine.data.onboarding).toMatchObject({ status: "needs_changes", editable: true, review_note: "Please fix your bank details." })
+      expect(mine.data.onboarding.changes_requested).toEqual([
+        { type: "bank_account", document_type: null, label: "Bank account", note: "IFSC doesn't match the cheque." },
+        { type: "document", document_type: "cancelled_cheque", label: "Cancelled cheque or bank statement", note: "Name on the cheque is cut off." },
+      ])
+      // The rejected document has to be uploaded again.
+      expect(mine.data.onboarding.steps.find((s: { key: string }) => s.key === "documents").done).toBe(false)
+
+      // A new bank account is a new subject: pending again, not rejected.
+      await api.post("/seller/v1/onboarding/bank", { ...BANK, account_number: "999988887777", confirm_account_number: "999988887777" }, bearer(token))
+      const fresh = await api.get(`/admin/v1/sellers/${sellerId}/verification`, admin.headers)
+      expect(fresh.data.requirements.find((r: { type: string }) => r.type === "bank_account").status).toBe("pending")
+    })
+
+    it("refuses documents of another seller, and non-admins", async () => {
+      const admin = await adminToken("ops3@verify.test")
+      const a = await submittedSeller()
+      const b = await submittedSeller()
+      const bView = await api.get(`/admin/v1/sellers/${b.sellerId}/verification`, admin.headers)
+      const res = await api
+        .post(`/admin/v1/sellers/${a.sellerId}/verification/checks`, { type: "document", subject_id: bView.data.documents[0].id, status: "verified" }, admin.headers)
+        .catch(fail)
+      expect(res.status).toBe(400)
+
+      for (const [method, path] of [
+        ["get", "/admin/v1/seller-verification"],
+        ["get", `/admin/v1/sellers/${a.sellerId}/verification`],
+        ["post", `/admin/v1/sellers/${a.sellerId}/verification/checks`],
+        ["post", `/admin/v1/sellers/${a.sellerId}/verification/decision`],
+      ] as const) {
+        const r = await (method === "get" ? api.get(path, bearer(a.token)) : api.post(path, {}, bearer(a.token))).catch(fail)
+        expect(r.status).toBe(401)
+      }
+    })
+  },
+})

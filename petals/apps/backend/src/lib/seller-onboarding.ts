@@ -2,6 +2,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 import { DOCUMENT_LABELS, requiredDocuments } from "./seller-documents"
+import { verificationRequirements } from "./seller-verification"
 
 /**
  * The seller's sign-up progress for save and resume. Sensitive values are
@@ -10,7 +11,7 @@ import { DOCUMENT_LABELS, requiredDocuments } from "./seller-documents"
  */
 export async function getOnboardingSummary(container: MedusaContainer, sellerId: string) {
   const sellers: SellerModuleService = container.resolve(SELLER_MODULE)
-  const s = await sellers.retrieveSeller(sellerId, { relations: ["addresses", "bank_accounts", "documents"] })
+  const s = await sellers.retrieveSeller(sellerId, { relations: ["users", "addresses", "bank_accounts", "documents", "checks"] })
   const pickup = (s.addresses ?? []).find((a) => a?.type === "pickup") ?? null
   const registered = (s.addresses ?? []).find((a) => a?.type === "registered") ?? null
   const bank = (s.bank_accounts ?? []).find((b) => b?.is_active) ?? null
@@ -35,6 +36,14 @@ export async function getOnboardingSummary(container: MedusaContainer, sellerId:
   return {
     status: s.status,
     editable,
+    // When the admin asks for changes (#102): their message; rejected documents carry their own note below
+    review_note: s.status === "needs_changes" ? s.review_note : null,
+    changes_requested:
+      s.status === "needs_changes"
+        ? verificationRequirements(s as never)
+            .filter((r) => r.status === "rejected")
+            .map((r) => ({ type: r.type, document_type: r.document_type ?? null, label: r.label, note: r.notes }))
+        : [],
     completed_step: s.onboarding_step ?? 0,
     steps: [
       { key: "business", number: 1, available: true, done: !!s.gstin_hash },
