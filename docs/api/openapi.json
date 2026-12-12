@@ -969,6 +969,264 @@
           }
         ]
       }
+    },
+    "/seller/v1/register": {
+      "post": {
+        "summary": "Create a draft seller for a new seller login",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Step 1 of sign-up is POST /auth/seller_user/emailpass/register (Medusa auth; our guards add a password rule, rate limit and Turnstile via the x-turnstile-token header). Then call this with that token. The email comes from the login, never the body. Creates a draft seller and an active owner user.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerRegister"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Draft seller and owner user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seller": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "$ref": "#/components/schemas/SellerStatus"
+                        }
+                      }
+                    },
+                    "seller_user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/seller/v1/onboarding": {
+      "get": {
+        "summary": "Sign-up progress and saved details (masked)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "onboarding": {
+                      "$ref": "#/components/schemas/SellerOnboarding"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/onboarding/business": {
+      "post": {
+        "summary": "Save sign-up step: business",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Step 1. PAN must match the PAN inside the GSTIN and the state must match the GSTIN's state. GSTIN/PAN already used by another seller is refused. Stored encrypted; only last 4 are returned. Owner only; refused once the application is under review.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerBusinessStep"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "onboarding": {
+                      "$ref": "#/components/schemas/SellerOnboarding"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/onboarding/pickup-address": {
+      "post": {
+        "summary": "Save sign-up step: pickup-address",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Step 2. Replaces the saved pickup (and optional registered) address. Owner only; refused once the application is under review.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerPickupStep"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "onboarding": {
+                      "$ref": "#/components/schemas/SellerOnboarding"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/onboarding/bank": {
+      "post": {
+        "summary": "Save sign-up step: bank",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Step 3. Replaces the active bank account. Account number stored encrypted; only last 4 are returned. Owner only; refused once the application is under review.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerBankStep"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "onboarding": {
+                      "$ref": "#/components/schemas/SellerOnboarding"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1650,6 +1908,335 @@
               "object",
               "null"
             ]
+          }
+        }
+      },
+      "SellerRegister": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "phone",
+          "display_name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "phone": {
+            "type": "string",
+            "description": "10-digit Indian mobile; +91, spaces and dashes are removed",
+            "example": "9847012345"
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      },
+      "SellerBusinessStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "business_type",
+          "legal_name",
+          "display_name",
+          "gstin",
+          "pan",
+          "city",
+          "state"
+        ],
+        "properties": {
+          "business_type": {
+            "type": "string",
+            "enum": [
+              "individual",
+              "proprietorship",
+              "partnership",
+              "llp",
+              "private_limited",
+              "public_limited"
+            ]
+          },
+          "legal_name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "gstin": {
+            "type": "string",
+            "description": "15 characters, case and spaces ignored",
+            "example": "32AAACM1234F1Z5"
+          },
+          "pan": {
+            "type": "string",
+            "example": "AAACM1234F"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "state": {
+            "type": "string",
+            "description": "2-letter state code, e.g. KL"
+          }
+        }
+      },
+      "SellerAddressInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contact_name",
+          "phone",
+          "address_1",
+          "city",
+          "state",
+          "pincode"
+        ],
+        "properties": {
+          "contact_name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "phone": {
+            "type": "string",
+            "description": "10-digit Indian mobile; +91, spaces and dashes are removed",
+            "example": "9847012345"
+          },
+          "address_1": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "address_2": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "landmark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "state": {
+            "type": "string"
+          },
+          "pincode": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{5}$"
+          }
+        }
+      },
+      "SellerPickupStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pickup"
+        ],
+        "properties": {
+          "pickup": {
+            "$ref": "#/components/schemas/SellerAddressInput"
+          },
+          "registered": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SellerAddressInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SellerBankStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "account_holder",
+          "account_number",
+          "confirm_account_number",
+          "ifsc"
+        ],
+        "properties": {
+          "account_holder": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "account_number": {
+            "type": "string",
+            "description": "9\u201318 digits; spaces ignored"
+          },
+          "confirm_account_number": {
+            "type": "string"
+          },
+          "ifsc": {
+            "type": "string",
+            "example": "SBIN0001234"
+          }
+        }
+      },
+      "SellerOnboarding": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/SellerStatus"
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "completed_step": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "enum": [
+                    "business",
+                    "pickup_address",
+                    "bank",
+                    "documents",
+                    "agreement"
+                  ]
+                },
+                "number": {
+                  "type": "integer"
+                },
+                "available": {
+                  "type": "boolean"
+                },
+                "done": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "business": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "business_type": {
+                "type": "string"
+              },
+              "legal_name": {
+                "type": "string"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "gstin_last4": {
+                "type": "string"
+              },
+              "pan_last4": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              }
+            }
+          },
+          "pickup_address": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "contact_name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "address_1": {
+                "type": "string"
+              },
+              "address_2": {
+                "type": "string"
+              },
+              "landmark": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "pincode": {
+                "type": "string"
+              }
+            }
+          },
+          "registered_address": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "contact_name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "address_1": {
+                "type": "string"
+              },
+              "address_2": {
+                "type": "string"
+              },
+              "landmark": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "pincode": {
+                "type": "string"
+              }
+            }
+          },
+          "bank": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "account_holder": {
+                "type": "string"
+              },
+              "account_last4": {
+                "type": "string"
+              },
+              "ifsc": {
+                "type": "string"
+              }
+            }
           }
         }
       }

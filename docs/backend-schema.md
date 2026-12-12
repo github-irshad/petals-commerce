@@ -195,7 +195,7 @@ Validation: a Zod schema is built from the set at request time. Seed script load
 
 ### 3.3 `seller` (board #96, extended in Seller S1) ✅ core built
 
-Built in #96: `seller` (handle, display name, legal name, city, state, status) and `seller_user` (email, name, phone, role, status), links seller ↔ product / stock location / order, and the rule that every product has a seller (`src/workflows/hooks/product-seller.ts`: product creation needs `additional_data.seller_id`, otherwise it is rolled back). Seller Centre API under `/seller/v1/*` with auth actor type **`seller_user`**; every route resolves the seller with `getSellerContext()` and filters by it (other sellers' records are 404). Admin: `GET/POST /admin/v1/sellers`, `GET /admin/v1/sellers/:id`, `POST /admin/v1/sellers/:id/users` (invite). Still to come in Seller S1: KYC fields, bank, documents, agreement, linking a user's sign-in (two-step login, `authenticate(..., { requireMfa })`), CORS for `/seller`. Orders get their seller when checkout splits the cart (Sprint 4).
+Built in #96: `seller` (handle, display name, legal name, city, state, status) and `seller_user` (email, name, phone, role, status), links seller ↔ product / stock location / order, and the rule that every product has a seller (`src/workflows/hooks/product-seller.ts`: product creation needs `additional_data.seller_id`, otherwise it is rolled back). Seller Centre API under `/seller/v1/*` with auth actor type **`seller_user`**; every route resolves the seller with `getSellerContext()` and filters by it (other sellers' records are 404). Admin: `GET/POST /admin/v1/sellers`, `GET /admin/v1/sellers/:id`, `POST /admin/v1/sellers/:id/users` (invite). Sign-up (#97, built; GSTIN and PAN hashes are unique per seller at database level; `seller_user.email_verified_at` stays empty until the email is confirmed, manually at launch): a seller login (`POST /auth/seller_user/emailpass/register`, with password rule, rate limit and Turnstile) then `POST /seller/v1/register` creates a draft seller and an owner user; steps 1–3 save business details (GSTIN/PAN encrypted, ADR-005), pickup/registered address (`seller_address`) and bank account (`seller_bank_account`, number encrypted) with save and resume (`GET /seller/v1/onboarding`). Still to come in Seller S1: documents (#100), agreement (#103), verification checks (#102), two-step login (`authenticate(..., { requireMfa })`), CORS for `/seller`. Orders get their seller when checkout splits the cart (Sprint 4).
 
 
 **`seller`** (prefix `sel`)
@@ -347,6 +347,6 @@ Written by a subscriber on domain events, never by the request handler directly.
 | Question | Decide in |
 |---|---|
 | ~~Order split per seller~~ | Decided 12 Dec 2026: one Medusa order per seller in an order group (ADR-004) |
-| Field-level encryption approach (pgcrypto vs app-level with a KMS key) | Seller S1 |
+| ~~Field-level encryption approach~~ | Decided 12 Dec 2026: app-level AES-256-GCM (ADR-005) |
 | Customer profile extras: `metadata` vs own module | Sprint 3 |
 | ~~Attribute values: own table vs product `metadata`~~ | Decided in #27: own table, linked to the product |

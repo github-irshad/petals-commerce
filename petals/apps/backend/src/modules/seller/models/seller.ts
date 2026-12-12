@@ -1,10 +1,15 @@
 import { model } from "@medusajs/framework/utils"
+import SellerAddress from "./seller-address"
+import SellerBankAccount from "./seller-bank-account"
 import SellerUser from "./seller-user"
 
 /**
  * A seller on the marketplace (backend-schema §3.3). Products, stock
  * locations and orders link to it; a seller user sees only its own data.
- * KYC, bank, documents and agreements are added in Seller S1.
+ *
+ * Sign-up (board #97) fills the business fields step by step. GSTIN and PAN
+ * are stored encrypted with a keyed lookup hash and last 4 for display
+ * (src/lib/sensitive-data.ts, ADR-005); they are verified by the admin.
  */
 const Seller = model
   .define("seller", {
@@ -18,8 +23,28 @@ const Seller = model
     status: model
       .enum(["draft", "submitted", "in_review", "needs_changes", "approved", "restricted", "paused", "suspended"])
       .default("draft"),
+    business_type: model
+      .enum(["individual", "proprietorship", "partnership", "llp", "private_limited", "public_limited"])
+      .nullable(),
+    gstin_encrypted: model.text().nullable(),
+    gstin_hash: model.text().nullable(),
+    gstin_last4: model.text().nullable(),
+    pan_encrypted: model.text().nullable(),
+    pan_hash: model.text().nullable(),
+    pan_last4: model.text().nullable(),
+    // Highest sign-up step completed (0 = none), for save and resume
+    onboarding_step: model.number().default(0),
+    submitted_at: model.dateTime().nullable(),
     users: model.hasMany(() => SellerUser, { mappedBy: "seller" }),
+    addresses: model.hasMany(() => SellerAddress, { mappedBy: "seller" }),
+    bank_accounts: model.hasMany(() => SellerBankAccount, { mappedBy: "seller" }),
   })
-  .indexes([{ on: ["status"] }])
+  .indexes([
+    { on: ["status"] },
+    // One seller per GSTIN and per PAN, enforced by the database so two
+    // sign-ups at the same moment can't both pass the check.
+    { on: ["gstin_hash"], unique: true, where: "deleted_at IS NULL AND gstin_hash IS NOT NULL" },
+    { on: ["pan_hash"], unique: true, where: "deleted_at IS NULL AND pan_hash IS NOT NULL" },
+  ])
 
 export default Seller

@@ -14,6 +14,14 @@ import {
 import { SellerListQuery } from './seller/v1/validators'
 import { AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
+import { rateLimit } from '../lib/rate-limit'
+import { humanCheck, sellerPasswordRule } from './auth-guards'
+import {
+  SellerBankStep,
+  SellerBusinessStep,
+  SellerPickupStep,
+  SellerRegister,
+} from './seller/v1/onboarding/validators'
 import { z } from '@medusajs/framework/zod'
 
 // The product index declares filterable `status` and `sales_channel_ids`, so
@@ -66,11 +74,52 @@ export default defineMiddlewares({
       matcher: '/admin/v1/sellers/:id/users',
       middlewares: [validateAndTransformBody(AdminCreateSellerUser)],
     },
-    // Seller Centre API: every route needs a signed-in seller user.
+    // Seller sign-up (board #97). 1) create a login, 2) register the seller.
     {
-      matcher: '/seller/v1*',
-      middlewares: [authenticate(SELLER_ACTOR, ['session', 'bearer'])],
+      method: ['POST'],
+      matcher: `/auth/${SELLER_ACTOR}/emailpass/register`,
+      middlewares: [
+        rateLimit({ name: 'seller-auth-register', windowMs: 60 * 60 * 1000, max: 10 }),
+        humanCheck,
+        sellerPasswordRule,
+      ],
     },
+    {
+      method: ['POST'],
+      matcher: `/auth/${SELLER_ACTOR}/emailpass`,
+      middlewares: [rateLimit({ name: 'seller-auth-login', windowMs: 15 * 60 * 1000, max: 20 })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/register',
+      middlewares: [
+        rateLimit({ name: 'seller-register', windowMs: 60 * 60 * 1000, max: 10 }),
+        authenticate(SELLER_ACTOR, ['session', 'bearer'], { allowUnregistered: true }),
+        validateAndTransformBody(SellerRegister),
+      ],
+    },
+    // Seller Centre API: every other route needs a registered seller user.
+    // (Each handler also calls getSellerContext(), which re-checks the actor.)
+    ...['/seller/v1/me*', '/seller/v1/products*', '/seller/v1/stock-locations*', '/seller/v1/onboarding*'].map(
+      (matcher) => ({
+        matcher,
+        middlewares: [authenticate(SELLER_ACTOR, ['session', 'bearer'])],
+      })
+    ),
+    ...(
+      [
+        ['/seller/v1/onboarding/business', SellerBusinessStep],
+        ['/seller/v1/onboarding/pickup-address', SellerPickupStep],
+        ['/seller/v1/onboarding/bank', SellerBankStep],
+      ] as const
+    ).map(([matcher, schema]) => ({
+      method: ['POST'] as ['POST'],
+      matcher,
+      middlewares: [
+        rateLimit({ name: `seller-onboarding:${matcher}`, windowMs: 10 * 60 * 1000, max: 60 }),
+        validateAndTransformBody(schema),
+      ],
+    })),
     {
       method: ['GET'],
       matcher: '/seller/v1/products',
