@@ -77,6 +77,18 @@ services:
     command: ["anonymous", "set", "download", "local/${MINIO_BUCKET:-petals-media}"]
     restart: "no"
 
+  # Private bucket for seller KYC documents, invoices, bank proofs and lab
+  # report originals. Never public: no anonymous policy is set.
+  minio-create-private-bucket:
+    image: cgr.dev/chainguard/minio-client:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MC_HOST_local: http://${MINIO_ROOT_USER}:${MINIO_ROOT_PASSWORD}@minio:9000
+    command: ["mb", "--ignore-existing", "local/${MINIO_PRIVATE_BUCKET:-petals-private}"]
+    restart: "no"
+
 volumes:
   pgdata:
   valkeydata:

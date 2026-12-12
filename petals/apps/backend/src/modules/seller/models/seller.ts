@@ -1,6 +1,7 @@
 import { model } from "@medusajs/framework/utils"
 import SellerAddress from "./seller-address"
 import SellerBankAccount from "./seller-bank-account"
+import SellerDocument from "./seller-document"
 import SellerUser from "./seller-user"
 
 /**
@@ -35,9 +36,15 @@ const Seller = model
     // Highest sign-up step completed (0 = none), for save and resume
     onboarding_step: model.number().default(0),
     submitted_at: model.dateTime().nullable(),
+    // Step 4: what they sell decides which documents are required
+    selling_categories: model.json().nullable(),
+    sells_other_brands: model.boolean().nullable(),
+    // { name, phone, email }: shown to customers with orders (legal requirement)
+    grievance_contact: model.json().nullable(),
     users: model.hasMany(() => SellerUser, { mappedBy: "seller" }),
     addresses: model.hasMany(() => SellerAddress, { mappedBy: "seller" }),
     bank_accounts: model.hasMany(() => SellerBankAccount, { mappedBy: "seller" }),
+    documents: model.hasMany(() => SellerDocument, { mappedBy: "seller" }),
   })
   .indexes([
     { on: ["status"] },

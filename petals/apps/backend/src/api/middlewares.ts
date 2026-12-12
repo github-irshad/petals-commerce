@@ -16,9 +16,12 @@ import { AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { rateLimit } from '../lib/rate-limit'
 import { humanCheck, loginStepUp, sellerAuth, sellerPasswordRule } from './auth-guards'
+import { documentUpload } from './uploads'
 import {
   SellerBankStep,
   SellerBusinessStep,
+  SellerDocumentProfile,
+  SellerDocumentUpload,
   SellerPickupStep,
   SellerRegister,
 } from './seller/v1/onboarding/validators'
@@ -132,6 +135,7 @@ export default defineMiddlewares({
         ['/seller/v1/onboarding/business', SellerBusinessStep],
         ['/seller/v1/onboarding/pickup-address', SellerPickupStep],
         ['/seller/v1/onboarding/bank', SellerBankStep],
+        ['/seller/v1/onboarding/documents/profile', SellerDocumentProfile],
       ] as const
     ).map(([matcher, schema]) => ({
       method: ['POST'] as ['POST'],
@@ -141,6 +145,17 @@ export default defineMiddlewares({
         validateAndTransformBody(schema),
       ],
     })),
+    {
+      // Multipart upload: our parser instead of the JSON body parser.
+      method: ['POST'],
+      matcher: '/seller/v1/onboarding/documents',
+      bodyParser: false,
+      middlewares: [
+        rateLimit({ name: 'seller-document-upload', windowMs: 10 * 60 * 1000, max: 30 }),
+        documentUpload,
+        validateAndTransformBody(SellerDocumentUpload),
+      ],
+    },
     {
       method: ['GET'],
       matcher: '/seller/v1/products',

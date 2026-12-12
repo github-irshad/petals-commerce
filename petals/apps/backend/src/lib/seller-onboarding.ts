@@ -1,16 +1,16 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
+import { DOCUMENT_LABELS, requiredDocuments } from "./seller-documents"
 
 /**
  * The seller's sign-up progress for save and resume. Sensitive values are
  * never returned in full: GSTIN, PAN and account numbers show last 4 only.
- * Steps 4 (documents, board #100) and 5 (agreement, #103) are listed but
- * not yet available.
+ * Step 5 (agreement, #103) is listed but not yet available.
  */
 export async function getOnboardingSummary(container: MedusaContainer, sellerId: string) {
   const sellers: SellerModuleService = container.resolve(SELLER_MODULE)
-  const s = await sellers.retrieveSeller(sellerId, { relations: ["addresses", "bank_accounts"] })
+  const s = await sellers.retrieveSeller(sellerId, { relations: ["addresses", "bank_accounts", "documents"] })
   const pickup = (s.addresses ?? []).find((a) => a?.type === "pickup") ?? null
   const registered = (s.addresses ?? []).find((a) => a?.type === "registered") ?? null
   const bank = (s.bank_accounts ?? []).find((b) => b?.is_active) ?? null
@@ -20,6 +20,17 @@ export async function getOnboardingSummary(container: MedusaContainer, sellerId:
       landmark: a.landmark, city: a.city, state: a.state, pincode: a.pincode,
     }
   const editable = ["draft", "needs_changes"].includes(s.status)
+  const profileSet = Array.isArray(s.selling_categories) && s.sells_other_brands !== null && !!s.grievance_contact
+  const required = requiredDocuments({
+    selling_categories: s.selling_categories as string[] | null,
+    sells_other_brands: s.sells_other_brands,
+  })
+  const current = (s.documents ?? []).filter((d) => d && d.status !== "replaced")
+  const documents = required.map((type) => {
+    const doc = current.find((d) => d!.type === type)
+    return { type, label: DOCUMENT_LABELS[type], status: doc?.status ?? "missing", review_note: doc?.review_note ?? null }
+  })
+  const documentsDone = profileSet && documents.every((d) => d.status === "uploaded" || d.status === "accepted")
 
   return {
     status: s.status,
@@ -29,7 +40,7 @@ export async function getOnboardingSummary(container: MedusaContainer, sellerId:
       { key: "business", number: 1, available: true, done: !!s.gstin_hash },
       { key: "pickup_address", number: 2, available: true, done: !!pickup },
       { key: "bank", number: 3, available: true, done: !!bank },
-      { key: "documents", number: 4, available: false, done: false },
+      { key: "documents", number: 4, available: true, done: documentsDone },
       { key: "agreement", number: 5, available: false, done: false },
     ],
     business: s.gstin_hash
@@ -46,5 +57,11 @@ export async function getOnboardingSummary(container: MedusaContainer, sellerId:
     pickup_address: strip(pickup),
     registered_address: strip(registered),
     bank: bank ? { account_holder: bank.account_holder, account_last4: bank.account_last4, ifsc: bank.ifsc } : null,
+    documents: {
+      selling_categories: (s.selling_categories as string[] | null) ?? null,
+      sells_other_brands: s.sells_other_brands,
+      grievance_contact: s.grievance_contact,
+      required: documents,
+    },
   }
 }

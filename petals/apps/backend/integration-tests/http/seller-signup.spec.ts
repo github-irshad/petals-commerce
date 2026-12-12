@@ -71,7 +71,7 @@ medusaIntegrationTestRunner({
         ["business", true],
         ["pickup_address", true],
         ["bank", true],
-        ["documents", false],
+        ["documents", true],
         ["agreement", false],
       ])
 
