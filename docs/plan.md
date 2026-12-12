@@ -33,7 +33,7 @@ Rule: **a task starts only when every card in its "Blocked by" field on the boar
 
 **Order**
 
-1. **Decisions and docs (start of Seller S1):** ~~D1~~ (decided: manual) → D2 → D3 → D4 → D5 → lifecycles doc → OpenAPI spec (P1).
+1. **Decisions and docs (start of Seller S1):** ~~D1~~ (decided: manual) → D2 → D3 → D4 → ~~D5~~ (decided 12 Dec) → ~~lifecycles doc~~ → ~~OpenAPI spec~~ (both done).
 2. **Seller S1:** #97 sign-up API → #100 documents → #101 sign-up UI → #102 verification queue → #103 agreement + e-sign → #104 product approval → #105 product review → #106 notifications, admin brand settings screen (P1) → ERD, admin seller picker (P2).
 3. **Seller S2 + Sprint 2 (together):** Valkey for events/cache → #28 product CRUD → #29 Legal Metrology → #30 images on MinIO → #31 pricing/coupons → #84 curation → #85 lab reports → #32 store API + filters → #107 Seller Centre shell → #108 products table → #109 add product → #110 batch stock → shopper epic **Browse and discover** (product card → header/homepage → category → search → product page → beauty page) → #94, #111, #112 → #95 (P2).
 4. **Sprint 3:** #33 OTP sign-in → #36 rate limits + Turnstile → #37 admin 2FA → #39 DPDP → #35 profile/addresses → #86 wishlist → #34 email verification → shopper epic **Sign-in and account** → #38 Google login (P2).

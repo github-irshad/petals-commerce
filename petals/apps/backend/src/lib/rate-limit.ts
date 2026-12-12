@@ -1,0 +1,33 @@
+import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+
+/**
+ * Fixed-window rate limit per IP and route. In-memory, so it is per server
+ * process: enough for local dev and one instance. Moves to Valkey with the
+ * full auth rate limiting (board #36).
+ */
+export function rateLimit({ windowMs, max, name }: { windowMs: number; max: number; name: string }) {
+  const hits = new Map<string, { count: number; resetAt: number }>()
+  return (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) => {
+    // Integration tests share one process and IP; the limiter itself is unit tested.
+    if (process.env.NODE_ENV === "test" && process.env.RATE_LIMIT_IN_TESTS !== "1") {
+      return next()
+    }
+    const now = Date.now()
+    const key = `${name}:${req.ip ?? "unknown"}`
+    const entry = hits.get(key)
+    if (!entry || entry.resetAt <= now) {
+      hits.set(key, { count: 1, resetAt: now + windowMs })
+      if (hits.size > 10_000) {
+        for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k)
+      }
+      return next()
+    }
+    entry.count += 1
+    if (entry.count > max) {
+      res.setHeader("Retry-After", Math.ceil((entry.resetAt - now) / 1000).toString())
+      res.status(429).json({ type: "too_many_requests", message: "Too many attempts. Please wait a few minutes and try again." })
+      return
+    }
+    next()
+  }
+}

@@ -84,6 +84,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Throwaway encryption key for tests
+        run: echo "SELLER_DATA_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
       - name: Integration tests (HTTP + modules)
         run: npm run test:integration
 
