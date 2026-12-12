@@ -15,7 +15,7 @@ import { SellerListQuery } from './seller/v1/validators'
 import { AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { rateLimit } from '../lib/rate-limit'
-import { humanCheck, sellerAuth, sellerPasswordRule } from './auth-guards'
+import { humanCheck, loginStepUp, sellerAuth, sellerPasswordRule } from './auth-guards'
 import {
   SellerBankStep,
   SellerBusinessStep,
@@ -108,15 +108,8 @@ export default defineMiddlewares({
           // IP + email: slows one source guessing one account.
           key: (req) => `${req.ip ?? 'unknown'}:${loginEmail(req)}`,
         }),
-        rateLimit({
-          // Email only, higher cap: stops guessing spread over many IPs while
-          // keeping deliberate lockouts of a seller hard. Proper per-account
-          // failure counting with a step-up check comes with #36.
-          name: 'seller-auth-login-account',
-          windowMs: 60 * 60 * 1000,
-          max: 50,
-          key: (req) => loginEmail(req),
-        }),
+        // Per account: failed logins only, then a bot check instead of a block.
+        loginStepUp,
       ],
     },
     // Seller Centre API: deny by default. Every /seller/v1 route needs a

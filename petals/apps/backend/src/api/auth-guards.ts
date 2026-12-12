@@ -57,3 +57,44 @@ export function sellerAuth(req: MedusaRequest, res: MedusaResponse, next: Medusa
   }
   return requireSeller(req, res, next)
 }
+
+const FAILURE_WINDOW_MS = 60 * 60 * 1000
+const FAILURES_BEFORE_CHECK = 5
+const loginFailures = new Map<string, { count: number; resetAt: number }>()
+
+/**
+ * Per-account brute-force guard without lockouts: only FAILED logins are
+ * counted per email. After 5 failures in an hour, that email needs the bot
+ * check (x-turnstile-token) to try again, instead of being blocked, so a
+ * stranger can slow guessing but can't lock the real seller out. A
+ * successful login clears the count. In-memory until #36 moves it to Valkey.
+ */
+export async function loginStepUp(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
+  const email = String((req.body as { email?: unknown })?.email ?? "").trim().toLowerCase().slice(0, 254)
+  if (!email) return next()
+  const now = Date.now()
+  const entry = loginFailures.get(email)
+  if (entry && entry.resetAt <= now) loginFailures.delete(email)
+  const failures = loginFailures.get(email)?.count ?? 0
+
+  res.on("finish", () => {
+    if (res.statusCode === 200) {
+      loginFailures.delete(email)
+    } else if (res.statusCode === 401) {
+      const current = loginFailures.get(email)
+      if (current && current.resetAt > Date.now()) current.count += 1
+      else loginFailures.set(email, { count: 1, resetAt: Date.now() + FAILURE_WINDOW_MS })
+      if (loginFailures.size > 10_000) {
+        for (const [k, v] of loginFailures) if (v.resetAt <= Date.now()) loginFailures.delete(k)
+      }
+    }
+  })
+
+  if (failures < FAILURES_BEFORE_CHECK) return next()
+  try {
+    await assertHuman(req.get("x-turnstile-token") ?? undefined, req.ip)
+    next()
+  } catch (error) {
+    next(error)
+  }
+}
