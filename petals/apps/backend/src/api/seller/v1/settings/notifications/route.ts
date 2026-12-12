@@ -8,7 +8,7 @@ import type { SellerNotificationSettingsType } from "../../validators"
 
 /** GET /seller/v1/settings/notifications: where the seller gets updates. */
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
-  const { sellerId } = await getSellerContext(req, { allowOnboarding: true })
+  const { sellerId } = await getSellerContext(req, { allowOnboarding: true, allowUnverifiedEmail: true })
   const sellers: SellerModuleService = req.scope.resolve(SELLER_MODULE)
   const seller = await sellers.retrieveSeller(sellerId, { select: ["notification_channels"] })
   res.json({ notifications: { channels: sellerChannels(seller.notification_channels), available: ["email", "whatsapp", "sms"] } })

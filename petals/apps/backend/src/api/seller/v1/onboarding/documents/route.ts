@@ -11,7 +11,7 @@ import type { SellerDocumentUploadType } from "../validators"
  * private bucket. Seen only by the onboarding team.
  */
 export async function POST(req: AuthenticatedMedusaRequest<SellerDocumentUploadType>, res: MedusaResponse) {
-  const { sellerId, role } = await getSellerContext(req, { allowOnboarding: true })
+  const { sellerId, sellerUserId, role } = await getSellerContext(req, { allowOnboarding: true })
   if (role !== "owner") {
     throw new MedusaError(MedusaError.Types.FORBIDDEN, "Only the account owner can change sign-up details.")
   }
@@ -22,5 +22,5 @@ export async function POST(req: AuthenticatedMedusaRequest<SellerDocumentUploadT
   await uploadSellerDocumentWorkflow(req.scope).run({
     input: { seller_id: sellerId, type: req.validatedBody.type, file_base64: file.buffer.toString("base64") },
   })
-  res.status(201).json({ onboarding: await getOnboardingSummary(req.scope, sellerId) })
+  res.status(201).json({ onboarding: await getOnboardingSummary(req.scope, sellerId, sellerUserId) })
 }

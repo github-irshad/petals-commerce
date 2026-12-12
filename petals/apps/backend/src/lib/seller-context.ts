@@ -11,6 +11,7 @@ export type SellerContext = {
   sellerUserId: string
   role: "owner" | "staff"
   sellerStatus: string
+  emailVerified: boolean
 }
 
 /** Seller statuses that can use the catalogue, stock and order routes. */
@@ -25,10 +26,19 @@ const TRADING_STATUSES = new Set(["approved", "restricted", "paused"])
  * - Catalogue, stock and order routes also need an approved seller
  *   (`approved`, `restricted` or `paused`); onboarding routes such as /me
  *   pass `{ allowOnboarding: true }` so a seller can finish sign-up.
+ * - The user's email must be confirmed by code (#201), except on the routes
+ *   that read progress or send and check that code.
  */
 export async function getSellerContext(
   req: AuthenticatedMedusaRequest,
-  { allowOnboarding = false }: { allowOnboarding?: boolean } = {}
+  {
+    allowOnboarding = false,
+    allowUnverifiedEmail = false,
+  }: {
+    allowOnboarding?: boolean
+    /** Only for reading progress and the email-code routes (#201). */
+    allowUnverifiedEmail?: boolean
+  } = {}
 ): Promise<SellerContext> {
   const actorId = req.auth_context?.actor_id
   if (!actorId || req.auth_context.actor_type !== SELLER_ACTOR) {
@@ -37,7 +47,7 @@ export async function getSellerContext(
   const sellers: SellerModuleService = req.scope.resolve(SELLER_MODULE)
   const [user] = await sellers.listSellerUsers(
     { id: actorId },
-    { relations: ["seller"], select: ["id", "role", "status", "seller.id", "seller.status"] }
+    { relations: ["seller"], select: ["id", "role", "status", "email_verified_at", "seller.id", "seller.status"] }
   )
   if (!user || user.status !== "active" || !user.seller || user.seller.status === "suspended") {
     throw new MedusaError(MedusaError.Types.FORBIDDEN, "This account can't open Seller Centre.")
@@ -48,7 +58,13 @@ export async function getSellerContext(
       "Your seller account isn't approved yet. Finish onboarding first."
     )
   }
+  // A sign-up email must be proven before the account can do anything
+  // (#201), so nobody can hold an account under someone else's email.
+  if (!allowUnverifiedEmail && !user.email_verified_at) {
+    throw new MedusaError(MedusaError.Types.FORBIDDEN, "Confirm your email address first. We sent you a code.")
+  }
   return {
+    emailVerified: !!user.email_verified_at,
     sellerId: user.seller.id,
     sellerUserId: user.id,
     role: user.role,

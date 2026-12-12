@@ -45,7 +45,7 @@ export function SignUpForm() {
         setReset((n) => n + 1)
         return r
       },
-      () => f.go("/onboarding/business")
+      () => f.go("/onboarding/verify-email")
     )
   }
 

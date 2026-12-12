@@ -37,6 +37,10 @@ medusaIntegrationTestRunner({
         bearer(reg.token)
       )
       const { data: login } = await api.post("/auth/seller_user/emailpass", { email, password })
+      // Email confirmed (the code flow itself is tested in seller-signup and seller-email-code).
+      const sellerService = getContainer().resolve("seller") as { listSellerUsers: Function; updateSellerUsers: Function }
+      const [me] = await sellerService.listSellerUsers({ email })
+      await sellerService.updateSellerUsers({ id: me.id, email_verified_at: new Date() })
       return { token: login.token as string, sellerId: data.seller.id as string }
     }
 

@@ -51,11 +51,11 @@ medusaIntegrationTestRunner({
       ])
       const draft = await sellers.createSellers({ handle: "new-seller", display_name: "New seller" })
       const [userA, userB, userOff, userInvited, userDraft] = await sellers.createSellerUsers([
-        { email: "a@kochilooms.test", seller_id: a.id, status: "active" },
-        { email: "b@jaipurleather.test", seller_id: b.id, status: "active" },
+        { email: "a@kochilooms.test", seller_id: a.id, status: "active", email_verified_at: new Date() },
+        { email: "b@jaipurleather.test", seller_id: b.id, status: "active", email_verified_at: new Date() },
         { email: "old@kochilooms.test", seller_id: a.id, status: "disabled" },
         { email: "new@kochilooms.test", seller_id: a.id, status: "invited" },
-        { email: "owner@newseller.test", seller_id: draft.id, status: "active" },
+        { email: "owner@newseller.test", seller_id: draft.id, status: "active", email_verified_at: new Date() },
       ])
       const identity = async (email: string) =>
         (await auth.createAuthIdentities({ provider_identities: [{ provider: "emailpass", entity_id: email }] })).id

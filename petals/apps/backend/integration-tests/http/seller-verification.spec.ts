@@ -58,6 +58,10 @@ medusaIntegrationTestRunner({
       const { data: reg } = await api.post("/auth/seller_user/emailpass/register", { email, password })
       const { data } = await api.post("/seller/v1/register", { name: "Anu", phone: "9847012345", display_name: "Kochi Looms" }, bearer(reg.token))
       const { data: login } = await api.post("/auth/seller_user/emailpass", { email, password })
+      // Email confirmed (the code flow itself is tested in seller-signup and seller-email-code).
+      const sellerService = getContainer().resolve("seller") as { listSellerUsers: Function; updateSellerUsers: Function }
+      const [me] = await sellerService.listSellerUsers({ email })
+      await sellerService.updateSellerUsers({ id: me.id, email_verified_at: new Date() })
       const token = login.token as string
       // Each seller needs its own GSTIN and PAN.
       const pan = `AAAC${"KLMNPQRSTU"[n % 10]}1234F`

@@ -9,7 +9,7 @@ import { verificationRequirements } from "./seller-verification"
  * never returned in full: GSTIN, PAN and account numbers show last 4 only.
  * Step 5 (agreement, #103) is listed but not yet available.
  */
-export async function getOnboardingSummary(container: MedusaContainer, sellerId: string) {
+export async function getOnboardingSummary(container: MedusaContainer, sellerId: string, sellerUserId?: string) {
   const sellers: SellerModuleService = container.resolve(SELLER_MODULE)
   const s = await sellers.retrieveSeller(sellerId, { relations: ["users", "addresses", "bank_accounts", "documents", "checks"] })
   const pickup = (s.addresses ?? []).find((a) => a?.type === "pickup") ?? null
@@ -33,7 +33,11 @@ export async function getOnboardingSummary(container: MedusaContainer, sellerId:
   })
   const documentsDone = profileSet && documents.every((d) => d.status === "uploaded" || d.status === "accepted")
 
+  const me = sellerUserId ? (s.users ?? []).find((u) => u?.id === sellerUserId) : null
   return {
+    // Whether the signed-in user has confirmed their email (#201)
+    email_verified: me ? !!me.email_verified_at : null,
+    email: me?.email ?? null,
     status: s.status,
     editable,
     // When the admin asks for changes (#102): their message; rejected documents carry their own note below

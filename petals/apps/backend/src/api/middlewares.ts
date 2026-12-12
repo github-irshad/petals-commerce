@@ -14,11 +14,11 @@ import {
   AdminRecordSellerCheck,
   AdminSellerDecision,
 } from './admin/v1/sellers/validators'
-import { SellerListQuery, SellerNotificationSettings } from './seller/v1/validators'
+import { SellerEmailVerify, SellerListQuery, SellerNotificationSettings } from './seller/v1/validators'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { clientIp, rateLimit } from '../lib/rate-limit'
-import { humanCheck, loginStepUp, sellerAuth, sellerPasswordRule } from './auth-guards'
+import { humanCheck, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
 import { documentUpload } from './uploads'
 import {
   SellerBankStep,
@@ -121,6 +121,7 @@ export default defineMiddlewares({
         rateLimit({ name: 'seller-auth-register', windowMs: 60 * 60 * 1000, max: 10 }),
         humanCheck,
         sellerPasswordRule,
+        releaseUnverifiedSellerEmail,
       ],
     },
     {
@@ -190,6 +191,20 @@ export default defineMiddlewares({
       method: ['GET'],
       matcher: '/seller/v1/products',
       middlewares: [validateAndTransformQuery(SellerListQuery, {})],
+    },
+    // Email confirmation by code (board #201)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/email/send-code',
+      middlewares: [rateLimit({ name: 'seller-email-send-code', windowMs: 60 * 60 * 1000, max: 20 })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/email/verify',
+      middlewares: [
+        rateLimit({ name: 'seller-email-verify', windowMs: 15 * 60 * 1000, max: 30 }),
+        validateAndTransformBody(SellerEmailVerify),
+      ],
     },
     {
       method: ['POST'],
