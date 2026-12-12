@@ -24,7 +24,7 @@ Rule: **a task starts only when every card in its "Blocked by" field on the boar
 
 | Gate | Blocks |
 |---|---|
-| D1 Seller verification approach + KYC interface | #97 sign-up API, #98 GSTIN/PAN, #99 penny drop |
+| ~~D1 Seller verification approach~~ | **Decided 12 Dec 2026:** manual verification at launch in the admin queue (#102); #98, #99 moved to post-launch enhancements |
 | D2 Unit economics | D3, D4, #89 COD rules |
 | D3 Seller fee model | #103 seller agreement, #108 products table, #109 add product, #119 commission engine, #120 fee preview |
 | D4 Delivery charge model | #103 seller agreement, #40 cart + shipping, #88 packages + charges, #89 COD rules, #114 shipping interface, #119, #61 policy pages |
@@ -33,8 +33,8 @@ Rule: **a task starts only when every card in its "Blocked by" field on the boar
 
 **Order**
 
-1. **Decisions and docs (start of Seller S1):** D1 → D2 → D3 → D4 → D5 → lifecycles doc → OpenAPI spec (P1).
-2. **Seller S1:** #97 sign-up API → #98 GSTIN/PAN → #99 bank check → #100 documents → #101 sign-up UI → #102 verification queue → #103 agreement + e-sign → #104 product approval → #105 product review → #106 notifications, admin brand settings screen (P1) → ERD, admin seller picker (P2).
+1. **Decisions and docs (start of Seller S1):** ~~D1~~ (decided: manual) → D2 → D3 → D4 → D5 → lifecycles doc → OpenAPI spec (P1).
+2. **Seller S1:** #97 sign-up API → #100 documents → #101 sign-up UI → #102 verification queue → #103 agreement + e-sign → #104 product approval → #105 product review → #106 notifications, admin brand settings screen (P1) → ERD, admin seller picker (P2).
 3. **Seller S2 + Sprint 2 (together):** Valkey for events/cache → #28 product CRUD → #29 Legal Metrology → #30 images on MinIO → #31 pricing/coupons → #84 curation → #85 lab reports → #32 store API + filters → #107 Seller Centre shell → #108 products table → #109 add product → #110 batch stock → shopper epic **Browse and discover** (product card → header/homepage → category → search → product page → beauty page) → #94, #111, #112 → #95 (P2).
 4. **Sprint 3:** #33 OTP sign-in → #36 rate limits + Turnstile → #37 admin 2FA → #39 DPDP → #35 profile/addresses → #86 wishlist → #34 email verification → shopper epic **Sign-in and account** → #38 Google login (P2).
 5. **Sprint 4:** GST by seller state → #40 cart + shipping options → #41 payment interface → #42 webhooks + idempotency → #79 cart merge + limits → #87 pincode check → #88 packages + charges → #89 COD rules → shopper epic **Bag and checkout**. (#43 gateway KYC once Phase 0 GST and bank account exist.)
@@ -78,8 +78,8 @@ Rule: **a task starts only when every card in its "Blocked by" field on the boar
 | # | Task | P | Status |
 |---|---|---|---|
 | 97 | Seller sign-up API: 5 steps, save and resume | P0 | |
-| 98 | GSTIN and PAN verification | P0 | |
-| 99 | Bank account check: ₹1 penny drop + name match | P0 | |
+| 98 | Enhancement: automatic GSTIN/PAN verification (moved post-launch) | P2 | |
+| 99 | Enhancement: automatic bank check, penny drop (moved post-launch) | P2 | |
 | 100 | Seller document upload (encrypted) | P0 | |
 | 101 | Seller sign-up UI (steps 1–5, review status page) | P0 | |
 | 102 | Admin: seller verification queue | P0 | |

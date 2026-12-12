@@ -48,7 +48,7 @@ flowchart TB
     Pay["Payment providers"]
     Ship["Shipping providers"]
     Notify["Email · SMS · WhatsApp"]
-    KYC["GSTIN / PAN lookup · penny drop"]
+    KYC["Seller verification (manual now, providers later)"]
   end
 
   Obs["Sentry · uptime monitor · audit trail"]
@@ -120,7 +120,7 @@ Entity details: [backend-schema.md](backend-schema.md).
 | Files | S3-compatible: MinIO locally, Cloudflare R2 in staging and production | File module provider (`@medusajs/file-s3`) |
 | Email | Any email service behind our notification interface | Notification module providers |
 | SMS / WhatsApp / OTP | Any SMS or WhatsApp service behind our notification interface; several at once with fallback (SMS needs DLT registration) | Notification module providers |
-| KYC | GSTIN/PAN lookup and penny drop (vendor to choose) | Custom module behind our own interface |
+| KYC | **Manual** provider at launch (admin marks checks verified); GSTIN/PAN lookup and penny-drop vendors plug in later | Custom module behind our own interface |
 | Cache, events, locks | Valkey (Redis-compatible) | Caching, event bus and locking module providers |
 | Tax (GST) | Our own `gst` provider (`src/modules/gst-tax`, registered as `tp_gst_india`): rate per product type with the ₹2,500 slab from the rate's metadata, CGST + SGST or IGST by delivery state. Prices include GST | Tax module provider |
 
@@ -252,5 +252,5 @@ petals-commerce/
 | Seller Centre: route group or its own app | Starting as `/seller` in the storefront app; split if needed. |
 | Postgres and Valkey: on the VM or managed free tiers | Compose mirrors the VM setup; Neon and Upstash are fallbacks. |
 | Which payment, shipping and messaging vendors to start with | Code never depends on one vendor (ADR-003); pick per environment and add more later. |
-| KYC vendor for GSTIN/PAN lookup and penny drop | Seller S1. |
+| KYC vendor for automatic GSTIN/PAN lookup and penny drop | Later enhancement; manual verification at launch (12 Dec 2026). |
 | Storefront hosting: Next.js on Cloudflare Workers | Netlify is the fallback if Cloudflare has trouble with this Next.js version. |

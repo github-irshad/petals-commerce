@@ -135,7 +135,7 @@ flowchart LR
 ```
 
 - **Save and finish later** on every step. The application continues where it stopped.
-- Step 1 fills business details from the **GSTIN and PAN** lookup. Step 3 runs the **₹1 penny drop** with a name match. Step 4 uploads are encrypted, PDF or photo up to 10 MB, and seen only by the onboarding team.
+- Step 1: the seller enters business details, **GSTIN and PAN**. Step 3: bank details. At launch these are **verified manually** by Irshad (in person or by call) and marked in the admin queue; automatic GSTIN/PAN lookup and the ₹1 penny drop come later (decided 12 Dec 2026). Step 4 uploads are encrypted, PDF or photo up to 10 MB, and seen only by the onboarding team.
 - **Application under review** shows application number, steps, expected time (3–5 working days) and requests from our team (e.g. "re-upload your licence, the photo is blurry"). Updates go by WhatsApp and email.
 
 ### 2.2 Screens
@@ -185,7 +185,7 @@ No canvas frames yet. These are built on the Medusa admin, with custom routes an
 
 | Area | What happens | Sprint |
 |---|---|---|
-| **Seller verification queue** | Review applications: GST and PAN result, penny-drop result, documents. Approve, ask for a fix, or reject. | Seller S1 |
+| **Seller verification queue** | Review applications. Mark GSTIN, PAN, bank account and each document **verified or rejected with a note** (manual at launch; automatic results appear here when added). Approve, ask for a fix, or reject. Approval needs every required check verified. | Seller S1 |
 | **Product review** (for Mike) | Pending listings: approve to Live, or send back with a reason. Price changes over 30% come back here. Set curation fields (Mike's pick badge, Why Mike picked it, Pairs well with). | Seller S1, Sprint 2 |
 | **Catalogue** | Products, categories, collections, attribute sets, price lists, promotions and coupons (Medusa core). | Sprint 2 |
 | **Orders** | Order list and detail with packages per seller, status updates, cancellations, refunds. | Sprint 5 |
