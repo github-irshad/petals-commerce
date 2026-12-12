@@ -5,7 +5,18 @@ import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusaj
  * process: enough for local dev and one instance. Moves to Valkey with the
  * full auth rate limiting (board #36).
  */
-export function rateLimit({ windowMs, max, name }: { windowMs: number; max: number; name: string }) {
+export function rateLimit({
+  windowMs,
+  max,
+  name,
+  key: keyOf = (req) => req.ip ?? "unknown",
+}: {
+  windowMs: number
+  max: number
+  name: string
+  /** What to count by; defaults to the client IP. Needs `trust proxy` set per environment. */
+  key?: (req: MedusaRequest) => string
+}) {
   const hits = new Map<string, { count: number; resetAt: number }>()
   return (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) => {
     // Integration tests share one process and IP; the limiter itself is unit tested.
@@ -13,13 +24,16 @@ export function rateLimit({ windowMs, max, name }: { windowMs: number; max: numb
       return next()
     }
     const now = Date.now()
-    const key = `${name}:${req.ip ?? "unknown"}`
+    const key = `${name}:${keyOf(req)}`
     const entry = hits.get(key)
     if (!entry || entry.resetAt <= now) {
-      hits.set(key, { count: 1, resetAt: now + windowMs })
-      if (hits.size > 10_000) {
-        for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k)
+      hits.delete(key)
+      if (hits.size >= 10_000) {
+        // Hard size limit: evict the oldest entry (Map keeps insertion order).
+        const oldest = hits.keys().next().value
+        if (oldest !== undefined) hits.delete(oldest)
       }
+      hits.set(key, { count: 1, resetAt: now + windowMs })
       return next()
     }
     entry.count += 1
