@@ -1,0 +1,1658 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Selected by Mike: custom API",
+    "version": "1.0.0",
+    "description": "Our own routes under /store/v1, /admin/v1 and /seller/v1. Medusa's built-in /store, /admin and /auth routes are documented at https://docs.medusajs.com/api/store and https://docs.medusajs.com/api/admin.\n\nRule: every new or changed custom route updates this file in the same PR (CI checks it). Errors never include stack traces."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:9000",
+      "description": "Local"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Store",
+      "description": "Shopper storefront. Needs the brand's publishable key."
+    },
+    {
+      "name": "Admin",
+      "description": "Mike and ops. Needs an admin session or token."
+    },
+    {
+      "name": "Seller Centre",
+      "description": "Seller users (auth actor seller_user). Every response is limited to the signed-in user's seller."
+    }
+  ],
+  "paths": {
+    "/store/v1/brand-config": {
+      "get": {
+        "summary": "Public settings of the key's brand",
+        "tags": [
+          "Store"
+        ],
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Brand settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brand_config": {
+                      "$ref": "#/components/schemas/PublicBrandConfig"
+                    }
+                  },
+                  "required": [
+                    "brand_config"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Brand comes from the publishable key's sales channel. Internal rules (return, shipping, templates) are never returned."
+      }
+    },
+    "/store/v1/products/{id}/attributes": {
+      "get": {
+        "summary": "A product's attribute values",
+        "tags": [
+          "Store"
+        ],
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Attribute values in set order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "attributes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ProductAttributeValue"
+                      }
+                    }
+                  },
+                  "required": [
+                    "attributes"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Product id"
+          }
+        ],
+        "description": "Only published products in the key's sales channels; anything else is 404."
+      }
+    },
+    "/store/v1/product-categories/{id}/filters": {
+      "get": {
+        "summary": "Category-specific filters",
+        "tags": [
+          "Store"
+        ],
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filterable attributes from the category's (or nearest parent's) set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filters": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CategoryFilter"
+                      }
+                    }
+                  },
+                  "required": [
+                    "filters"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Category id"
+          }
+        ]
+      }
+    },
+    "/admin/v1/brand-configs": {
+      "get": {
+        "summary": "List brand settings",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Brand configs with their sales channel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brand_configs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BrandConfig"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/brand-configs/{id}": {
+      "get": {
+        "summary": "Get brand settings",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Brand config",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brand_config": {
+                      "$ref": "#/components/schemas/BrandConfig"
+                    }
+                  },
+                  "required": [
+                    "brand_config"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Record id"
+          }
+        ]
+      },
+      "post": {
+        "summary": "Update brand settings",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated brand config",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brand_config": {
+                      "$ref": "#/components/schemas/BrandConfig"
+                    }
+                  },
+                  "required": [
+                    "brand_config"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Record id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUpdateBrandConfig"
+              }
+            }
+          }
+        },
+        "description": "Only the listed fields can change; `handle` is fixed. Runs updateBrandConfigWorkflow."
+      }
+    },
+    "/admin/v1/attribute-sets": {
+      "get": {
+        "summary": "List attribute sets",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sets with attributes and categories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "attribute_sets": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AttributeSet"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/products/{id}/attributes": {
+      "get": {
+        "summary": "A product's attribute set and values",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Set and values",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductAttributesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Product id"
+          }
+        ]
+      },
+      "post": {
+        "summary": "Replace a product's attribute values",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Set and values after the update",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductAttributesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Product id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSetProductAttributes"
+              }
+            }
+          }
+        },
+        "description": "Values are validated against the product's category set (allowed options, required fields). Nothing is saved on failure."
+      }
+    },
+    "/admin/v1/sellers": {
+      "get": {
+        "summary": "List sellers",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sellers, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sellers": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Seller"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "sellers",
+                    "count"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Create a seller",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created seller (status draft)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seller": {
+                      "$ref": "#/components/schemas/Seller"
+                    }
+                  },
+                  "required": [
+                    "seller"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreateSeller"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/v1/sellers/{id}": {
+      "get": {
+        "summary": "Get a seller with its users",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Seller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seller": {
+                      "$ref": "#/components/schemas/SellerWithUsers"
+                    }
+                  },
+                  "required": [
+                    "seller"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Seller id (sel_\u2026)"
+          }
+        ]
+      }
+    },
+    "/admin/v1/sellers/{id}/users": {
+      "post": {
+        "summary": "Invite a seller user",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Invited user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seller_user": {
+                      "$ref": "#/components/schemas/SellerUser"
+                    }
+                  },
+                  "required": [
+                    "seller_user"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Seller id (sel_\u2026)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreateSellerUser"
+              }
+            }
+          }
+        },
+        "description": "Creates an invited user. Linking a sign-in comes with seller onboarding (Seller S1)."
+      }
+    },
+    "/seller/v1/me": {
+      "get": {
+        "summary": "Signed-in seller user and seller",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User and seller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seller_user": {
+                      "$ref": "#/components/schemas/SellerUser"
+                    },
+                    "seller": {
+                      "$ref": "#/components/schemas/Seller"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "description": "Open to active users of non-suspended sellers, including sellers still onboarding."
+      }
+    },
+    "/seller/v1/products": {
+      "get": {
+        "summary": "The seller's products",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Own products only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "products": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SellerProduct"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "products",
+                    "count"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "description": "Needs an approved, restricted or paused seller."
+      }
+    },
+    "/seller/v1/products/{id}": {
+      "get": {
+        "summary": "One of the seller's products",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "product": {
+                      "$ref": "#/components/schemas/SellerProduct"
+                    }
+                  },
+                  "required": [
+                    "product"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Product id"
+          }
+        ],
+        "description": "Another seller's product is 404, never 403."
+      }
+    },
+    "/seller/v1/stock-locations": {
+      "get": {
+        "summary": "The seller's stock locations",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Own locations only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "stock_locations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StockLocation"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "stock_locations",
+                    "count"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "publishableKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-publishable-api-key"
+      },
+      "adminBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Admin user token (actor type user)"
+      },
+      "adminSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "connect.sid"
+      },
+      "sellerBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Seller user token (actor type seller_user)"
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid input",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Not signed in, or the wrong kind of account",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Signed in but not allowed (inactive user, unapproved or suspended seller)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Not found, or not yours",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "GrievanceOfficer": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "address"
+        ]
+      },
+      "PublicBrandConfig": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "theme_key": {
+            "type": "string"
+          },
+          "return_window_days": {
+            "type": "integer"
+          },
+          "cod_enabled": {
+            "type": "boolean"
+          },
+          "support_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "support_phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "grievance_officer": {
+            "$ref": "#/components/schemas/GrievanceOfficer"
+          }
+        }
+      },
+      "BrandConfig": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PublicBrandConfig"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "return_rules": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "shipping_rules": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "notification_templates": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "sales_channel": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "AdminUpdateBrandConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "domain": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 253
+          },
+          "theme_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "return_window_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          },
+          "return_rules": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "shipping_rules": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "cod_enabled": {
+            "type": "boolean"
+          },
+          "support_email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email"
+          },
+          "support_phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 20
+          },
+          "grievance_officer": {
+            "$ref": "#/components/schemas/GrievanceOfficer"
+          },
+          "notification_templates": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        }
+      },
+      "AttributeType": {
+        "type": "string",
+        "enum": [
+          "text",
+          "number",
+          "boolean",
+          "select",
+          "multi_select"
+        ]
+      },
+      "Attribute": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AttributeType"
+          },
+          "options": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_required": {
+            "type": "boolean"
+          },
+          "is_filterable": {
+            "type": "boolean"
+          },
+          "is_variant_axis": {
+            "type": "boolean"
+          },
+          "rank": {
+            "type": "integer"
+          }
+        }
+      },
+      "AttributeSet": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attribute"
+            }
+          },
+          "product_categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AttributeValue": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "ProductAttributeValue": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AttributeType"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "$ref": "#/components/schemas/AttributeValue"
+          }
+        }
+      },
+      "CategoryFilter": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AttributeType"
+          },
+          "options": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_variant_axis": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProductAttributesResponse": {
+        "type": "object",
+        "properties": {
+          "attribute_set": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttributeSet"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductAttributeValue"
+            }
+          }
+        }
+      },
+      "AdminSetProductAttributes": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "values"
+        ],
+        "properties": {
+          "values": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9_]{0,39}$"
+            },
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AttributeValue"
+            }
+          }
+        }
+      },
+      "SellerStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "submitted",
+          "in_review",
+          "needs_changes",
+          "approved",
+          "restricted",
+          "paused",
+          "suspended"
+        ]
+      },
+      "Seller": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "legal_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "2-letter state code, e.g. KL"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SellerStatus"
+          }
+        }
+      },
+      "SellerUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "staff"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "invited",
+              "active",
+              "disabled"
+            ]
+          }
+        }
+      },
+      "SellerWithUsers": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Seller"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "users": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SellerUser"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "AdminCreateSeller": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "handle",
+          "display_name"
+        ],
+        "properties": {
+          "handle": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "legal_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{2}$"
+          }
+        }
+      },
+      "AdminCreateSellerUser": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "staff"
+            ]
+          }
+        }
+      },
+      "SellerProduct": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "thumbnail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StockLocation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

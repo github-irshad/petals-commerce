@@ -11,7 +11,9 @@ Private repository. Not yet public: release happens after the multi-vendor and i
 | [docs/PRD.md](docs/PRD.md) | What we're building and why, scope, key rules |
 | [docs/app-flow.md](docs/app-flow.md) | Every screen and step for shoppers, sellers and admin |
 | [docs/architecture.md](docs/architecture.md) | System design, modules, providers, environments |
-| [docs/backend-schema.md](docs/backend-schema.md) | Custom modules, entities, links and indexes |
+| [docs/backend-schema.md](docs/backend-schema.md) | Custom modules, entities, links, indexes and the ERD |
+| [docs/lifecycles.md](docs/lifecycles.md) | Order, package, delivery, payment, return, refund, claim and stock statuses |
+| [docs/api/openapi.json](docs/api/openapi.json) | OpenAPI spec for our custom `/store/v1`, `/admin/v1` and `/seller/v1` routes |
 | [docs/frontend-guidelines.md](docs/frontend-guidelines.md) | Design tokens, components, breakpoints, UI states |
 | [docs/plan.md](docs/plan.md) | Sprint plan (copy of the Notion board) |
 | [CLAUDE.md](CLAUDE.md) | Working rules: security, backend, performance, UI |
@@ -60,6 +62,8 @@ cd petals/apps/backend
 npx medusa db:migrate
 npx medusa exec ./src/scripts/seed-sbm-demo.ts
 ```
+
+To read the API spec, open `docs/api/openapi.json` in any OpenAPI viewer (for example the Swagger Editor or the OpenAPI extension in VS Code). `npm run check:openapi -w @dtc/backend` (from `petals/`) checks that every custom route is in it.
 
 The package manager is **npm**. Don't add another lockfile.
 
