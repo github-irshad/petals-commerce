@@ -1289,7 +1289,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "PDF or photo (JPG, PNG, WebP) up to 10 MB, checked by its bytes (the file name and browser type are ignored). PDFs with scripts or attachments are refused. Encrypted and stored in the private bucket; a new upload of the same type replaces the old one.",
+        "description": "PDF or photo (JPG, PNG, WebP) up to 10 MB, checked by its bytes (the file name and browser type are ignored). PDFs with scripts, attachments or encryption are refused. Photos are re-encoded (metadata and any extra data dropped; rotation applied). Encrypted and stored in the private bucket; a new upload of the same type replaces the old one.",
         "requestBody": {
           "required": true,
           "content": {

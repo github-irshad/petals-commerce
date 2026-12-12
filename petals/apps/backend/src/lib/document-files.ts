@@ -1,5 +1,6 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { inflateSync } from "node:zlib"
+import sharp from "sharp"
 
 /**
  * Checks an uploaded document by its bytes, never by its name or the
@@ -82,4 +83,30 @@ export function pdfHasActiveContent(buf: Buffer): boolean {
     streams.lastIndex = end
   }
   return false
+}
+
+/** Largest photo we decode: 50 megapixels (a phone photo is about 12). */
+const MAX_IMAGE_PIXELS = 50_000_000
+
+/**
+ * Re-encodes an uploaded photo (CLAUDE.md: re-encode images). Decodes the
+ * pixels and writes a fresh file in the same format, so anything that isn't
+ * the picture is dropped: EXIF (GPS, camera, date), other metadata, and any
+ * data appended after or hidden inside the image. Rotation from EXIF is
+ * applied first so the scan still reads upright. Only the first frame is
+ * kept. Undecodable or oversized images are refused. PDFs pass through.
+ */
+export async function reencodeDocument(buf: Buffer, kind: DocumentKind): Promise<Buffer> {
+  if (kind.mime === "application/pdf") return buf
+  try {
+    const image = sharp(buf, { failOn: "warning", limitInputPixels: MAX_IMAGE_PIXELS, autoOrient: true })
+    if (kind.mime === "image/jpeg") return await image.jpeg({ quality: 90, mozjpeg: true }).toBuffer()
+    if (kind.mime === "image/png") return await image.png({ compressionLevel: 9 }).toBuffer()
+    return await image.webp({ quality: 90 }).toBuffer()
+  } catch {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "We couldn't read this photo. Please take a clear photo or scan and upload it again."
+    )
+  }
 }

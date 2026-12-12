@@ -8,7 +8,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import { createHash, randomUUID } from "node:crypto"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
-import { detectDocument } from "../lib/document-files"
+import { detectDocument, reencodeDocument } from "../lib/document-files"
 import { getPrivateStorage } from "../lib/private-storage"
 import { encryptFile } from "../lib/sensitive-data"
 import { requiredDocuments, type DocumentType } from "../lib/seller-documents"
@@ -99,8 +99,10 @@ const storeFileStep = createStep(
   async (input: UploadDocumentInput, { container }) => {
     const sellers: SellerModuleService = container.resolve(SELLER_MODULE)
     await assertEditable(sellers, input.seller_id)
-    const file = Buffer.from(input.file_base64, "base64")
-    const kind = detectDocument(file)
+    const upload = Buffer.from(input.file_base64, "base64")
+    const kind = detectDocument(upload)
+    // Photos are re-encoded: only the picture is kept, never the original bytes.
+    const file = await reencodeDocument(upload, kind)
     // Generated key: the uploaded file name is never used.
     const key = `sellers/${input.seller_id}/documents/${input.type}/${randomUUID()}.${kind.ext}.enc`
     await getPrivateStorage().put(key, encryptFile(file, key), "application/octet-stream")

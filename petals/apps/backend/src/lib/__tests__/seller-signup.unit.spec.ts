@@ -99,3 +99,34 @@ describe("encryptFile", () => {
     expect(() => decryptFile(sealed, "sellers/b/doc.pdf.enc")).toThrow()
   })
 })
+
+describe("reencodeDocument", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { reencodeDocument, detectDocument } = require("../document-files") as typeof import("../document-files")
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const sharp = require("sharp") as typeof import("sharp")
+  const photo = () =>
+    sharp({ create: { width: 40, height: 20, channels: 3, background: "#cc3366" } })
+      .jpeg()
+      .withExif({ IFD0: { Copyright: "SECRET-EXIF" } })
+      .toBuffer()
+
+  it("drops metadata and appended data, keeps the picture", async () => {
+    const original = Buffer.concat([await photo(), Buffer.from("APPENDED-PAYLOAD")])
+    const out = await reencodeDocument(original, detectDocument(original))
+    expect(out.includes(Buffer.from("SECRET-EXIF"))).toBe(false)
+    expect(out.includes(Buffer.from("APPENDED-PAYLOAD"))).toBe(false)
+    const meta = await sharp(out).metadata()
+    expect([meta.format, meta.width, meta.height, meta.exif]).toEqual(["jpeg", 40, 20, undefined])
+  })
+
+  it("refuses a broken photo", async () => {
+    const broken = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200, 1)])
+    await expect(reencodeDocument(broken, detectDocument(broken))).rejects.toThrow("couldn't read this photo")
+  })
+
+  it("leaves PDFs alone", async () => {
+    const pdf = Buffer.from("%PDF-1.4\n%%EOF")
+    expect(await reencodeDocument(pdf, detectDocument(pdf))).toBe(pdf)
+  })
+})
