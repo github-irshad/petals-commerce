@@ -29,8 +29,9 @@ async function dailyFailures(sellers: SellerModuleService, userId: string) {
     { seller_user_id: userId, created_at: { $gte: new Date(Date.now() - DAY_MS) } },
     { select: ["attempts", "used_at"] }
   )
-  // A successful try also counts one attempt; only unused codes' tries are failures.
-  return codes.reduce((n, c) => n + (c.used_at ? Math.max(0, c.attempts - 1) : c.attempts), 0)
+  // Every try counts. Once the email is confirmed no more codes or tries are
+  // allowed, so the one right answer never matters.
+  return codes.reduce((n, c) => n + c.attempts, 0)
 }
 const lockedOut = "Too many wrong codes today. Please try again tomorrow or contact seller support."
 
@@ -112,21 +113,28 @@ const verifyStep = createStep(
     if (!latest || new Date(latest.expires_at).getTime() < Date.now()) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This code has expired. Ask for a new one.")
     }
-    if ((await dailyFailures(sellers, user.id)) >= EMAIL_CODE.maxDailyFailures) {
-      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, lockedOut)
-    }
-    // Count the try before comparing, in one atomic statement, so parallel
-    // requests can't get more than 5 tries out of one code.
+    // Count the try before comparing. A per-user lock makes the daily cap and
+    // the per-code cap one atomic check, so parallel requests can't get extra
+    // tries out of either.
     const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
-    const claimed = await pg.raw(
-      `update seller_email_code set attempts = attempts + 1, updated_at = now()
-       where id = ? and used_at is null and deleted_at is null and attempts < ? and expires_at > now()
-       returning id`,
-      [latest.id, EMAIL_CODE.maxAttempts]
-    )
-    if (!claimed.rows?.length) {
-      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Too many wrong tries. Ask for a new code.")
-    }
+    const outcome: "ok" | "daily" | "code" = await pg.transaction(async (trx: typeof pg) => {
+      await trx.raw("select pg_advisory_xact_lock(hashtext(?))", [`seller-email-code:${user.id}`])
+      const day = await trx.raw(
+        `select coalesce(sum(attempts), 0)::int as n from seller_email_code
+         where seller_user_id = ? and deleted_at is null and created_at > now() - interval '1 day'`,
+        [user.id]
+      )
+      if ((day.rows?.[0]?.n ?? 0) >= EMAIL_CODE.maxDailyFailures) return "daily"
+      const claimed = await trx.raw(
+        `update seller_email_code set attempts = attempts + 1, updated_at = now()
+         where id = ? and used_at is null and deleted_at is null and attempts < ? and expires_at > now()
+         returning id`,
+        [latest.id, EMAIL_CODE.maxAttempts]
+      )
+      return claimed.rows?.length ? "ok" : "code"
+    })
+    if (outcome === "daily") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, lockedOut)
+    if (outcome === "code") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Too many wrong tries. Ask for a new code.")
     const given = Buffer.from(hashCode(user.id, input.code))
     const stored = Buffer.from(latest.code_hash)
     const ok = given.length === stored.length && crypto.timingSafeEqual(given, stored)
