@@ -17,7 +17,14 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "checkJs": false,
-    "strictNullChecks": true
+    "strictNullChecks": true,
+
+    /* One copy of the React types: @medusajs/ui is hoisted to the workspace
+       root next to React 19 types, while this app uses React 18. */
+    "paths": {
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"]
+    }
   },
   "ts-node": {
     "swc": true
