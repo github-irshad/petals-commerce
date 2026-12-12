@@ -57,21 +57,27 @@ function fileKey(): Buffer {
   return Buffer.from(hkdfSync("sha256", key(), Buffer.alloc(0), "sbm-private-files-v1", 32))
 }
 
-/** Encrypts file bytes: "SBMF1" | iv(12) | tag(16) | ciphertext. */
-export function encryptFile(plain: Buffer): Buffer {
+/**
+ * Encrypts file bytes: "SBMF1" | iv(12) | tag(16) | ciphertext. The storage
+ * key is bound as associated data, so a file moved to another key (another
+ * seller's document) no longer decrypts.
+ */
+export function encryptFile(plain: Buffer, storageKey: string): Buffer {
   const iv = randomBytes(12)
   const cipher = createCipheriv("aes-256-gcm", fileKey(), iv)
+  cipher.setAAD(Buffer.from(storageKey, "utf8"))
   const data = Buffer.concat([cipher.update(plain), cipher.final()])
   return Buffer.concat([FILE_MAGIC, iv, cipher.getAuthTag(), data])
 }
 
-export function decryptFile(sealed: Buffer): Buffer {
+export function decryptFile(sealed: Buffer, storageKey: string): Buffer {
   if (!sealed.subarray(0, 5).equals(FILE_MAGIC)) {
     throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "Unreadable encrypted file.")
   }
   const iv = sealed.subarray(5, 17)
   const tag = sealed.subarray(17, 33)
   const decipher = createDecipheriv("aes-256-gcm", fileKey(), iv)
+  decipher.setAAD(Buffer.from(storageKey, "utf8"))
   decipher.setAuthTag(tag)
   return Buffer.concat([decipher.update(sealed.subarray(33)), decipher.final()])
 }

@@ -18,7 +18,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   if (!doc) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Document not found.")
   }
-  const file = decryptFile(await getPrivateStorage().get(doc.file_key))
+  const file = decryptFile(await getPrivateStorage().get(doc.file_key), doc.file_key)
   const ext = doc.file_key.split(".").slice(-2, -1)[0] ?? "bin"
   res.setHeader("Content-Type", doc.mime_type)
   res.setHeader("Content-Disposition", `attachment; filename="${doc.type}-${doc.id}.${ext}"`)

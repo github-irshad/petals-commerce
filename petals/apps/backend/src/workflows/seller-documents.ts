@@ -103,7 +103,7 @@ const storeFileStep = createStep(
     const kind = detectDocument(file)
     // Generated key: the uploaded file name is never used.
     const key = `sellers/${input.seller_id}/documents/${input.type}/${randomUUID()}.${kind.ext}.enc`
-    await getPrivateStorage().put(key, encryptFile(file), "application/octet-stream")
+    await getPrivateStorage().put(key, encryptFile(file, key), "application/octet-stream")
     return new StepResponse(
       {
         key,

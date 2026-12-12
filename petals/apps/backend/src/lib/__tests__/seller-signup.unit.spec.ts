@@ -88,3 +88,14 @@ describe("pdfHasActiveContent", () => {
     expect(pdfHasActiveContent(Buffer.from("%PDF-1.4\ntrailer << /Encrypt 7 0 R >>\n%%EOF"))).toBe(true)
   })
 })
+
+describe("encryptFile", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { encryptFile, decryptFile } = require("../sensitive-data") as typeof import("../sensitive-data")
+  it("binds the file to its storage key", () => {
+    process.env.SELLER_DATA_KEY = Buffer.alloc(32, 7).toString("base64")
+    const sealed = encryptFile(Buffer.from("kyc"), "sellers/a/doc.pdf.enc")
+    expect(decryptFile(sealed, "sellers/a/doc.pdf.enc").toString()).toBe("kyc")
+    expect(() => decryptFile(sealed, "sellers/b/doc.pdf.enc")).toThrow()
+  })
+})
