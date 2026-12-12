@@ -1,5 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, generateJwtToken, Modules } from "@medusajs/framework/utils"
+import sharp from "sharp"
 import { getPrivateStorage } from "../../src/lib/private-storage"
 
 jest.setTimeout(3 * 60 * 1000)
@@ -9,8 +10,14 @@ const fail = (error: { response: Res }) => error.response
 const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } })
 
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n")
-const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("fake jpeg body MARKER-PAN")])
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("png body")])
+// Real photos; the JPEG carries data appended after the picture.
+let JPG: Buffer
+let PNG: Buffer
+beforeAll(async () => {
+  const blank = () => sharp({ create: { width: 40, height: 20, channels: 3, background: "#336699" } })
+  JPG = Buffer.concat([await blank().jpeg().toBuffer(), Buffer.from("MARKER-PAN")])
+  PNG = await blank().png().toBuffer()
+})
 
 function form(type: string, file?: Buffer, name = "document.pdf") {
   const fd = new FormData()
@@ -111,13 +118,16 @@ medusaIntegrationTestRunner({
       const raw = await getPrivateStorage().get(stored.file_key)
       expect(raw.includes(Buffer.from("MARKER-PAN"))).toBe(false)
 
-      // Admin download returns the original, as an attachment.
+      // Admin download returns the re-encoded photo (appended data gone), as an attachment.
       const panId = pans.find((d: { status: string }) => d.status === "uploaded").id
       const file = await api.get(`/admin/v1/sellers/${sellerId}/documents/${panId}/file`, {
         ...adminHeaders,
         responseType: "arraybuffer",
       })
-      expect(Buffer.from(file.data as unknown as ArrayBuffer).equals(JPG)).toBe(true)
+      const downloaded = Buffer.from(file.data as unknown as ArrayBuffer)
+      expect(downloaded.includes(Buffer.from("MARKER-PAN"))).toBe(false)
+      const meta = await sharp(downloaded).metadata()
+      expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 40, 20])
       expect(file.headers["content-disposition"]).toMatch(/^attachment;/)
       expect(file.headers["cache-control"]).toBe("no-store")
     })
