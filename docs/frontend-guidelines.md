@@ -225,6 +225,8 @@ Same tokens, fonts, buttons and states as the storefront, so the brand feels lik
 - Deadlines (dispatch SLA, return reply-by) are shown as text with the exact time.
 - No Mike's pick badge and no dark bands in Seller Centre.
 
+**Built so far (board #101):** `/[country]/seller/join` (apply), `/seller/login`, `/seller/onboarding` (progress, then the review status page), `/seller/onboarding/{business,pickup-address,bank,documents}`. Code: pages in `src/app/[countryCode]/(seller)/seller`, screens in `src/modules/seller`, server code in `src/lib/seller`. The seller's token is kept in its own HTTP-only, SameSite=Strict cookie (`_sbm_seller_jwt`) and every call goes from the Next.js server to `/seller/v1` (server actions; document uploads go through `POST /api/seller/documents` so 10 MB files aren't held to the server-action body limit). Turnstile shows when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set. Step 5 (agreement, #103) is shown as "opens soon".
+
 ### 8.3 Admin (Medusa dashboard at `/app`)
 
 The admin keeps Medusa's own UI (`@medusajs/ui`). Don't restyle it with our tokens; it is an internal tool and upgrades are easier when it stays stock. Admin widgets and routes we add use `@medusajs/ui` components only. The only brand touch is the logo where the dashboard allows it.
