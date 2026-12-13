@@ -14,6 +14,7 @@ import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 import { BASE_PRICE_FIELDS, PRODUCT_STATUS, planMove, priceSnapshot, type ListingMove, type ListingStatus } from "../lib/listing"
 import { declarationProblems, loadDeclarationState } from "../lib/declaration"
+import { loadLabReportState } from "../lib/lab-report"
 
 /**
  * Moves a product's listing (board #104, lifecycles §10), records who did it
@@ -87,6 +88,11 @@ const moveListingStep = createStep(
       const problems = declarationProblems(declaration, variants)
       if (problems.length) {
         throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `Legal details missing: ${problems.join(" ")}`)
+      }
+      // Skin and hair care (#85): a lab test report before review.
+      const lab = await loadLabReportState(container as never, input.product_id)
+      if (lab.required && !lab.report) {
+        throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Add the lab test report (lab, NABL certificate, report date, batch and the PDF) before review.")
       }
     }
     const now = new Date()

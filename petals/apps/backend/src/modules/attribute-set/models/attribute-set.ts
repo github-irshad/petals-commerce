@@ -11,6 +11,8 @@ const AttributeSet = model.define("attribute_set", {
   handle: model.text().unique(),
   name: model.text(),
   description: model.text().nullable(),
+  // Products in this set need a lab test report before review (#85)
+  requires_lab_report: model.boolean().default(false),
   attributes: model.hasMany(() => Attribute, { mappedBy: "attribute_set" }),
 })
 

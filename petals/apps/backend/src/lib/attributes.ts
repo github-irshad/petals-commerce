@@ -21,6 +21,7 @@ export type ResolvedAttributeSet = {
   id: string
   handle: string
   name: string
+  requires_lab_report: boolean
   attributes: AttributeDef[]
 }
 
@@ -51,6 +52,7 @@ export async function getAttributeSetForCategory(
         "attribute_set.id",
         "attribute_set.handle",
         "attribute_set.name",
+        "attribute_set.requires_lab_report",
         "attribute_set.attributes.*",
       ],
       filters: { id: currentId },
@@ -64,6 +66,7 @@ export async function getAttributeSetForCategory(
         id: row.attribute_set.id,
         handle: row.attribute_set.handle,
         name: row.attribute_set.name,
+        requires_lab_report: !!row.attribute_set.requires_lab_report,
         attributes: [...(row.attribute_set.attributes ?? [])].sort((a, b) => a.rank - b.rank),
       }
     }

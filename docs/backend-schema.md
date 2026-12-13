@@ -169,7 +169,7 @@ Module `attribute_set` (`src/modules/attribute-set`), links category ↔ set and
 
 Product attributes per category, so no attribute is hard-coded (fabric, fit, skin type, shade, volume…).
 
-**`attribute_set`** (prefix `aset`): `id`, `name`, `handle` (unique), `description`.
+**`attribute_set`** (prefix `aset`): `id`, `name`, `handle` (unique), `description`, `requires_lab_report` (boolean, default false; #85).
 
 **`attribute`** (prefix `attr`)
 
@@ -270,7 +270,9 @@ Link: `product` 1–1 `listing`. Only `live` products are added to the brand's s
 
 ### 4.2 `curation` (board #84, #85)
 
-**`product_curation`** (module `curation`, prefix `cur`; built in #84): `is_mikes_pick` (boolean, indexed), `why_picked` (text, max 160), `size_fit_note` (text, max 300), `size_guide` (json `{ columns, rows }`), `pairs_with_product_ids` (json array, max 6), `returnable` (boolean, default true), `ships_in_days` (int 1–15, default 3). Link: `product` 1–1 `product_curation`. Admin only (`/admin/v1/products/:id/curation`); the product page reads `/store/v1/products/:id/curation`, which adds the seller's name and city and "Only N left" (3 or fewer, per variant, from stock in the storefront's sales channel). The lab report (#85) will be its own model.
+**`product_curation`** (module `curation`, prefix `cur`; built in #84): `is_mikes_pick` (boolean, indexed), `why_picked` (text, max 160), `size_fit_note` (text, max 300), `size_guide` (json `{ columns, rows }`), `pairs_with_product_ids` (json array, max 6), `returnable` (boolean, default true), `ships_in_days` (int 1–15, default 3). Link: `product` 1–1 `product_curation`. Admin only (`/admin/v1/products/:id/curation`); the product page reads `/store/v1/products/:id/curation`, which adds the seller's name and city and "Only N left" (3 or fewer, per variant, from stock in the storefront's sales channel). 
+
+**`product_lab_report`** (module `curation`, prefix `labr`; built in #85): `lab_name`, `nabl_certificate_no`, `report_date` (`YYYY-MM-DD`, not in the future), `batch_no`, `file_key`, `file_size`, `file_sha256`. Link: `product` 1–1 `product_lab_report`. Required before review (submit and approve) when the product's attribute set has `requires_lab_report` (skin care and hair care, set by the `sbm-catalogue-lab-reports` migration script; never a hard-coded category list). The PDF is checked by its bytes (no scripts, attachments or encryption), encrypted (`encryptFile`, key-bound) and stored in private storage at `products/<product_id>/lab-report/<uuid>.pdf.enc`; a replaced PDF is deleted. Sellers edit their own (locked while under review; a live product goes back to review); admins edit any. The product page reads `/store/v1/products/:id/lab-report`, and "View full report" opens `/store/v1/products/:id/lab-report/file` (inline PDF, rate-limited).
 
 **`size_guide`** (prefix `szg`): `id`, `name`, `category_handle`, `table` (json), `how_to_measure` (text).
 
