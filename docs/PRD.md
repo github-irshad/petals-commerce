@@ -146,6 +146,24 @@ Seller verification queue, product review screen, curation fields, order status 
 - The rate card is editable in admin, or we pass on the aggregator's real rate. Nothing hard-coded.
 - Pincode check gives deliverability and a delivery estimate.
 
+### Unit economics (decided 13 Dec 2026, board #197)
+
+The working model for one order. Every rate here is admin-configurable; nothing is hard-coded.
+
+| Item | Working value |
+|---|---|
+| Average order value | ₹1,500–1,600 |
+| Delivery | Paid by the shopper: the sum of each seller's delivery charge. No free delivery at launch |
+| Commission | About 12%, set per category |
+| Fixed fee | About ₹20 per order |
+| Payment gateway | About 2% |
+| Influencer cut (Phase 2) | 5–6% on referred orders. Growth comes from this lever, not from a higher commission |
+| RTO | Absorbed by the platform for now (§ Returns) |
+
+Example, ₹1,550 order: commission ₹186 + fixed fee ₹20 = about ₹206 to us. After the gateway (about ₹31) that is about ₹175. A fully referred order pays the influencer about ₹78–93, so it still keeps about ₹70–85 once an allowance for absorbed RTO is taken off.
+
+Follow-ups: the fee model (board #198) turns this into a per-category fee table, and the delivery charge model (board #195) decides how each seller's charge is worked out.
+
 ### Cash on delivery
 
 COD shows only when **all** of these are true. Otherwise it shows as "Not available for this order" with the reason.
@@ -202,11 +220,11 @@ A COD fee applies.
 
 | Decision | Notes |
 |---|---|
-| Fee model | Commission slabs by category and price vs a small flat per-order fee. Amazon charges 0% referral under ₹1,000 in most of our categories. |
+| Fee model | Direction from unit economics (13 Dec 2026): about 12% commission set per category, plus a fixed fee of about ₹20 per order. Still to fix: the per-category table, price slabs if any, GST on fees, when fees are taken, worked "You get ₹X" examples. |
 | Free-delivery threshold | Off for now. Earlier idea: free above ~₹1,500 for single-seller orders, with a different rule for multi-seller orders. |
 | Shipping vendors | Provider-neutral (ADR-003). Compare COD and RTO charges and wallet rules across Shiprocket, NimbusPost, Shipway, iThink and others; can run several. |
-| Delivery charge model | Not fixed. To brainstorm: pass through the aggregator's rate, flat slabs by weight/zone, seller-set charges, or a mix. |
+| Delivery charge model | Direction from unit economics (13 Dec 2026): the shopper pays delivery, the sum of each seller's charge, no free delivery at launch. Still to fix: how each seller's charge is worked out (aggregator rate, slabs by weight/zone, or seller-set). |
 | ~~Return disputes~~ | Decided 12 Dec 2026 (§5 Returns). |
-| Unit economics | AOV and commission levels that support paid acquisition. |
+| ~~Unit economics~~ | Decided 13 Dec 2026 (§5 Unit economics). |
 | Tax | A CA to confirm GST rates, TCS and filing dates. |
 | OTP channel | Provider-neutral: SMS (needs DLT registration), WhatsApp or both with fallback. |
