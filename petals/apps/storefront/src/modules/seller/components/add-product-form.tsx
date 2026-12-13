@@ -105,6 +105,8 @@ export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; p
   const axes = (set?.attributes ?? []).filter((a) => a.is_variant_axis)
   const details = (set?.attributes ?? []).filter((a) => !a.is_variant_axis)
   const beauty = !!set?.requires_lab_report
+  // Skin and hair care: stock is added batch by batch after saving (#110).
+  const byBatch = !!set?.tracks_batches
 
   const [basics, setBasics] = useState({ title: "", brand: "", hs_code: "", description: "", pick_note: "" })
   const [usedAxes, setUsedAxes] = useState<string[]>([])
@@ -166,7 +168,7 @@ export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; p
       if (!(price >= 1)) e[`v-${i}-price`] = `Enter the selling price for variant ${i + 1} in whole rupees.`
       if (!(mrp >= 1)) e[`v-${i}-mrp`] = `Enter the MRP for variant ${i + 1}.`
       else if (price > mrp) e[`v-${i}-price`] = `Variant ${i + 1}: the selling price can't be above the MRP.`
-      if (!(int(r.stock) >= 0)) e[`v-${i}-stock`] = `Enter the stock for variant ${i + 1}.`
+      if (!byBatch && !(int(r.stock) >= 0)) e[`v-${i}-stock`] = `Enter the stock for variant ${i + 1}.`
     })
     if (sending) {
       for (const a of details) {
@@ -206,7 +208,7 @@ export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; p
         hs_code: basics.hs_code,
         pick_note: basics.pick_note,
         axes: usedAxes,
-        variants: rows.map((row) => ({ values: row.values.map((v) => v.trim()), sku: row.sku, price: int(row.price), mrp: int(row.mrp), quantity: int(row.stock) })),
+        variants: rows.map((row) => ({ values: row.values.map((v) => v.trim()), sku: row.sku, price: int(row.price), mrp: int(row.mrp), quantity: byBatch ? 0 : int(row.stock) })),
         attributes,
         declaration: {
           generic_name: legal.generic_name,
@@ -299,7 +301,15 @@ export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; p
             </div>
           </Section>
 
-          <Section n={3} title="Variants" help={beauty ? "Each pack size is a variant with its own price, MRP and stock." : "Each size or colour is a variant with its own price, MRP and stock."}>
+          <Section
+            n={3}
+            title="Variants"
+            help={
+              byBatch
+                ? `Each pack size is a variant with its own price and MRP. After you save, add stock batch by batch (batch number, made and best-before dates). Batches with less than ${set?.min_shelf_life_months ?? 6} months left aren't sold.`
+                : "Each size or colour is a variant with its own price, MRP and stock."
+            }
+          >
             {axes.length > 1 && (
               <Chips id="axes" legend="Variants differ by" multiple options={axes.map((a) => [a.label, a.label])} value={usedAxes} onChange={chooseAxes} />
             )}
@@ -318,7 +328,11 @@ export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; p
                   <Field label="SKU (optional)" maxLength={60} value={r.sku} onChange={(e) => setRow(i, { sku: e.target.value })} />
                   <Field id={`v-${i}-price`} label="Price ₹" inputMode="numeric" value={r.price} onChange={(e) => setRow(i, { price: e.target.value })} error={err(`v-${i}-price`)} />
                   <Field id={`v-${i}-mrp`} label="MRP ₹" inputMode="numeric" value={r.mrp} onChange={(e) => setRow(i, { mrp: e.target.value })} error={err(`v-${i}-mrp`)} />
-                  <Field id={`v-${i}-stock`} label="Stock" inputMode="numeric" value={r.stock} onChange={(e) => setRow(i, { stock: e.target.value })} error={err(`v-${i}-stock`)} />
+                  {byBatch ? (
+                    <span className="self-end pb-3 text-body-s text-ink-muted">Stock: by batch</span>
+                  ) : (
+                    <Field id={`v-${i}-stock`} label="Stock" inputMode="numeric" value={r.stock} onChange={(e) => setRow(i, { stock: e.target.value })} error={err(`v-${i}-stock`)} />
+                  )}
                   {rows.length > 1 && (
                     <button type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} className="min-h-11 self-end text-body-s underline underline-offset-2">
                       Remove

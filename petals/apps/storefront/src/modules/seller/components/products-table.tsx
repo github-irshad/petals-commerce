@@ -168,7 +168,7 @@ function VariantRow({ product, variant, multi }: { product: SellerProduct; varia
       <div className="col-span-1">
         <Feedback saved={e.saved} confirm={e.confirm} onYes={() => e.runPrice(e.confirm!).then(() => e.setConfirm(null))} onNo={() => e.setConfirm(null)} />
       </div>
-      <InlineNumber label={`Stock for ${product.title}${multi ? `, ${v.title}` : ""}`} value={v.stock} onSave={e.saveStock} width="w-[72px]" disabled={v.stock === null} danger={v.stock === 0} />
+      <InlineNumber label={`Stock for ${product.title}${multi ? `, ${v.title}` : ""}`} value={v.stock} onSave={e.saveStock} width="w-[72px]" disabled={v.stock === null || product.tracks_batches} danger={v.stock === 0} />
       <InlineNumber label={`Price in rupees for ${product.title}${multi ? `, ${v.title}` : ""}`} value={v.price} onSave={e.savePrice} width="w-[96px]" disabled={pricesLocked(product)} />
       <span className="text-[14px] tabular-nums text-ink-muted">{v.mrp !== null ? formatInr(v.mrp) : "Not set"}</span>
       <span className="flex flex-col">
@@ -187,9 +187,14 @@ function ProductActions({ product }: { product: SellerProduct }) {
   const s = product.listing.status
   const move: "submit" | "deactivate" | null = s === "live" ? "deactivate" : s === "draft" || s === "sent_back" || s === "inactive" ? "submit" : null
   const label = s === "live" ? "Take off sale" : s === "inactive" ? "Turn on" : s === "sent_back" ? "Send again" : "Send for review"
-  if (!move) return null
   return (
     <div className="flex flex-col items-end gap-1">
+      {product.tracks_batches && (
+        <LocalizedClientLink href={`/seller/products/${product.id}/batches`} className="inline-flex min-h-11 items-center text-[11px] font-semibold uppercase leading-4 tracking-[0.12em] text-ink underline-offset-2 hover:underline">
+          Stock by batch
+        </LocalizedClientLink>
+      )}
+      {move && (
       <button
         type="button"
         disabled={pending}
@@ -206,6 +211,7 @@ function ProductActions({ product }: { product: SellerProduct }) {
       >
         {pending ? "Saving…" : label}
       </button>
+      )}
       {error && (
         <p role="alert" className="max-w-[260px] text-right text-[12px] leading-[18px] text-error">
           {error}
@@ -272,7 +278,7 @@ function VariantCard({ product, variant, multi }: { product: SellerProduct; vari
       <div className="grid grid-cols-2 gap-2.5">
         <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase leading-4 tracking-[0.12em] text-ink-muted">
           Stock
-          <InlineNumber label={`Stock for ${product.title}${multi ? `, ${v.title}` : ""}`} value={v.stock} onSave={e.saveStock} width="w-full h-11" disabled={v.stock === null} danger={v.stock === 0} />
+          <InlineNumber label={`Stock for ${product.title}${multi ? `, ${v.title}` : ""}`} value={v.stock} onSave={e.saveStock} width="w-full h-11" disabled={v.stock === null || product.tracks_batches} danger={v.stock === 0} />
         </label>
         <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase leading-4 tracking-[0.12em] text-ink-muted">
           Price (₹)

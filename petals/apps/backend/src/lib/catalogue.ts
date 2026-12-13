@@ -16,7 +16,7 @@ type AttributeSeed = {
   is_variant_axis?: boolean
 }
 
-export type AttributeSetSeed = { handle: string; name: string; requires_lab_report?: boolean; attributes: AttributeSeed[] }
+export type AttributeSetSeed = { handle: string; name: string; requires_lab_report?: boolean; tracks_batches?: boolean; attributes: AttributeSeed[] }
 
 const SIZES_APPAREL = ["XS", "S", "M", "L", "XL", "XXL"]
 const SIZES_FOOTWEAR = ["UK 3", "UK 4", "UK 5", "UK 6", "UK 7", "UK 8", "UK 9", "UK 10", "UK 11", "UK 12"]
@@ -81,6 +81,7 @@ export const ATTRIBUTE_SETS: AttributeSetSeed[] = [
     handle: "skin-care",
     name: "Skin care",
     requires_lab_report: true,
+    tracks_batches: true,
     attributes: [
       { code: "volume", label: "Size", type: "text", is_variant_axis: true },
       { code: "skin_type", label: "Skin type", type: "multi_select", options: ["Dry", "Oily", "Combination", "Normal", "Sensitive"], is_required: true, is_filterable: true },
@@ -92,6 +93,7 @@ export const ATTRIBUTE_SETS: AttributeSetSeed[] = [
     handle: "hair-care",
     name: "Hair care",
     requires_lab_report: true,
+    tracks_batches: true,
     attributes: [
       { code: "volume", label: "Size", type: "text", is_variant_axis: true },
       { code: "hair_type", label: "Hair type", type: "multi_select", options: ["Straight", "Wavy", "Curly", "Coily"], is_required: true, is_filterable: true },

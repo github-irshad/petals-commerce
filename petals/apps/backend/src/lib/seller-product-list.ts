@@ -1,3 +1,4 @@
+import { getAttributeSetForCategory } from "./attributes"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
@@ -78,6 +79,7 @@ export async function listSellerProducts(container: MedusaContainer, sellerId: s
         "listing.submitted_at",
         "listing.reviewed_at",
         "product_brand.name",
+        "categories.id",
         "product_declaration.mrp",
         "variants.id",
         "variants.title",
@@ -101,6 +103,9 @@ export async function listSellerProducts(container: MedusaContainer, sellerId: s
         )
       : Promise.resolve({ rows: [] }),
   ])
+  // Which products count stock by batch (#110): one lookup per category, not per product.
+  const categoryIds = [...new Set((data as any[]).flatMap((p) => (p.categories ?? []).map((c: { id: string }) => c?.id)).filter(Boolean))] as string[]
+  const sets = new Map(await Promise.all(categoryIds.map(async (id) => [id, await getAttributeSetForCategory(container, id)] as const)))
   const available = new Map((stock.rows as { variant_id: string; available: number }[]).map((r) => [r.variant_id, r.available]))
 
   const byId = new Map((data as any[]).map((p) => [p.id, p]))
@@ -121,6 +126,7 @@ export async function listSellerProducts(container: MedusaContainer, sellerId: s
           ? { status: p.listing.status, sent_back_reason: p.listing.sent_back_reason, submitted_at: p.listing.submitted_at, reviewed_at: p.listing.reviewed_at }
           : { status: "draft", sent_back_reason: null, submitted_at: null, reviewed_at: null },
         brand: p.product_brand?.name ?? null,
+        tracks_batches: (p.categories ?? []).some((c: { id: string } | null) => c && sets.get(c.id)?.tracks_batches),
         // In the order the seller created them (rank, then creation time).
         variants: [...(p.variants ?? [])]
           .sort((a: any, b: any) => (a.variant_rank ?? 0) - (b.variant_rank ?? 0) || new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || (a.id < b.id ? -1 : 1))

@@ -13,6 +13,10 @@ const AttributeSet = model.define("attribute_set", {
   description: model.text().nullable(),
   // Products in this set need a lab test report before review (#85)
   requires_lab_report: model.boolean().default(false),
+  // Stock is counted batch by batch, first-expiry-first-out (#110)
+  tracks_batches: model.boolean().default(false),
+  // A batch with less shelf life left than this comes off sale (#110)
+  min_shelf_life_months: model.number().default(6),
   attributes: model.hasMany(() => Attribute, { mappedBy: "attribute_set" }),
 })
 

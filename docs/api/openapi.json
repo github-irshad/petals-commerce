@@ -5894,6 +5894,444 @@
           }
         }
       }
+    },
+    "/seller/v1/products/{id}/batches": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Stock by batch for a product (#110)",
+        "operationId": "sellerGetProductBatches",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The product's batches, earliest expiry first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "product": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "tracks_batches": {
+                      "type": "boolean"
+                    },
+                    "min_shelf_life_months": {
+                      "type": "integer"
+                    },
+                    "variants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "on_sale": {
+                            "type": "integer"
+                          },
+                          "held_back": {
+                            "type": "integer"
+                          },
+                          "batches": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "batch_number": {
+                                  "type": "string"
+                                },
+                                "made_on": {
+                                  "type": "string",
+                                  "example": "2026-03"
+                                },
+                                "best_before": {
+                                  "type": "string",
+                                  "example": "2028-02"
+                                },
+                                "months_left": {
+                                  "type": "integer"
+                                },
+                                "quantity": {
+                                  "type": "integer"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "live",
+                                    "off_sale",
+                                    "expired",
+                                    "recalled"
+                                  ]
+                                },
+                                "ships_next": {
+                                  "type": "boolean"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not this seller's product."
+          }
+        }
+      }
+    },
+    "/seller/v1/products/{id}/variants/{variantId}/batches": {
+      "post": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Add a batch (#110)",
+        "description": "Skin and hair care only (the category's set has tracks_batches). The variant's stock becomes the sum of on-sale batches. A batch with less than the set's min_shelf_life_months left starts off sale.",
+        "operationId": "sellerAddBatch",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "batch_number",
+                  "made_on",
+                  "best_before",
+                  "quantity"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "batch_number": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "made_on": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                    "description": "Not in the future."
+                  },
+                  "best_before": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                    "description": "After made_on."
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The product's batches, earliest expiry first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "product": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "tracks_batches": {
+                      "type": "boolean"
+                    },
+                    "min_shelf_life_months": {
+                      "type": "integer"
+                    },
+                    "variants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "on_sale": {
+                            "type": "integer"
+                          },
+                          "held_back": {
+                            "type": "integer"
+                          },
+                          "batches": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "batch_number": {
+                                  "type": "string"
+                                },
+                                "made_on": {
+                                  "type": "string",
+                                  "example": "2026-03"
+                                },
+                                "best_before": {
+                                  "type": "string",
+                                  "example": "2028-02"
+                                },
+                                "months_left": {
+                                  "type": "integer"
+                                },
+                                "quantity": {
+                                  "type": "integer"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "live",
+                                    "off_sale",
+                                    "expired",
+                                    "recalled"
+                                  ]
+                                },
+                                "ships_next": {
+                                  "type": "boolean"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, duplicate batch number, or this product isn't counted by batch."
+          },
+          "404": {
+            "description": "Not this seller's product or variant."
+          }
+        }
+      }
+    },
+    "/seller/v1/products/{id}/batches/{batchId}": {
+      "post": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Correct a batch quantity or recall it (#110)",
+        "description": "Recall is final: the units never ship. Stock follows.",
+        "operationId": "sellerUpdateBatch",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "recall": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The product's batches, earliest expiry first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "product": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "tracks_batches": {
+                      "type": "boolean"
+                    },
+                    "min_shelf_life_months": {
+                      "type": "integer"
+                    },
+                    "variants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "on_sale": {
+                            "type": "integer"
+                          },
+                          "held_back": {
+                            "type": "integer"
+                          },
+                          "batches": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "batch_number": {
+                                  "type": "string"
+                                },
+                                "made_on": {
+                                  "type": "string",
+                                  "example": "2026-03"
+                                },
+                                "best_before": {
+                                  "type": "string",
+                                  "example": "2028-02"
+                                },
+                                "months_left": {
+                                  "type": "integer"
+                                },
+                                "quantity": {
+                                  "type": "integer"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "live",
+                                    "off_sale",
+                                    "expired",
+                                    "recalled"
+                                  ]
+                                },
+                                "ships_next": {
+                                  "type": "boolean"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, or the batch was recalled."
+          },
+          "404": {
+            "description": "Not this seller's batch."
+          }
+        }
+      }
     }
   },
   "components": {

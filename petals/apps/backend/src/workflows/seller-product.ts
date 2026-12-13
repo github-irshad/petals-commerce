@@ -1,3 +1,4 @@
+import { getAttributeSetForCategory, getAttributeSetForProduct } from "../lib/attributes"
 import { createStep, createWorkflow, StepResponse, transform, when, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { createProductsWorkflow, updateProductsWorkflow, updateProductVariantsWorkflow, uploadFilesWorkflow } from "@medusajs/medusa/core-flows"
@@ -88,11 +89,15 @@ export type CreateSellerProductInput = {
   }
 }
 
-const checkCategoryStep = createStep("check-seller-product-category", async (input: { category_id: string }, { container }) => {
+const checkCategoryStep = createStep("check-seller-product-category", async (input: { category_id: string; stock: number }, { container }) => {
   const [category] = await container
     .resolve(Modules.PRODUCT)
     .listProductCategories({ id: input.category_id, is_active: true, is_internal: false }, { select: ["id"] })
   if (!category) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Choose one of the shop's categories.")
+  // Skin and hair care: stock comes from batches added after the product is saved (#110).
+  if (input.stock > 0 && (await getAttributeSetForCategory(container, input.category_id))?.tracks_batches) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Stock for this category is added by batch after you save the product. Leave stock at 0.")
+  }
   return new StepResponse(undefined)
 })
 
@@ -115,7 +120,7 @@ const matchStockStep = createStep(
 )
 
 export const createSellerProductWorkflow = createWorkflow("create-seller-product", (input: CreateSellerProductInput) => {
-  checkCategoryStep(transform(input, (i) => ({ category_id: i.product.category_id })))
+  checkCategoryStep(transform(input, (i) => ({ category_id: i.product.category_id, stock: i.product.variants.reduce((n, v) => n + v.quantity, 0) })))
   const created = createProductsWorkflow.runAsStep({
     input: transform(input, (i) => ({
       products: [
@@ -227,6 +232,13 @@ const checkVariantStep = createStep("check-seller-variant", async (input: Update
     .resolve(Modules.PRODUCT)
     .listProductVariants({ id: input.variant_id, product_id: input.product_id }, { select: ["id"] })
   if (!variant) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Variant not found.")
+  if (input.quantity !== undefined) {
+    // Skin and hair care stock is the sum of on-sale batches (#110).
+    const set = await getAttributeSetForProduct(container, input.product_id)
+    if (set?.tracks_batches) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Stock for this product is counted by batch. Add or correct a batch instead.")
+    }
+  }
   if (input.price !== undefined || input.sku !== undefined) {
     const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
       entity: "product",

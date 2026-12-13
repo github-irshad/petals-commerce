@@ -284,20 +284,21 @@ Module `product_brand` (`src/modules/product-brand`): **`product_brand`** (prefi
 
 **`size_guide`** (prefix `szg`): `id`, `name`, `category_handle`, `table` (json), `how_to_measure` (text).
 
-### 4.3 `batch` (board #110)
+### 4.3 `batch` (board #110, built)
 
-**`batch`** (prefix `bat`)
+Module `stock_batch` (`src/modules/stock-batch`). **`batch`** (prefix `bat`):
 
 | Field | Type | Notes |
 |---|---|---|
 | `id` | id | |
-| `batch_number` | text | Unique per variant |
-| `mfg_date`, `expiry_date` | dateTime | |
+| `variant_id`, `product_id`, `seller_id` | text | References, set once; read-only link variant → batches (`src/links/variant-batches.ts`) |
+| `batch_number` | text | Unique per variant (index) |
+| `made_on`, `best_before` | text `YYYY-MM` | As printed on the pack |
+| `expires_at` | dateTime | End of the best-before month |
 | `quantity` | number | Units left in this batch |
 | `status` | enum | `live`, `off_sale`, `expired`, `recalled` |
-| `lab_report_key` | text, nullable | Private bucket |
 
-Link: `product_variant` 1–many `batch`. Variant stock = sum of `live` batches (kept in sync with Medusa inventory by a workflow). Allocation is first-expiry-first-out. A daily job moves batches with under 6 months' shelf life to `off_sale`. Index on `(expiry_date, status)`.
+Indexes: `(variant_id, batch_number)` unique, `(expires_at, status)`, `seller_id`. Which products count by batch is set on the attribute set: `tracks_batches` and `min_shelf_life_months` (default 6; skin and hair care, migration script `sbm-catalogue-batches`). Variant stock at the seller's location is always the sum of `live` batches (`syncBatchStockWorkflow`, run after every batch change); for these products the plain stock edit is refused and new products start at 0. Rules in `src/lib/batches.ts`: `statusNow` (under the minimum → `off_sale`, past best before → `expired`), `allocateFefo` (earliest expiry first; to be called when packages are packed, Sprint 5, which also records the batch on the order and invoice). Daily job `batch-shelf-life` (00:30 IST) moves statuses and resyncs stock. Routes: `GET /seller/v1/products/:id/batches`, `POST /seller/v1/products/:id/variants/:variantId/batches`, `POST /seller/v1/products/:id/batches/:batchId` (quantity or recall). The lab report stays per product (#85) for now; per-batch reports are a follow-up.
 
 ### 4.4 `help-content` (board #112)
 
