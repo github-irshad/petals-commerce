@@ -42,6 +42,12 @@ export type ProductCard = {
   thumbnail: string | null
   // The maker's brand (#204), when the product has one
   brand: string | null
+  // The product's category name, for the card's caps line (#152)
+  category: string | null
+  // "Why Mike picked it" (#84), when he wrote one
+  why_picked: string | null
+  // The second photo, shown on hover (#152)
+  hover_image: string | null
   is_mikes_pick: boolean
   // ₹, the lowest current price across variants (sale price when on sale)
   price: number | null
@@ -181,7 +187,11 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
       group by pv.product_id
     ),
     rows as (
-      select v.*, pr.base, pr.effective, coalesce(cur.is_mikes_pick, false) as is_mikes_pick, mb.name as brand
+      select v.*, pr.base, pr.effective, coalesce(cur.is_mikes_pick, false) as is_mikes_pick, cur.why_picked, mb.name as brand,
+             (select c.name from product_category_product pcp join product_category c on c.id = pcp.product_category_id and c.deleted_at is null
+               and c.is_active and not c.is_internal
+               where pcp.product_id = v.id order by c.rank, c.name limit 1) as category,
+             (select i.url from image i where i.product_id = v.id and i.deleted_at is null order by i.rank offset 1 limit 1) as hover_image
       from visible v
       left join prices pr on pr.product_id = v.id
       left join product_product_curation_product_curation lc on lc.product_id = v.id and lc.deleted_at is null
@@ -205,6 +215,9 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
       title: r.title,
       thumbnail: r.thumbnail,
       brand: r.brand ?? null,
+      category: r.category ?? null,
+      why_picked: r.why_picked ?? null,
+      hover_image: r.hover_image ?? null,
       is_mikes_pick: r.is_mikes_pick,
       price,
       original_price: price !== null && base !== null && base > price ? base : null,

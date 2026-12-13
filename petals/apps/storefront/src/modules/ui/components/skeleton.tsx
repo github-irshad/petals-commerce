@@ -33,7 +33,7 @@ export function ProductGridSkeleton({
   return (
     <div role="status" aria-busy="true">
       <span className="sr-only">{label}</span>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
         {Array.from({ length: count }, (_, i) => (
           <ProductCardSkeleton key={i} />
         ))}

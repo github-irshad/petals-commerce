@@ -10,6 +10,9 @@ import {
   NoResultsState,
   NotFoundState,
   Price,
+  ProductCard,
+  ProductGrid,
+  ProductGridItem,
   ProductGridSkeleton,
   ServiceUnavailableState,
   SessionExpiredState,
@@ -68,6 +71,21 @@ export default function UiKitPage() {
 
       <Section title="9 · Inline form validation">
         <FormDemo />
+      </Section>
+
+      <Section title="Product card and grid (#152)">
+        <ProductGrid label="Sample products">
+          {[
+            { href: "#", title: "Full-grain leather tote", brand: "Hidesign", category: "Bags", why_picked: "The one tote you'll actually keep.", is_mikes_pick: true, price: 4490, thumbnail: null },
+            { href: "#", title: "Suede derby, tan", brand: "Kochi Looms", category: "Footwear", price: 3490, original_price: 3990, thumbnail: null },
+            { href: "#", title: "Kumkumadi face oil, 30 ml", category: "Skin care", why_picked: "Saffron that actually works.", price: 1450, thumbnail: null },
+            { href: "#", title: "Linen shirt, indigo", brand: "Fabindia", category: "Men's wear", price: null, thumbnail: null },
+          ].map((p) => (
+            <ProductGridItem key={p.title}>
+              <ProductCard product={p} wishlistHref="#" />
+            </ProductGridItem>
+          ))}
+        </ProductGrid>
       </Section>
 
       <Section title="2 · Loading (skeletons)">
