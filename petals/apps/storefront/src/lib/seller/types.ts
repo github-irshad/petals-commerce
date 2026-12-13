@@ -34,6 +34,12 @@ export type Onboarding = {
   pickup_address: Address | null
   registered_address: Address | null
   bank: { account_holder: string; account_last4: string; ifsc: string } | null
+  agreement: {
+    current_version: string | null
+    signed_version: string | null
+    signed_at: string | null
+    needs_acceptance: boolean
+  }
   documents: {
     selling_categories: string[] | null
     sells_other_brands: boolean | null
@@ -51,4 +57,10 @@ export type ActionResult = {
   message?: string
   sessionExpired?: boolean
   onboarding?: Onboarding
+}
+
+export type AgreementView = {
+  agreement: { version: string; effective_from: string; content: string; content_hash: string } | null
+  signed: { version: string; signed_at: string; signed_name: string } | null
+  needs_acceptance: boolean
 }

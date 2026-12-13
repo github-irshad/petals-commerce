@@ -15,7 +15,8 @@ import {
   AdminSellerDecision,
   AdminSetProductSeller,
 } from './admin/v1/sellers/validators'
-import { SellerEmailVerify, SellerListQuery, SellerNotificationSettings } from './seller/v1/validators'
+import { SellerAcceptAgreement, SellerEmailVerify, SellerListQuery, SellerNotificationSettings } from './seller/v1/validators'
+import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policies/validators'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { clientIp, rateLimit } from '../lib/rate-limit'
@@ -198,6 +199,26 @@ export default defineMiddlewares({
       method: ['GET'],
       matcher: '/seller/v1/products',
       middlewares: [validateAndTransformQuery(SellerListQuery, {})],
+    },
+    // Seller agreement (board #103)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/agreement/accept',
+      middlewares: [
+        rateLimit({ name: 'seller-agreement-accept', windowMs: 10 * 60 * 1000, max: 20 }),
+        validateAndTransformBody(SellerAcceptAgreement),
+      ],
+    },
+    // Policy versions (board #103)
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/policies',
+      middlewares: [validateAndTransformQuery(AdminPoliciesQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/policies',
+      middlewares: [validateAndTransformBody(AdminCreatePolicyVersion)],
     },
     // Email confirmation by code (board #201)
     {

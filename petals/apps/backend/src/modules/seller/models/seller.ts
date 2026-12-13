@@ -1,5 +1,6 @@
 import { model } from "@medusajs/framework/utils"
 import SellerAddress from "./seller-address"
+import SellerAgreement from "./seller-agreement"
 import SellerBankAccount from "./seller-bank-account"
 import SellerCheck from "./seller-check"
 import SellerDocument from "./seller-document"
@@ -54,6 +55,7 @@ const Seller = model
     bank_accounts: model.hasMany(() => SellerBankAccount, { mappedBy: "seller" }),
     documents: model.hasMany(() => SellerDocument, { mappedBy: "seller" }),
     checks: model.hasMany(() => SellerCheck, { mappedBy: "seller" }),
+    agreements: model.hasMany(() => SellerAgreement, { mappedBy: "seller" }),
   })
   .indexes([
     { on: ["status"] },

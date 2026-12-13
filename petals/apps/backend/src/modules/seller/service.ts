@@ -1,6 +1,7 @@
 import { MedusaService } from "@medusajs/framework/utils"
 import Seller from "./models/seller"
 import SellerAddress from "./models/seller-address"
+import SellerAgreement from "./models/seller-agreement"
 import SellerBankAccount from "./models/seller-bank-account"
 import SellerCheck from "./models/seller-check"
 import SellerDocument from "./models/seller-document"
@@ -15,6 +16,7 @@ class SellerModuleService extends MedusaService({
   SellerDocument,
   SellerCheck,
   SellerEmailCode,
+  SellerAgreement,
 }) {}
 
 export default SellerModuleService

@@ -2458,6 +2458,358 @@
           }
         }
       }
+    },
+    "/seller/v1/agreement": {
+      "get": {
+        "summary": "The seller agreement in force and what this seller signed",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agreement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agreement": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "effective_from": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "content": {
+                          "type": "string"
+                        },
+                        "content_hash": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "signed": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "signed_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "signed_name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "needs_acceptance": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/agreement/accept": {
+      "post": {
+        "summary": "Sign the seller agreement (step 5); during sign-up this sends the application for review",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only. version must be the one in force. Records signer, typed name, time, IP, user agent and the text's SHA-256. If the seller is draft or needs_changes and steps 1\u20134 are done, the status moves to submitted.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version",
+                  "signed_name",
+                  "agree"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "signed_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120
+                  },
+                  "agree": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accepted": {
+                      "type": "string"
+                    },
+                    "submitted": {
+                      "type": "boolean"
+                    },
+                    "onboarding": {
+                      "$ref": "#/components/schemas/SellerOnboarding"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/admin/v1/policies": {
+      "get": {
+        "summary": "Published policy versions",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versions, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "policies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "shopper_terms",
+                              "privacy",
+                              "returns",
+                              "shipping",
+                              "seller_agreement"
+                            ]
+                          },
+                          "version": {
+                            "type": "string"
+                          },
+                          "effective_from": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "content_hash": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "summary": "Publish a new policy version",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Never edits an old version. A new seller agreement version asks sellers to accept again; orders keep the version that applied to them.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "version",
+                  "effective_from",
+                  "content"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "shopper_terms",
+                      "privacy",
+                      "returns",
+                      "shipping",
+                      "seller_agreement"
+                    ]
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^\\d+(\\.\\d+){0,2}$"
+                  },
+                  "effective_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "content": {
+                    "type": "string",
+                    "minLength": 50
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "policy": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "shopper_terms",
+                            "privacy",
+                            "returns",
+                            "shipping",
+                            "seller_agreement"
+                          ]
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "effective_from": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "content_hash": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3569,6 +3921,33 @@
               "string",
               "null"
             ]
+          },
+          "agreement": {
+            "type": "object",
+            "properties": {
+              "current_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "signed_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "signed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "needs_acceptance": {
+                "type": "boolean"
+              }
+            }
           }
         }
       },

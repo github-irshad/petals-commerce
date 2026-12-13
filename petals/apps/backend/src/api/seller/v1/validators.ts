@@ -21,3 +21,14 @@ export type SellerNotificationSettingsType = z.infer<typeof SellerNotificationSe
 export const SellerEmailVerify = z.object({ code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code.") }).strict()
 
 export type SellerEmailVerifyType = z.infer<typeof SellerEmailVerify>
+
+// Seller agreement (board #103)
+export const SellerAcceptAgreement = z
+  .object({
+    version: z.string().trim().min(1).max(20),
+    signed_name: z.string().trim().min(2, "Type your full name as your signature.").max(120),
+    agree: z.literal(true, { message: "Tick the box to accept the agreement." }),
+  })
+  .strict()
+
+export type SellerAcceptAgreementType = z.infer<typeof SellerAcceptAgreement>

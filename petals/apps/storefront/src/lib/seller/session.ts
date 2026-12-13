@@ -1,7 +1,7 @@
 import "server-only"
 import { cookies, headers as requestHeaders } from "next/headers"
 import { isIP } from "node:net"
-import type { Onboarding } from "./types"
+import type { AgreementView, Onboarding } from "./types"
 
 /**
  * Seller Centre session: the seller's Medusa token lives in its own
@@ -110,4 +110,12 @@ export async function getOnboarding(): Promise<
   if (res.status === 401) return { state: "expired" }
   if (res.status === 403) return { state: "forbidden" }
   return { state: "error", message: res.message }
+}
+
+/** The seller agreement in force and what this seller signed (#103). */
+export async function getAgreement(): Promise<AgreementView | null> {
+  const token = await getSellerToken()
+  if (!token) return null
+  const res = await backend<AgreementView>("/seller/v1/agreement", { token })
+  return res.ok ? res.data : null
 }
