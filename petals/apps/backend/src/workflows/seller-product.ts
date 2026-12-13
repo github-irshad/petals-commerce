@@ -166,6 +166,11 @@ const checkEditStep = createStep("check-seller-product-edit", async (input: Upda
     fields: ["listing.status"],
     filters: { id: input.product_id },
   })
+  // Nothing about a product may change while Mike is reviewing it, so what
+  // he approves is what he saw. The seller takes it off review first.
+  if (data[0]?.listing?.status === "pending") {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This product is waiting for review. Take it off review (deactivate) to edit it, then send it again.")
+  }
   return new StepResponse({ live: data[0]?.listing?.status === "live" })
 })
 
@@ -214,6 +219,17 @@ const checkVariantStep = createStep("check-seller-variant", async (input: Update
     .resolve(Modules.PRODUCT)
     .listProductVariants({ id: input.variant_id, product_id: input.product_id }, { select: ["id"] })
   if (!variant) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Variant not found.")
+  if (input.price !== undefined || input.sku !== undefined) {
+    const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+      entity: "product",
+      fields: ["listing.status"],
+      filters: { id: input.product_id },
+    })
+    // Stock can change any time; price and SKU not while under review.
+    if (data[0]?.listing?.status === "pending") {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This product is waiting for review. Take it off review to change its price or SKU.")
+    }
+  }
   return new StepResponse(undefined)
 })
 

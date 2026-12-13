@@ -118,11 +118,17 @@ medusaIntegrationTestRunner({
       expect(history.data.listing.status).toBe("pending")
       expect(history.data.listing.reviews[0].decision).toBe("edited")
 
+      // While under review nothing the reviewer sees can change; stock can.
+      const pendingEdit = await api.post(`/seller/v1/products/${id}`, { title: "Swapped" }, seller).catch(fail)
+      expect(pendingEdit.status).toBe(400)
+      const pendingVariant = (await api.get(`/seller/v1/products/${id}`, seller)).data.product.variants[0]
+      expect((await api.post(`/seller/v1/products/${id}/variants/${pendingVariant.id}`, { price: 99 }, seller).catch(fail)).status).toBe(400)
+
       const detail = (await api.get(`/seller/v1/products/${id}`, seller)).data.product
       const gold = detail.variants.find((v: any) => v.title === "Free / Gold")
-      await api.post(`/seller/v1/products/${id}/variants/${gold.id}`, { quantity: 7, sku: "KS-GOLD-2" }, seller)
+      await api.post(`/seller/v1/products/${id}/variants/${gold.id}`, { quantity: 7 }, seller)
       const after = (await api.get(`/seller/v1/products/${id}`, seller)).data.product.variants.find((v: any) => v.id === gold.id)
-      expect(after).toMatchObject({ sku: "KS-GOLD-2", stock: { stocked: 7 } })
+      expect(after).toMatchObject({ sku: "KS-GOLD", stock: { stocked: 7 } })
 
       expect((await api.post(`/seller/v1/products/${id}/variants/${gold.id}`, { quantity: 1 }, other).catch(fail)).status).toBe(404)
       expect((await api.post(`/seller/v1/products/${id}`, { title: "x" }, other).catch(fail)).status).toBe(404)
