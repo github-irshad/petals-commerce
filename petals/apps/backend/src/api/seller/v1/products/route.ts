@@ -2,7 +2,9 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import SellerProductLink from "../../../../links/seller-product"
 import { getSellerContext } from "../../../../lib/seller-context"
-import type { SellerListQueryType } from "../validators"
+import type { SellerCreateProductType, SellerListQueryType } from "../validators"
+import { brandSalesChannelIds, ensureSellerStockLocation } from "../../../../lib/seller-stock-location"
+import { createSellerProductWorkflow } from "../../../../workflows/seller-product"
 
 export const SELLER_PRODUCT_FIELDS = [
   "product.id",
@@ -39,4 +41,22 @@ export async function GET(
     limit,
     offset,
   })
+}
+
+/**
+ * POST /seller/v1/products: create a draft product with its variants, prices
+ * and stock at the seller's own location (#28). Goes live only after review.
+ */
+export async function POST(req: AuthenticatedMedusaRequest<SellerCreateProductType>, res: MedusaResponse) {
+  const { sellerId } = await getSellerContext(req)
+  const locationId = await ensureSellerStockLocation(req.scope, sellerId)
+  const { result } = await createSellerProductWorkflow(req.scope).run({
+    input: {
+      seller_id: sellerId,
+      location_id: locationId,
+      sales_channel_ids: await brandSalesChannelIds(req.scope),
+      product: req.validatedBody,
+    },
+  })
+  res.status(201).json({ product: { id: result.id, status: "draft" } })
 }

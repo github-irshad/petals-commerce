@@ -306,5 +306,6 @@ Every check and decision is an append-only `seller_check` row (who, when, notes)
 | `pending`, `live` | `sent_back` | Admin | Reason required, shown to the seller |
 | `pending`, `live` | `inactive` | Seller or admin | Off sale |
 | `live` | `pending` | System | A price moved more than 30% from the approved price |
+| `live` | `pending` | Seller | Changed the name, subtitle, description or category (move `edited`, #28) |
 
 Only `live` products are published (visible in the Store API). Every move is a `listing_review` row (who, when, why).

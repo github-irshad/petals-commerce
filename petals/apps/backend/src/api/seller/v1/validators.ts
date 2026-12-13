@@ -32,3 +32,71 @@ export const SellerAcceptAgreement = z
   .strict()
 
 export type SellerAcceptAgreementType = z.infer<typeof SellerAcceptAgreement>
+
+// Seller product create and edit (board #28). Plain text only: no HTML.
+const plain = (max: number) =>
+  z.string().trim().max(max).refine((v) => !/[<>]/.test(v), "Use plain text: no < or > characters.")
+const SKU = z.string().trim().regex(/^[A-Za-z0-9._-]{1,60}$/, "Use letters, numbers, dots, dashes or underscores.")
+const PRICE = z.number().int("Use whole rupees.").min(1).max(1_000_000)
+const QTY = z.number().int().min(0).max(100_000)
+
+const SellerVariant = z
+  .object({
+    title: plain(80).pipe(z.string().min(1)),
+    sku: SKU.optional(),
+    options: z.record(z.string().max(40), z.string().max(40)),
+    price: PRICE,
+    quantity: QTY,
+  })
+  .strict()
+
+export const SellerCreateProduct = z
+  .object({
+    title: plain(200).pipe(z.string().min(1, "Enter the product name.")),
+    subtitle: plain(200).optional(),
+    description: plain(5000).optional(),
+    category_id: z.string().startsWith("pcat_").max(60),
+    options: z
+      .array(z.object({ title: plain(40).pipe(z.string().min(1)), values: z.array(plain(40).pipe(z.string().min(1))).min(1).max(30) }).strict())
+      .min(1)
+      .max(3),
+    variants: z.array(SellerVariant).min(1).max(100),
+  })
+  .strict()
+  .superRefine((p, ctx) => {
+    const titles = p.options.map((o) => o.title.toLowerCase())
+    if (new Set(titles).size !== titles.length) ctx.addIssue({ code: "custom", path: ["options"], message: "Each option needs a different name." })
+    p.variants.forEach((v, i) => {
+      for (const o of p.options) {
+        if (!o.values.includes(v.options[o.title])) {
+          ctx.addIssue({ code: "custom", path: ["variants", i, "options"], message: `Choose a ${o.title} from the option values.` })
+        }
+      }
+    })
+    const combos = p.variants.map((v) => p.options.map((o) => v.options[o.title]).join("|"))
+    if (new Set(combos).size !== combos.length) ctx.addIssue({ code: "custom", path: ["variants"], message: "Two variants have the same options." })
+  })
+
+// Fields a seller may change on a product (whitelist)
+export const SellerUpdateProduct = z
+  .object({
+    title: plain(200).pipe(z.string().min(1)).optional(),
+    subtitle: plain(200).nullable().optional(),
+    description: plain(5000).nullable().optional(),
+    category_id: z.string().startsWith("pcat_").max(60).optional(),
+  })
+  .strict()
+  .refine((b) => Object.keys(b).length > 0, "Nothing to change.")
+
+export const SellerUpdateVariant = z
+  .object({
+    price: PRICE.optional(),
+    quantity: QTY.optional(),
+    sku: SKU.optional(),
+  })
+  .strict()
+  .refine((b) => Object.keys(b).length > 0, "Nothing to change.")
+
+export type SellerCreateProductType = z.infer<typeof SellerCreateProduct>
+export type SellerUpdateProductType = z.infer<typeof SellerUpdateProduct>
+export type SellerUpdateVariantType = z.infer<typeof SellerUpdateVariant>

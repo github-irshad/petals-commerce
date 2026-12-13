@@ -15,7 +15,15 @@ import {
   AdminSellerDecision,
   AdminSetProductSeller,
 } from './admin/v1/sellers/validators'
-import { SellerAcceptAgreement, SellerEmailVerify, SellerListQuery, SellerNotificationSettings } from './seller/v1/validators'
+import {
+  SellerAcceptAgreement,
+  SellerCreateProduct,
+  SellerEmailVerify,
+  SellerListQuery,
+  SellerNotificationSettings,
+  SellerUpdateProduct,
+  SellerUpdateVariant,
+} from './seller/v1/validators'
 import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policies/validators'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
@@ -238,6 +246,22 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/seller/v1/settings/notifications',
       middlewares: [validateAndTransformBody(SellerNotificationSettings)],
+    },
+    // Seller product create and edit (board #28)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/products',
+      middlewares: [rateLimit({ name: 'seller-product-create', windowMs: 60 * 60 * 1000, max: 200 }), validateAndTransformBody(SellerCreateProduct)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/products/:id',
+      middlewares: [validateAndTransformBody(SellerUpdateProduct)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/products/:id/variants/:variantId',
+      middlewares: [validateAndTransformBody(SellerUpdateVariant)],
     },
     {
       method: ['GET'],

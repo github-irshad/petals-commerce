@@ -5,7 +5,7 @@ import { MedusaError, ProductStatus } from "@medusajs/framework/utils"
  * workflows, the price-change subscriber and the backfill script.
  */
 export type ListingStatus = "draft" | "pending" | "live" | "sent_back" | "inactive"
-export type ListingMove = "submit" | "approve" | "send_back" | "deactivate" | "price_change"
+export type ListingMove = "submit" | "approve" | "send_back" | "deactivate" | "price_change" | "edited"
 
 /** The Medusa product status that matches each listing status. */
 export const PRODUCT_STATUS: Record<ListingStatus, ProductStatus> = {
@@ -22,6 +22,8 @@ const MOVES: Record<ListingMove, { from: ListingStatus[]; to: ListingStatus; dec
   send_back: { from: ["pending", "live"], to: "sent_back", decision: "sent_back" },
   deactivate: { from: ["pending", "live"], to: "inactive", decision: "deactivated" },
   price_change: { from: ["live"], to: "pending", decision: "price_change" },
+  // The seller changed a live product's name, description or category (#28)
+  edited: { from: ["live"], to: "pending", decision: "edited" },
 }
 
 const WORDS: Record<ListingStatus, string> = {
@@ -38,11 +40,11 @@ export function planMove(from: ListingStatus, move: ListingMove) {
   if (!rule.from.includes(from)) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `This product is ${WORDS[from]}, so it can't be ${verb(move)} now.`)
   }
-  return rule as { to: ListingStatus; decision: "submitted" | "approved" | "sent_back" | "deactivated" | "price_change" }
+  return rule as { to: ListingStatus; decision: "submitted" | "approved" | "sent_back" | "deactivated" | "price_change" | "edited" }
 }
 
 function verb(move: ListingMove) {
-  return { submit: "sent for review", approve: "approved", send_back: "sent back", deactivate: "deactivated", price_change: "re-reviewed" }[move]
+  return { submit: "sent for review", approve: "approved", send_back: "sent back", deactivate: "deactivated", price_change: "re-reviewed", edited: "re-reviewed" }[move]
 }
 
 /** A price change bigger than this (either way) sends a live product back to review. */
