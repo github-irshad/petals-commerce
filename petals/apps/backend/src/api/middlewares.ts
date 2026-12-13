@@ -27,6 +27,7 @@ import {
 import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policies/validators'
 import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
+import { LabReportFields } from '../lib/lab-report'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { clientIp, rateLimit } from '../lib/rate-limit'
@@ -259,6 +260,24 @@ export default defineMiddlewares({
       matcher: '/seller/v1/products/:id/images',
       bodyParser: false,
       middlewares: [rateLimit({ name: 'seller-product-photos', windowMs: 10 * 60 * 1000, max: 60 }), productPhotosUpload],
+    },
+    // Lab reports for skin and hair care (board #85)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/products/:id/lab-report',
+      bodyParser: false,
+      middlewares: [rateLimit({ name: 'seller-lab-report', windowMs: 60 * 60 * 1000, max: 60 }), documentUpload, validateAndTransformBody(LabReportFields)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/products/:id/lab-report',
+      bodyParser: false,
+      middlewares: [documentUpload, validateAndTransformBody(LabReportFields)],
+    },
+    {
+      method: ['GET'],
+      matcher: '/store/v1/products/:id/lab-report/file',
+      middlewares: [rateLimit({ name: 'store-lab-report-file', windowMs: 60 * 1000, max: 30 })],
     },
     // Curation (board #84)
     {

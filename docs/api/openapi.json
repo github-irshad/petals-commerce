@@ -4330,6 +4330,550 @@
           }
         ]
       }
+    },
+    "/seller/v1/products/{id}/lab-report": {
+      "get": {
+        "tags": [
+          "Lab reports"
+        ],
+        "summary": "Get a product's lab report (seller, #85)",
+        "operationId": "sellerGetLabReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lab report state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "required": {
+                      "type": "boolean",
+                      "description": "The category's attribute set needs a lab report (skin care, hair care)."
+                    },
+                    "report": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "lab_name": {
+                          "type": "string"
+                        },
+                        "nabl_certificate_no": {
+                          "type": "string"
+                        },
+                        "report_date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "batch_no": {
+                          "type": "string"
+                        },
+                        "file_size": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "back_to_review": {
+                      "type": "boolean",
+                      "description": "POST only, seller: the live product went back to review."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product not found."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Lab reports"
+        ],
+        "summary": "Save a product's lab report (seller, #85)",
+        "description": "Multipart. The PDF is checked by its bytes, encrypted and stored privately under a generated key; a replaced PDF is deleted. Own products only; locked while under review; a live product goes back to review.",
+        "operationId": "sellerSaveLabReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "lab_name",
+                  "nabl_certificate_no",
+                  "report_date",
+                  "batch_no"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "lab_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120
+                  },
+                  "nabl_certificate_no": {
+                    "type": "string",
+                    "example": "TC-5678"
+                  },
+                  "report_date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Not in the future."
+                  },
+                  "batch_no": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The report PDF, up to 10 MB, no scripts, attachments or encryption. Required the first time."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The lab report state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "required": {
+                      "type": "boolean",
+                      "description": "The category's attribute set needs a lab report (skin care, hair care)."
+                    },
+                    "report": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "lab_name": {
+                          "type": "string"
+                        },
+                        "nabl_certificate_no": {
+                          "type": "string"
+                        },
+                        "report_date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "batch_no": {
+                          "type": "string"
+                        },
+                        "file_size": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "back_to_review": {
+                      "type": "boolean",
+                      "description": "POST only, seller: the live product went back to review."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid details, not a clean PDF, or locked under review."
+          },
+          "404": {
+            "description": "Product not found."
+          }
+        }
+      }
+    },
+    "/admin/v1/products/{id}/lab-report": {
+      "get": {
+        "tags": [
+          "Lab reports"
+        ],
+        "summary": "Get a product's lab report (admin, #85)",
+        "operationId": "adminGetLabReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lab report state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "required": {
+                      "type": "boolean",
+                      "description": "The category's attribute set needs a lab report (skin care, hair care)."
+                    },
+                    "report": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "lab_name": {
+                          "type": "string"
+                        },
+                        "nabl_certificate_no": {
+                          "type": "string"
+                        },
+                        "report_date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "batch_no": {
+                          "type": "string"
+                        },
+                        "file_size": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "back_to_review": {
+                      "type": "boolean",
+                      "description": "POST only, seller: the live product went back to review."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product not found."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Lab reports"
+        ],
+        "summary": "Save a product's lab report (admin, #85)",
+        "description": "Multipart. The PDF is checked by its bytes, encrypted and stored privately under a generated key; a replaced PDF is deleted.",
+        "operationId": "adminSaveLabReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "lab_name",
+                  "nabl_certificate_no",
+                  "report_date",
+                  "batch_no"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "lab_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120
+                  },
+                  "nabl_certificate_no": {
+                    "type": "string",
+                    "example": "TC-5678"
+                  },
+                  "report_date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Not in the future."
+                  },
+                  "batch_no": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The report PDF, up to 10 MB, no scripts, attachments or encryption. Required the first time."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The lab report state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "required": {
+                      "type": "boolean",
+                      "description": "The category's attribute set needs a lab report (skin care, hair care)."
+                    },
+                    "report": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "lab_name": {
+                          "type": "string"
+                        },
+                        "nabl_certificate_no": {
+                          "type": "string"
+                        },
+                        "report_date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "batch_no": {
+                          "type": "string"
+                        },
+                        "file_size": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "back_to_review": {
+                      "type": "boolean",
+                      "description": "POST only, seller: the live product went back to review."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid details, not a clean PDF, or locked under review."
+          },
+          "404": {
+            "description": "Product not found."
+          }
+        }
+      }
+    },
+    "/admin/v1/products/{id}/lab-report/file": {
+      "get": {
+        "tags": [
+          "Lab reports"
+        ],
+        "summary": "The lab report PDF (admin, #85)",
+        "operationId": "adminGetLabReportFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF (inline).",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No lab report."
+          }
+        }
+      }
+    },
+    "/store/v1/products/{id}/lab-report": {
+      "get": {
+        "tags": [
+          "Lab reports"
+        ],
+        "summary": "Lab report details for the product page (#85)",
+        "operationId": "storeGetLabReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lab report, or null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lab_report": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "lab_name": {
+                          "type": "string"
+                        },
+                        "nabl_certificate_no": {
+                          "type": "string"
+                        },
+                        "report_date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "batch_no": {
+                          "type": "string"
+                        },
+                        "file_size": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not published or not in this storefront."
+          }
+        }
+      }
+    },
+    "/store/v1/products/{id}/lab-report/file": {
+      "get": {
+        "tags": [
+          "Lab reports"
+        ],
+        "summary": "\"View full report\": the PDF (#85)",
+        "description": "Rate-limited. Needs the publishable key header, so the storefront serves it through its own route.",
+        "operationId": "storeGetLabReportFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF (inline).",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not published, not in this storefront, or no report."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
     }
   },
   "components": {
