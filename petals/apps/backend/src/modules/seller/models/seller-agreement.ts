@@ -22,6 +22,10 @@ const SellerAgreement = model
     esign_reference: model.text().nullable(),
     seller: model.belongsTo(() => Seller, { mappedBy: "agreements" }),
   })
-  .indexes([{ on: ["seller_id", "signed_at"] }])
+  .indexes([
+    { on: ["seller_id", "signed_at"] },
+    // One signature per version, enforced by the database (double clicks, races)
+    { on: ["seller_id", "version"], unique: true, where: "deleted_at IS NULL" },
+  ])
 
 export default SellerAgreement

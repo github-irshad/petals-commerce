@@ -49,8 +49,12 @@ const acceptStep = createStep("accept-seller-agreement", async (input: AcceptAgr
     }
   }
 
+  const [already] = await sellers.listSellerAgreements({ seller_id: seller.id, version: current.version }, { select: ["id"] })
+  if (already && !submitting) {
+    return new StepResponse({ version: current.version, submitted: false }, { agreement_id: "", seller: null } as Undo)
+  }
   const now = new Date()
-  const agreement = await sellers.createSellerAgreements({
+  const agreement = already ?? (await sellers.createSellerAgreements({
     seller_id: seller.id,
     version: current.version,
     policy_version_id: current.id,
@@ -60,7 +64,13 @@ const acceptStep = createStep("accept-seller-agreement", async (input: AcceptAgr
     signed_name: input.signed_name.trim(),
     ip: input.ip ?? null,
     user_agent: input.user_agent ? input.user_agent.slice(0, 300) : null,
-  })
+  }).catch((e: Error) => {
+    // A parallel request signed the same version first (unique index).
+    if (/unique|duplicate/i.test(e.message)) {
+      throw new MedusaError(MedusaError.Types.DUPLICATE_ERROR, "You've already accepted this version.")
+    }
+    throw e
+  }))
   let before: Undo["seller"] = null
   if (submitting) {
     before = { id: seller.id, status: seller.status, submitted_at: seller.submitted_at }
@@ -68,12 +78,12 @@ const acceptStep = createStep("accept-seller-agreement", async (input: AcceptAgr
   }
   return new StepResponse(
     { version: current.version, submitted: submitting },
-    { agreement_id: agreement.id, seller: before } as Undo
+    { agreement_id: already ? "" : agreement.id, seller: before } as Undo
   )
 }, async (undo: Undo | undefined, { container }) => {
   if (!undo) return
   const sellers: SellerModuleService = container.resolve(SELLER_MODULE)
-  await sellers.deleteSellerAgreements(undo.agreement_id)
+  if (undo.agreement_id) await sellers.deleteSellerAgreements(undo.agreement_id)
   if (undo.seller) await sellers.updateSellers(undo.seller as never)
 })
 

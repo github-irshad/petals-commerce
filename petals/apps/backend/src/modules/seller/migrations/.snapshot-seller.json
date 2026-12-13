@@ -1055,6 +1055,15 @@
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_seller_agreement_seller_id_signed_at\" ON \"seller_agreement\" (\"seller_id\", \"signed_at\") WHERE deleted_at IS NULL"
         },
         {
+          "keyName": "IDX_seller_agreement_seller_id_version_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_seller_agreement_seller_id_version_unique\" ON \"seller_agreement\" (\"seller_id\", \"version\") WHERE deleted_at IS NULL"
+        },
+        {
           "keyName": "seller_agreement_pkey",
           "columnNames": [
             "id"

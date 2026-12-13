@@ -20,6 +20,9 @@ export async function GET(req: AuthenticatedMedusaRequest<unknown, AdminPolicies
 
 /**
  * POST /admin/v1/policies: publish a new version (never edits an old one).
+ * SECURITY: content is stored as written and must only ever be shown as
+ * plain text (Seller Centre renders it as text blocks). Sanitise it first if
+ * it is ever rendered as HTML or rich markdown.
  * Orders and acceptances keep the version that applied to them.
  */
 export async function POST(req: AuthenticatedMedusaRequest<AdminCreatePolicyVersionType>, res: MedusaResponse) {

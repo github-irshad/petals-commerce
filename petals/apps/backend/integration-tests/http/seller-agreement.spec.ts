@@ -97,6 +97,14 @@ medusaIntegrationTestRunner({
       expect(s.submitted_at).toBeTruthy()
     })
 
+    it("keeps one signature per version when accept is sent twice at once", async () => {
+      const { token, sellerId } = await seller(true)
+      const body = { version: "1.0", signed_name: "Anu Thomas", agree: true }
+      await Promise.all([1, 2, 3].map(() => api.post("/seller/v1/agreement/accept", body, bearer(token)).catch(fail)))
+      expect(await sellers().listSellerAgreements({ seller_id: sellerId })).toHaveLength(1)
+      expect((await sellers().retrieveSeller(sellerId)).status).toBe("submitted")
+    })
+
     it("refuses to submit with steps missing, and refuses staff", async () => {
       const { token, sellerId } = await seller(false)
       const early = await api.post("/seller/v1/agreement/accept", { version: "1.0", signed_name: "Anu Thomas", agree: true }, bearer(token)).catch(fail)
