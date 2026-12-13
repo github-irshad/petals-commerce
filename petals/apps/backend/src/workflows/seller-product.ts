@@ -1,0 +1,240 @@
+import { createStep, createWorkflow, StepResponse, transform, when, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
+import { createProductsWorkflow, updateProductsWorkflow, updateProductVariantsWorkflow } from "@medusajs/medusa/core-flows"
+import SellerProductLink from "../links/seller-product"
+import { moveListingWorkflow } from "./product-listing"
+
+/**
+ * Seller Centre product create and edit (board #28). The seller always
+ * comes from the signed-in session; every step re-checks that the product
+ * belongs to them. New products start as drafts and go live only through
+ * review (#104). Stock is kept at the seller's own stock location.
+ */
+type Container = { resolve: (k: string) => any }
+
+export async function assertSellerOwnsProduct(container: Container, sellerId: string, productId: string) {
+  const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+    entity: SellerProductLink.entryPoint,
+    fields: ["product_id"],
+    filters: { seller_id: sellerId, product_id: productId },
+  })
+  if (!data[0]) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Product not found.")
+}
+
+// ---------------------------------------------------------------------------
+// Stock at the seller's location
+// ---------------------------------------------------------------------------
+
+type StockInput = { location_id: string; levels: { variant_id: string; quantity: number }[] }
+type StockUndo = { location_id: string; created: string[]; updated: { inventory_item_id: string; stocked_quantity: number }[] }
+
+export const setSellerStockStep = createStep(
+  "set-seller-stock",
+  async (input: StockInput, { container }) => {
+    const query = container.resolve(ContainerRegistrationKeys.QUERY)
+    const inventory = container.resolve(Modules.INVENTORY)
+    const undo: StockUndo = { location_id: input.location_id, created: [], updated: [] }
+    if (!input.levels.length) return new StepResponse(undefined, undo)
+    const { data: variants } = await query.graph({
+      entity: "product_variant",
+      fields: ["id", "inventory_items.inventory_item_id"],
+      filters: { id: input.levels.map((l) => l.variant_id) },
+    })
+    for (const level of input.levels) {
+      const v = variants.find((x: { id: string }) => x.id === level.variant_id)
+      const itemId = v?.inventory_items?.[0]?.inventory_item_id as string | undefined
+      if (!itemId) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This variant doesn't track stock.")
+      const [existing] = await inventory.listInventoryLevels({ inventory_item_id: itemId, location_id: input.location_id })
+      if (existing) {
+        undo.updated.push({ inventory_item_id: itemId, stocked_quantity: existing.stocked_quantity })
+        await inventory.updateInventoryLevels([{ inventory_item_id: itemId, location_id: input.location_id, stocked_quantity: level.quantity }])
+      } else {
+        const [created] = await inventory.createInventoryLevels([
+          { inventory_item_id: itemId, location_id: input.location_id, stocked_quantity: level.quantity },
+        ])
+        undo.created.push(created.id)
+      }
+    }
+    return new StepResponse(undefined, undo)
+  },
+  async (undo: StockUndo | undefined, { container }) => {
+    if (!undo) return
+    const inventory = container.resolve(Modules.INVENTORY)
+    if (undo.updated.length) {
+      await inventory.updateInventoryLevels(undo.updated.map((u) => ({ ...u, location_id: undo.location_id })))
+    }
+    if (undo.created.length) await inventory.deleteInventoryLevels(undo.created)
+  }
+)
+
+// ---------------------------------------------------------------------------
+// Create
+// ---------------------------------------------------------------------------
+
+export type CreateSellerProductInput = {
+  seller_id: string
+  location_id: string
+  sales_channel_ids: string[]
+  product: {
+    title: string
+    subtitle?: string
+    description?: string
+    category_id: string
+    options: { title: string; values: string[] }[]
+    variants: { title: string; sku?: string; options: Record<string, string>; price: number; quantity: number }[]
+  }
+}
+
+const checkCategoryStep = createStep("check-seller-product-category", async (input: { category_id: string }, { container }) => {
+  const [category] = await container
+    .resolve(Modules.PRODUCT)
+    .listProductCategories({ id: input.category_id, is_active: true, is_internal: false }, { select: ["id"] })
+  if (!category) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Choose one of the shop's categories.")
+  return new StepResponse(undefined)
+})
+
+const matchStockStep = createStep(
+  "match-seller-product-stock",
+  async ({ input, product_id }: { input: CreateSellerProductInput; product_id: string }, { container }) => {
+    const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+      entity: "product_variant",
+      fields: ["id", "options.value", "options.option.title"],
+      filters: { product_id },
+    })
+    const key = (opts: Record<string, string>) => input.product.options.map((o) => opts[o.title]).join("|")
+    const levels = data.map((v: { id: string; options?: ({ value: string; option?: { title: string } | null } | null)[] }) => {
+      const opts = Object.fromEntries((v.options ?? []).filter(Boolean).map((o) => [o!.option?.title ?? "", o!.value]))
+      const wanted = input.product.variants.find((w) => key(w.options) === key(opts))
+      return { variant_id: v.id, quantity: wanted?.quantity ?? 0 }
+    })
+    return new StepResponse({ location_id: input.location_id, levels })
+  }
+)
+
+export const createSellerProductWorkflow = createWorkflow("create-seller-product", (input: CreateSellerProductInput) => {
+  checkCategoryStep(transform(input, (i) => ({ category_id: i.product.category_id })))
+  const created = createProductsWorkflow.runAsStep({
+    input: transform(input, (i) => ({
+      products: [
+        {
+          title: i.product.title,
+          subtitle: i.product.subtitle || undefined,
+          description: i.product.description || undefined,
+          status: "draft" as const,
+          category_ids: [i.product.category_id],
+          options: i.product.options,
+          sales_channels: i.sales_channel_ids.map((id) => ({ id })),
+          variants: i.product.variants.map((v) => ({
+            title: v.title,
+            sku: v.sku,
+            options: v.options,
+            manage_inventory: true,
+            prices: [{ currency_code: "inr", amount: v.price }],
+          })),
+        },
+      ],
+      additional_data: { seller_id: i.seller_id },
+    })),
+  })
+  // Match the created variants to the requested stock by their options.
+  const stock = matchStockStep(transform({ input, created }, ({ input, created }) => ({ input, product_id: created[0].id })))
+  setSellerStockStep(stock)
+  return new WorkflowResponse(transform(created, (c) => ({ id: c[0].id })))
+})
+
+// ---------------------------------------------------------------------------
+// Edit details: a live product goes back to review
+// ---------------------------------------------------------------------------
+
+export type UpdateSellerProductInput = {
+  seller_id: string
+  seller_user_id: string
+  product_id: string
+  update: { title?: string; subtitle?: string | null; description?: string | null; category_id?: string }
+}
+
+const checkEditStep = createStep("check-seller-product-edit", async (input: UpdateSellerProductInput, { container }) => {
+  await assertSellerOwnsProduct(container, input.seller_id, input.product_id)
+  if (input.update.category_id) {
+    const [category] = await container
+      .resolve(Modules.PRODUCT)
+      .listProductCategories({ id: input.update.category_id, is_active: true, is_internal: false }, { select: ["id"] })
+    if (!category) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Choose one of the shop's categories.")
+  }
+  const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+    entity: "product",
+    fields: ["listing.status"],
+    filters: { id: input.product_id },
+  })
+  return new StepResponse({ live: data[0]?.listing?.status === "live" })
+})
+
+export const updateSellerProductWorkflow = createWorkflow("update-seller-product", (input: UpdateSellerProductInput) => {
+  const state = checkEditStep(input)
+  updateProductsWorkflow.runAsStep({
+    input: transform(input, (i) => {
+      const { category_id, ...rest } = i.update
+      return {
+        selector: { id: i.product_id },
+        update: { ...rest, ...(category_id ? { category_ids: [category_id] } : {}) } as Record<string, unknown>,
+      }
+    }),
+  })
+  when(state, (s) => s.live).then(() => {
+    moveListingWorkflow.runAsStep({
+      input: transform(input, (i) => ({
+        product_id: i.product_id,
+        move: "edited" as const,
+        actor: i.seller_user_id,
+        actor_type: "seller" as const,
+        reason: "The seller changed the product details.",
+      })),
+    })
+  })
+  return new WorkflowResponse(transform(state, (s) => ({ back_to_review: s.live })))
+})
+
+// ---------------------------------------------------------------------------
+// Variant price, SKU and stock
+// ---------------------------------------------------------------------------
+
+export type UpdateSellerVariantInput = {
+  seller_id: string
+  product_id: string
+  variant_id: string
+  location_id: string
+  price?: number
+  sku?: string
+  quantity?: number
+}
+
+const checkVariantStep = createStep("check-seller-variant", async (input: UpdateSellerVariantInput, { container }) => {
+  await assertSellerOwnsProduct(container, input.seller_id, input.product_id)
+  const [variant] = await container
+    .resolve(Modules.PRODUCT)
+    .listProductVariants({ id: input.variant_id, product_id: input.product_id }, { select: ["id"] })
+  if (!variant) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Variant not found.")
+  return new StepResponse(undefined)
+})
+
+export const updateSellerVariantWorkflow = createWorkflow("update-seller-variant", (input: UpdateSellerVariantInput) => {
+  checkVariantStep(input)
+  when(input, (i) => i.price !== undefined || i.sku !== undefined).then(() => {
+    // A price move over 30% on a live product sends it back to review (listing-guard, #104).
+    updateProductVariantsWorkflow.runAsStep({
+      input: transform(input, (i) => ({
+        selector: { id: i.variant_id, product_id: i.product_id },
+        update: {
+          ...(i.sku !== undefined ? { sku: i.sku } : {}),
+          ...(i.price !== undefined ? { prices: [{ currency_code: "inr", amount: i.price }] } : {}),
+        },
+      })),
+    })
+  })
+  when(input, (i) => i.quantity !== undefined).then(() => {
+    setSellerStockStep(
+      transform(input, (i) => ({ location_id: i.location_id, levels: [{ variant_id: i.variant_id, quantity: i.quantity! }] }))
+    )
+  })
+  return new WorkflowResponse(transform(input, (i) => ({ id: i.variant_id })))
+})

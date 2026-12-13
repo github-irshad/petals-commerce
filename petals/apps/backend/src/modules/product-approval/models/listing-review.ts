@@ -6,7 +6,7 @@ const ListingReview = model
   .define("listing_review", {
     id: model.id({ prefix: "lrev" }).primaryKey(),
     // submitted, approved, sent_back, deactivated, price_change
-    decision: model.enum(["submitted", "approved", "sent_back", "deactivated", "price_change"]),
+    decision: model.enum(["submitted", "approved", "sent_back", "deactivated", "price_change", "edited"]),
     reason: model.text().nullable(),
     // Admin user id, seller user id, or "system"
     actor: model.text(),

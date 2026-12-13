@@ -245,7 +245,8 @@
             "approved",
             "sent_back",
             "deactivated",
-            "price_change"
+            "price_change",
+            "edited"
           ],
           "mappedType": "enum"
         },
