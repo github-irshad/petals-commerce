@@ -1,99 +1,74 @@
 import { Metadata } from "next"
 
-import FeaturedProducts from "@modules/home/components/featured-products"
-import Hero from "@modules/home/components/hero"
-import { listCollections } from "@lib/data/collections"
-import { getRegion, listRegions } from "@lib/data/regions"
+import { listCategories } from "@lib/data/categories"
+import { listShopBrands, listShopProducts } from "@lib/data/shop"
+import { listRegions } from "@lib/data/regions"
 import { toJsonLd } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
 import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
+import { Brands, CategoryTiles, Hero, MeetMike, ProductRow, Promises } from "@modules/home/sections"
 
-export const dynamic = "force-static"
 export const revalidate = 60
 
-export async function generateMetadata(props: {
-  params: Promise<{ countryCode: string }>
-}): Promise<Metadata> {
+const DESCRIPTION = "Fashion, footwear, bags and beauty from brands we trust. Every product hand-picked by Mike, sold by verified sellers."
+
+export async function generateMetadata(props: { params: Promise<{ countryCode: string }> }): Promise<Metadata> {
   const { countryCode } = await props.params
   const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
-
   return {
-    title: "Medusa Next.js Starter Template",
-    description:
-      "A performant frontend ecommerce starter template with Next.js 16 and Medusa.",
+    title: `${STORE_NAME} · Hand-picked by Mike`,
+    description: DESCRIPTION,
     alternates: {
       canonical: `${origin}/${countryCode}`,
       languages: {
-        ...Object.fromEntries(
-          listCountryCodes(regions).map((code) => [
-            `en-${code.toUpperCase()}`,
-            `${origin}/${code}`,
-          ])
-        ),
+        ...Object.fromEntries(listCountryCodes(regions).map((code) => [`en-${code.toUpperCase()}`, `${origin}/${code}`])),
         "x-default": origin,
       },
     },
   }
 }
 
-export default async function Home(props: {
-  params: Promise<{ countryCode: string }>
-}) {
-  const params = await props.params
+/** Homepage (board #143, design canvas "Home"). Server-rendered; every section hides itself when it has nothing to show. */
+export default async function Home(props: { params: Promise<{ countryCode: string }> }) {
+  const { countryCode } = await props.params
+  const [picks, newest, brands, categories, origin, regions] = await Promise.all([
+    listShopProducts({ mikes_pick: "true", limit: 4 }, countryCode),
+    listShopProducts({ sort: "newest", limit: 8 }, countryCode),
+    listShopBrands(),
+    listCategories({ fields: "id,name,handle,rank,parent_category_id,metadata", parent_category_id: "null" }).catch(() => []),
+    getSiteOrigin(),
+    listRegions(),
+  ])
 
-  const { countryCode } = params
+  const tiles = (categories ?? [])
+    .filter((c) => typeof c.metadata?.nav_rank === "number")
+    .sort((a, b) => Number(a.metadata!.nav_rank) - Number(b.metadata!.nav_rank))
+    .map((c) => ({ label: typeof c.metadata?.nav_label === "string" ? c.metadata.nav_label : c.name, href: `/categories/${c.handle}` }))
 
-  const region = await getRegion(countryCode)
-
-  const { collections } = await listCollections({
-    fields: "id, handle, title",
-  })
-
-  if (!collections || !region) {
-    return null
-  }
-
-  const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
   const homeUrl = `${origin}/${countryCode}`
   const returnPolicies = buildRegionsReturnPolicies(regions)
   const structuredData = [
-    {
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      name: STORE_NAME,
-      url: origin,
-      ...(returnPolicies.length
-        ? { hasMerchantReturnPolicy: returnPolicies }
-        : {}),
-    },
+    { "@context": "https://schema.org", "@type": "Organization", name: STORE_NAME, url: origin, ...(returnPolicies.length ? { hasMerchantReturnPolicy: returnPolicies } : {}) },
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
       name: STORE_NAME,
       url: homeUrl,
-      potentialAction: {
-        "@type": "SearchAction",
-        target: {
-          "@type": "EntryPoint",
-          urlTemplate: `${homeUrl}/search?q={search_term_string}`,
-        },
-        "query-input": "required name=search_term_string",
-      },
+      potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${homeUrl}/search?q={search_term_string}` }, "query-input": "required name=search_term_string" },
     },
   ]
 
+  const pickIds = new Set((picks?.cards ?? []).map((c) => c.href))
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
-      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }} />
       <Hero />
-      <div className="py-12">
-        <ul className="flex flex-col gap-x-6">
-          <FeaturedProducts collections={collections} region={region} />
-        </ul>
-      </div>
+      <CategoryTiles categories={tiles} />
+      <ProductRow label="Mike's picks" title="This week, these made the cut" cards={picks?.cards ?? []} viewAll="/store" />
+      <MeetMike />
+      <ProductRow label="New in" title="Just arrived" cards={(newest?.cards ?? []).filter((c) => !pickIds.has(c.href)).slice(0, 4)} viewAll="/store" />
+      <Brands brands={brands} />
+      <Promises />
     </>
   )
 }

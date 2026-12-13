@@ -211,3 +211,7 @@ The canvas already has the affiliate programme: landing page, sign-up (5 steps),
 ### Shop header and footer (built, #142)
 
 Announcement bar on the band (brand settings `announcement`, else the return window). Sticky header: from 1024 px categories, wordmark and search, account, wishlist and bag (item count); 1024–1365 px wordmark left and categories centred, from 1366 px categories left and wordmark centred. Below 1024 px: menu, wordmark, search and bag; the menu opens every category plus Account, Wishlist and Track order (Escape closes). Header categories are the ones with category metadata `nav_rank` (and optional `nav_label`), set for launch by migration script `sbm-shop-navigation`; the menu and footer list every top-level category. Footer: promise, Shop / Help / Sell / Legal links, customer care and grievance officer from brand settings.
+
+### Homepage (built, #143)
+
+Server-rendered, revalidated every 60 s. Sections: hero (text + "Shop new in"; the photo is a placeholder until the homepage content editor, #94), category tiles (the header's categories), Mike's picks (`/store/v1/products?mikes_pick=true`, 4), Meet Mike (dark band), New in (newest, without the picks), brands (`/store/v1/brands`), promises row. At most two dark bands (announcement + Meet Mike). Each section hides itself when it has nothing to show. The weekly-picks newsletter form comes with #94. The demo seed marks four Mike's picks.

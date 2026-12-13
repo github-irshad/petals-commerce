@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Placeholder: lifestyle photo coming soon">
+  <rect width="800" height="1000" fill="#ECEAE6"/>
+  <g fill="none" stroke="#1A1714" stroke-width="3" stroke-linejoin="round">
+    <rect x="250" y="420" width="300" height="330" rx="6"/>
+    <path d="M320 420c0-90 160-90 160 0"/>
+    <path d="M250 500h300"/>
+  </g>
+  <text x="400" y="860" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="22" letter-spacing="4" fill="#5E574F">PHOTO COMING SOON</text>
+</svg>
