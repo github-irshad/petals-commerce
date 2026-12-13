@@ -165,7 +165,7 @@ The working model for one order. Every rate here is admin-configurable; nothing 
 
 Example, ₹1,550 order: commission ₹186 + fixed fee ₹20 = about ₹206 to us. After the gateway (about ₹31) that is about ₹175. A fully referred order pays the influencer about ₹78–93, so it still keeps about ₹70–85 once an allowance for absorbed RTO is taken off.
 
-Follow-ups: the fee model (board #198) turns this into a per-category fee table. Delivery charges are flat slabs by weight and zone (§ Delivery, board #195).
+Follow-ups: seller fees are in § Seller fees (board #198); delivery charges are flat slabs by weight and zone (§ Delivery, board #195).
 
 ### Cash on delivery
 
@@ -185,6 +185,26 @@ A COD fee applies.
 - Default return window: 3 days from delivery (brand setting).
 - **Who pays on cancellations, RTO and returns** (decided 12 Dec 2026, admin-configurable): sellers pay only for what they caused. Shopper cancels before dispatch: nothing charged. Shopper cancels after dispatch / refuses: fee refunded, seller pays shipping both ways. Fraud/COD-refusal RTO and courier-failure RTO: **platform absorbs** for now (to review once running). Shopper-choice return: fee refunded in full, **no processing fee for now**, seller pays return shipping. Seller-fault return: fee kept, seller pays both ways. Details: [lifecycles.md §4.1](lifecycles.md).
 - **Seller claims** (decided 12 Dec 2026, admin-configurable): inspect within 48 h, file within 7 days, evidence (sealed-package photo, content photos, unboxing video above a value threshold, reason), automatic tag/batch/weight checks, decision within 5 working days, 8% tolerance rule, one appeal. Details: [lifecycles.md §8](lifecycles.md).
+
+### Seller fees (decided 13 Dec 2026, board #198)
+
+- **Commission:** 12% of the item price for every category at launch. The rate is stored per category, so the admin can change one category later without a code change.
+- **Fixed fee:** ₹20 per order (per seller package).
+- **No price slabs at launch:** the same 12% at every price.
+- **GST on our fees:** 18% GST is added to the commission and fixed fee and shown as "fee + GST"; sellers can usually claim it back as input tax credit. A CA to confirm.
+- **When:** fees are deducted from the seller's payout, once the return window has closed.
+- Shipping charged to sellers (post-dispatch cancels, shopper-choice and seller-fault returns) follows § Returns and docs/lifecycles.md §4.1.
+
+Example, ₹1,550 item, delivered and kept: commission ₹186 + fixed fee ₹20 = ₹206, plus 18% GST ₹37.08 = ₹243.08 in fees. Before TCS (0.5% under GST, taken on the net value) the seller gets ₹1,550 − ₹243.08 = **₹1,306.92**. The delivery charge the shopper paid goes to shipping, not to the seller.
+
+### Rules in force at order time
+
+Every order follows the rules that applied when it was placed. New fees, delivery rates, return windows, COD rules, terms or policies apply only to orders placed after they take effect; earlier orders keep their own rules to the end, including returns, claims and payouts.
+
+- At order placement each seller order stores a snapshot of what it was sold under: the fee rule and its rates, the delivery zone, weight slab and charge, the return window, whether it was COD, and the version of the shopper terms and policies and of the seller agreement in force.
+- Payouts, refunds, returns and claims for that order are worked out from the snapshot, never from today's settings.
+- Fee rules, rate tables, the return window and policy documents are versioned with an "effective from" time; a change is a new version, never an edit of the old one.
+- Exception: tax follows the law. If a GST or TCS rate changes, the rate due on the invoice or payout date applies.
 
 ### Tax
 
@@ -223,7 +243,7 @@ A COD fee applies.
 
 | Decision | Notes |
 |---|---|
-| Fee model | Direction from unit economics (13 Dec 2026): about 12% commission set per category, plus a fixed fee of about ₹20 per order. Still to fix: the per-category table, price slabs if any, GST on fees, when fees are taken, worked "You get ₹X" examples. |
+| ~~Fee model~~ | Decided 13 Dec 2026 (§5 Seller fees). |
 | Free-delivery threshold | Off for now. Earlier idea: free above ~₹1,500 for single-seller orders, with a different rule for multi-seller orders. |
 | Shipping vendors | Provider-neutral (ADR-003). Compare COD and RTO charges and wallet rules across Shiprocket, NimbusPost, Shipway, iThink and others; can run several. |
 | ~~Delivery charge model~~ | Decided 13 Dec 2026 (§5 Delivery). |
