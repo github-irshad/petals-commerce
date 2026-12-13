@@ -4874,6 +4874,217 @@
           }
         }
       }
+    },
+    "/store/v1/products": {
+      "get": {
+        "tags": [
+          "Catalogue"
+        ],
+        "summary": "Product cards for category pages and search (#32)",
+        "description": "Only published products in the publishable key's sales channels. A category includes its sub-categories. attr[code] filters come from GET /store/v1/product-categories/{id}/filters and need category_id; repeat a code for several values (any match). Prices count active public sale price lists. Rate-limited.",
+        "operationId": "storeListProducts",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Category id (pcat_\u2026)."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80
+            },
+            "description": "Search in title, subtitle and description."
+          },
+          {
+            "name": "min_price",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "\u20b9, inclusive."
+          },
+          {
+            "name": "max_price",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "\u20b9, inclusive."
+          },
+          {
+            "name": "mikes_pick",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "description": "Only Mike's picks."
+          },
+          {
+            "name": "on_sale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "description": "Only products with a sale price."
+          },
+          {
+            "name": "attr",
+            "in": "query",
+            "required": false,
+            "style": "deepObject",
+            "explode": true,
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                ]
+              }
+            },
+            "description": "Category filters, e.g. attr[size]=M&attr[size]=L."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "featured",
+                "newest",
+                "price_asc",
+                "price_desc"
+              ],
+              "default": "featured"
+            },
+            "description": "featured = Mike's picks first, then newest."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "default": 24
+            },
+            "description": "Page size."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            },
+            "description": "Start position."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of product cards.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "products": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "handle": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "is_mikes_pick": {
+                            "type": "boolean"
+                          },
+                          "price": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "\u20b9, lowest current price across variants (sale price when on sale)."
+                          },
+                          "original_price": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "\u20b9, lowest regular price, only when higher than price."
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter (unknown parameter, a category filter without a category, or a filter the category doesn't have)."
+          },
+          "404": {
+            "description": "Category not found."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
     }
   },
   "components": {
