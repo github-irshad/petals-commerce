@@ -24,3 +24,5 @@ build
 !.yarn/versions
 
 .medusa
+# Files written by the local file provider (dev and tests); product media live in the bucket
+/static/

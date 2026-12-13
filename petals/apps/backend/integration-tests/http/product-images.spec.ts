@@ -105,6 +105,16 @@ medusaIntegrationTestRunner({
       expect(locked.data.message).toContain("waiting for review")
     })
 
+    it("refuses non-image, non-CSV admin uploads (nothing else reaches the public bucket)", async () => {
+      const fd = new FormData()
+      fd.append("files", new Blob(["<script>alert(1)</script>"], { type: "text/html" }), "x.html")
+      expect((await api.post("/admin/uploads", fd, admin).catch(fail)).status).toBe(400)
+      const csv = new FormData()
+      csv.append("files", new Blob(["title\nSaree"], { type: "text/csv" }), "products.csv")
+      const ok = await api.post("/admin/uploads", csv, admin)
+      expect(ok.data.files[0].url).toMatch(/imports\/[0-9a-f-]{36}.*\.csv$/)
+    })
+
     it("also re-encodes admin uploads", async () => {
       const fd = new FormData()
       fd.append("files", new Blob([new Uint8Array(await photo(1000, 1250, "png"))], { type: "image/png" }), "admin.png")

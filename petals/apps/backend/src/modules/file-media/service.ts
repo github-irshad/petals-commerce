@@ -1,4 +1,6 @@
-import { AbstractFileProviderService } from "@medusajs/framework/utils"
+import { AbstractFileProviderService, MedusaError } from "@medusajs/framework/utils"
+
+const PASS_THROUGH = new Set(["text/csv", "application/csv", "application/vnd.ms-excel"])
 import type { FileTypes, Logger } from "@medusajs/framework/types"
 import { randomUUID } from "node:crypto"
 import { S3FileService } from "@medusajs/file-s3/dist/services/s3-file"
@@ -12,8 +14,9 @@ type Options =
 /**
  * The File Module provider for public media (board #30, ADR-003): stores in
  * any S3-compatible bucket (MinIO locally, Cloudflare R2 later) or on disk,
- * and turns every image into a safe WebP before it is stored. Other files
- * (admin CSV imports and exports) pass through unchanged.
+ * and turns every image into a safe WebP before it is stored. The only
+ * other files allowed are CSV (admin imports and exports), stored under a
+ * generated name; everything else is refused.
  */
 class MediaFileService extends AbstractFileProviderService {
   static identifier = "media"
@@ -26,7 +29,14 @@ class MediaFileService extends AbstractFileProviderService {
 
   async upload(file: FileTypes.ProviderUploadFileDTO): Promise<FileTypes.ProviderFileResultDTO> {
     const raw = Buffer.from(file.content, "base64")
-    if (!isImageUpload(file.mimeType, raw)) return this.inner.upload(file)
+    if (!isImageUpload(file.mimeType, raw)) {
+      // Only CSV (admin product imports and exports) may be stored as-is;
+      // anything else (HTML, JS, PDF...) never reaches the public bucket.
+      if (!PASS_THROUGH.has((file.mimeType ?? "").toLowerCase()) || !/\.csv$/i.test(file.filename)) {
+        throw new MedusaError(MedusaError.Types.INVALID_DATA, "Only photos (JPG, PNG, WebP, AVIF) and CSV files can be uploaded.")
+      }
+      return this.inner.upload({ ...file, filename: `imports/${randomUUID()}.csv`, mimeType: "text/csv" })
+    }
     const { buffer } = await toProductWebp(raw)
     return this.inner.upload({
       ...file,
