@@ -1,4 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { declare } from "../helpers/declaration"
 import { ContainerRegistrationKeys, generateJwtToken, Modules, ProductStatus } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
@@ -94,6 +95,7 @@ medusaIntegrationTestRunner({
           products: [{ title: "Kasavu saree", status: ProductStatus.DRAFT, options: [{ title: "Size", values: ["Free"] }], variants: [{ title: "Free", options: { Size: "Free" }, prices: [] }] }],
         },
       })
+      await declare(api, p.id, admin)
       await api.post(`/seller/v1/products/${p.id}/submit`, {}, owner)
       await api.post(`/admin/v1/products/${p.id}/listing/decision`, { action: "send_back", reason: "Photos are too dark." }, admin)
       const rows = await waitFor(() => sent(sellerId), (r) => r.some((x) => x.template === "seller-product-sent-back"))

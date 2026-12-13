@@ -85,6 +85,9 @@ module.exports = defineConfig({
       resolve: './src/modules/policy',
     },
     {
+      resolve: './src/modules/compliance',
+    },
+    {
       resolve: '@medusajs/medusa/notification',
       options: { providers: notificationProviders },
     },

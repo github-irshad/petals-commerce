@@ -25,6 +25,7 @@ import {
   SellerUpdateVariant,
 } from './seller/v1/validators'
 import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policies/validators'
+import { SaveDeclaration } from '../lib/declaration-validator'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { clientIp, rateLimit } from '../lib/rate-limit'
@@ -246,6 +247,17 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/seller/v1/settings/notifications',
       middlewares: [validateAndTransformBody(SellerNotificationSettings)],
+    },
+    // Legal Metrology declarations (board #29)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/products/:id/declaration',
+      middlewares: [validateAndTransformBody(SaveDeclaration)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/products/:id/declaration',
+      middlewares: [validateAndTransformBody(SaveDeclaration)],
     },
     // Seller product create and edit (board #28)
     {

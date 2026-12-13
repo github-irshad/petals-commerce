@@ -2,6 +2,7 @@ import { createStep, createWorkflow, StepResponse, transform, when, WorkflowResp
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { createProductsWorkflow, updateProductsWorkflow, updateProductVariantsWorkflow } from "@medusajs/medusa/core-flows"
 import SellerProductLink from "../links/seller-product"
+import { loadDeclarationState } from "../lib/declaration"
 import { moveListingWorkflow } from "./product-listing"
 
 /**
@@ -228,6 +229,14 @@ const checkVariantStep = createStep("check-seller-variant", async (input: Update
     // Stock can change any time; price and SKU not while under review.
     if (data[0]?.listing?.status === "pending") {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This product is waiting for review. Take it off review to change its price or SKU.")
+    }
+  }
+  if (input.price !== undefined) {
+    // Selling price can't exceed the declared MRP (#29).
+    const { declaration } = await loadDeclarationState(container, input.product_id)
+    const mrp = declaration?.mrp?.[input.variant_id]
+    if (mrp && input.price > mrp) {
+      throw new MedusaError(MedusaError.Types.INVALID_DATA, `The selling price can't be above the MRP (₹${mrp}).`)
     }
   }
   return new StepResponse(undefined)

@@ -258,6 +258,10 @@ Seller product create and edit (#28): `POST /seller/v1/products` (draft with opt
 
 Link: `product` 1–1 `listing`. Only `live` products are added to the brand's sales channel. Index on `status`.
 
+### 4.1b `compliance` (board #29, built)
+
+**`product_declaration`** (prefix `pdec`, link 1–1 product): Legal Metrology label details an e-commerce site must show (Packaged Commodities Rules 6(1), 6(10), 6(10A)): `generic_name`, `manufacturer`, `packer`, `importer` (`{ name, address }`; importer required when `country_of_origin` isn't IN), `country_of_origin` (ISO alpha-2), `net_quantity` (`{ value, unit }`), `mrp` (`{ [variant_id]: ₹ }`, never below the selling price), `consumer_care` (`{ name, phone, email, address }`), `manufactured_on` (YYYY-MM, optional online), `dimensions`. `declarationProblems()` lists what's missing; sending for review and approving are refused until it's empty, and a selling price above the MRP is refused. Routes: `GET/POST /seller/v1/products/:id/declaration` (locked while pending; a change to a live product sends it back to review), `GET/POST /admin/v1/products/:id/declaration`; admin widget "Legal details" on each product page.
+
 ### 4.2 `curation` (board #84, #85)
 
 **`curation`** (prefix `cur`): `id`, `is_mikes_pick` (boolean), `why_picked` (text, max 70), `size_guide_id` (nullable), `pairs_with_product_ids` (json array), `lab_report` (json, nullable: lab name, NABL certificate no., test date, batch no., `file_key`). Link: `product` 1–1 `curation`. Lab report required when the product's category is skin or hair care.

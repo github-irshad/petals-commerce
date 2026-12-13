@@ -13,6 +13,7 @@ import SellerProductLink from "../links/seller-product"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 import { PRODUCT_STATUS, planMove, priceSnapshot, type ListingMove, type ListingStatus } from "../lib/listing"
+import { declarationProblems, loadDeclarationState } from "../lib/declaration"
 
 /**
  * Moves a product's listing (board #104, lifecycles §10), records who did it
@@ -80,6 +81,14 @@ const moveListingStep = createStep(
     }
     const listing = await ensureListing(container, input.product_id)
     const rule = planMove(listing.status, input.move)
+    // Legal Metrology (#29): no review and no going live without the label details.
+    if (input.move === "submit" || input.move === "approve") {
+      const { declaration, variants } = await loadDeclarationState(container, input.product_id)
+      const problems = declarationProblems(declaration, variants)
+      if (problems.length) {
+        throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `Legal details missing: ${problems.join(" ")}`)
+      }
+    }
     const now = new Date()
     const approval: ProductApprovalModuleService = container.resolve(PRODUCT_APPROVAL_MODULE)
 
