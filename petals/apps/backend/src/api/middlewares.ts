@@ -26,6 +26,7 @@ import {
 } from './seller/v1/validators'
 import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policies/validators'
 import { SaveDeclaration } from '../lib/declaration-validator'
+import { SaveCuration } from '../lib/curation'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { clientIp, rateLimit } from '../lib/rate-limit'
@@ -258,6 +259,12 @@ export default defineMiddlewares({
       matcher: '/seller/v1/products/:id/images',
       bodyParser: false,
       middlewares: [rateLimit({ name: 'seller-product-photos', windowMs: 10 * 60 * 1000, max: 60 }), productPhotosUpload],
+    },
+    // Curation (board #84)
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/products/:id/curation',
+      middlewares: [validateAndTransformBody(SaveCuration)],
     },
     // Legal Metrology declarations (board #29)
     {

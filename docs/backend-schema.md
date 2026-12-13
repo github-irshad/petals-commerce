@@ -270,7 +270,7 @@ Link: `product` 1–1 `listing`. Only `live` products are added to the brand's s
 
 ### 4.2 `curation` (board #84, #85)
 
-**`curation`** (prefix `cur`): `id`, `is_mikes_pick` (boolean), `why_picked` (text, max 70), `size_guide_id` (nullable), `pairs_with_product_ids` (json array), `lab_report` (json, nullable: lab name, NABL certificate no., test date, batch no., `file_key`). Link: `product` 1–1 `curation`. Lab report required when the product's category is skin or hair care.
+**`product_curation`** (module `curation`, prefix `cur`; built in #84): `is_mikes_pick` (boolean, indexed), `why_picked` (text, max 160), `size_fit_note` (text, max 300), `size_guide` (json `{ columns, rows }`), `pairs_with_product_ids` (json array, max 6), `returnable` (boolean, default true), `ships_in_days` (int 1–15, default 3). Link: `product` 1–1 `product_curation`. Admin only (`/admin/v1/products/:id/curation`); the product page reads `/store/v1/products/:id/curation`, which adds the seller's name and city and "Only N left" (3 or fewer, per variant, from stock in the storefront's sales channel). The lab report (#85) will be its own model.
 
 **`size_guide`** (prefix `szg`): `id`, `name`, `category_handle`, `table` (json), `how_to_measure` (text).
 
