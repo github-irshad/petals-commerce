@@ -1,8 +1,7 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import SellerProductLink from "../../../../links/seller-product"
 import { getSellerContext } from "../../../../lib/seller-context"
-import type { SellerCreateProductType, SellerListQueryType } from "../validators"
+import type { SellerCreateProductType } from "../validators"
+import { listSellerProducts, type SellerProductsQueryType } from "../../../../lib/seller-product-list"
 import { brandSalesChannelIds, ensureSellerStockLocation } from "../../../../lib/seller-stock-location"
 import { createSellerProductWorkflow } from "../../../../workflows/seller-product"
 
@@ -23,26 +22,14 @@ export const SELLER_PRODUCT_FIELDS = [
   "product.listing.reviewed_at",
 ]
 
-/** GET /seller/v1/products: only the signed-in seller's products, paginated. */
-export async function GET(
-  req: AuthenticatedMedusaRequest<unknown, SellerListQueryType>,
-  res: MedusaResponse
-) {
+/**
+ * GET /seller/v1/products: the signed-in seller's products for the Seller
+ * Centre table (#108): status tab, name or SKU search, paginated, with each
+ * variant's price, MRP, stock and "You get", and counts per tab.
+ */
+export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   const { sellerId } = await getSellerContext(req)
-  const { limit, offset } = req.validatedQuery as SellerListQueryType
-  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-  const { data, metadata } = await query.graph({
-    entity: SellerProductLink.entryPoint,
-    fields: SELLER_PRODUCT_FIELDS,
-    filters: { seller_id: sellerId },
-    pagination: { skip: offset, take: limit },
-  })
-  res.json({
-    products: data.map((row: { product: unknown }) => row.product),
-    count: metadata?.count ?? data.length,
-    limit,
-    offset,
-  })
+  res.json(await listSellerProducts(req.scope, sellerId, req.validatedQuery as SellerProductsQueryType))
 }
 
 /**
