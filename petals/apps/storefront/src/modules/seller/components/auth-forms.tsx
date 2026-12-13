@@ -92,7 +92,7 @@ export function SignInForm() {
         setReset((n) => n + 1)
         return r
       },
-      () => f.go("/onboarding")
+      () => f.go("")
     )
   }
 
