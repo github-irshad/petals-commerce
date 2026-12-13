@@ -262,6 +262,12 @@ Link: `product` 1–1 `listing`. Only `live` products are added to the brand's s
 
 **`product_declaration`** (prefix `pdec`, link 1–1 product): Legal Metrology label details an e-commerce site must show (Packaged Commodities Rules 6(1), 6(10), 6(10A)): `generic_name`, `manufacturer`, `packer`, `importer` (`{ name, address }`; importer required when `country_of_origin` isn't IN), `country_of_origin` (ISO alpha-2), `net_quantity` (`{ value, unit }`), `mrp` (`{ [variant_id]: ₹ }`, never below the selling price), `consumer_care` (`{ name, phone, email, address }`), `manufactured_on` (YYYY-MM, optional online), `dimensions`. `declarationProblems()` lists what's missing; sending for review and approving are refused until it's empty, and a selling price above the MRP is refused. Routes: `GET/POST /seller/v1/products/:id/declaration` (locked while pending; a change to a live product sends it back to review), `GET/POST /admin/v1/products/:id/declaration`; admin widget "Legal details" on each product page.
 
+### 4.1c Pricing, sales and coupons (board #31, built)
+
+- **Seller price:** each variant's base INR price (no price list, no rules) is the seller's price. Approval snapshots, the 30% re-review check and the MRP check read only base prices (`isBasePrice`, `BASE_PRICE_FIELDS` in `src/lib/listing.ts`).
+- **Sales:** run by the admin as Medusa **price lists** of type `sale` (dates, customer groups). The Store API returns `calculated_price` with `calculated_amount`, `original_amount` and `price_list_type: "sale"`. A sale price above the variant's MRP is refused on `POST /admin/price-lists` and `POST /admin/price-lists/:id/prices/batch` (`saleWithinMrp`). A sale doesn't send the product back to review. Who pays for a sale (platform or seller) is decided with seller-funded promotions, which are out of scope for now (PRD).
+- **Coupons:** Medusa **promotions** (codes, percentage or fixed, order or item), applied to the cart with `POST /store/carts/:id/promotions`. Platform-funded for now; the discount is a cost line in the per-order profit report.
+
 ### 4.2 `curation` (board #84, #85)
 
 **`curation`** (prefix `cur`): `id`, `is_mikes_pick` (boolean), `why_picked` (text, max 70), `size_guide_id` (nullable), `pairs_with_product_ids` (json array), `lab_report` (json, nullable: lab name, NABL certificate no., test date, batch no., `file_key`). Link: `product` 1–1 `curation`. Lab report required when the product's category is skin or hair care.

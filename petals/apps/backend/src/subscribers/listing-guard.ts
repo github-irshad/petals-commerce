@@ -3,7 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { updateProductsWorkflow } from "@medusajs/medusa/core-flows"
 import { PRODUCT_APPROVAL_MODULE } from "../modules/product-approval"
 import type ProductApprovalModuleService from "../modules/product-approval/service"
-import { PRODUCT_STATUS, priceChangedTooMuch, priceSnapshot, type ListingStatus } from "../lib/listing"
+import { BASE_PRICE_FIELDS, PRODUCT_STATUS, priceChangedTooMuch, priceSnapshot, type ListingStatus } from "../lib/listing"
 import { moveListingWorkflow } from "../workflows/product-listing"
 
 /**
@@ -29,7 +29,7 @@ export default async function listingGuard({ event, container }: SubscriberArgs<
 
   const { data: products } = await query.graph({
     entity: "product",
-    fields: ["id", "status", "listing.*", "variants.id", "variants.prices.amount", "variants.prices.currency_code"],
+    fields: ["id", "status", "listing.*", "variants.id", ...BASE_PRICE_FIELDS],
     filters: { id: [...new Set(productIds)] },
   })
   const approval: ProductApprovalModuleService = container.resolve(PRODUCT_APPROVAL_MODULE)

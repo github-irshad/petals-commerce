@@ -2,7 +2,7 @@ import type { ExecArgs } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { PRODUCT_APPROVAL_MODULE } from "../modules/product-approval"
 import type ProductApprovalModuleService from "../modules/product-approval/service"
-import { priceSnapshot } from "../lib/listing"
+import { BASE_PRICE_FIELDS, priceSnapshot } from "../lib/listing"
 
 /**
  * Gives every existing product a listing (board #104): published products
@@ -19,7 +19,7 @@ export default async function productListingsBackfill({ container }: ExecArgs) {
   for (;;) {
     const { data } = await query.graph({
       entity: "product",
-      fields: ["id", "status", "listing.id", "variants.id", "variants.prices.amount", "variants.prices.currency_code"],
+      fields: ["id", "status", "listing.id", "variants.id", ...BASE_PRICE_FIELDS],
       pagination: { skip: offset, take: 100 },
     })
     if (!data.length) break
