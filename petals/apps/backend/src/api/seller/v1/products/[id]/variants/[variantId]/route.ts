@@ -4,7 +4,7 @@ import { feePreview } from "../../../../../../../lib/fee-preview"
 import { priceChangedTooMuch, type PriceSnapshot } from "../../../../../../../lib/listing"
 import { getSellerContext } from "../../../../../../../lib/seller-context"
 import { ensureSellerStockLocation } from "../../../../../../../lib/seller-stock-location"
-import { updateSellerVariantWorkflow } from "../../../../../../../workflows/seller-product"
+import { assertSellerOwnsProduct, updateSellerVariantWorkflow } from "../../../../../../../workflows/seller-product"
 import type { SellerUpdateVariantType } from "../../../../validators"
 
 /**
@@ -16,6 +16,7 @@ import type { SellerUpdateVariantType } from "../../../../validators"
 export async function POST(req: AuthenticatedMedusaRequest<SellerUpdateVariantType>, res: MedusaResponse) {
   const { sellerId } = await getSellerContext(req)
   const body = req.validatedBody
+  await assertSellerOwnsProduct(req.scope, sellerId, req.params.id)
   // Read before saving: the guard may move the listing as soon as the price changes.
   let backToReview = false
   if (body.price !== undefined) {
