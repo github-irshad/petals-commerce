@@ -121,7 +121,7 @@ Entity details: [backend-schema.md](backend-schema.md).
 | Email | Any email service behind our notification interface. Built (#106): SMTP provider (`src/modules/notification-smtp`), so any service with SMTP works; Mailpit catches mail locally (http://localhost:8025) | Notification module providers |
 | SMS / WhatsApp / OTP | Any SMS or WhatsApp service behind our notification interface; several at once with fallback (SMS needs DLT registration). Until a provider is added these channels are logged in development and fail visibly in production | Notification module providers |
 | KYC | **Manual** provider at launch (admin marks checks verified); GSTIN/PAN lookup and penny-drop vendors plug in later | Custom module behind our own interface |
-| Cache, events, locks | Valkey (Redis-compatible) | Caching, event bus and locking module providers |
+| Cache, events, locks | Valkey (Redis-compatible) | Built (#191): with `REDIS_URL` set, the Redis event bus, workflow engine and locking provider, plus Medusa sessions; our rate limits and login step-up counters (`src/lib/counter-store.ts`) are shared there too, with an in-memory fallback if Valkey is down. Tests use in-memory. The Caching module stays off until Medusa takes it out of its feature flag. Deployed: one `MEDUSA_WORKER_MODE=server` and one `worker` process |
 | Tax (GST) | Our own `gst` provider (`src/modules/gst-tax`, registered as `tp_gst_india`): rate per product type with the ₹2,500 slab from the rate's metadata, CGST + SGST or IGST by delivery state. Prices include GST | Tax module provider |
 
 ### 3.2 Storefront and Seller Centre: Next.js (`petals/apps/storefront`)

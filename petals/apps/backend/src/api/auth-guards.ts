@@ -8,6 +8,7 @@ import { SELLER_ACTOR } from "../lib/seller-context"
 import { assertHuman } from "../lib/human-check"
 import { releaseUnverifiedSellerEmailWorkflow } from "../workflows/release-unverified-seller-email"
 import { clientIp } from "../lib/rate-limit"
+import { counterStore } from "../lib/counter-store"
 
 /**
  * Minimum password rule for seller logins (CLAUDE.md: where passwords exist,
@@ -62,22 +63,9 @@ export function sellerAuth(req: MedusaRequest, res: MedusaResponse, next: Medusa
 
 const FAILURE_WINDOW_MS = 60 * 60 * 1000
 const FAILURES_BEFORE_CHECK = 5
-const MAX_TRACKED = 10_000
-const loginAttempts = new Map<string, { count: number; resetAt: number }>()
-
-/** Returns the entry for this email, or null when the table is full of live entries. */
-function track(email: string, now: number) {
-  const entry = loginAttempts.get(email)
-  if (entry && entry.resetAt > now) return entry
-  loginAttempts.delete(email)
-  if (loginAttempts.size >= MAX_TRACKED) {
-    for (const [k, v] of loginAttempts) if (v.resetAt <= now) loginAttempts.delete(k)
-  }
-  if (loginAttempts.size >= MAX_TRACKED) return null // never evict live counters
-  const fresh = { count: 0, resetAt: now + FAILURE_WINDOW_MS }
-  loginAttempts.set(email, fresh)
-  return fresh
-}
+// Shared across servers through Valkey (board #191); in memory it fails
+// closed when full: untracked emails need the bot check.
+const loginAttempts = counterStore("refuse")
 
 /**
  * Per-account brute-force guard that never locks an account. Every attempt
@@ -86,24 +74,19 @@ function track(email: string, now: number) {
  * back. After 5 attempts in an hour that email needs the bot check
  * (x-turnstile-token) for each further try, which stops automated guessing
  * without letting a stranger block the real seller. If the table is full,
- * untracked emails also need the bot check (fail closed). In-memory per
- * process until #36 moves it to Valkey with atomic counters.
+ * untracked emails also need the bot check (fail closed). Counters are
+ * shared through Valkey when REDIS_URL is set (board #191).
  */
 export async function loginStepUp(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
   const email = String((req.body as { email?: unknown })?.email ?? "").trim().toLowerCase().slice(0, 254)
   if (!email) return next()
-  const entry = track(email, Date.now())
-  if (entry) {
-    entry.count += 1
-    res.on("finish", () => {
-      if (res.statusCode === 200) {
-        loginAttempts.delete(email)
-      } else if (res.statusCode !== 401 && entry.count > 0) {
-        entry.count -= 1
-      }
-    })
-  }
-  if (entry && entry.count <= FAILURES_BEFORE_CHECK) return next()
+  const key = `login:${email}`
+  const { count } = await loginAttempts.hit(key, FAILURE_WINDOW_MS)
+  res.on("finish", () => {
+    if (res.statusCode === 200) void loginAttempts.clear(key)
+    else if (res.statusCode !== 401) void loginAttempts.undo(key)
+  })
+  if (count <= FAILURES_BEFORE_CHECK) return next()
   try {
     await assertHuman(req.get("x-turnstile-token") ?? undefined, clientIp(req))
     next()
