@@ -81,6 +81,8 @@ export type CreateSellerProductInput = {
     subtitle?: string
     description?: string
     category_id: string
+    hs_code?: string
+    pick_note?: string
     options: { title: string; values: string[] }[]
     variants: { title: string; sku?: string; options: Record<string, string>; price: number; quantity: number }[]
   }
@@ -121,6 +123,9 @@ export const createSellerProductWorkflow = createWorkflow("create-seller-product
           title: i.product.title,
           subtitle: i.product.subtitle || undefined,
           description: i.product.description || undefined,
+          hs_code: i.product.hs_code || undefined,
+          // Shown to Mike in the review; never on the shop (curation is his, #84).
+          metadata: i.product.pick_note ? { seller_pick_note: i.product.pick_note } : undefined,
           status: "draft" as const,
           category_ids: [i.product.category_id],
           options: i.product.options,
@@ -153,7 +158,7 @@ export type UpdateSellerProductInput = {
   seller_id: string
   seller_user_id: string
   product_id: string
-  update: { title?: string; subtitle?: string | null; description?: string | null; category_id?: string }
+  update: { title?: string; subtitle?: string | null; description?: string | null; category_id?: string; hs_code?: string | null }
 }
 
 const checkEditStep = createStep("check-seller-product-edit", async (input: UpdateSellerProductInput, { container }) => {

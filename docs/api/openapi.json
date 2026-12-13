@@ -1069,6 +1069,16 @@
                         }
                       }
                     }
+                  },
+                  "hs_code": {
+                    "type": "string",
+                    "pattern": "^\\d{4}(\\d{2}){0,2}$",
+                    "description": "HSN code; sets the GST rate on the invoice."
+                  },
+                  "pick_note": {
+                    "type": "string",
+                    "maxLength": 70,
+                    "description": "\"Why Mike might pick it\": the seller's suggestion, kept in product metadata for the review."
                   }
                 }
               }
@@ -5661,6 +5671,226 @@
           },
           "429": {
             "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/seller/v1/catalogue": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Categories and their fields for the add-product form (#109)",
+        "description": "Active shop categories, each with its attribute set: fields, which are required, which are variant axes (size, colour, volume) and whether a lab report is needed. Plus the default return window.",
+        "operationId": "sellerGetCatalogue",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catalogue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "handle": {
+                            "type": "string"
+                          },
+                          "parent_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "attribute_set": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "handle": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "requires_lab_report": {
+                                "type": "boolean"
+                              },
+                              "attributes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "text",
+                                        "number",
+                                        "boolean",
+                                        "select",
+                                        "multi_select"
+                                      ]
+                                    },
+                                    "options": {
+                                      "type": "array",
+                                      "nullable": true,
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "unit": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "is_required": {
+                                      "type": "boolean"
+                                    },
+                                    "is_variant_axis": {
+                                      "type": "boolean"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "return_window_days": {
+                      "type": "integer",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved."
+          }
+        }
+      }
+    },
+    "/seller/v1/products/{id}/attributes": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "A product's category fields and values (seller, #109)",
+        "operationId": "sellerGetProductAttributes",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Attribute set and values."
+          },
+          "404": {
+            "description": "Not this seller's product."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Set a product's category details (seller, #109)",
+        "description": "Replaces the values; codes and values are checked against the category's attribute set. Own products only; locked while under review; a live product goes back to review. Required (non-variant) attributes are needed before submit and approve.",
+        "operationId": "sellerSetProductAttributes",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "values"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "values": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved; `back_to_review` when a live product went back to review."
+          },
+          "400": {
+            "description": "Invalid value or locked under review."
+          },
+          "404": {
+            "description": "Not this seller's product."
           }
         }
       }

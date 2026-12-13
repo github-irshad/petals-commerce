@@ -15,6 +15,7 @@ import type SellerModuleService from "../modules/seller/service"
 import { BASE_PRICE_FIELDS, PRODUCT_STATUS, planMove, priceSnapshot, type ListingMove, type ListingStatus } from "../lib/listing"
 import { declarationProblems, loadDeclarationState } from "../lib/declaration"
 import { loadLabReportState } from "../lib/lab-report"
+import { getAttributeSetForProduct, getProductAttributeValues } from "../lib/attributes"
 
 /**
  * Moves a product's listing (board #104, lifecycles §10), records who did it
@@ -93,6 +94,15 @@ const moveListingStep = createStep(
       const lab = await loadLabReportState(container as never, input.product_id)
       if (lab.required && !lab.report) {
         throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Add the lab test report (lab, NABL certificate, report date, batch and the PDF) before review.")
+      }
+      // The category's required details (fabric, skin type…, #109). Sizes and colours are variants, not values.
+      const set = await getAttributeSetForProduct(container as never, input.product_id)
+      if (set) {
+        const have = new Set((await getProductAttributeValues(container as never, input.product_id, set)).map((v) => v.code))
+        const missing = set.attributes.filter((a) => a.is_required && !a.is_variant_axis && !have.has(a.code)).map((a) => a.label.toLowerCase())
+        if (missing.length) {
+          throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `Add the product's ${missing.join(", ")} before review.`)
+        }
       }
     }
     const now = new Date()
