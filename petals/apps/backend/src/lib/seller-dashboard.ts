@@ -1,0 +1,98 @@
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { POLICY_MODULE } from "../modules/policy"
+import type PolicyModuleService from "../modules/policy/service"
+import { SELLER_MODULE } from "../modules/seller"
+import type SellerModuleService from "../modules/seller/service"
+import { findSellerStockLocation } from "./seller-stock-location"
+
+/** Low-stock warning at or below this many sellable units. */
+export const SELLER_LOW_STOCK_AT = 3
+
+export type DashboardTodo = {
+  kind: "agreement" | "sent_back" | "low_stock" | "drafts"
+  title: string
+  text: string
+  product_id?: string
+  urgent: boolean
+}
+
+// The seller's own, not-deleted products with their review status.
+const OWN = `
+  from seller_seller_product_product sp
+  join product p on p.id = sp.product_id and p.deleted_at is null
+  left join product_product_product_approval_listing pl on pl.product_id = p.id and pl.deleted_at is null
+  left join listing l on l.id = pl.listing_id and l.deleted_at is null
+  where sp.seller_id = ? and sp.deleted_at is null`
+
+const LOW_STOCK = `
+  select p.id as product_id, p.title, pv.title as variant_title,
+         (il.stocked_quantity - il.reserved_quantity)::int as available
+  from seller_seller_product_product sp
+  join product p on p.id = sp.product_id and p.deleted_at is null
+  join product_product_product_approval_listing pl on pl.product_id = p.id and pl.deleted_at is null
+  join listing l on l.id = pl.listing_id and l.deleted_at is null and l.status = 'live'
+  join product_variant pv on pv.product_id = p.id and pv.deleted_at is null and pv.manage_inventory
+  join product_variant_inventory_item pvi on pvi.variant_id = pv.id and pvi.deleted_at is null
+  join inventory_level il on il.inventory_item_id = pvi.inventory_item_id and il.deleted_at is null and il.location_id = ?
+  where sp.seller_id = ? and sp.deleted_at is null and il.stocked_quantity - il.reserved_quantity <= ?
+  order by available, p.title
+  limit 6`
+
+/**
+ * Seller Centre home (board #107): the seller's catalogue numbers and what
+ * needs them today. Every query filters by the signed-in seller and is
+ * parameterised. Orders, returns, payouts and standards arrive with their
+ * sprints (Seller S3 to S5); until then they are null and the page says so.
+ */
+export async function getSellerDashboard(container: MedusaContainer, sellerId: string) {
+  const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  const sellers: SellerModuleService = container.resolve(SELLER_MODULE)
+  const policies: PolicyModuleService = container.resolve(POLICY_MODULE)
+  const locationId = await findSellerStockLocation(container, sellerId)
+
+  const [seller, counts, sentBack, low, current, signed] = await Promise.all([
+    sellers.retrieveSeller(sellerId, { select: ["display_name", "city", "status"] }),
+    knex.raw(`select coalesce(l.status, 'draft') as status, count(*)::int as n ${OWN} group by 1`, [sellerId]),
+    knex.raw(`select p.id, p.title, l.sent_back_reason ${OWN} and l.status = 'sent_back' order by l.reviewed_at desc nulls last limit 5`, [sellerId]),
+    locationId ? knex.raw(LOW_STOCK, [locationId, sellerId, SELLER_LOW_STOCK_AT]) : Promise.resolve({ rows: [] }),
+    policies.currentVersion("seller_agreement"),
+    sellers.listSellerAgreements({ seller_id: sellerId }, { order: { signed_at: "DESC" }, take: 1, select: ["version"] }),
+  ])
+
+  const products = { draft: 0, pending: 0, live: 0, sent_back: 0, inactive: 0 } as Record<string, number>
+  for (const r of counts.rows as { status: string; n: number }[]) products[r.status] = (products[r.status] ?? 0) + r.n
+  const total = Object.values(products).reduce((a, b) => a + b, 0)
+
+  const todos: DashboardTodo[] = []
+  if (current && signed[0]?.version !== current.version) {
+    todos.push({ kind: "agreement", title: "Sign the updated seller agreement", text: `Version ${current.version} is in force. Read and accept it to keep selling.`, urgent: true })
+  }
+  for (const r of sentBack.rows as { id: string; title: string; sent_back_reason: string | null }[]) {
+    todos.push({ kind: "sent_back", title: `Mike sent back "${r.title}"`, text: r.sent_back_reason ?? "Open it to see what to change.", product_id: r.id, urgent: true })
+  }
+  const lowRows = low.rows as { product_id: string; title: string; variant_title: string; available: number }[]
+  for (const r of lowRows.slice(0, 5)) {
+    todos.push({
+      kind: "low_stock",
+      title: r.available > 0 ? `Only ${r.available} left: ${r.title}` : `Out of stock: ${r.title}`,
+      text: `${r.variant_title}. Add stock so shoppers can keep buying it.`,
+      product_id: r.product_id,
+      urgent: r.available === 0,
+    })
+  }
+  if (products.draft > 0) {
+    todos.push({ kind: "drafts", title: `${products.draft} draft${products.draft === 1 ? "" : "s"} not sent for review`, text: "Finish the details and send them to Mike.", urgent: false })
+  }
+
+  return {
+    seller: { name: seller.display_name, city: seller.city, status: seller.status },
+    products: { ...products, total },
+    todos,
+    // Not built yet; each arrives with its sprint.
+    orders: null,
+    returns: null,
+    next_payout: null,
+    standards: null,
+  }
+}

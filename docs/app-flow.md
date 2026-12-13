@@ -144,7 +144,7 @@ flowchart LR
 |---|---|---|
 | **Seller sign-up** (steps 1–5) | Seller-apply, Seller-business, Seller-bank, Seller-documents | As above. |
 | **Application under review** | Seller-review | Status of each check. |
-| **Dashboard** | Seller-dashboard | Greeting, today's numbers, + Add product, **Needs your attention** (orders to accept, returns to review, batches to update), Your standards (dispatch, cancellation rules), next payout. |
+| **Dashboard** | Seller-dashboard | Greeting, today's numbers, + Add product, **Needs your attention** (orders to accept, returns to review, batches to update), Your standards (dispatch, cancellation rules), next payout. | Built (#107): `/seller/dashboard`; approved sellers land here after sign-in, applicants go to their application. Until orders ship, the numbers are products by review status and the list covers an agreement to re-sign, listings sent back, low stock and drafts; orders, returns, payouts and standards show a "coming with the shop launch" note. Side nav from 1024 px; below that a bottom tab bar (Home, Orders, Products, Returns, More). Unbuilt sections show a "Coming soon" state.
 | **Products** | Seller-products | Status tabs, stock and price edited in place ("MRP · You get ₹X"), Bulk upload, + Add product. A price change over 30% goes back to Mike. |
 | **Add product** | Seller-addproduct | 1 · Category; 2 · Basics; 3 · category attributes and variants; 4 · lab report and label (skin and hair care: one report per batch, ingredient list); photo rules; COD request; **Save draft** or **Send to Mike for review**. |
 | **Stock by batch** | Seller-batches | Batches per variant with expiry, Add batch, Upload lab report. First-expiry ships first; under 6 months left goes off sale on its own. |

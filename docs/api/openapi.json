@@ -5085,6 +5085,125 @@
           }
         }
       }
+    },
+    "/seller/v1/dashboard": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Seller Centre home (#107)",
+        "description": "Approved sellers only (approved, restricted, paused). The seller's own product counts by review status and what needs them: an updated agreement to sign, listings Mike sent back, live variants with 3 or fewer in stock at their location, drafts not sent for review. orders, returns, next_payout and standards are null until those sprints ship.",
+        "operationId": "sellerGetDashboard",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dashboard": {
+                      "type": "object",
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "city": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "status": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "products": {
+                          "type": "object",
+                          "properties": {
+                            "total": {
+                              "type": "integer"
+                            },
+                            "draft": {
+                              "type": "integer"
+                            },
+                            "pending": {
+                              "type": "integer"
+                            },
+                            "live": {
+                              "type": "integer"
+                            },
+                            "sent_back": {
+                              "type": "integer"
+                            },
+                            "inactive": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "todos": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "agreement",
+                                  "sent_back",
+                                  "low_stock",
+                                  "drafts"
+                                ]
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "product_id": {
+                                "type": "string"
+                              },
+                              "urgent": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "orders": {
+                          "nullable": true
+                        },
+                        "returns": {
+                          "nullable": true
+                        },
+                        "next_payout": {
+                          "nullable": true
+                        },
+                        "standards": {
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          }
+        }
+      }
     }
   },
   "components": {
