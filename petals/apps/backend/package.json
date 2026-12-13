@@ -26,7 +26,7 @@
     "check:openapi": "node scripts/check-openapi.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1186.0",
+    "@aws-sdk/client-s3": "3.1188.0",
     "@medusajs/admin-sdk": "2.22.7",
     "@medusajs/admin-shared": "2.22.7",
     "@medusajs/caching": "2.22.7",
@@ -36,7 +36,7 @@
     "@medusajs/framework": "2.22.7",
     "@medusajs/medusa": "2.22.7",
     "@medusajs/ui": "4.2.14",
-    "@tanstack/react-query": "5.64.2",
+    "@tanstack/react-query": "5.108.7",
     "ioredis": "5.11.1",
     "multer": "2.5.0",
     "nodemailer": "10.6.6",
@@ -47,11 +47,11 @@
   },
   "devDependencies": {
     "@medusajs/test-utils": "2.22.7",
-    "@swc/core": "^1.7.28",
+    "@swc/core": "^1.16.30",
     "@swc/jest": "^0.2.36",
     "@types/jest": "^29.5.13",
     "@types/multer": "2.3.0",
-    "@types/node": "^20.12.11",
+    "@types/node": "^17.0.45",
     "@types/nodemailer": "8.0.2",
     "@types/react": "^18.3.2",
     "@types/react-dom": "^18.2.25",
@@ -61,7 +61,7 @@
     "react-dom": "^18.3.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.6.2",
-    "vite": "^7.3.7",
+    "vite": "^7.3.8",
     "yalc": "^1.0.0-pre.53"
   },
   "engines": {
