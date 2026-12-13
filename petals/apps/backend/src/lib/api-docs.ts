@@ -2,16 +2,17 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 
 /**
- * Swagger page for our custom API (docs/api/openapi.json). On by default
- * everywhere except production; in production only with API_DOCS_ENABLED=true
- * (and then behind Cloudflare Access, like the admin). The spec lists admin
- * and seller routes, so it isn't for the public internet.
+ * Swagger page for our custom API (docs/api/openapi.json). On only on a
+ * developer's machine (NODE_ENV development or test); every deployed
+ * environment, staging included, needs API_DOCS_ENABLED=true, and then must
+ * sit behind Cloudflare Access like the admin. The spec lists admin and
+ * seller routes, so it isn't for the public internet.
  */
 export function apiDocsEnabled() {
   const flag = process.env.API_DOCS_ENABLED
   if (flag === "true") return true
   if (flag === "false") return false
-  return process.env.NODE_ENV !== "production"
+  return process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test"
 }
 
 let cached: string | null = null
@@ -29,6 +30,7 @@ export function readApiSpec(): string | null {
   return null
 }
 
+// Only this exact package version may load (CSP below and SRI hashes).
 const SWAGGER = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0"
 
 export const DOCS_HTML = `<!doctype html>
@@ -54,8 +56,8 @@ export const DOCS_JS = `window.ui = SwaggerUIBundle({ url: "/docs/openapi.json",
 
 export const DOCS_CSP = [
   "default-src 'none'",
-  "script-src 'self' https://cdn.jsdelivr.net",
-  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  `script-src 'self' ${SWAGGER}/`,
+  `style-src 'self' 'unsafe-inline' ${SWAGGER}/`,
   "img-src 'self' data:",
   "connect-src 'self'",
   "frame-ancestors 'none'",

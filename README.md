@@ -63,7 +63,7 @@ npx medusa db:migrate
 npx medusa exec ./src/scripts/seed-sbm-demo.ts
 ```
 
-To read the API spec, open **http://localhost:9000/docs** while the backend runs: a Swagger page for `docs/api/openapi.json`. It is served by the backend wherever it runs (staging too), off in production unless `API_DOCS_ENABLED=true`. The file also opens in any OpenAPI viewer. `npm run check:openapi -w @dtc/backend` (from `petals/`) checks that every custom route is in it.
+To read the API spec, open **http://localhost:9000/docs** while the backend runs: a Swagger page for `docs/api/openapi.json`. It is on by default only on your machine; a deployed backend (staging, production) serves it only with `API_DOCS_ENABLED=true`, behind Cloudflare Access. The file also opens in any OpenAPI viewer. `npm run check:openapi -w @dtc/backend` (from `petals/`) checks that every custom route is in it.
 
 The package manager is **npm**. Don't add another lockfile.
 

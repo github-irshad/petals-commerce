@@ -11,10 +11,10 @@ medusaIntegrationTestRunner({
       delete process.env.API_DOCS_ENABLED
     })
 
-    it("serves the Swagger page and the spec outside production", async () => {
+    it("serves the Swagger page and the spec on a developer's machine", async () => {
       const page = await api.get("/docs")
       expect(page.headers["content-type"]).toContain("text/html")
-      expect(page.headers["content-security-policy"]).toContain("script-src 'self' https://cdn.jsdelivr.net")
+      expect(page.headers["content-security-policy"]).toContain("script-src 'self' https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/")
       expect(String(page.data)).toContain('integrity="sha384-')
       const spec = await api.get("/docs/openapi.json")
       expect((spec.data as { openapi: string }).openapi).toMatch(/^3\./)
