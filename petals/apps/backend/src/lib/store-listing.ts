@@ -20,6 +20,8 @@ export const StoreListingQuery = z
     min_price: z.coerce.number().int().min(0).max(10_000_000).optional(),
     max_price: z.coerce.number().int().min(0).max(10_000_000).optional(),
     mikes_pick: z.enum(["true"]).optional(),
+    // brand=fabindia&brand=raw-mango (handles from GET /store/v1/brands)
+    brand: z.union([z.string().regex(/^[a-z0-9-]{1,80}$/), z.array(z.string().regex(/^[a-z0-9-]{1,80}$/)).max(20)]).optional(),
     on_sale: z.enum(["true"]).optional(),
     // attr[size]=S&attr[size]=M → only with a category; codes from its attribute set
     attr: z
@@ -38,6 +40,8 @@ export type ProductCard = {
   handle: string
   title: string
   thumbnail: string | null
+  // The maker's brand (#204), when the product has one
+  brand: string | null
   is_mikes_pick: boolean
   // ₹, the lowest current price across variants (sale price when on sale)
   price: number | null
@@ -54,24 +58,23 @@ const ORDER: Record<StoreListingQueryType["sort"], string> = {
   price_desc: "v.effective desc nulls last, v.id",
 }
 
-export async function listStoreProducts(container: MedusaContainer, channelIds: string[], q: StoreListingQueryType) {
+/**
+ * WHERE clauses (alias p = product) for products a shopper can see: published,
+ * not deleted, in the key's sales channels and, optionally, in a category or
+ * any of its sub-categories. Shared by the listing and the brand list.
+ */
+export async function visibleProductsWhere(container: MedusaContainer, channelIds: string[], categoryId?: string) {
   const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
-  if (!channelIds.length) return { products: [] as ProductCard[], count: 0, limit: q.limit, offset: q.offset }
-  if (q.attr && !q.category_id) {
-    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Pick a category before filtering by size or type.")
-  }
-
   const where: string[] = [
     "p.deleted_at is null",
     "p.status = 'published'",
     "exists (select 1 from product_sales_channel psc where psc.product_id = p.id and psc.deleted_at is null and psc.sales_channel_id = any(?))",
   ]
   const bind: any[] = [channelIds]
-
-  if (q.category_id) {
+  if (categoryId) {
     const [root] = await knex("product_category")
       .select("mpath")
-      .where({ id: q.category_id, is_active: true, is_internal: false })
+      .where({ id: categoryId, is_active: true, is_internal: false })
       .whereNull("deleted_at")
     if (!root) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Category not found.")
     where.push(
@@ -79,7 +82,20 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
         where pcp.product_id = p.id and c.deleted_at is null and c.is_active and not c.is_internal and (c.mpath = ? or c.mpath like ?))`
     )
     bind.push(root.mpath, `${root.mpath}.%`)
+  }
+  return { where, bind }
+}
 
+export async function listStoreProducts(container: MedusaContainer, channelIds: string[], q: StoreListingQueryType) {
+  const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  if (!channelIds.length) return { products: [] as ProductCard[], count: 0, limit: q.limit, offset: q.offset }
+  if (q.attr && !q.category_id) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Pick a category before filtering by size or type.")
+  }
+
+  const { where, bind } = await visibleProductsWhere(container, channelIds, q.category_id)
+
+  if (q.category_id) {
     if (q.attr) {
       const set = await getAttributeSetForCategory(container, q.category_id)
       for (const [code, raw] of Object.entries(q.attr)) {
@@ -114,6 +130,15 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
         }
       }
     }
+  }
+
+  if (q.brand) {
+    where.push(
+      `exists (select 1 from product_product_product_brand_product_brand lb
+        join product_brand b on b.id = lb.product_brand_id and b.deleted_at is null
+        where lb.product_id = p.id and lb.deleted_at is null and b.handle = any(?))`
+    )
+    bind.push([...new Set(Array.isArray(q.brand) ? q.brand : [q.brand])])
   }
 
   if (q.q) {
@@ -156,11 +181,13 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
       group by pv.product_id
     ),
     rows as (
-      select v.*, pr.base, pr.effective, coalesce(cur.is_mikes_pick, false) as is_mikes_pick
+      select v.*, pr.base, pr.effective, coalesce(cur.is_mikes_pick, false) as is_mikes_pick, mb.name as brand
       from visible v
       left join prices pr on pr.product_id = v.id
       left join product_product_curation_product_curation lc on lc.product_id = v.id and lc.deleted_at is null
       left join product_curation cur on cur.id = lc.product_curation_id and cur.deleted_at is null
+      left join product_product_product_brand_product_brand lb on lb.product_id = v.id and lb.deleted_at is null
+      left join product_brand mb on mb.id = lb.product_brand_id and mb.deleted_at is null
     )
     select v.*, count(*) over() as total
     from rows v
@@ -177,6 +204,7 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
       handle: r.handle,
       title: r.title,
       thumbnail: r.thumbnail,
+      brand: r.brand ?? null,
       is_mikes_pick: r.is_mikes_pick,
       price,
       original_price: price !== null && base !== null && base > price ? base : null,

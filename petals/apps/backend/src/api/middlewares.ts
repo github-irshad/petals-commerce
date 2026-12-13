@@ -29,6 +29,7 @@ import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
 import { LabReportFields } from '../lib/lab-report'
 import { StoreListingQuery } from '../lib/store-listing'
+import { SetProductBrand, StoreBrandsQuery } from '../lib/product-brand'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { clientIp, rateLimit } from '../lib/rate-limit'
@@ -261,6 +262,22 @@ export default defineMiddlewares({
       matcher: '/seller/v1/products/:id/images',
       bodyParser: false,
       middlewares: [rateLimit({ name: 'seller-product-photos', windowMs: 10 * 60 * 1000, max: 60 }), productPhotosUpload],
+    },
+    // Product brand (board #204)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/products/:id/brand',
+      middlewares: [validateAndTransformBody(SetProductBrand)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/products/:id/brand',
+      middlewares: [validateAndTransformBody(SetProductBrand)],
+    },
+    {
+      method: ['GET'],
+      matcher: '/store/v1/brands',
+      middlewares: [rateLimit({ name: 'store-brands', windowMs: 60 * 1000, max: 120 }), validateAndTransformQuery(StoreBrandsQuery, {})],
     },
     // Shop listing and search (board #32)
     {
