@@ -267,7 +267,8 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/seller/v1/products/:id/brand',
-      middlewares: [validateAndTransformBody(SetProductBrand)],
+      // Each new name creates a brand row; keep it bounded per visitor.
+      middlewares: [rateLimit({ name: 'seller-product-brand', windowMs: 60 * 60 * 1000, max: 120 }), validateAndTransformBody(SetProductBrand)],
     },
     {
       method: ['POST'],
