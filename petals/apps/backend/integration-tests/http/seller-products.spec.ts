@@ -1,4 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { declare } from "../helpers/declaration"
 import { ContainerRegistrationKeys, generateJwtToken, Modules } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { SELLER_MODULE } from "../../src/modules/seller"
@@ -110,6 +111,7 @@ medusaIntegrationTestRunner({
       const draftEdit = await api.post(`/seller/v1/products/${id}`, { subtitle: "Handloom" }, seller)
       expect(draftEdit.data.back_to_review).toBe(false)
 
+      await declare(api, id, admin)
       await api.post(`/seller/v1/products/${id}/submit`, {}, seller)
       await api.post(`/admin/v1/products/${id}/listing/decision`, { action: "approve" }, admin)
       const liveEdit = await api.post(`/seller/v1/products/${id}`, { title: "Kasavu set saree" }, seller)
@@ -137,6 +139,7 @@ medusaIntegrationTestRunner({
 
     it("deletes only products that aren't live or waiting for review", async () => {
       const id = (await api.post("/seller/v1/products", PRODUCT(), seller)).data.product.id
+      await declare(api, id, admin)
       await api.post(`/seller/v1/products/${id}/submit`, {}, seller)
       expect((await api.delete(`/seller/v1/products/${id}`, seller).catch(fail)).status).toBe(400)
       await api.post(`/seller/v1/products/${id}/deactivate`, {}, seller)

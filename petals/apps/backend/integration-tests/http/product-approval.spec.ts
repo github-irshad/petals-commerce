@@ -1,4 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { declare } from "../helpers/declaration"
 import { ContainerRegistrationKeys, generateJwtToken, Modules, ProductStatus } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { createProductsWorkflow, updateProductsWorkflow, updateProductVariantsWorkflow } from "@medusajs/medusa/core-flows"
@@ -86,6 +87,7 @@ medusaIntegrationTestRunner({
       productId = p.id
       otherProductId = q.id
       variantId = p.variants[0].id
+      await declare(api, productId, admin)
     })
 
     it("draft → pending → sent back (seller sees why) → resubmitted → live", async () => {
