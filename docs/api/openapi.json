@@ -774,7 +774,7 @@
     },
     "/seller/v1/products": {
       "get": {
-        "summary": "The seller's products",
+        "summary": "The seller's products for the Seller Centre table (#108)",
         "tags": [
           "Seller Centre"
         ],
@@ -785,7 +785,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Own products only",
+            "description": "A page of the seller's products.",
             "content": {
               "application/json": {
                 "schema": {
@@ -794,11 +794,98 @@
                     "products": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/SellerProduct"
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "handle": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "brand": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "listing": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string"
+                              },
+                              "sent_back_reason": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "submitted_at": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "reviewed_at": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          },
+                          "variants": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "sku": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "price": {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                "mrp": {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                "stock": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Sellable units at the seller's location; null when stock isn't tracked."
+                                },
+                                "fees": {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                "you_get": {
+                                  "type": "number",
+                                  "nullable": true
+                                }
+                              }
+                            }
+                          }
+                        }
                       }
                     },
                     "count": {
                       "type": "integer"
+                    },
+                    "tabs": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
                     },
                     "limit": {
                       "type": "integer"
@@ -806,11 +893,7 @@
                     "offset": {
                       "type": "integer"
                     }
-                  },
-                  "required": [
-                    "products",
-                    "count"
-                  ]
+                  }
                 }
               }
             }
@@ -827,26 +910,57 @@
         },
         "parameters": [
           {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "pending",
+                "live",
+                "sent_back",
+                "inactive"
+              ]
+            },
+            "description": "Listing status tab."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "description": "Name or SKU contains."
+          },
+          {
             "name": "limit",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "integer",
               "minimum": 1,
               "maximum": 50,
               "default": 20
-            }
+            },
+            "description": "Page size."
           },
           {
             "name": "offset",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "integer",
               "minimum": 0,
+              "maximum": 10000,
               "default": 0
-            }
+            },
+            "description": "Start position."
           }
         ],
-        "description": "Needs an approved, restricted or paused seller."
+        "description": "Own products only. Status tab, name or SKU search, paginated (max 50). Each variant has its base INR price, MRP, stock at the seller's location and a fee preview (12% + \u20b920, plus 18% GST on fees; PRD \u00a75) until the commission engine (#119). `tabs` counts every status for the same search."
       },
       "post": {
         "summary": "Create a draft product with variants, prices and stock",
@@ -3150,7 +3264,39 @@
         },
         "responses": {
           "200": {
-            "description": "Saved"
+            "description": "Saved. `back_to_review` is true when a price change over 30% sent the live product back to review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "price": {
+                          "type": "number"
+                        },
+                        "stock": {
+                          "type": "integer"
+                        },
+                        "fees": {
+                          "type": "number"
+                        },
+                        "you_get": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "back_to_review": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"

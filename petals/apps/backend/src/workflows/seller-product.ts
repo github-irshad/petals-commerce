@@ -125,9 +125,11 @@ export const createSellerProductWorkflow = createWorkflow("create-seller-product
           category_ids: [i.product.category_id],
           options: i.product.options,
           sales_channels: i.sales_channel_ids.map((id) => ({ id })),
-          variants: i.product.variants.map((v) => ({
+          variants: i.product.variants.map((v, rank) => ({
             title: v.title,
             sku: v.sku,
+            // Keep the seller's order (sizes S, M, L…) wherever variants are listed.
+            variant_rank: rank,
             options: v.options,
             manage_inventory: true,
             prices: [{ currency_code: "inr", amount: v.price }],

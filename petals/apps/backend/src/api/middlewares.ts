@@ -29,6 +29,7 @@ import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
 import { LabReportFields } from '../lib/lab-report'
 import { StoreListingQuery } from '../lib/store-listing'
+import { SellerProductsQuery } from '../lib/seller-product-list'
 import { SetProductBrand, StoreBrandsQuery } from '../lib/product-brand'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
@@ -212,7 +213,7 @@ export default defineMiddlewares({
     {
       method: ['GET'],
       matcher: '/seller/v1/products',
-      middlewares: [validateAndTransformQuery(SellerListQuery, {})],
+      middlewares: [validateAndTransformQuery(SellerProductsQuery, {})],
     },
     // Seller agreement (board #103)
     {
