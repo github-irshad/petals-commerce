@@ -189,6 +189,7 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
     rows as (
       select v.*, pr.base, pr.effective, coalesce(cur.is_mikes_pick, false) as is_mikes_pick, cur.why_picked, mb.name as brand,
              (select c.name from product_category_product pcp join product_category c on c.id = pcp.product_category_id and c.deleted_at is null
+               and c.is_active and not c.is_internal
                where pcp.product_id = v.id order by c.rank, c.name limit 1) as category,
              (select i.url from image i where i.product_id = v.id and i.deleted_at is null order by i.rank offset 1 limit 1) as hover_image
       from visible v
