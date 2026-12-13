@@ -12,6 +12,8 @@ const DETAIL_FIELDS = [
   ...SELLER_PRODUCT_FIELDS,
   "product.subtitle",
   "product.description",
+  "product.images.id",
+  "product.images.url",
   "product.categories.id",
   "product.categories.name",
   "product.options.title",

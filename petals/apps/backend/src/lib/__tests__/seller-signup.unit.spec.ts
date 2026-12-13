@@ -205,3 +205,28 @@ describe("counter store", () => {
     expect((await store.hit("k", 60_000)).count).toBe(2)
   })
 })
+
+describe("product photos", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { sniffImage, toProductWebp, isImageUpload } = require("../product-images") as typeof import("../product-images")
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const sharp = require("sharp") as typeof import("sharp")
+
+  it("re-encodes to WebP, drops metadata and appended data, keeps size within 2000×2500", async () => {
+    const jpg = await sharp({ create: { width: 3000, height: 3750, channels: 3, background: "#808080" } })
+      .jpeg()
+      .withExif({ IFD0: { Copyright: "SECRET-EXIF" } })
+      .toBuffer()
+    const out = await toProductWebp(Buffer.concat([jpg, Buffer.from("APPENDED")]))
+    expect(sniffImage(out.buffer)).toBe("webp")
+    expect([out.width, out.height]).toEqual([2000, 2500])
+    expect(out.buffer.includes(Buffer.from("SECRET-EXIF"))).toBe(false)
+    expect(out.buffer.includes(Buffer.from("APPENDED"))).toBe(false)
+  })
+
+  it("treats an SVG as an image to refuse", async () => {
+    const svg = Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'></svg>")
+    expect(isImageUpload("image/svg+xml", svg)).toBe(true)
+    await expect(toProductWebp(svg)).rejects.toThrow("Upload a photo")
+  })
+})

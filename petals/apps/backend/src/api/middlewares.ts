@@ -30,7 +30,7 @@ import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } f
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { clientIp, rateLimit } from '../lib/rate-limit'
 import { humanCheck, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
-import { documentUpload } from './uploads'
+import { documentUpload, productPhotosUpload } from './uploads'
 import {
   SellerBankStep,
   SellerBusinessStep,
@@ -247,6 +247,13 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/seller/v1/settings/notifications',
       middlewares: [validateAndTransformBody(SellerNotificationSettings)],
+    },
+    // Product photos (board #30)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/products/:id/images',
+      bodyParser: false,
+      middlewares: [rateLimit({ name: 'seller-product-photos', windowMs: 10 * 60 * 1000, max: 60 }), productPhotosUpload],
     },
     // Legal Metrology declarations (board #29)
     {

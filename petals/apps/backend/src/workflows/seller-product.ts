@@ -1,6 +1,6 @@
 import { createStep, createWorkflow, StepResponse, transform, when, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
-import { createProductsWorkflow, updateProductsWorkflow, updateProductVariantsWorkflow } from "@medusajs/medusa/core-flows"
+import { createProductsWorkflow, updateProductsWorkflow, updateProductVariantsWorkflow, uploadFilesWorkflow } from "@medusajs/medusa/core-flows"
 import SellerProductLink from "../links/seller-product"
 import { loadDeclarationState } from "../lib/declaration"
 import { moveListingWorkflow } from "./product-listing"
@@ -262,4 +262,71 @@ export const updateSellerVariantWorkflow = createWorkflow("update-seller-variant
     )
   })
   return new WorkflowResponse(transform(input, (i) => ({ id: i.variant_id })))
+})
+
+// ---------------------------------------------------------------------------
+// Photos (#30)
+// ---------------------------------------------------------------------------
+
+export const MAX_PRODUCT_IMAGES = 10
+
+export type SellerPhotosInput = {
+  seller_id: string
+  seller_user_id: string
+  product_id: string
+  add?: { filename: string; content_base64: string }[]
+  remove_image_id?: string
+}
+
+const checkPhotosStep = createStep("check-seller-product-photos", async (input: SellerPhotosInput, { container }) => {
+  await assertSellerOwnsProduct(container, input.seller_id, input.product_id)
+  const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+    entity: "product",
+    fields: ["thumbnail", "images.id", "images.url", "listing.status"],
+    filters: { id: input.product_id },
+  })
+  const p = data[0]
+  if (p?.listing?.status === "pending") {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This product is waiting for review. Take it off review to change its photos.")
+  }
+  const images = (p?.images ?? []) as { id: string; url: string }[]
+  if (input.remove_image_id && !images.some((i) => i.id === input.remove_image_id)) {
+    throw new MedusaError(MedusaError.Types.NOT_FOUND, "Photo not found.")
+  }
+  if (images.length + (input.add?.length ?? 0) > MAX_PRODUCT_IMAGES) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, `A product can have up to ${MAX_PRODUCT_IMAGES} photos.`)
+  }
+  return new StepResponse({ images, thumbnail: (p?.thumbnail ?? null) as string | null, live: p?.listing?.status === "live" })
+})
+
+export const setSellerProductPhotosWorkflow = createWorkflow("set-seller-product-photos", (input: SellerPhotosInput) => {
+  const state = checkPhotosStep(input)
+  // Every image goes through the media file provider: checked, re-encoded to WebP, renamed.
+  const uploaded = uploadFilesWorkflow.runAsStep({
+    input: transform(input, (i) => ({
+      files: (i.add ?? []).map((f) => ({ filename: f.filename, mimeType: "image/*", content: f.content_base64, access: "public" as const })),
+    })),
+  })
+  updateProductsWorkflow.runAsStep({
+    input: transform({ input, state, uploaded }, ({ input, state, uploaded }) => {
+      const kept = state.images.filter((img) => img.id !== input.remove_image_id).map((img) => ({ url: img.url }))
+      const added = (uploaded ?? []).map((f: { url: string }) => ({ url: f.url }))
+      const images = [...kept, ...added]
+      const removedUrl = state.images.find((img) => img.id === input.remove_image_id)?.url
+      const thumbnail = !state.thumbnail || state.thumbnail === removedUrl ? images[0]?.url ?? null : state.thumbnail
+      return { selector: { id: input.product_id }, update: { images, thumbnail } as Record<string, unknown> }
+    }),
+  })
+  when(state, (s) => s.live).then(() => {
+    moveListingWorkflow.runAsStep({
+      input: transform(input, (i) => ({
+        product_id: i.product_id,
+        move: "edited" as const,
+        actor: i.seller_user_id,
+        actor_type: "seller" as const,
+        reason: "The seller changed the product photos.",
+      })),
+    })
+  })
+  return new WorkflowResponse(transform({ state, uploaded }, ({ state, uploaded }) => ({ added: (uploaded ?? []).length, back_to_review: state.live })))
 })
