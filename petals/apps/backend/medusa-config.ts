@@ -123,6 +123,9 @@ module.exports = defineConfig({
       resolve: './src/modules/curation',
     },
     {
+      resolve: './src/modules/product-brand',
+    },
+    {
       resolve: '@medusajs/medusa/notification',
       options: { providers: notificationProviders },
     },

@@ -124,7 +124,10 @@ medusaIntegrationTestRunner({
       expect(after.data.seller.approved_at).toBeTruthy()
       expect(after.data.history).toHaveLength(9) // 8 checks + the decision
       expect(after.data.history.every((h: { checked_by: string }) => h.checked_by === admin.id)).toBe(true)
-      expect(after.data.history[0]).toMatchObject({ type: "decision", status: "approved" })
+      // Newest first. The decision can share a millisecond with the last check, so look it up rather than assume index 0.
+      const times = after.data.history.map((h: { checked_at: string }) => new Date(h.checked_at).getTime())
+      expect(times).toEqual([...times].sort((x: number, y: number) => y - x))
+      expect(after.data.history.slice(0, 2)).toEqual(expect.arrayContaining([expect.objectContaining({ type: "decision", status: "approved" })]))
 
       // Decided applications take no more checks.
       const late = await api.post(`/admin/v1/sellers/${sellerId}/verification/checks`, { type: "gstin", status: "rejected", notes: "x" }, admin.headers).catch(fail)

@@ -4314,6 +4314,18 @@
                           }
                         }
                       }
+                    },
+                    "brand": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "handle": {
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -4954,6 +4966,25 @@
             "description": "Only products with a sale price."
           },
           {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "description": "Brand handle(s) from GET /store/v1/brands; repeat for several (any match)."
+          },
+          {
             "name": "attr",
             "in": "query",
             "required": false,
@@ -5056,6 +5087,10 @@
                             "type": "number",
                             "nullable": true,
                             "description": "\u20b9, lowest regular price, only when higher than price."
+                          },
+                          "brand": {
+                            "type": "string",
+                            "nullable": true
                           }
                         }
                       }
@@ -5201,6 +5236,285 @@
           },
           "403": {
             "description": "Seller not approved yet, suspended, or email not confirmed."
+          }
+        }
+      }
+    },
+    "/seller/v1/products/{id}/brand": {
+      "post": {
+        "tags": [
+          "Catalogue"
+        ],
+        "summary": "Set or clear a product's brand (seller, #204)",
+        "description": "Own products only; locked while under review; a change on a live product sends it back to review.",
+        "operationId": "sellerSetProductBrand",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 60,
+                    "description": "Letters, numbers, spaces and & ' . - ; null removes the brand. Matched to an existing brand by handle (case and spacing ignored)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The brand.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brand": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "handle": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "back_to_review": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name or locked under review."
+          },
+          "404": {
+            "description": "Product not found."
+          }
+        }
+      }
+    },
+    "/admin/v1/products/{id}/brand": {
+      "get": {
+        "tags": [
+          "Catalogue"
+        ],
+        "summary": "A product's brand (#204)",
+        "operationId": "adminGetProductBrand",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The brand.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brand": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "handle": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product not found."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Catalogue"
+        ],
+        "summary": "Set or clear a product's brand (admin, #204)",
+        "operationId": "adminSetProductBrand",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 60,
+                    "description": "Letters, numbers, spaces and & ' . - ; null removes the brand. Matched to an existing brand by handle (case and spacing ignored)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The brand.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brand": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "handle": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name."
+          },
+          "404": {
+            "description": "Product not found."
+          }
+        }
+      }
+    },
+    "/store/v1/brands": {
+      "get": {
+        "tags": [
+          "Catalogue"
+        ],
+        "summary": "Brands for the shared Brand filter (#204)",
+        "description": "Brands with products a shopper can see in this storefront, optionally within a category (with sub-categories). Sorted by name, at most 200. Rate-limited.",
+        "operationId": "storeListBrands",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Brands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brands": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "handle": {
+                            "type": "string"
+                          },
+                          "product_count": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Category not found."
+          },
+          "429": {
+            "description": "Too many requests."
           }
         }
       }

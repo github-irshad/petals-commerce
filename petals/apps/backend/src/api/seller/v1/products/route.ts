@@ -16,6 +16,8 @@ export const SELLER_PRODUCT_FIELDS = [
   "product.updated_at",
   // Approval status (board #104); the reason shows when it was sent back
   "product.listing.status",
+  // The maker's brand (#204)
+  "product.product_brand.name",
   "product.listing.sent_back_reason",
   "product.listing.submitted_at",
   "product.listing.reviewed_at",

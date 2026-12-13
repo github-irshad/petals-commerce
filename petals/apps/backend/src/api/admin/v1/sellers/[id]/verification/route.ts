@@ -58,7 +58,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     can_approve: ["submitted", "in_review"].includes(s.status) && allVerified(requirements),
     history: (s.checks ?? [])
       .filter(Boolean)
-      .sort((a, b) => new Date(b!.checked_at).getTime() - new Date(a!.checked_at).getTime())
+      // Newest first; the id keeps the order stable when two entries share a millisecond.
+      .sort((a, b) => new Date(b!.checked_at).getTime() - new Date(a!.checked_at).getTime() || (b!.id > a!.id ? 1 : b!.id < a!.id ? -1 : 0))
       .map((c) => ({ id: c!.id, type: c!.type, subject_id: c!.subject_id, status: c!.status, method: c!.method, notes: c!.notes, checked_by: c!.checked_by, checked_at: c!.checked_at })),
   })
 }

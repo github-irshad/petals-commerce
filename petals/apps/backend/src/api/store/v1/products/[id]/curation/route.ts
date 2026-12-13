@@ -14,7 +14,7 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
   const channelIds = req.publishable_key_context?.sales_channel_ids ?? []
   const { data } = await query.graph({
     entity: "product",
-    fields: ["id", "sales_channels.id", "product_curation.*", "seller.display_name", "seller.city", "variants.id", "variants.manage_inventory"],
+    fields: ["id", "sales_channels.id", "product_curation.*", "product_brand.name", "product_brand.handle", "seller.display_name", "seller.city", "variants.id", "variants.manage_inventory"],
     filters: { id: req.params.id, status: "published" },
   })
   const product = data[0]
@@ -43,8 +43,10 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
     if (a.availability !== null && a.availability > 0 && a.availability <= LOW_STOCK_AT) low_stock[variantId] = a.availability
   }
   const seller = (product as { seller?: { display_name: string; city: string | null } | null }).seller
+  const brand = (product as { product_brand?: { name: string; handle: string } | null }).product_brand
   res.json({
     curation: shown,
+    brand: brand ? { name: brand.name, handle: brand.handle } : null,
     seller: seller ? { name: seller.display_name, city: seller.city } : null,
     low_stock,
     pairs_with: pairIds
