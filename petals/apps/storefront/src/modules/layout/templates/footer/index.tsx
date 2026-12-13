@@ -1,215 +1,144 @@
-import { listCategories } from "@lib/data/categories";
-import { listCollections } from "@lib/data/collections";
-import { Text, clx } from "@modules/common/components/ui";
+import Image from "next/image"
+import { listCategories } from "@lib/data/categories"
+import { getBrandConfig } from "@lib/data/brand-config"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
-import LocalizedClientLink from "@modules/common/components/localized-client-link";
-import MedusaCTA from "@modules/layout/components/medusa-cta";
+/*
+ * Shop footer (board #142, design canvas "Home"): wordmark and promise,
+ * link columns, and the contacts the Consumer Protection (E-Commerce) Rules
+ * require: customer care and the grievance officer, from brand settings.
+ */
+
+type Col = { title: string; links: { label: string; href: string }[] }
 
 export default async function Footer() {
-  const [{ collections }, productCategories] = await Promise.all([
-    listCollections({ fields: "id,handle,title" }),
+  const [brand, categories] = await Promise.all([
+    getBrandConfig(),
     listCategories({
-      fields:
-        "id,name,handle,parent_category_id,category_children.id,category_children.name,category_children.handle",
-    }),
-  ]);
+      fields: "id,name,handle,rank,parent_category_id",
+      parent_category_id: "null",
+    }).catch(() => []),
+  ])
+  const shop = (categories ?? [])
+    .filter((c) => !c.parent_category_id)
+    .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+    .map((c) => ({ label: c.name, href: `/categories/${c.handle}` }))
+  const cols: Col[] = [
+    { title: "Shop", links: shop },
+    {
+      title: "Help",
+      links: [
+        { label: "Track order", href: "/account/orders" },
+        { label: "Returns", href: "/returns" },
+        { label: "Shipping", href: "/shipping" },
+        { label: "Contact", href: "/contact" },
+      ],
+    },
+    {
+      title: "Sell",
+      links: [
+        { label: "Sell with us", href: "/seller/join" },
+        { label: "Seller sign in", href: "/seller/login" },
+      ],
+    },
+    {
+      title: "Legal",
+      links: [
+        { label: "Terms", href: "/terms" },
+        { label: "Privacy", href: "/privacy" },
+      ],
+    },
+  ]
+  const g = brand?.grievance_officer
+  const year = new Date().getFullYear()
 
   return (
-    <footer className="border-t border-ui-border-base w-full">
-      <div className="content-container flex flex-col w-full">
-        <div className="flex flex-col gap-y-6 xsmall:flex-row items-start justify-between py-40">
-          <div>
-            <LocalizedClientLink
-              href="/"
-              className="txt-compact-xlarge-plus text-ui-fg-subtle hover:text-ui-fg-base uppercase"
+    <footer className="border-t border-line bg-surface-200">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-10 px-4 py-12 sm:px-8 lg:px-12 lg:py-16">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))]">
+          <div className="flex flex-col gap-4 sm:col-span-2 lg:col-span-1">
+            <Image
+              src="/brand/sbm-wordmark-horizontal-ink.svg"
+              alt="Selected by Mike"
+              width={168}
+              height={28}
+              className="h-7 w-auto self-start"
+            />
+            <p className="max-w-[320px] text-body-s text-ink-muted">
+              The best products from brands we trust, each one hand-picked by
+              Mike. Sold and shipped by verified sellers.
+            </p>
+          </div>
+          {cols.map((c) => (
+            <nav
+              key={c.title}
+              aria-label={c.title}
+              className="flex flex-col gap-2.5"
             >
-              Medusa Store
-            </LocalizedClientLink>
-          </div>
-          <div className="text-small-regular gap-10 md:gap-x-16 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
-            {productCategories && productCategories?.length > 0 && (
-              <div className="flex flex-col gap-y-2">
-                <span className="txt-small-plus txt-ui-fg-base">
-                  Categories
-                </span>
-                <ul
-                  className="grid grid-cols-1 gap-2"
-                  data-testid="footer-categories"
+              <p className="mb-1 text-label uppercase">{c.title}</p>
+              {c.links.map((l) => (
+                <LocalizedClientLink
+                  key={l.href}
+                  href={l.href}
+                  className="text-body-s text-ink-muted underline-offset-2 hover:text-ink hover:underline"
                 >
-                  {productCategories?.slice(0, 6).map((c) => {
-                    if (c.parent_category_id) {
-                      return;
-                    }
-
-                    const children =
-                      c.category_children?.map((child) => ({
-                        name: child.name,
-                        handle: child.handle,
-                        id: child.id,
-                      })) || null;
-
-                    return (
-                      <li
-                        className="flex flex-col gap-2 text-ui-fg-subtle txt-small"
-                        key={c.id}
-                      >
-                        <LocalizedClientLink
-                          className={clx(
-                            "hover:text-ui-fg-base",
-                            children && "txt-small-plus"
-                          )}
-                          href={`/categories/${c.handle}`}
-                          data-testid="category-link"
-                        >
-                          {c.name}
-                        </LocalizedClientLink>
-                        {children && (
-                          <ul className="grid grid-cols-1 ml-3 gap-2">
-                            {children &&
-                              children.map((child) => (
-                                <li key={child.id}>
-                                  <LocalizedClientLink
-                                    className="hover:text-ui-fg-base"
-                                    href={`/categories/${child.handle}`}
-                                    data-testid="category-link"
-                                  >
-                                    {child.name}
-                                  </LocalizedClientLink>
-                                </li>
-                              ))}
-                          </ul>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-            {collections && collections.length > 0 && (
-              <div className="flex flex-col gap-y-2">
-                <span className="txt-small-plus txt-ui-fg-base">
-                  Collections
-                </span>
-                <ul
-                  className={clx(
-                    "grid grid-cols-1 gap-2 text-ui-fg-subtle txt-small",
-                    {
-                      "grid-cols-2": (collections?.length || 0) > 3,
-                    }
-                  )}
-                >
-                  {collections?.slice(0, 6).map((c) => (
-                    <li key={c.id}>
-                      <LocalizedClientLink
-                        className="hover:text-ui-fg-base"
-                        href={`/collections/${c.handle}`}
-                      >
-                        {c.title}
-                      </LocalizedClientLink>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div className="flex flex-col gap-y-2">
-              <span className="txt-small-plus txt-ui-fg-base">
-                Customer service
-              </span>
-              <ul className="grid grid-cols-1 gap-y-2 text-ui-fg-subtle txt-small">
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/shipping"
-                  >
-                    Shipping information
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/returns"
-                  >
-                    Return policy
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/terms"
-                  >
-                    Terms of service
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/privacy"
-                  >
-                    Privacy policy
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/contact"
-                  >
-                    Contact
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/search"
-                  >
-                    Search
-                  </LocalizedClientLink>
-                </li>
-              </ul>
-            </div>
-            <div className="flex flex-col gap-y-2">
-              <span className="txt-small-plus txt-ui-fg-base">Medusa</span>
-              <ul className="grid grid-cols-1 gap-y-2 text-ui-fg-subtle txt-small">
-                <li>
-                  <a
-                    href="https://github.com/medusajs"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-ui-fg-base"
-                  >
-                    GitHub
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="https://docs.medusajs.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-ui-fg-base"
-                  >
-                    Documentation
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="https://github.com/medusajs/dtc-starter"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-ui-fg-base"
-                  >
-                    Source code
-                  </a>
-                </li>
-              </ul>
-            </div>
-          </div>
+                  {l.label}
+                </LocalizedClientLink>
+              ))}
+            </nav>
+          ))}
         </div>
-        <div className="flex w-full mb-16 justify-between text-ui-fg-muted">
-          <Text className="txt-compact-small">
-            © {new Date().getFullYear()} Medusa Store. All rights reserved.
-          </Text>
-          <MedusaCTA />
+
+        {(brand?.support_email || brand?.support_phone || g) && (
+          <div className="grid gap-6 border-t border-line pt-6 text-[12px] leading-[18px] text-ink-muted sm:grid-cols-2">
+            {(brand?.support_email || brand?.support_phone) && (
+              <div>
+                <p className="mb-1 text-label uppercase text-ink">
+                  Customer care
+                </p>
+                {brand?.support_email && (
+                  <a
+                    href={`mailto:${brand.support_email}`}
+                    className="block underline-offset-2 hover:underline"
+                  >
+                    {brand.support_email}
+                  </a>
+                )}
+                {brand?.support_phone && (
+                  <a
+                    href={`tel:${brand.support_phone.replace(/\s/g, "")}`}
+                    className="block underline-offset-2 hover:underline"
+                  >
+                    {brand.support_phone}
+                  </a>
+                )}
+              </div>
+            )}
+            {g && (
+              <div>
+                <p className="mb-1 text-label uppercase text-ink">
+                  Grievance officer
+                </p>
+                <p>{g.name}</p>
+                <a
+                  href={`mailto:${g.email}`}
+                  className="block underline-offset-2 hover:underline"
+                >
+                  {g.email}
+                </a>
+                <p>{g.address}</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap justify-between gap-3 border-t border-line pt-6 text-[12px] leading-[18px] text-ink-muted">
+          <p>
+            © {year} {brand?.name ?? "Selected by Mike"}, a Petals company
+          </p>
+          <p>UPI · Cards · Net banking</p>
         </div>
       </div>
     </footer>
-  );
+  )
 }

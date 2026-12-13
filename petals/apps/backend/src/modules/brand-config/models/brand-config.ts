@@ -20,6 +20,8 @@ const BrandConfig = model.define("brand_config", {
   shipping_rules: model.json().nullable(),
   // Brand-level switch; per-order rules come in board #89
   cod_enabled: model.boolean().default(false),
+  // One service fact on the shop's announcement bar (#142); null = a default from the return window
+  announcement: model.text().nullable(),
   support_email: model.text().nullable(),
   support_phone: model.text().nullable(),
   // { name, email, address }: legally required, shown on the grievance page

@@ -153,6 +153,7 @@ One record per brand. A brand = sales channel + publishable key + this record + 
 | `domain` | text, nullable | `selectedbymike.in` |
 | `theme_key` | text | Which storefront theme file to load |
 | `return_window_days` | number | Default window; products can be stricter |
+| `announcement` | text, nullable | One service fact on the shop's announcement bar (#142); empty = "Hand-picked by Mike · N-day returns" |
 | `return_rules` | json | Non-returnable categories, tag-code rule, batch match for beauty |
 | `shipping_rules` | json | Rate card reference, weight limit, COD fee |
 | `cod_enabled` | boolean | Brand-level switch; `cod-rules` decides per order |

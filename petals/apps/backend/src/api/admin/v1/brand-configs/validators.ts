@@ -12,6 +12,7 @@ export const AdminUpdateBrandConfig = z
     return_rules: jsonObject.nullable(),
     shipping_rules: jsonObject.nullable(),
     cod_enabled: z.boolean(),
+    announcement: z.string().trim().max(120).regex(/^[^<>]*$/, "Use plain text.").nullable(),
     support_email: z.email().nullable(),
     support_phone: z.string().trim().max(20).nullable(),
     grievance_officer: z

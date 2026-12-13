@@ -1,0 +1,36 @@
+import "server-only"
+import { sdk } from "@lib/config"
+
+/** Public brand settings (GET /store/v1/brand-config): name, return window, support and grievance contacts, announcement. */
+export type BrandConfig = {
+  id: string
+  handle: string
+  name: string
+  domain: string | null
+  return_window_days: number
+  cod_enabled: boolean
+  announcement: string | null
+  support_email: string | null
+  support_phone: string | null
+  grievance_officer: { name: string; email: string; address: string } | null
+}
+
+export async function getBrandConfig(): Promise<BrandConfig | null> {
+  try {
+    const { brand_config } = await sdk.client.fetch<{ brand_config: BrandConfig }>("/store/v1/brand-config", {
+      next: { revalidate: 300, tags: ["brand-config"] },
+      cache: "force-cache",
+    })
+    return brand_config
+  } catch {
+    // The header and footer still render with safe defaults.
+    return null
+  }
+}
+
+/** The announcement bar's text: the admin's own line, or the return window. */
+export function announcementText(b: BrandConfig | null) {
+  if (b?.announcement?.trim()) return b.announcement.trim()
+  const days = b?.return_window_days
+  return days ? `Hand-picked by Mike · ${days}-day returns` : "Hand-picked by Mike"
+}

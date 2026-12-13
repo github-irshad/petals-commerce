@@ -207,3 +207,7 @@ Admin users sign in with 2FA, enforced at Cloudflare Access when deployed.
 ## 4. Affiliates (Phase 2, designed but not in MVP)
 
 The canvas already has the affiliate programme: landing page, sign-up (5 steps), log in, onboarding (channels), application under review, dashboard, links and codes, payouts. It is listed here so the routes and auth are planned for, but it is built after the seller side.
+
+### Shop header and footer (built, #142)
+
+Announcement bar on the band (brand settings `announcement`, else the return window). Sticky header: from 1024 px categories, wordmark and search, account, wishlist and bag (item count); 1024–1365 px wordmark left and categories centred, from 1366 px categories left and wordmark centred. Below 1024 px: menu, wordmark, search and bag; the menu opens every category plus Account, Wishlist and Track order (Escape closes). Header categories are the ones with category metadata `nav_rank` (and optional `nav_label`), set for launch by migration script `sbm-shop-navigation`; the menu and footer list every top-level category. Footer: promise, Shop / Help / Sell / Legal links, customer care and grievance officer from brand settings.
