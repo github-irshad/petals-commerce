@@ -298,6 +298,7 @@ Customer profile extras (birthday, sizes, consent, 18+ confirmation) go in Medus
 ### 5.2 Orders, delivery and COD
 
 - **One package per seller.** At checkout the cart is split by seller; each seller's items become their own Medusa order in an **order group** (`order_group`, prefix `ogrp`: `id`, `display_id` (sequential, shown to the shopper), `customer_id`, `cart_id`, `payment_reference`). Link: `order_group` 1–many `order`; `seller` 1–many `order`. Decided 12 Dec 2026 (ADR-004). The group also records the payment allocation per seller order (`payment_allocation`: `order_id`, `amount`), so refunds and payouts stay per seller.
+- **Rules in force at order time** (PRD §5, decided 13 Dec 2026): when an order is placed, each seller order gets an **`order_terms`** record (prefix `oterm`, link 1–1 to the order): `fee_rule_id`, `commission_percent`, `fixed_fee`, `fee_gst_percent`, `delivery_zone`, `weight_slab`, `delivery_charge`, `return_window_days`, `cod` (boolean), `shopper_terms_version`, `seller_agreement_version`. Written once, never updated; payouts, refunds, returns and claims read it, not current settings. Policy texts live in **`policy_version`** (prefix `pver`): `type` (`shopper_terms`, `privacy`, `returns`, `shipping`, `seller_agreement`), `version`, `effective_from`, `content_hash`, `file_key`; a change is a new row.
 - **`cod-rules`** (board #89): `cod_rule` (prefix `codr`): `scope` (`product`, `category`, `seller`, `pincode`), `scope_id`, `allowed` (boolean), `max_order_value`. `customer_risk` (prefix `crisk`): `customer_id` (unique), `score`, `delivered_count`, `refused_cod_count`, `return_rate`, `updated_at`.
 - **`pincode_rule`** (board #117): `pincode`, `courier`, `deliverable`, `cod_allowed`, `eta_days`. Index on `pincode`.
 
@@ -311,7 +312,7 @@ Customer profile extras (birthday, sizes, consent, 18+ confirmation) go in Medus
 
 ## 6. Seller S3–S5: fees, payouts and health
 
-**`commission`** (board #119): `fee_rule` (prefix `fee`): `category_handle` (nullable), `price_min`, `price_max`, `percent`, `fixed_fee`, `valid_from`, `valid_to`. GST on fees (18%) is calculated, not stored on the rule.
+**`commission`** (board #119): `fee_rule` (prefix `fee`): `category_handle` (nullable), `price_min`, `price_max`, `percent`, `fixed_fee`, `valid_from`, `valid_to`. GST on fees (18%) is calculated, not stored on the rule. Launch rule (D3, 13 Dec 2026): one row per category at 12% + ₹20, no price slabs; fees come off the payout after the return window. A rate change ends the old row (`valid_to`) and adds a new one; orders keep the rule recorded in their `order_terms`. Delivery slabs (D4) are versioned the same way in the brand's shipping rules.
 
 **`payout`** (board #121–#124)
 
@@ -323,6 +324,8 @@ Customer profile extras (birthday, sizes, consent, 18+ confirmation) go in Medus
 | `fee_credit_note` | `fcn` | `fee_invoice_id`, `number`, `amount`, `reason` |
 
 Indexes: `payout_ledger_entry(seller_id, available_on)`, `payout(seller_id, status)`. Ledger rows are never updated or deleted; corrections are new rows.
+
+**Profit or loss per order** (Irshad, 13 Dec 2026; Seller S4): **`platform_ledger_entry`** (prefix `pled`): `order_id`, `order_group_id`, `seller_id`, `type` (earnings: `commission`, `fixed_fee`, `delivery_charged`; costs: `gateway_fee`, `courier_cost`, `rto_cost`, `influencer_payout`, `refund_borne`, `claim_paid`, `discount_funded`, `packaging`), `amount` (signed, ₹), `source` (`order_terms`, `payment_provider`, `shipping_provider`, `admin`), `recorded_at`. Earnings come from the order's `order_terms`; costs from the payment and shipping providers' reports and from refunds, claims and influencer payouts. The order's profit or loss is the sum; it is **provisional** until the return window closes and **final** after. Admin report: per order and per order group, a loss-only filter, totals by seller, category and period. Append-only like the payout ledger. Index on `(order_id)`, `(recorded_at)`.
 
 **`seller-health`** (board #129, #130): `seller_metric` (prefix `smet`): `seller_id`, `period`, `late_dispatch_rate`, `cancel_rate`, `valid_tracking_rate`, `order_defect_rate`. `seller_action` (prefix `sact`): `seller_id`, `level` (`warning`, `restricted`, `paused`), `reason`, `appeal_status`, `starts_at`, `ends_at`.
 
