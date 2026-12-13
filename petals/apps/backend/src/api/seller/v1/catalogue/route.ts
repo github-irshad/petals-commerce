@@ -35,6 +35,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
                 handle: set.handle,
                 name: set.name,
                 requires_lab_report: set.requires_lab_report,
+                tracks_batches: set.tracks_batches,
+                min_shelf_life_months: set.min_shelf_life_months,
                 attributes: set.attributes.map(({ code, label, type, options, unit, is_required, is_variant_axis }) => ({
                   code,
                   label,

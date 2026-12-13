@@ -31,6 +31,7 @@ import { LabReportFields } from '../lib/lab-report'
 import { StoreListingQuery } from '../lib/store-listing'
 import { SellerProductsQuery } from '../lib/seller-product-list'
 import { SetProductBrand, StoreBrandsQuery } from '../lib/product-brand'
+import { AddBatch, UpdateBatch } from '../lib/batch-validators'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { clientIp, rateLimit } from '../lib/rate-limit'
@@ -103,6 +104,17 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/admin/v1/products/:id/attributes',
       middlewares: [validateAndTransformBody(AdminSetProductAttributes)],
+    },
+    // Stock by batch (board #110)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/products/:id/variants/:variantId/batches',
+      middlewares: [validateAndTransformBody(AddBatch)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/products/:id/batches/:batchId',
+      middlewares: [validateAndTransformBody(UpdateBatch)],
     },
     // Seller add-product form (board #109)
     {

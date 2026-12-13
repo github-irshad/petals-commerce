@@ -22,6 +22,8 @@ export type ResolvedAttributeSet = {
   handle: string
   name: string
   requires_lab_report: boolean
+  tracks_batches: boolean
+  min_shelf_life_months: number
   attributes: AttributeDef[]
 }
 
@@ -53,6 +55,8 @@ export async function getAttributeSetForCategory(
         "attribute_set.handle",
         "attribute_set.name",
         "attribute_set.requires_lab_report",
+        "attribute_set.tracks_batches",
+        "attribute_set.min_shelf_life_months",
         "attribute_set.attributes.*",
       ],
       filters: { id: currentId },
@@ -67,6 +71,8 @@ export async function getAttributeSetForCategory(
         handle: row.attribute_set.handle,
         name: row.attribute_set.name,
         requires_lab_report: !!row.attribute_set.requires_lab_report,
+        tracks_batches: !!(row.attribute_set as { tracks_batches?: boolean }).tracks_batches,
+        min_shelf_life_months: Number((row.attribute_set as { min_shelf_life_months?: number }).min_shelf_life_months ?? 6),
         attributes: [...(row.attribute_set.attributes ?? [])].sort((a, b) => a.rank - b.rank),
       }
     }

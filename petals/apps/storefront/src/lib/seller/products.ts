@@ -18,6 +18,7 @@ export type SellerProduct = {
   title: string
   thumbnail: string | null
   brand: string | null
+  tracks_batches: boolean
   listing: { status: ListingStatus; sent_back_reason: string | null; submitted_at: string | null; reviewed_at: string | null }
   variants: SellerVariant[]
 }

@@ -16,7 +16,7 @@ export type CatalogueCategory = {
   name: string
   handle: string
   parent_id: string | null
-  attribute_set: { handle: string; name: string; requires_lab_report: boolean; attributes: CatalogueAttribute[] } | null
+  attribute_set: { handle: string; name: string; requires_lab_report: boolean; tracks_batches: boolean; min_shelf_life_months: number; attributes: CatalogueAttribute[] } | null
 }
 export type Catalogue = { categories: CatalogueCategory[]; return_window_days: number | null }
 
