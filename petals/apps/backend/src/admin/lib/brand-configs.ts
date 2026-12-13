@@ -11,13 +11,14 @@ export type BrandConfig = {
   cod_enabled: boolean
   support_email: string | null
   support_phone: string | null
+  announcement: string | null
   grievance_officer: { name: string; email: string; address: string } | null
   sales_channel?: { id: string; name: string } | null
   updated_at?: string
 }
 
 export type BrandConfigUpdate = Partial<
-  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "support_email" | "support_phone" | "grievance_officer">
+  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "announcement" | "support_email" | "support_phone" | "grievance_officer">
 >
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -57,6 +58,7 @@ export type BrandForm = {
   domain: string
   return_window_days: string
   cod_enabled: boolean
+  announcement: string
   support_email: string
   support_phone: string
   officer_name: string
@@ -69,6 +71,7 @@ export const toForm = (b: BrandConfig): BrandForm => ({
   domain: b.domain ?? "",
   return_window_days: String(b.return_window_days),
   cod_enabled: b.cod_enabled,
+  announcement: b.announcement ?? "",
   support_email: b.support_email ?? "",
   support_phone: b.support_phone ?? "",
   officer_name: b.grievance_officer?.name ?? "",
@@ -84,6 +87,8 @@ export function validate(f: BrandForm): Record<string, string> {
   if (f.domain.trim() && !DOMAIN.test(f.domain.trim())) e.domain = "Enter a domain like selectedbymike.in, without https://."
   const days = Number(f.return_window_days)
   if (!/^\d+$/.test(f.return_window_days.trim()) || days < 0 || days > 365) e.return_window_days = "Enter whole days from 0 to 365. 0 means no returns."
+  if (f.announcement.trim().length > 120) e.announcement = "Keep it under 120 characters."
+  if (/[<>]/.test(f.announcement)) e.announcement = "Use plain text."
   if (f.support_email.trim() && !EMAIL.test(f.support_email.trim())) e.support_email = "Enter an email like care@selectedbymike.in."
   if (f.support_phone.trim() && !PHONE.test(f.support_phone.trim())) e.support_phone = "Enter a phone number, e.g. +91 98470 12345."
   const anyOfficer = f.officer_name.trim() || f.officer_email.trim() || f.officer_address.trim()
@@ -103,6 +108,7 @@ export function toUpdate(f: BrandForm): BrandConfigUpdate {
     domain: f.domain.trim() || null,
     return_window_days: Number(f.return_window_days),
     cod_enabled: f.cod_enabled,
+    announcement: f.announcement.trim() || null,
     support_email: f.support_email.trim() || null,
     support_phone: f.support_phone.trim() || null,
     grievance_officer: anyOfficer

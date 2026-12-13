@@ -6479,6 +6479,12 @@
           },
           "grievance_officer": {
             "$ref": "#/components/schemas/GrievanceOfficer"
+          },
+          "announcement": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "One service fact for the shop's announcement bar (#142); null shows the return window."
           }
         }
       },
@@ -6589,6 +6595,12 @@
               "object",
               "null"
             ]
+          },
+          "announcement": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "One service fact for the shop's announcement bar (#142); null shows the return window."
           }
         }
       },
