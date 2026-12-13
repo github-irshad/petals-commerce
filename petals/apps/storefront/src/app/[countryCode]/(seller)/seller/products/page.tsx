@@ -3,6 +3,7 @@ import { buttonClasses, EmptyState, ErrorState, SessionExpiredState } from "@mod
 import { getSellerProducts, PAGE_SIZE, STATUSES, type ListingStatus } from "@lib/seller/products"
 import { SellerAppGate } from "@modules/seller/components/seller-app-gate"
 import { ProductCards, ProductSearch, ProductsTable, ProductTabs } from "@modules/seller/components/products-table"
+import { SavedNote } from "@modules/seller/components/saved-note"
 
 export const metadata = { title: "Products · Seller Centre" }
 
@@ -37,6 +38,7 @@ export default async function SellerProductsPage({ params, searchParams }: { par
           </LocalizedClientLink>
         </div>
 
+        <SavedNote />
         {r.state === "expired" ? (
           <SessionExpiredState primary={{ label: "Sign in again", href: `/${countryCode}/seller/login?expired=1` }} />
         ) : r.state === "error" ? (

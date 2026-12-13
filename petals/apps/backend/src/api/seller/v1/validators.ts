@@ -56,6 +56,10 @@ export const SellerCreateProduct = z
     subtitle: plain(200).optional(),
     description: plain(5000).optional(),
     category_id: z.string().startsWith("pcat_").max(60),
+    // HSN code: sets the GST rate on the invoice (4, 6 or 8 digits)
+    hs_code: z.string().trim().regex(/^\d{4}(\d{2}){0,2}$/, "Enter a 4, 6 or 8 digit HSN code.").optional(),
+    // "Why Mike might pick it": the seller's suggestion; Mike writes the real note (#84)
+    pick_note: plain(70).optional(),
     options: z
       .array(z.object({ title: plain(40).pipe(z.string().min(1)), values: z.array(plain(40).pipe(z.string().min(1))).min(1).max(30) }).strict())
       .min(1)
@@ -80,6 +84,7 @@ export const SellerCreateProduct = z
 // Fields a seller may change on a product (whitelist)
 export const SellerUpdateProduct = z
   .object({
+    hs_code: z.string().trim().regex(/^\d{4}(\d{2}){0,2}$/, "Enter a 4, 6 or 8 digit HSN code.").nullable().optional(),
     title: plain(200).pipe(z.string().min(1)).optional(),
     subtitle: plain(200).nullable().optional(),
     description: plain(5000).nullable().optional(),

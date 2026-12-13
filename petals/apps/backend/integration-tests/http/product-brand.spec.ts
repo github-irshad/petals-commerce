@@ -78,8 +78,15 @@ medusaIntegrationTestRunner({
       ).data.product.id as string
     const goLive = async (id: string, who = seller) => {
       await declare(api, id, admin)
+      await details(id)
       await api.post(`/seller/v1/products/${id}/submit`, {}, who)
       await api.post(`/admin/v1/products/${id}/listing/decision`, { action: "approve" }, admin)
+    }
+    // Required details for the category (#109): fabric for clothing, material for bags.
+    const details = async (id: string) => {
+      const { data } = await api.get(`/admin/v1/products/${id}/attributes`, admin)
+      const values = data.attribute_set.handle === "bags" ? { material: "Leather" } : { fabric: "Linen" }
+      await api.post(`/admin/v1/products/${id}/attributes`, { values }, admin)
     }
     const brand = (id: string, name: string | null, who = seller) => api.post(`/seller/v1/products/${id}/brand`, { name }, who)
 
@@ -129,6 +136,7 @@ medusaIntegrationTestRunner({
       expect((await brand(kurta, "Fabindia", other).catch(fail)).status).toBe(404)
 
       await declare(api, kurta, admin)
+      await details(kurta)
       await api.post(`/seller/v1/products/${kurta}/submit`, {}, seller)
       expect((await brand(kurta, "Fabindia").catch(fail)).status).toBe(400)
 

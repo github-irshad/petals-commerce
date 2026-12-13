@@ -98,6 +98,9 @@ medusaIntegrationTestRunner({
       saree = await create("Kasavu saree", "ethnic-wear")
       await declare(api, oil, admin)
       await declare(api, saree, admin)
+      // Required details for their categories (#109).
+      await api.post(`/admin/v1/products/${oil}/attributes`, { values: { skin_type: ["Dry"], key_ingredients: "Saffron" } }, admin)
+      await api.post(`/admin/v1/products/${saree}/attributes`, { values: { fabric: "Cotton" } }, admin)
     })
 
     it("needs a lab report before a skin care product goes to review, then shows it on the product page", async () => {

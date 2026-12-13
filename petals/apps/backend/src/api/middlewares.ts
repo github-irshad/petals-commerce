@@ -104,6 +104,12 @@ export default defineMiddlewares({
       matcher: '/admin/v1/products/:id/attributes',
       middlewares: [validateAndTransformBody(AdminSetProductAttributes)],
     },
+    // Seller add-product form (board #109)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/products/:id/attributes',
+      middlewares: [validateAndTransformBody(AdminSetProductAttributes)],
+    },
     // Sellers (admin)
     {
       method: ['GET'],
