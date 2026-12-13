@@ -143,7 +143,10 @@ Seller verification queue, product review screen, curation fields, order status 
 ### Delivery
 
 - Each seller ships separately. The delivery charge is the sum of each seller's charge, shown per package.
-- The rate card is editable in admin, or we pass on the aggregator's real rate. Nothing hard-coded.
+- **Each package's charge comes from flat slabs by weight and zone** (decided 13 Dec 2026, board #195), the same idea as marketplace weight-handling fees. The shopper pays it; there is no free delivery at launch.
+  - **Weight:** the higher of the actual weight and the volumetric weight (L × W × H in cm ÷ 5,000), rounded up to the next slab (for example 0.5 kg steps).
+  - **Zone:** from the seller's pickup pincode to the delivery pincode: local (same city), regional (same state or zone), national (rest of India), and special areas (North-East, J&K, islands).
+  - **Rates:** a table of zone × weight slab, editable in admin (brand shipping rules). Nothing is hard-coded. The courier's real cost is what we pay through the shipping provider; any gap between it and the slab is ours, and the slabs are reviewed against real costs once orders run.
 - Pincode check gives deliverability and a delivery estimate.
 
 ### Unit economics (decided 13 Dec 2026, board #197)
@@ -162,7 +165,7 @@ The working model for one order. Every rate here is admin-configurable; nothing 
 
 Example, ₹1,550 order: commission ₹186 + fixed fee ₹20 = about ₹206 to us. After the gateway (about ₹31) that is about ₹175. A fully referred order pays the influencer about ₹78–93, so it still keeps about ₹70–85 once an allowance for absorbed RTO is taken off.
 
-Follow-ups: the fee model (board #198) turns this into a per-category fee table, and the delivery charge model (board #195) decides how each seller's charge is worked out.
+Follow-ups: the fee model (board #198) turns this into a per-category fee table. Delivery charges are flat slabs by weight and zone (§ Delivery, board #195).
 
 ### Cash on delivery
 
@@ -223,7 +226,7 @@ A COD fee applies.
 | Fee model | Direction from unit economics (13 Dec 2026): about 12% commission set per category, plus a fixed fee of about ₹20 per order. Still to fix: the per-category table, price slabs if any, GST on fees, when fees are taken, worked "You get ₹X" examples. |
 | Free-delivery threshold | Off for now. Earlier idea: free above ~₹1,500 for single-seller orders, with a different rule for multi-seller orders. |
 | Shipping vendors | Provider-neutral (ADR-003). Compare COD and RTO charges and wallet rules across Shiprocket, NimbusPost, Shipway, iThink and others; can run several. |
-| Delivery charge model | Direction from unit economics (13 Dec 2026): the shopper pays delivery, the sum of each seller's charge, no free delivery at launch. Still to fix: how each seller's charge is worked out (aggregator rate, slabs by weight/zone, or seller-set). |
+| ~~Delivery charge model~~ | Decided 13 Dec 2026 (§5 Delivery). |
 | ~~Return disputes~~ | Decided 12 Dec 2026 (§5 Returns). |
 | ~~Unit economics~~ | Decided 13 Dec 2026 (§5 Unit economics). |
 | Tax | A CA to confirm GST rates, TCS and filing dates. |
