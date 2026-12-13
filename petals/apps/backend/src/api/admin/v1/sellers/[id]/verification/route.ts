@@ -15,7 +15,7 @@ import { parseSellerId } from "../../validators"
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   const sellers: SellerModuleService = req.scope.resolve(SELLER_MODULE)
   const s = await sellers.retrieveSeller(parseSellerId(req.params.id), {
-    relations: ["users", "addresses", "bank_accounts", "documents", "checks"],
+    relations: ["users", "addresses", "bank_accounts", "documents", "checks", "agreements"],
   })
   const requirements = verificationRequirements(s as never)
   const owner = (s.users ?? []).find((u) => u?.role === "owner") ?? null
@@ -51,6 +51,10 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       .filter((d) => d && d.status !== "replaced")
       .map((d) => ({ id: d!.id, type: d!.type, label: DOCUMENT_LABELS[d!.type], status: d!.status, mime_type: d!.mime_type, uploaded_at: d!.created_at })),
     requirements,
+    agreements: (s.agreements ?? [])
+      .filter(Boolean)
+      .sort((a, b) => new Date(b!.signed_at).getTime() - new Date(a!.signed_at).getTime())
+      .map((a) => ({ version: a!.version, signed_at: a!.signed_at, signed_name: a!.signed_name, content_hash: a!.content_hash, ip: a!.ip })),
     can_approve: ["submitted", "in_review"].includes(s.status) && allVerified(requirements),
     history: (s.checks ?? [])
       .filter(Boolean)

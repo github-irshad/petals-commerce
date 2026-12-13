@@ -3,6 +3,8 @@ import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 import { DOCUMENT_LABELS, requiredDocuments } from "./seller-documents"
 import { verificationRequirements } from "./seller-verification"
+import { POLICY_MODULE } from "../modules/policy"
+import type PolicyModuleService from "../modules/policy/service"
 
 /**
  * The seller's sign-up progress for save and resume. Sensitive values are
@@ -11,7 +13,7 @@ import { verificationRequirements } from "./seller-verification"
  */
 export async function getOnboardingSummary(container: MedusaContainer, sellerId: string, sellerUserId?: string) {
   const sellers: SellerModuleService = container.resolve(SELLER_MODULE)
-  const s = await sellers.retrieveSeller(sellerId, { relations: ["users", "addresses", "bank_accounts", "documents", "checks"] })
+  const s = await sellers.retrieveSeller(sellerId, { relations: ["users", "addresses", "bank_accounts", "documents", "checks", "agreements"] })
   const pickup = (s.addresses ?? []).find((a) => a?.type === "pickup") ?? null
   const registered = (s.addresses ?? []).find((a) => a?.type === "registered") ?? null
   const bank = (s.bank_accounts ?? []).find((b) => b?.is_active) ?? null
@@ -33,6 +35,13 @@ export async function getOnboardingSummary(container: MedusaContainer, sellerId:
   })
   const documentsDone = profileSet && documents.every((d) => d.status === "uploaded" || d.status === "accepted")
 
+  // Seller agreement (#103): the version in force and the latest one signed.
+  const policies: PolicyModuleService = container.resolve(POLICY_MODULE)
+  const currentAgreement = await policies.currentVersion("seller_agreement")
+  const signed = (s.agreements ?? [])
+    .filter(Boolean)
+    .sort((a, b) => new Date(b!.signed_at).getTime() - new Date(a!.signed_at).getTime())[0]
+  const agreementDone = !!currentAgreement && signed?.version === currentAgreement.version
   const me = sellerUserId ? (s.users ?? []).find((u) => u?.id === sellerUserId) : null
   return {
     // Whether the signed-in user has confirmed their email (#201)
@@ -54,7 +63,7 @@ export async function getOnboardingSummary(container: MedusaContainer, sellerId:
       { key: "pickup_address", number: 2, available: true, done: !!pickup },
       { key: "bank", number: 3, available: true, done: !!bank },
       { key: "documents", number: 4, available: true, done: documentsDone },
-      { key: "agreement", number: 5, available: false, done: false },
+      { key: "agreement", number: 5, available: !!currentAgreement, done: agreementDone },
     ],
     business: s.gstin_hash
       ? {
@@ -70,6 +79,13 @@ export async function getOnboardingSummary(container: MedusaContainer, sellerId:
     pickup_address: strip(pickup),
     registered_address: strip(registered),
     bank: bank ? { account_holder: bank.account_holder, account_last4: bank.account_last4, ifsc: bank.ifsc } : null,
+    agreement: {
+      current_version: currentAgreement?.version ?? null,
+      signed_version: signed?.version ?? null,
+      signed_at: signed?.signed_at ?? null,
+      // An approved seller asked to accept a newer version
+      needs_acceptance: !!currentAgreement && !agreementDone,
+    },
     documents: {
       selling_categories: (s.selling_categories as string[] | null) ?? null,
       sells_other_brands: s.sells_other_brands,

@@ -280,3 +280,23 @@ export async function verifyEmailCode(input: { code: string }): Promise<ActionRe
   if (res.ok) return { ok: true }
   return { ok: false, sessionExpired: res.status === 401, errors: { code: res.message } }
 }
+
+// ---------------------------------------------------------------------------
+// Step 5: seller agreement (#103)
+// ---------------------------------------------------------------------------
+
+export async function acceptAgreement(input: { version: string; signed_name: string; agree: boolean }): Promise<ActionResult & { submitted?: boolean }> {
+  const signed_name = str(input.signed_name, 120)
+  const errors: Record<string, string> = {}
+  if (input.agree !== true) errors.agree = "Tick the box to accept the agreement."
+  if (signed_name.length < 2) errors.signed_name = "Type your full name as your signature."
+  if (Object.keys(errors).length) return fail(errors)
+  const token = await getSellerToken()
+  if (!token) return { ok: false, sessionExpired: true }
+  const res = await backend<{ submitted: boolean; onboarding: Onboarding }>("/seller/v1/agreement/accept", {
+    token,
+    body: { version: str(input.version, 20), signed_name, agree: true },
+  })
+  if (res.ok) return { ok: true, submitted: res.data.submitted, onboarding: res.data.onboarding }
+  return { ok: false, sessionExpired: res.status === 401, message: res.message }
+}

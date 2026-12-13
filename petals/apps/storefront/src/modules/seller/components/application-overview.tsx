@@ -9,6 +9,7 @@ const STEP_PATH: Record<string, string> = {
   pickup_address: "pickup-address",
   bank: "bank",
   documents: "documents",
+  agreement: "agreement",
 }
 
 /** Where the seller is: progress while filling in, then the review status page from the design. */
@@ -29,6 +30,9 @@ export function ApplicationOverview({
       >
         Your seller account is approved. Adding products opens in the next
         update of Seller Centre; we&apos;ll email you as soon as it does.
+        {o.agreement.needs_acceptance && (
+          <ResignNotice version={o.agreement.current_version} />
+        )}
       </Status>
     )
   }
@@ -126,23 +130,7 @@ function Progress({ o }: { o: Onboarding }) {
         >
           Continue your application
         </LocalizedClientLink>
-      ) : (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 bg-surface-200 p-4 text-body-s"
-        >
-          <Icon
-            name="check"
-            size={18}
-            className="mt-0.5 shrink-0 text-success"
-          />
-          <span>
-            <strong className="font-semibold">Steps 1 to 4 are done.</strong>{" "}
-            The last step, the seller agreement, opens soon. We&apos;ll email
-            you when it&apos;s ready, and then you can send your application.
-          </span>
-        </div>
-      )}
+      ) : null}
     </div>
   )
 }
@@ -291,5 +279,24 @@ function ReviewSteps({ reviewing }: { reviewing: boolean }) {
         </li>
       ))}
     </ol>
+  )
+}
+
+function ResignNotice({ version }: { version: string | null }) {
+  return (
+    <div className="flex flex-col gap-3 border border-ink bg-surface-0 p-4 text-ink">
+      <p className="text-body-s">
+        <strong className="font-semibold">
+          We&apos;ve updated the seller agreement{version ? ` (version ${version})` : ""}.
+        </strong>{" "}
+        Please read and accept it to keep selling.
+      </p>
+      <LocalizedClientLink
+        href="/seller/onboarding/agreement"
+        className={buttonClasses("primary", { className: "self-start" })}
+      >
+        Read and accept
+      </LocalizedClientLink>
+    </div>
   )
 }
