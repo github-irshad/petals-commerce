@@ -55,6 +55,15 @@ const nextConfig = {
         protocol: "http",
         hostname: "localhost",
       },
+      // Local MinIO (product photos, #30)
+      {
+        protocol: "http",
+        hostname: "127.0.0.1",
+      },
+      // The public media bucket in each environment, e.g. https://media.selectedbymike.in
+      ...(process.env.NEXT_PUBLIC_MEDIA_HOSTNAME
+        ? [{ protocol: "https", hostname: process.env.NEXT_PUBLIC_MEDIA_HOSTNAME }]
+        : []),
       {
         protocol: "https",
         hostname: "*.s3.*.amazonaws.com",

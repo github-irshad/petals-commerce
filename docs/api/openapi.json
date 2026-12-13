@@ -5247,6 +5247,21 @@
                           "brand": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "category": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "The product's category name (first by rank), for the card."
+                          },
+                          "why_picked": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "\"Why Mike picked it\" (#84)."
+                          },
+                          "hover_image": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "The second photo's URL, shown on hover."
                           }
                         }
                       }

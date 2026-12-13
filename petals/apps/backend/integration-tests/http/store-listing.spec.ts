@@ -75,7 +75,7 @@ medusaIntegrationTestRunner({
       const all = await list("?sort=price_asc")
       expect(titles(all)).toEqual(["Cotton kurta", "Face oil", "Linen kurta", "Kasavu fabric"])
       expect(all.count).toBe(4)
-      expect(all.products[2]).toEqual(expect.objectContaining({ title: "Linen kurta", price: 1800, original_price: null, is_mikes_pick: false }))
+      expect(all.products[2]).toEqual(expect.objectContaining({ title: "Linen kurta", price: 1800, original_price: null, is_mikes_pick: false, category: "Women's wear", why_picked: null, hover_image: null }))
 
       const page = await list("?sort=price_desc&limit=2&offset=1")
       expect(titles(page)).toEqual(["Linen kurta", "Face oil"])
@@ -97,8 +97,9 @@ medusaIntegrationTestRunner({
       expect(titles(await list(`?category_id=${cats["skin-care"]}&attr[skin_type]=Dry`))).toEqual(["Face oil"])
       expect(titles(await list(`?category_id=${cats["skin-care"]}&attr[skin_type]=Oily`))).toEqual([])
 
-      await api.post(`/admin/v1/products/${ids["Face oil"]}/curation`, { is_mikes_pick: true }, admin)
+      await api.post(`/admin/v1/products/${ids["Face oil"]}/curation`, { is_mikes_pick: true, why_picked: "Saffron that actually works." }, admin)
       expect(titles(await list("?mikes_pick=true"))).toEqual(["Face oil"])
+      expect((await list("?mikes_pick=true")).products[0].why_picked).toBe("Saffron that actually works.")
       expect((await list("")).products[0].title).toBe("Face oil") // featured: Mike's picks first
 
       const { data: v } = await api.get(`/admin/products/${ids["Kasavu fabric"]}?fields=variants.id`, admin)
