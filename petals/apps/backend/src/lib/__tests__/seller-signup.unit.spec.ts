@@ -46,15 +46,15 @@ describe("indian-ids", () => {
 })
 
 describe("rateLimit", () => {
-  it("allows up to max per window, then answers 429", () => {
+  it("allows up to max per window, then answers 429", async () => {
     process.env.RATE_LIMIT_IN_TESTS = "1"
     const limiter = rateLimit({ name: "t", windowMs: 60_000, max: 2 })
     const req = { ip: "1.2.3.4" } as never
     const res = { status: jest.fn().mockReturnThis(), json: jest.fn(), setHeader: jest.fn() }
     const next = jest.fn()
-    limiter(req, res as never, next)
-    limiter(req, res as never, next)
-    limiter(req, res as never, next)
+    await limiter(req, res as never, next)
+    await limiter(req, res as never, next)
+    await limiter(req, res as never, next)
     expect(next).toHaveBeenCalledTimes(2)
     expect(res.status).toHaveBeenCalledWith(429)
     delete process.env.RATE_LIMIT_IN_TESTS
@@ -177,5 +177,31 @@ describe("seller notification templates", () => {
     expect(m.html).toContain("&lt;script&gt;")
     expect(m.text).toContain("Reason: a & b")
     expect(m.short.length).toBeLessThanOrEqual(480)
+  })
+})
+
+describe("counter store", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { MemoryCounterStore, RedisCounterStore } = require("../counter-store") as typeof import("../counter-store")
+
+  it("counts in a window, gives back and clears", async () => {
+    const store = new MemoryCounterStore()
+    expect((await store.hit("k", 60_000)).count).toBe(1)
+    expect((await store.hit("k", 60_000)).count).toBe(2)
+    await store.undo("k")
+    expect((await store.hit("k", 60_000)).count).toBe(2)
+    await store.clear("k")
+    expect((await store.hit("k", 60_000)).count).toBe(1)
+  })
+
+  it("uses Valkey's atomic count, and falls back to memory if Valkey is down", async () => {
+    const ok = { eval: jest.fn().mockResolvedValue([3, 59_000]), del: jest.fn() }
+    const up = new RedisCounterStore(ok as never, new MemoryCounterStore())
+    expect(await up.hit("k", 60_000)).toEqual({ count: 3, resetInMs: 59_000 })
+
+    const down = { eval: jest.fn().mockRejectedValue(new Error("ECONNREFUSED")), del: jest.fn().mockRejectedValue(new Error("x")) }
+    const store = new RedisCounterStore(down as never, new MemoryCounterStore())
+    expect((await store.hit("k", 60_000)).count).toBe(1)
+    expect((await store.hit("k", 60_000)).count).toBe(2)
   })
 })
