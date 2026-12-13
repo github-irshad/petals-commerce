@@ -52,7 +52,17 @@ export const PRICE_CHANGE_LIMIT = 0.3
 
 export type PriceSnapshot = Record<string, Record<string, number>>
 
-type VariantPrices = { id: string; prices?: ({ amount: number | string; currency_code: string } | null)[] | null }
+type PriceRow = { amount: number | string; currency_code: string; price_list_id?: string | null; rules_count?: number | null }
+type VariantPrices = { id: string; prices?: (PriceRow | null)[] | null }
+
+/**
+ * The seller's own price: not part of a price list (sales are run by the
+ * admin as price lists, #31) and without rules (region or quantity tiers).
+ */
+export const isBasePrice = (p: PriceRow | null | undefined): p is PriceRow => !!p && !p.price_list_id && !p.rules_count
+
+/** Fields to ask Query for when reading base prices. */
+export const BASE_PRICE_FIELDS = ["variants.prices.amount", "variants.prices.currency_code", "variants.prices.price_list_id", "variants.prices.rules_count"]
 
 export function priceSnapshot(variants: (VariantPrices | null)[] | null | undefined): PriceSnapshot {
   const snap: PriceSnapshot = {}
@@ -60,7 +70,7 @@ export function priceSnapshot(variants: (VariantPrices | null)[] | null | undefi
     if (!v) continue
     snap[v.id] = {}
     for (const p of v.prices ?? []) {
-      if (p) snap[v.id][p.currency_code] = Number(p.amount)
+      if (isBasePrice(p)) snap[v.id][p.currency_code] = Number(p.amount)
     }
   }
   return snap

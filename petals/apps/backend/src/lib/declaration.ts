@@ -1,3 +1,4 @@
+import { BASE_PRICE_FIELDS, isBasePrice } from "./listing"
 /**
  * Legal Metrology completeness rules (board #29). A product can't go for
  * review or go live until these are all present (docs/PRD.md §5).
@@ -49,14 +50,14 @@ type Container = { resolve: (k: string) => any }
 export async function loadDeclarationState(container: Container, productId: string) {
   const { data } = await container.resolve("query").graph({
     entity: "product",
-    fields: ["id", "product_declaration.*", "variants.id", "variants.title", "variants.prices.amount", "variants.prices.currency_code"],
+    fields: ["id", "product_declaration.*", "variants.id", "variants.title", ...BASE_PRICE_FIELDS],
     filters: { id: productId },
   })
   const p = data[0]
   const variants: VariantPrice[] = (p?.variants ?? []).map((v: any) => ({
     id: v.id,
     title: v.title,
-    price: (v.prices ?? []).find((pr: any) => pr.currency_code === "inr")?.amount ?? null,
+    price: (v.prices ?? []).find((pr: any) => isBasePrice(pr) && pr.currency_code === "inr")?.amount ?? null,
   }))
   return { declaration: (p?.product_declaration ?? null) as (Declaration & { id: string }) | null, variants }
 }

@@ -4,6 +4,7 @@ import { deleteProductsWorkflow } from "@medusajs/medusa/core-flows"
 import SellerProductLink from "../../../../../links/seller-product"
 import { getSellerContext } from "../../../../../lib/seller-context"
 import { findSellerStockLocation } from "../../../../../lib/seller-stock-location"
+import { isBasePrice } from "../../../../../lib/listing"
 import { assertSellerOwnsProduct, updateSellerProductWorkflow } from "../../../../../workflows/seller-product"
 import { SELLER_PRODUCT_FIELDS } from "../route"
 import type { SellerUpdateProductType } from "../../validators"
@@ -23,6 +24,8 @@ const DETAIL_FIELDS = [
   "product.variants.sku",
   "product.variants.prices.amount",
   "product.variants.prices.currency_code",
+  "product.variants.prices.price_list_id",
+  "product.variants.prices.rules_count",
   "product.variants.options.value",
   "product.variants.inventory_items.inventory_item_id",
 ]
@@ -51,6 +54,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       ? await req.scope.resolve(Modules.INVENTORY).listInventoryLevels({ inventory_item_id: itemIds, location_id: locationId })
       : []
   for (const v of product.variants ?? []) {
+    // The seller's own prices; sales run by the admin (price lists) aren't theirs to edit.
+    v.prices = (v.prices ?? []).filter(isBasePrice).map((p: { amount: number; currency_code: string }) => ({ amount: p.amount, currency_code: p.currency_code }))
     const itemId = v.inventory_items?.[0]?.inventory_item_id
     const level = levels.find((l: { inventory_item_id: string }) => l.inventory_item_id === itemId)
     v.stock = level ? { stocked: level.stocked_quantity, reserved: level.reserved_quantity } : { stocked: 0, reserved: 0 }

@@ -31,6 +31,7 @@ import { SELLER_ACTOR } from '../lib/seller-context'
 import { clientIp, rateLimit } from '../lib/rate-limit'
 import { humanCheck, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
 import { documentUpload, productPhotosUpload } from './uploads'
+import { saleWithinMrp } from './sale-price-guard'
 import {
   SellerBankStep,
   SellerBusinessStep,
@@ -248,6 +249,9 @@ export default defineMiddlewares({
       matcher: '/seller/v1/settings/notifications',
       middlewares: [validateAndTransformBody(SellerNotificationSettings)],
     },
+    // Sales (price lists) never above MRP (board #31)
+    { method: ['POST'], matcher: '/admin/price-lists', middlewares: [saleWithinMrp] },
+    { method: ['POST'], matcher: '/admin/price-lists/:id/prices/batch', middlewares: [saleWithinMrp] },
     // Product photos (board #30)
     {
       method: ['POST'],

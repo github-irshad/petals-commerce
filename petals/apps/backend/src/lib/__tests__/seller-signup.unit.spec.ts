@@ -230,3 +230,21 @@ describe("product photos", () => {
     await expect(toProductWebp(svg)).rejects.toThrow("Upload a photo")
   })
 })
+
+describe("base prices", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { priceSnapshot } = require("../listing") as typeof import("../listing")
+  it("ignores sale (price list) and rule prices", () => {
+    const snap = priceSnapshot([
+      {
+        id: "v1",
+        prices: [
+          { amount: 2490, currency_code: "inr" },
+          { amount: 1990, currency_code: "inr", price_list_id: "plist_1" },
+          { amount: 2290, currency_code: "inr", rules_count: 1 },
+        ],
+      },
+    ])
+    expect(snap).toEqual({ v1: { inr: 2490 } })
+  })
+})

@@ -12,7 +12,7 @@ import type ProductApprovalModuleService from "../modules/product-approval/servi
 import SellerProductLink from "../links/seller-product"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
-import { PRODUCT_STATUS, planMove, priceSnapshot, type ListingMove, type ListingStatus } from "../lib/listing"
+import { BASE_PRICE_FIELDS, PRODUCT_STATUS, planMove, priceSnapshot, type ListingMove, type ListingStatus } from "../lib/listing"
 import { declarationProblems, loadDeclarationState } from "../lib/declaration"
 
 /**
@@ -99,7 +99,7 @@ const moveListingStep = createStep(
     if (input.move === "approve") {
       const { data } = await query.graph({
         entity: "product",
-        fields: ["variants.id", "variants.prices.amount", "variants.prices.currency_code"],
+        fields: ["variants.id", ...BASE_PRICE_FIELDS],
         filters: { id: input.product_id },
       })
       update.approved_price_snapshot = priceSnapshot(data[0]?.variants)
