@@ -3878,6 +3878,458 @@
           }
         }
       }
+    },
+    "/admin/v1/products/{id}/curation": {
+      "get": {
+        "tags": [
+          "Curation"
+        ],
+        "summary": "Get a product's curation (#84)",
+        "operationId": "adminGetProductCuration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The curation, with defaults where unset, and the paired products.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "curation": {
+                      "type": "object",
+                      "properties": {
+                        "is_mikes_pick": {
+                          "type": "boolean"
+                        },
+                        "why_picked": {
+                          "type": "string",
+                          "maxLength": 160,
+                          "nullable": true
+                        },
+                        "size_fit_note": {
+                          "type": "string",
+                          "maxLength": 300,
+                          "nullable": true
+                        },
+                        "size_guide": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "columns": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "minItems": 2,
+                              "maxItems": 8
+                            },
+                            "rows": {
+                              "type": "array",
+                              "maxItems": 20,
+                              "items": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 40
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "returnable": {
+                          "type": "boolean"
+                        },
+                        "ships_in_days": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 15
+                        },
+                        "pairs_with_product_ids": {
+                          "type": "array",
+                          "maxItems": 6,
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "pairs_with": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product not found."
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Curation"
+        ],
+        "summary": "Change a product's curation (#84)",
+        "description": "Any subset of the fields. Unknown fields are refused. \"Pairs well with\" names up to 6 other existing products, no repeats.",
+        "operationId": "adminSaveProductCuration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "is_mikes_pick": {
+                    "type": "boolean"
+                  },
+                  "why_picked": {
+                    "type": "string",
+                    "maxLength": 160,
+                    "nullable": true
+                  },
+                  "size_fit_note": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "nullable": true
+                  },
+                  "size_guide": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "columns": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "minItems": 2,
+                        "maxItems": 8
+                      },
+                      "rows": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 40
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "returnable": {
+                    "type": "boolean"
+                  },
+                  "ships_in_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 15
+                  },
+                  "pairs_with_product_ids": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The curation, with defaults where unset, and the paired products.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "curation": {
+                      "type": "object",
+                      "properties": {
+                        "is_mikes_pick": {
+                          "type": "boolean"
+                        },
+                        "why_picked": {
+                          "type": "string",
+                          "maxLength": 160,
+                          "nullable": true
+                        },
+                        "size_fit_note": {
+                          "type": "string",
+                          "maxLength": 300,
+                          "nullable": true
+                        },
+                        "size_guide": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "columns": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "minItems": 2,
+                              "maxItems": 8
+                            },
+                            "rows": {
+                              "type": "array",
+                              "maxItems": 20,
+                              "items": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 40
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "returnable": {
+                          "type": "boolean"
+                        },
+                        "ships_in_days": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 15
+                        },
+                        "pairs_with_product_ids": {
+                          "type": "array",
+                          "maxItems": 6,
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "pairs_with": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid curation."
+          },
+          "404": {
+            "description": "Product not found."
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ]
+      }
+    },
+    "/store/v1/products/{id}/curation": {
+      "get": {
+        "tags": [
+          "Curation"
+        ],
+        "summary": "Curation for the product page (#84)",
+        "description": "Mike's pick, why picked, size and fit, size guide, returnable, ships-in days, the seller's name and city, \"Only N left\" per variant (3 or fewer in stock), and \"Pairs well with\" (only published products in the key's sales channels). Requires a publishable key.",
+        "operationId": "storeGetProductCuration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product page curation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "curation": {
+                      "type": "object",
+                      "properties": {
+                        "is_mikes_pick": {
+                          "type": "boolean"
+                        },
+                        "why_picked": {
+                          "type": "string",
+                          "maxLength": 160,
+                          "nullable": true
+                        },
+                        "size_fit_note": {
+                          "type": "string",
+                          "maxLength": 300,
+                          "nullable": true
+                        },
+                        "size_guide": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "columns": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "minItems": 2,
+                              "maxItems": 8
+                            },
+                            "rows": {
+                              "type": "array",
+                              "maxItems": 20,
+                              "items": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 40
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "returnable": {
+                          "type": "boolean"
+                        },
+                        "ships_in_days": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 15
+                        }
+                      }
+                    },
+                    "seller": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "low_stock": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      },
+                      "description": "variant id \u2192 units left"
+                    },
+                    "pairs_with": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "handle": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not published or not in this storefront."
+          }
+        },
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ]
+      }
     }
   },
   "components": {
