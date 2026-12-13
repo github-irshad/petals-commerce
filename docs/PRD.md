@@ -206,6 +206,10 @@ Every order follows the rules that applied when it was placed. New fees, deliver
 - Fee rules, rate tables, the return window and policy documents are versioned with an "effective from" time; a change is a new version, never an edit of the old one.
 - Exception: tax follows the law. If a GST or TCS rate changes, the rate due on the invoice or payout date applies.
 
+### Profit or loss per order
+
+Mike can see, for every order, whether it made money and how much: our earnings (commission, fixed fee, delivery charged) minus what it actually cost us (payment gateway fee, courier cost, absorbed RTO, influencer payout, refunds and claims we bear, discounts we fund, packaging). The figure is provisional until the return window closes, then final. The admin list can show loss-making orders only, with totals by seller, category and period.
+
 ### Tax
 
 - HSN, GST rate and unit live on the product. Invoices are frozen once issued; corrections go through credit notes.

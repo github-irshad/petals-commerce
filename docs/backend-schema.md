@@ -325,6 +325,8 @@ Customer profile extras (birthday, sizes, consent, 18+ confirmation) go in Medus
 
 Indexes: `payout_ledger_entry(seller_id, available_on)`, `payout(seller_id, status)`. Ledger rows are never updated or deleted; corrections are new rows.
 
+**Profit or loss per order** (Irshad, 13 Dec 2026; Seller S4): **`platform_ledger_entry`** (prefix `pled`): `order_id`, `order_group_id`, `seller_id`, `type` (earnings: `commission`, `fixed_fee`, `delivery_charged`; costs: `gateway_fee`, `courier_cost`, `rto_cost`, `influencer_payout`, `refund_borne`, `claim_paid`, `discount_funded`, `packaging`), `amount` (signed, ₹), `source` (`order_terms`, `payment_provider`, `shipping_provider`, `admin`), `recorded_at`. Earnings come from the order's `order_terms`; costs from the payment and shipping providers' reports and from refunds, claims and influencer payouts. The order's profit or loss is the sum; it is **provisional** until the return window closes and **final** after. Admin report: per order and per order group, a loss-only filter, totals by seller, category and period. Append-only like the payout ledger. Index on `(order_id)`, `(recorded_at)`.
+
 **`seller-health`** (board #129, #130): `seller_metric` (prefix `smet`): `seller_id`, `period`, `late_dispatch_rate`, `cancel_rate`, `valid_tracking_rate`, `order_defect_rate`. `seller_action` (prefix `sact`): `seller_id`, `level` (`warning`, `restricted`, `paused`), `reason`, `appeal_status`, `starts_at`, `ends_at`.
 
 ---
