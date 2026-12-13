@@ -144,6 +144,7 @@ Entity details: [backend-schema.md](backend-schema.md).
 | PostgreSQL 17 | All commerce and custom-module data | Docker (`127.0.0.1:5433`) | Docker on the Oracle VM *(Neon/Supabase free tier is the fallback)* |
 | Valkey 8 | Cache, event bus, workflow locks, sessions | Docker (`127.0.0.1:6379`) | Docker on the Oracle VM *(Upstash is the fallback)* |
 | Object storage | Public: product images (WebP). Private (`PRIVATE_STORAGE_*`, contents encrypted, read only through admin routes): seller documents, invoices, lab report originals. Also DB backups | MinIO (`127.0.0.1:9100`, buckets `petals-media` public and `petals-private` private) | Cloudflare R2 |
+| Product images | Built (#30): the File Module's `media` provider (`src/modules/file-media`) re-encodes every image (admin and Seller Centre uploads) to WebP with `sharp` (fitted to 2000×2500, metadata dropped, generated name, SVG refused) and stores it in the public bucket through S3 (`MEDIA_STORAGE_*`; MinIO locally, R2 later) or on local disk. CSV imports and exports pass through unchanged | `@medusajs/file-s3` / `file-local` inside our provider |
 
 Rules:
 - Money is stored in the smallest unit using Medusa's pricing types, and the currency is INR.

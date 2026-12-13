@@ -53,6 +53,37 @@ const valkeyModules = redisUrl
     ]
   : []
 
+// Public media (board #30): every product image is re-encoded to WebP by our
+// "media" file provider, then stored in an S3-compatible bucket (MinIO
+// locally, Cloudflare R2 later) or on local disk when MEDIA_STORAGE_DRIVER
+// isn't "s3" (tests).
+const mediaS3 = process.env.MEDIA_STORAGE_DRIVER === 's3' && process.env.NODE_ENV !== 'test'
+const fileModule = {
+  resolve: '@medusajs/medusa/file',
+  options: {
+    providers: [
+      {
+        resolve: './src/modules/file-media',
+        id: 'media',
+        options: mediaS3
+          ? {
+              driver: 's3',
+              s3: {
+                file_url: process.env.MEDIA_STORAGE_PUBLIC_URL,
+                access_key_id: process.env.MEDIA_STORAGE_ACCESS_KEY_ID,
+                secret_access_key: process.env.MEDIA_STORAGE_SECRET_ACCESS_KEY,
+                region: process.env.MEDIA_STORAGE_REGION || 'auto',
+                bucket: process.env.MEDIA_STORAGE_BUCKET,
+                endpoint: process.env.MEDIA_STORAGE_ENDPOINT,
+                additional_client_config: { forcePathStyle: process.env.MEDIA_STORAGE_FORCE_PATH_STYLE === 'true' },
+              },
+            }
+          : { driver: 'local' },
+      },
+    ],
+  },
+}
+
 module.exports = defineConfig({
   projectConfig: {
     databaseUrl: process.env.DATABASE_URL,
@@ -69,6 +100,7 @@ module.exports = defineConfig({
   },
   modules: [
     ...valkeyModules,
+    fileModule,
     {
       resolve: './src/modules/brand-config',
     },

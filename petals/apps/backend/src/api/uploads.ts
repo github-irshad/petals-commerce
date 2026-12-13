@@ -23,3 +23,23 @@ export function documentUpload(req: MedusaRequest, res: MedusaResponse, next: Me
     next(new MedusaError(MedusaError.Types.INVALID_DATA, message))
   })
 }
+
+const photosParser = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 8, fields: 2, fieldSize: 256, parts: 10 },
+}).array("files", 8)
+
+/** Parses up to 8 product photos (field "files") into req.files, in memory. */
+export function productPhotosUpload(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
+  photosParser(req as never, res as never, (error?: unknown) => {
+    if (!error) return next()
+    const code = (error as { code?: string }).code
+    const message =
+      code === "LIMIT_FILE_SIZE"
+        ? "Photos can be up to 10 MB each."
+        : code === "LIMIT_FILE_COUNT" || code === "LIMIT_UNEXPECTED_FILE"
+          ? "Upload up to 8 photos at a time in the 'files' field."
+          : "The upload couldn't be read. Please try again."
+    next(new MedusaError(MedusaError.Types.INVALID_DATA, message))
+  })
+}
