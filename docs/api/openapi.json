@@ -4467,6 +4467,23 @@
                           "thumbnail": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "brand": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "category": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "why_picked": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "price": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Lowest base price in INR."
                           }
                         }
                       }
@@ -4480,6 +4497,103 @@
                         },
                         "handle": {
                           "type": "string"
+                        }
+                      }
+                    },
+                    "declaration": {
+                      "type": "object",
+                      "nullable": true,
+                      "description": "Label details shown to shoppers (Legal Metrology). Null until the seller adds them.",
+                      "properties": {
+                        "generic_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "manufacturer": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "address": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "packer": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "address": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "importer": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "address": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "country_of_origin": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "net_quantity": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "value": {
+                              "type": "number"
+                            },
+                            "unit": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "mrp": {
+                          "type": "object",
+                          "nullable": true,
+                          "additionalProperties": {
+                            "type": "number"
+                          },
+                          "description": "MRP in INR by variant id."
+                        },
+                        "consumer_care": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "address": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "manufactured_on": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "dimensions": {
+                          "type": "string",
+                          "nullable": true
                         }
                       }
                     }

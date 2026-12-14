@@ -1,6 +1,25 @@
 import type { MedusaResponse, MedusaStoreRequest } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, getVariantAvailability, MedusaError } from "@medusajs/framework/utils"
 import { CURATION_DEFAULTS, LOW_STOCK_AT } from "../../../../../../lib/curation"
+import { BASE_PRICE_FIELDS, isBasePrice } from "../../../../../../lib/listing"
+
+/** The label details a shopper must see (Legal Metrology rules 6(1), 6(10)); never internal fields. */
+function publicDeclaration(p: { product_declaration?: Record<string, any> | null }) {
+  const d = p.product_declaration
+  if (!d) return null
+  return {
+    generic_name: d.generic_name ?? null,
+    manufacturer: d.manufacturer ?? null,
+    packer: d.packer ?? null,
+    importer: d.importer ?? null,
+    country_of_origin: d.country_of_origin ?? null,
+    net_quantity: d.net_quantity ?? null,
+    mrp: d.mrp ?? null,
+    consumer_care: d.consumer_care ?? null,
+    manufactured_on: d.manufactured_on ?? null,
+    dimensions: d.dimensions ?? null,
+  }
+}
 
 /**
  * GET /store/v1/products/:id/curation: what the product page shows beyond
@@ -14,7 +33,19 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
   const channelIds = req.publishable_key_context?.sales_channel_ids ?? []
   const { data } = await query.graph({
     entity: "product",
-    fields: ["id", "sales_channels.id", "product_curation.*", "product_brand.name", "product_brand.handle", "seller.display_name", "seller.city", "variants.id", "variants.manage_inventory"],
+    fields: [
+      "id",
+      "sales_channels.id",
+      "product_curation.*",
+      "product_brand.name",
+      "product_brand.handle",
+      "seller.display_name",
+      "seller.city",
+      "variants.id",
+      "variants.manage_inventory",
+      // Legal Metrology: what an e-commerce product page must show (#29, #149)
+      "product_declaration.*",
+    ],
     filters: { id: req.params.id, status: "published" },
   })
   const product = data[0]
@@ -32,7 +63,7 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
       ? query
           .graph({
             entity: "product",
-            fields: ["id", "handle", "title", "thumbnail", "sales_channels.id"],
+            fields: ["id", "handle", "title", "thumbnail", "sales_channels.id", "product_brand.name", "categories.name", "categories.is_active", "categories.is_internal", "product_curation.why_picked", "variants.id", ...BASE_PRICE_FIELDS],
             filters: { id: pairIds, status: "published" },
           })
           .then((r) => r.data)
@@ -52,6 +83,20 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
     pairs_with: pairIds
       .map((id) => pairs.find((p) => p.id === id && p.sales_channels?.some((sc) => sc?.id === channel)))
       .filter(Boolean)
-      .map((p) => ({ id: p!.id, handle: p!.handle, title: p!.title, thumbnail: p!.thumbnail })),
+      .map((p) => {
+        const x = p as any
+        const prices = (x.variants ?? []).flatMap((v: any) => (v?.prices ?? []).filter((pr: any) => isBasePrice(pr) && pr.currency_code === "inr").map((pr: any) => Number(pr.amount)))
+        return {
+          id: x.id,
+          handle: x.handle,
+          title: x.title,
+          thumbnail: x.thumbnail,
+          brand: x.product_brand?.name ?? null,
+          category: (x.categories ?? []).find((c: any) => c?.is_active && !c?.is_internal)?.name ?? null,
+          why_picked: x.product_curation?.why_picked ?? null,
+          price: prices.length ? Math.min(...prices) : null,
+        }
+      }),
+    declaration: publicDeclaration(product as never),
   })
 }

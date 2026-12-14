@@ -22,7 +22,7 @@ export type BuyVariant = {
 }
 export type BuyOption = { title: string; values: string[] }
 
-export default function BuyBox({ options, variants, title }: { options: BuyOption[]; variants: BuyVariant[]; title: string }) {
+export default function BuyBox({ options, variants, title, hasSizeGuide = false }: { options: BuyOption[]; variants: BuyVariant[]; title: string; hasSizeGuide?: boolean }) {
   const router = useRouter()
   const { countryCode } = useParams<{ countryCode: string }>()
   // A single-value option (e.g. "Free size") is chosen for the shopper.
@@ -90,9 +90,23 @@ export default function BuyBox({ options, variants, title }: { options: BuyOptio
         .filter((o) => o.values.length > 1)
         .map((o) => (
           <fieldset key={o.title} className="flex flex-col gap-3">
-            <legend className="pb-3 text-label uppercase">
-              {o.title}
-              {picked[o.title] ? <span className="font-normal normal-case tracking-normal text-ink-muted">: {picked[o.title]}</span> : null}
+            <legend className="flex w-full items-center justify-between pb-3 text-label uppercase">
+              <span>
+                {o.title}
+                {picked[o.title] ? <span className="font-normal normal-case tracking-normal text-ink-muted">: {picked[o.title]}</span> : null}
+              </span>
+              {hasSizeGuide && /size/i.test(o.title) && (
+                <a
+                  href="#size-and-fit"
+                  onClick={() => {
+                    const el = document.getElementById("size-and-fit") as HTMLDetailsElement | null
+                    if (el) el.open = true
+                  }}
+                  className="font-normal normal-case tracking-normal text-ink underline underline-offset-2"
+                >
+                  Size guide
+                </a>
+              )}
             </legend>
             <div className="flex flex-wrap gap-2">
               {o.values.map((v) => {
