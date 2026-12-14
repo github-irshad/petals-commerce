@@ -28,6 +28,7 @@ import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policie
 import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
 import { LabReportFields } from '../lib/lab-report'
+import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
 import { SellerProductsQuery } from '../lib/seller-product-list'
 import { SetProductBrand, StoreBrandsQuery } from '../lib/product-brand'
@@ -341,6 +342,13 @@ export default defineMiddlewares({
       middlewares: [validateAndTransformBody(SaveDeclaration)],
     },
     // Seller product create and edit (board #28)
+    // Bulk upload (board #111): a 1 MB CSV inside JSON
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/products/import',
+      bodyParser: { sizeLimit: '1.5mb' },
+      middlewares: [rateLimit({ name: 'seller-product-import', windowMs: 60 * 60 * 1000, max: 20 }), validateAndTransformBody(ImportProducts)],
+    },
     {
       method: ['POST'],
       matcher: '/seller/v1/products',

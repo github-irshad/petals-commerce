@@ -33,9 +33,14 @@ export default async function SellerProductsPage({ params, searchParams }: { par
             <h1 className="font-display text-display-l-phone sm:text-display-l">Products</h1>
             <p className="text-body-s text-ink-muted">A listing goes live only after Mike approves it.</p>
           </div>
-          <LocalizedClientLink href="/seller/products/new" className={buttonClasses("primary")}>
-            + Add product
-          </LocalizedClientLink>
+          <div className="flex flex-wrap gap-3">
+            <LocalizedClientLink href="/seller/products/import" className={buttonClasses("outline")}>
+              Bulk upload
+            </LocalizedClientLink>
+            <LocalizedClientLink href="/seller/products/new" className={buttonClasses("primary")}>
+              + Add product
+            </LocalizedClientLink>
+          </div>
         </div>
 
         <SavedNote />

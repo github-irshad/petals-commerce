@@ -6641,6 +6641,230 @@
           }
         }
       }
+    },
+    "/seller/v1/products/import": {
+      "post": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Bulk product upload from a CSV (#111)",
+        "operationId": "sellerImportProducts",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "One CSV per category, one row per variant; rows with the same product_ref become one product. Every row is checked first. With dry_run nothing is created and the response lists the products ready to import and the bad rows. Otherwise the good products are created as drafts with brand, attributes and legal label, and the bad rows are listed with their reason. Rate limited to 20 per hour.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "category_id",
+                  "csv"
+                ],
+                "properties": {
+                  "category_id": {
+                    "type": "string",
+                    "pattern": "^pcat_"
+                  },
+                  "csv": {
+                    "type": "string",
+                    "maxLength": 1000000,
+                    "description": "The file's text, in the category template's columns. Up to 500 rows and 100 products."
+                  },
+                  "dry_run": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Checked (and, without dry_run, imported).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dry_run": {
+                      "type": "boolean"
+                    },
+                    "rows": {
+                      "type": "integer"
+                    },
+                    "ready": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "product_ref": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "rows": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "created": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "product_ref": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "rows": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer"
+                            }
+                          },
+                          "note": {
+                            "type": "string",
+                            "description": "Set when the draft was saved but a later detail wasn't."
+                          }
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "description": "Line number in the file (header is 1); 0 for the whole file."
+                          },
+                          "product_ref": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown category or invalid body."
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved."
+          },
+          "429": {
+            "description": "Too many uploads."
+          }
+        }
+      }
+    },
+    "/seller/v1/products/import/template": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "CSV template for a category (#111)",
+        "operationId": "sellerGetImportTemplate",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "The header row for the category's bulk upload: product columns, its option columns (size, colour\u2026), variant columns, its attribute columns and the legal label columns. Cells that a spreadsheet could run as formulas are escaped. With format=json, the columns and the attribute rules instead.",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^pcat_"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The template.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "attributes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "tracks_batches": {
+                      "type": "boolean"
+                    },
+                    "requires_lab_report": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or bad category_id."
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "404": {
+            "description": "Category not found."
+          }
+        }
+      }
     }
   },
   "components": {
