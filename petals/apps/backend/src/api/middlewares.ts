@@ -28,6 +28,7 @@ import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policie
 import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
 import { LabReportFields } from '../lib/lab-report'
+import { HelpEntryInput, HelpEntryUpdate, HelpQuery, HelpSearchQuery } from '../lib/help'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
 import { SellerProductsQuery } from '../lib/seller-product-list'
@@ -342,6 +343,32 @@ export default defineMiddlewares({
       middlewares: [validateAndTransformBody(SaveDeclaration)],
     },
     // Seller product create and edit (board #28)
+    // Help tips and FAQs (board #112)
+    {
+      method: ['GET'],
+      matcher: '/seller/v1/help',
+      middlewares: [validateAndTransformQuery(HelpQuery, {})],
+    },
+    {
+      method: ['GET'],
+      matcher: '/seller/v1/help/search',
+      middlewares: [rateLimit({ name: 'seller-help-search', windowMs: 60 * 1000, max: 30 }), validateAndTransformQuery(HelpSearchQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/help/faqs/:id/opened',
+      middlewares: [rateLimit({ name: 'seller-help-opened', windowMs: 60 * 1000, max: 60 })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/help',
+      middlewares: [validateAndTransformBody(HelpEntryInput)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/help/:id',
+      middlewares: [validateAndTransformBody(HelpEntryUpdate)],
+    },
     // Bulk upload (board #111): a 1 MB CSV inside JSON
     {
       method: ['POST'],

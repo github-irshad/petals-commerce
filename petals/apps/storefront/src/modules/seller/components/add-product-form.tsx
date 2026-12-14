@@ -7,6 +7,8 @@ import { createProductDraft, type NewProduct } from "@lib/seller/add-product"
 import { moveProduct } from "@lib/seller/product-actions"
 import type { Catalogue, CatalogueAttribute, CatalogueCategory } from "@lib/seller/catalogue"
 import { Chips, FormFeedback, Note, SelectField } from "./form-bits"
+import { HelpTip } from "./help"
+import type { HelpTipText } from "@lib/seller/help"
 
 /*
  * Add a product (board #109, design canvas "Seller Centre · Add product").
@@ -95,7 +97,7 @@ function AttributeInput({ a, value, onChange, error }: { a: CatalogueAttribute; 
   return <Field id={id} label={label} error={error} inputMode={a.type === "number" ? "decimal" : undefined} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} maxLength={500} />
 }
 
-export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; prefill: Prefill }) {
+export function AddProductForm({ catalogue, prefill, tips = {} }: { catalogue: Catalogue; prefill: Prefill; tips?: Record<string, HelpTipText> }) {
   const router = useRouter()
   const { countryCode } = useParams<{ countryCode: string }>()
   const categories = useMemo(() => catalogue.categories.filter((c) => c.attribute_set), [catalogue])
@@ -296,11 +298,11 @@ export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; p
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="p-title" className="sm:col-span-2" label="Product name" maxLength={200} value={basics.title} onChange={(e) => setBasics({ ...basics, title: e.target.value })} error={err("p-title")} />
               <Field id="p-brand" label="Brand (optional)" hint="The maker's own brand name, as on the label." maxLength={60} value={basics.brand} onChange={(e) => setBasics({ ...basics, brand: e.target.value })} />
-              <Field id="p-hsn" label="HSN code (optional)" hint="Sets the GST rate on the invoice." inputMode="numeric" maxLength={8} value={basics.hs_code} onChange={(e) => setBasics({ ...basics, hs_code: e.target.value })} error={err("p-hsn")} />
+              <Field id="p-hsn" label="HSN code (optional)" hint={<>Sets the GST rate on the invoice. <HelpTip tip={tips.hsn} /></>} inputMode="numeric" maxLength={8} value={basics.hs_code} onChange={(e) => setBasics({ ...basics, hs_code: e.target.value })} error={err("p-hsn")} />
               <div className="sm:col-span-2">
                 <TextArea id="p-desc" label="Description (optional)" max={5000} value={basics.description} onChange={(v) => setBasics({ ...basics, description: v })} />
               </div>
-              <Field id="p-pick" className="sm:col-span-2" label="Why Mike might pick it (optional)" hint="One line. Mike may rewrite it in his voice." maxLength={70} value={basics.pick_note} onChange={(e) => setBasics({ ...basics, pick_note: e.target.value })} />
+              <Field id="p-pick" className="sm:col-span-2" label="Why Mike might pick it (optional)" hint={<>One line. Mike may rewrite it in his voice. <HelpTip tip={tips.pick_note} /></>} maxLength={70} value={basics.pick_note} onChange={(e) => setBasics({ ...basics, pick_note: e.target.value })} />
             </div>
           </Section>
 
@@ -330,7 +332,7 @@ export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; p
                   })}
                   <Field label="SKU (optional)" maxLength={60} value={r.sku} onChange={(e) => setRow(i, { sku: e.target.value })} />
                   <Field id={`v-${i}-price`} label="Price ₹" inputMode="numeric" value={r.price} onChange={(e) => setRow(i, { price: e.target.value })} error={err(`v-${i}-price`)} />
-                  <Field id={`v-${i}-mrp`} label="MRP ₹" inputMode="numeric" value={r.mrp} onChange={(e) => setRow(i, { mrp: e.target.value })} error={err(`v-${i}-mrp`)} />
+                  <Field id={`v-${i}-mrp`} label="MRP ₹" hint={i === 0 ? <HelpTip tip={tips.mrp} /> : undefined} inputMode="numeric" value={r.mrp} onChange={(e) => setRow(i, { mrp: e.target.value })} error={err(`v-${i}-mrp`)} />
                   {byBatch ? (
                     <span className="self-end pb-3 text-body-s text-ink-muted">Stock: by batch</span>
                   ) : (
@@ -367,7 +369,7 @@ export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; p
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="l-generic" label="Common name" hint="e.g. Cotton kurta, Face oil" maxLength={120} value={legal.generic_name} onChange={(e) => setLegal({ ...legal, generic_name: e.target.value })} error={err("l-generic")} />
               <div className="grid grid-cols-[1fr_120px] gap-3">
-                <Field id="l-qty" label="Net quantity" inputMode="decimal" value={legal.qty_value} onChange={(e) => setLegal({ ...legal, qty_value: e.target.value })} error={err("l-qty")} />
+                <Field id="l-qty" label="Net quantity" hint={<HelpTip tip={tips.net_quantity} />} inputMode="decimal" value={legal.qty_value} onChange={(e) => setLegal({ ...legal, qty_value: e.target.value })} error={err("l-qty")} />
                 <SelectField label="Unit" value={legal.qty_unit} options={UNITS} onChange={(e) => setLegal({ ...legal, qty_unit: e.target.value })} placeholder="Unit" />
               </div>
               <Field id="l-maker" label="Manufacturer or packer" maxLength={120} value={legal.maker_name} onChange={(e) => setLegal({ ...legal, maker_name: e.target.value })} error={err("l-maker")} />
@@ -390,9 +392,9 @@ export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; p
             <Section n={6} title="Lab report (required for skin and hair care)" help="From a NABL-accredited lab. The product page shows these details and the report.">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field id="lab" label="Testing lab" maxLength={120} value={lab.lab_name} onChange={(e) => setLab({ ...lab, lab_name: e.target.value })} error={err("lab")} />
-                <Field label="NABL certificate no." hint="e.g. TC-5678" maxLength={30} value={lab.nabl_certificate_no} onChange={(e) => setLab({ ...lab, nabl_certificate_no: e.target.value })} />
+                <Field label="NABL certificate no." hint={<>e.g. TC-5678 <HelpTip tip={tips.nabl} /></>} maxLength={30} value={lab.nabl_certificate_no} onChange={(e) => setLab({ ...lab, nabl_certificate_no: e.target.value })} />
                 <Field label="Report date" type="date" value={lab.report_date} onChange={(e) => setLab({ ...lab, report_date: e.target.value })} />
-                <Field label="Batch number" maxLength={40} value={lab.batch_no} onChange={(e) => setLab({ ...lab, batch_no: e.target.value })} />
+                <Field label="Batch number" hint={<HelpTip tip={tips.batch} />} maxLength={40} value={lab.batch_no} onChange={(e) => setLab({ ...lab, batch_no: e.target.value })} />
               </div>
               <fieldset className="flex flex-col gap-3">
                 <legend className="pb-1.5 text-label uppercase text-ink-muted">Key results (optional)</legend>
