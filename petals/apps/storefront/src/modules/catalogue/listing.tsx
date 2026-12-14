@@ -41,6 +41,8 @@ export function Listing({
   filters,
   query = {},
   emptyAction,
+  empty,
+  above,
 }: {
   /** e.g. /categories/footwear (without the country) */
   basePath: string
@@ -56,6 +58,10 @@ export function Listing({
   filters?: { groups: FilterGroup[]; chips: { key: string; value: string; label: string }[]; active: number }
   /** Current URL parameters other than sort and page, kept by Load more. */
   query?: Record<string, string[]>
+  /** Wording when nothing is found without filters (default: the category message). */
+  empty?: { title: string; text: string }
+  /** Shown under the heading, e.g. the search box. */
+  above?: React.ReactNode
   emptyAction: { label: string; href: string }
 }) {
   const shown = cards.length
@@ -87,6 +93,7 @@ export function Listing({
         <CapsLabel>{kicker}</CapsLabel>
         <h1 className="font-display text-display-l-phone sm:text-display-l">{title}</h1>
         {intro && <p className="max-w-[620px] text-body text-ink-muted">{intro}</p>}
+        {above}
       </div>
 
       <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
@@ -109,8 +116,8 @@ export function Listing({
                   Try removing a filter or two.
                 </EmptyState>
               ) : (
-                <EmptyState label={title} title="Nothing here yet" primary={emptyAction}>
-                  Mike is still choosing for this category. Have a look at what&apos;s new in the meantime.
+                <EmptyState label={title} title={empty?.title ?? "Nothing here yet"} primary={emptyAction}>
+                  {empty?.text ?? "Mike is still choosing for this category. Have a look at what's new in the meantime."}
                 </EmptyState>
               )}
             </div>

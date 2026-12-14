@@ -56,7 +56,7 @@ function Groups({ groups, basePath }: { groups: FilterGroup[]; basePath: string 
                 key={o.value}
                 type="button"
                 aria-pressed={on}
-                onClick={() => toggle(key, value, g.key === "price")}
+                onClick={() => toggle(key, value, g.key === "price" || g.key === "category")}
                 className="flex min-h-10 items-center gap-2.5 text-left text-body-s text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
               >
                 <span aria-hidden="true" className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center border ${on ? "border-ink bg-ink text-surface-100" : "border-line-strong bg-surface-0"}`}>
