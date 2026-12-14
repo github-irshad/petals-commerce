@@ -215,3 +215,7 @@ Announcement bar on the band (brand settings `announcement`, else the return win
 ### Homepage (built, #143)
 
 Server-rendered, revalidated every 60 s. Sections: hero (text + "Shop new in"; the photo is a placeholder until the homepage content editor, #94), category tiles (the header's categories), Mike's picks (`/store/v1/products?mikes_pick=true`, 4), Meet Mike (dark band), New in (newest, without the picks), brands (`/store/v1/brands`), promises row. At most two dark bands (announcement + Meet Mike). Each section hides itself when it has nothing to show. The weekly-picks newsletter form comes with #94. The demo seed marks four Mike's picks.
+
+### Category page and Shop everything (built, #144)
+
+`/categories/:handle` and `/store` share one layout (`@modules/catalogue/listing`): breadcrumb (with parent categories), kicker "Shop · N products", title, intro (the category description), count, sort (Mike's order, Newest first, Price low to high, Price high to low), the #152 grid, "Showing N of M" with a progress line and Load more (20 per page). State lives in the URL (`?sort=…&page=…`), so a shared link rebuilds the same list; Load more is a link (works without JavaScript) and pages 1..N are fetched in parallel. Loading skeleton, friendly error with retry, empty category state, 404 for unknown categories. The filter panel and phone filter sheet (#145) go in the left column.

@@ -1,62 +1,78 @@
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
-
-import { getCategoryByHandle } from "@lib/data/categories"
-import CategoryTemplate from "@modules/categories/templates"
-import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
-import { parseOptionValueIds } from "@lib/util/product-option-filters"
+import { sdk } from "@lib/config"
+import { listShopProducts } from "@lib/data/shop"
+import { STORE_NAME } from "@lib/util/site"
+import { Listing, PAGE_SIZE, parsePage, parseSort } from "@modules/catalogue/listing"
 
 type Props = {
   params: Promise<{ category: string[]; countryCode: string }>
-  searchParams: Promise<
-    Record<string, string | string[] | undefined> & {
-      sortBy?: SortOptions
-      page?: string
-      optionValueIds?: string | string[]
-    }
-  >
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}
+
+type Category = {
+  id: string
+  name: string
+  handle: string
+  description: string | null
+  parent_category: { name: string; handle: string; parent_category?: { name: string; handle: string } | null } | null
+}
+
+async function getCategory(handle: string): Promise<Category | null> {
+  if (!/^[a-z0-9-]{1,80}$/.test(handle)) return null
+  try {
+    const { product_categories } = await sdk.client.fetch<{ product_categories: Category[] }>("/store/product-categories", {
+      query: { handle, fields: "id,name,handle,description,parent_category.name,parent_category.handle,parent_category.parent_category.name,parent_category.parent_category.handle" },
+      next: { revalidate: 300, tags: ["categories"] },
+      cache: "force-cache",
+    })
+    return product_categories[0] ?? null
+  } catch {
+    return null
+  }
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const params = await props.params
-  try {
-    const productCategory = await getCategoryByHandle(params.category)
-
-    const title = productCategory.name + " | Medusa Store"
-
-    const description = productCategory.description ?? `${title} category.`
-
-    return {
-      title: `${title} | Medusa Store`,
-      description,
-      alternates: {
-        canonical: `${params.category.join("/")}`,
-      },
-    }
-  } catch {
-    notFound()
+  const { category, countryCode } = await props.params
+  const c = await getCategory(category[category.length - 1])
+  if (!c) return { title: `Not found · ${STORE_NAME}` }
+  return {
+    title: `${c.name} · ${STORE_NAME}`,
+    description: c.description ?? `${c.name}, hand-picked by Mike from brands we trust.`,
+    alternates: { canonical: `/${countryCode}/categories/${c.handle}` },
   }
 }
 
+/** Category page (board #144, design canvas "Listing"). Server-rendered. */
 export default async function CategoryPage(props: Props) {
-  const searchParams = await props.searchParams
-  const params = await props.params
-  const { sortBy, page } = searchParams
-  const optionValueIds = parseOptionValueIds(searchParams)
+  const { category, countryCode } = await props.params
+  const sp = await props.searchParams
+  const c = await getCategory(category[category.length - 1])
+  if (!c) notFound()
+  const sort = parseSort(sp.sort)
+  const page = parsePage(sp.page)
 
-  const productCategory = await getCategoryByHandle(params.category)
+  // "Load more" shows pages 1..N, fetched in parallel, so the URL alone rebuilds the list.
+  const results = await Promise.all(
+    Array.from({ length: page }, (_, i) => listShopProducts({ category_id: c.id, sort, limit: PAGE_SIZE, offset: i * PAGE_SIZE }, countryCode))
+  )
+  if (results.some((r) => r === null)) throw new Error("Couldn't load products")
+  const count = results[0]!.count
+  const cards = results.flatMap((r) => r!.cards)
 
-  if (!productCategory) {
-    notFound()
-  }
-
+  const parents = [c.parent_category?.parent_category, c.parent_category].filter((p): p is { name: string; handle: string } => !!p)
   return (
-    <CategoryTemplate
-      category={productCategory}
-      sortBy={sortBy}
+    <Listing
+      basePath={`/categories/${c.handle}`}
+      crumbs={[{ label: "Home", href: "/" }, ...parents.map((p) => ({ label: p.name, href: `/categories/${p.handle}` })), { label: c.name }]}
+      kicker={`Shop · ${count} ${count === 1 ? "product" : "products"}`}
+      title={c.name}
+      intro={c.description}
+      cards={cards}
+      count={count}
+      sort={sort}
       page={page}
-      countryCode={params.countryCode}
-      optionValueIds={optionValueIds}
+      emptyAction={{ label: "See what's new", href: `/${countryCode}` }}
     />
   )
 }
