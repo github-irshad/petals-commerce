@@ -17,7 +17,7 @@ type Card = {
   original_price: number | null
 }
 
-export async function listShopProducts(params: Record<string, string | number> = {}, countryCode = "in"): Promise<{ cards: ProductCardData[]; count: number } | null> {
+export async function listShopProducts(params: Record<string, unknown> = {}, countryCode = "in"): Promise<{ cards: ProductCardData[]; count: number } | null> {
   try {
     const { products, count } = await sdk.client.fetch<{ products: Card[]; count: number }>("/store/v1/products", {
       query: params,
@@ -33,13 +33,29 @@ export async function listShopProducts(params: Record<string, string | number> =
   }
 }
 
-export async function listShopBrands(): Promise<{ name: string; handle: string; product_count: number }[]> {
+export async function listShopBrands(categoryId?: string): Promise<{ name: string; handle: string; product_count: number }[]> {
   try {
     const { brands } = await sdk.client.fetch<{ brands: { name: string; handle: string; product_count: number }[] }>("/store/v1/brands", {
+      query: categoryId ? { category_id: categoryId } : undefined,
       next: { revalidate: 300, tags: ["brands"] },
       cache: "force-cache",
     })
     return brands
+  } catch {
+    return []
+  }
+}
+
+export type CategoryFilter = { code: string; label: string; type: string; options: string[] | null; unit: string | null; is_variant_axis: boolean }
+
+/** The category's own filters (size, type, skin type…) from its attribute set. */
+export async function listCategoryFilters(categoryId: string): Promise<CategoryFilter[]> {
+  try {
+    const { filters } = await sdk.client.fetch<{ filters: CategoryFilter[] }>(`/store/v1/product-categories/${categoryId}/filters`, {
+      next: { revalidate: 300, tags: ["categories"] },
+      cache: "force-cache",
+    })
+    return filters
   } catch {
     return []
   }
