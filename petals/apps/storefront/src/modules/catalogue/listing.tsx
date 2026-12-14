@@ -43,6 +43,7 @@ export function Listing({
   emptyAction,
   empty,
   above,
+  noResults,
 }: {
   /** e.g. /categories/footwear (without the country) */
   basePath: string
@@ -62,6 +63,8 @@ export function Listing({
   empty?: { title: string; text: string }
   /** Shown under the heading, e.g. the search box. */
   above?: React.ReactNode
+  /** Replaces the whole empty area when nothing is found and no filter is on (search, #147). */
+  noResults?: React.ReactNode
   emptyAction: { label: string; href: string }
 }) {
   const shown = cards.length
@@ -111,12 +114,14 @@ export function Listing({
           {filters && <ActiveChips chips={filters.chips} basePath={basePath} />}
           {count === 0 ? (
             <div className="py-10">
-              {filters?.active ? (
-                <EmptyState label="0 results" title="Nothing matches these filters" primary={{ label: "Clear all filters", href: `/${countryCodeOf(emptyAction.href)}${basePath}` }}>
+              {noResults && !filters?.active ? (
+                noResults
+              ) : filters?.active ? (
+                <EmptyState headingLevel={2} label="0 results" title="Nothing matches these filters" primary={{ label: "Clear all filters", href: `/${countryCodeOf(emptyAction.href)}${basePath}` }}>
                   Try removing a filter or two.
                 </EmptyState>
               ) : (
-                <EmptyState label={title} title={empty?.title ?? "Nothing here yet"} primary={emptyAction}>
+                <EmptyState headingLevel={2} label={title} title={empty?.title ?? "Nothing here yet"} primary={emptyAction}>
                   {empty?.text ?? "Mike is still choosing for this category. Have a look at what's new in the meantime."}
                 </EmptyState>
               )}

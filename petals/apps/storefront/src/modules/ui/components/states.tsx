@@ -6,7 +6,7 @@ import { StateAction, StatePanel } from "./state-panel"
  * Every screen uses these instead of writing its own. Copy can be overridden.
  */
 
-type Common = { primary?: StateAction | ReactNode; secondary?: StateAction | ReactNode; className?: string }
+type Common = { primary?: StateAction | ReactNode; secondary?: StateAction | ReactNode; className?: string; headingLevel?: 1 | 2 }
 
 /** 1. Empty: nothing here yet (bag, wishlist, orders, seller lists). */
 export function EmptyState({
@@ -85,6 +85,7 @@ export function NoResultsState({
       primary={rest.primary ?? { label: "Request a product", href: "/request-a-product" }}
       secondary={rest.secondary}
       className={rest.className}
+      headingLevel={rest.headingLevel}
       note={
         suggestions.length ? (
           <span className="flex flex-wrap items-center justify-center gap-2">

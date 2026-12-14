@@ -21,6 +21,7 @@ export function StatePanel({
   signed = false,
   role,
   className,
+  headingLevel = 1,
 }: {
   label: string
   title: string
@@ -33,7 +34,10 @@ export function StatePanel({
   signed?: boolean
   role?: "status" | "alert"
   className?: string
+  /** 2 when the state sits inside a page that already has an h1 (e.g. search results). */
+  headingLevel?: 1 | 2
 }) {
+  const Heading = headingLevel === 2 ? "h2" : "h1"
   return (
     <section
       role={role}
@@ -44,7 +48,7 @@ export function StatePanel({
     >
       {icon && <Icon name={icon} size={32} className="text-ink" />}
       <CapsLabel>{label}</CapsLabel>
-      <h1 className="font-display text-display-l-phone text-ink sm:text-display-l">{title}</h1>
+      <Heading className="font-display text-display-l-phone text-ink sm:text-display-l">{title}</Heading>
       {children && <div className="text-body-l text-ink-muted">{children}</div>}
       {signed && <Signature />}
       {(primary || secondary) && (
