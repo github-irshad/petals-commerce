@@ -20,8 +20,9 @@ export const ImportProducts = z
   .strict()
 export type ImportProductsType = z.infer<typeof ImportProducts>
 
-// Messages from our own validation are safe to show; anything else is not.
-const shown = (e: unknown) => (e instanceof MedusaError || (e as { type?: string })?.type ? (e as Error).message : "Something went wrong while saving this product. Please try again.")
+// Our own MedusaError messages are written for sellers; anything else is
+// logged and replaced with a plain message (no raw errors to users).
+const GENERIC = "Something went wrong while saving this product. Please try again."
 
 /**
  * POST /seller/v1/products/import (board #111): bulk upload from the
@@ -32,6 +33,12 @@ const shown = (e: unknown) => (e instanceof MedusaError || (e as { type?: string
  */
 export async function POST(req: AuthenticatedMedusaRequest<ImportProductsType>, res: MedusaResponse) {
   const { sellerId, sellerUserId } = await getSellerContext(req)
+  const logger = req.scope.resolve(ContainerRegistrationKeys.LOGGER)
+  const shown = (e: unknown) => {
+    if (MedusaError.isMedusaError(e) && e.type !== MedusaError.Types.DB_ERROR && e.type !== MedusaError.Types.UNEXPECTED_STATE) return e.message
+    logger.error(`Bulk import: a product failed to save: ${(e as Error)?.message ?? e}`)
+    return GENERIC
+  }
   const { category_id, csv, dry_run } = req.validatedBody
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const { data: cats } = await query.graph({ entity: "product_category", fields: ["id"], filters: { id: category_id, is_active: true, is_internal: false } })

@@ -347,7 +347,19 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/seller/v1/products/import',
       bodyParser: { sizeLimit: '1.5mb' },
-      middlewares: [rateLimit({ name: 'seller-product-import', windowMs: 60 * 60 * 1000, max: 20 }), validateAndTransformBody(ImportProducts)],
+      middlewares: [
+        // Per signed-in seller user (falls back to IP), so changing networks doesn't reset it.
+        rateLimit({
+          name: 'seller-product-import',
+          windowMs: 60 * 60 * 1000,
+          max: 20,
+          key: (req) => {
+            const actor = (req as { auth_context?: { actor_id?: string } }).auth_context?.actor_id
+            return actor ? `seller:${actor}` : clientIp(req)
+          },
+        }),
+        validateAndTransformBody(ImportProducts),
+      ],
     },
     {
       method: ['POST'],
