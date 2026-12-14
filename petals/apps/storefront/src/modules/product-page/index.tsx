@@ -4,6 +4,7 @@ import type { ProductExtras } from "@lib/data/shop"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Skeleton } from "@modules/ui"
 import BuyBox, { type BuyOption, type BuyVariant } from "./buy-box"
+import { PairsWellWith, ProductStory } from "./details"
 
 // Gallery is the heaviest client piece: load it separately (CLAUDE.md, #148).
 const Gallery = dynamic(() => import("./gallery"), {
@@ -11,7 +12,19 @@ const Gallery = dynamic(() => import("./gallery"), {
 })
 
 /** Product page (board #148, design canvas "Product"): photos left, details right; one column on phones. */
-export default function ProductView({ product, extras }: { product: HttpTypes.StoreProduct; extras: ProductExtras | null }) {
+export default function ProductView({
+  product,
+  extras,
+  attributes,
+  returnWindowDays,
+  countryCode,
+}: {
+  product: HttpTypes.StoreProduct
+  extras: ProductExtras | null
+  attributes: { code: string; label: string; type: string; unit: string | null; value: unknown }[]
+  returnWindowDays: number | null
+  countryCode: string
+}) {
   const category = product.categories?.[0]
   const images = [...(product.images ?? [])].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)).map((i) => i.url)
   if (!images.length && product.thumbnail) images.push(product.thumbnail)
@@ -64,9 +77,11 @@ export default function ProductView({ product, extras }: { product: HttpTypes.St
             {extras?.brand && <p className="text-label uppercase text-ink-muted">{extras.brand.name}</p>}
             <h1 className="font-display text-display-l-phone sm:text-display-l">{product.title}</h1>
           </div>
-          <BuyBox options={options} variants={variants} title={product.title} />
+          <BuyBox options={options} variants={variants} title={product.title} hasSizeGuide={!!(extras?.curation.size_guide || extras?.curation.size_fit_note)} />
+          <ProductStory extras={extras} attributes={attributes} description={product.description ?? null} returnWindowDays={returnWindowDays} />
         </section>
       </div>
+      <PairsWellWith pairs={extras?.pairs_with ?? []} countryCode={countryCode} />
     </div>
   )
 }

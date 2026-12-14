@@ -67,7 +67,31 @@ export type ProductExtras = {
   brand: { name: string; handle: string } | null
   seller: { name: string; city: string | null } | null
   low_stock: Record<string, number>
-  pairs_with: { id: string; handle: string; title: string; thumbnail: string | null }[]
+  pairs_with: { id: string; handle: string; title: string; thumbnail: string | null; brand: string | null; category: string | null; why_picked: string | null; price: number | null }[]
+  declaration: {
+    generic_name: string | null
+    manufacturer: { name: string; address: string } | null
+    packer: { name: string; address: string } | null
+    importer: { name: string; address: string } | null
+    country_of_origin: string | null
+    net_quantity: { value: number; unit: string } | null
+    mrp: Record<string, number> | null
+    consumer_care: { name: string; phone: string; email: string; address: string } | null
+    manufactured_on: string | null
+    dimensions: string | null
+  } | null
+}
+
+export async function getProductAttributes(productId: string): Promise<{ code: string; label: string; type: string; unit: string | null; value: unknown }[]> {
+  try {
+    const { attributes } = await sdk.client.fetch<{ attributes: { code: string; label: string; type: string; unit: string | null; value: unknown }[] }>(
+      `/store/v1/products/${productId}/attributes`,
+      { next: { revalidate: 60, tags: ["products"] }, cache: "force-cache" }
+    )
+    return attributes
+  } catch {
+    return []
+  }
 }
 
 export async function getProductExtras(productId: string): Promise<ProductExtras | null> {
