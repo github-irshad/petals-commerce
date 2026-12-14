@@ -1,11 +1,30 @@
-import { retrieveCart } from "@lib/data/cart"
+"use client"
+
+import { useEffect, useState } from "react"
+import { getBagCount } from "@lib/data/bag-count"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Icon } from "@modules/ui"
 
-/** Bag icon with the item count (44 px target). */
-export default async function BagLink() {
-  const cart = await retrieveCart().catch(() => null)
-  const count = (cart?.items ?? []).reduce((n, i) => n + (i.quantity ?? 0), 0)
+/** Event the shop fires after the bag changes, so every bag icon updates. */
+export const BAG_CHANGED = "sbm:bag-changed"
+
+/**
+ * Bag icon with the item count (44 px target). The count is read after the
+ * page loads, so cached pages (product pages are static) still show the
+ * visitor's own bag, and it refreshes when something is added.
+ */
+export default function BagLink() {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    let alive = true
+    const load = () => getBagCount().then((n) => alive && setCount(n)).catch(() => undefined)
+    load()
+    window.addEventListener(BAG_CHANGED, load)
+    return () => {
+      alive = false
+      window.removeEventListener(BAG_CHANGED, load)
+    }
+  }, [])
   return (
     <LocalizedClientLink
       href="/cart"

@@ -1,5 +1,4 @@
 import Image from "next/image"
-import { Suspense } from "react"
 import { listCategories } from "@lib/data/categories"
 import { announcementText, getBrandConfig } from "@lib/data/brand-config"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -23,11 +22,7 @@ function IconLink({ href, label, icon }: { href: string; label: string; icon: Ic
   )
 }
 
-const Bag = () => (
-  <Suspense fallback={<IconLink href="/cart" label="Bag" icon="bag" />}>
-    <BagLink />
-  </Suspense>
-)
+const Bag = () => <BagLink />
 
 export default async function Nav() {
   const [brand, categories] = await Promise.all([

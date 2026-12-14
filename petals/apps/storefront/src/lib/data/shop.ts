@@ -60,3 +60,23 @@ export async function listCategoryFilters(categoryId: string): Promise<CategoryF
     return []
   }
 }
+
+/** Product page extras (GET /store/v1/products/:id/curation, #84/#204). */
+export type ProductExtras = {
+  curation: { is_mikes_pick: boolean; why_picked: string | null; size_fit_note: string | null; size_guide: { columns: string[]; rows: string[][] } | null; returnable: boolean; ships_in_days: number }
+  brand: { name: string; handle: string } | null
+  seller: { name: string; city: string | null } | null
+  low_stock: Record<string, number>
+  pairs_with: { id: string; handle: string; title: string; thumbnail: string | null }[]
+}
+
+export async function getProductExtras(productId: string): Promise<ProductExtras | null> {
+  try {
+    return await sdk.client.fetch<ProductExtras>(`/store/v1/products/${productId}/curation`, {
+      next: { revalidate: 60, tags: ["products"] },
+      cache: "force-cache",
+    })
+  } catch {
+    return null
+  }
+}

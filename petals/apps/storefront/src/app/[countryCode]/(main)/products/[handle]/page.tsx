@@ -2,7 +2,8 @@ import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { listProducts } from "@lib/data/products"
 import { getRegion, listRegions } from "@lib/data/regions"
-import ProductTemplate from "@modules/products/templates"
+import ProductView from "@modules/product-page"
+import { getProductExtras } from "@lib/data/shop"
 import { HttpTypes } from "@medusajs/types"
 import { isVariantInStock } from "@lib/util/inventory"
 import {
@@ -113,14 +114,14 @@ export default async function ProductPage(props: Props) {
 
   const pricedProduct = await listProducts({
     countryCode: params.countryCode,
-    queryParams: { handle: params.handle },
+    queryParams: { handle: params.handle, fields: "*variants.calculated_price,+variants.inventory_quantity,*variants.options,*variants.options.option,*options,*options.values,*images,*categories,+metadata" } as never,
   }).then(({ response }) => response.products[0])
 
   if (!pricedProduct) {
     notFound()
   }
 
-  const origin = await getSiteOrigin()
+  const [origin, extras] = await Promise.all([getSiteOrigin(), getProductExtras(pricedProduct.id)])
   const structuredData = buildProductStructuredData({
     product: pricedProduct,
     region,
@@ -135,11 +136,7 @@ export default async function ProductPage(props: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
       />
-      <ProductTemplate
-        product={pricedProduct}
-        region={region}
-        countryCode={params.countryCode}
-      />
+      <ProductView product={pricedProduct} extras={extras} />
     </>
   )
 }
