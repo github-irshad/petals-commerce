@@ -5,6 +5,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import { Skeleton } from "@modules/ui"
 import BuyBox, { type BuyOption, type BuyVariant } from "./buy-box"
 import { PairsWellWith, ProductStory } from "./details"
+import { KeyFacts, LabBlock, unitPrice } from "./beauty"
 
 // Gallery is the heaviest client piece: load it separately (CLAUDE.md, #148).
 const Gallery = dynamic(() => import("./gallery"), {
@@ -26,6 +27,7 @@ export default function ProductView({
   countryCode: string
 }) {
   const category = product.categories?.[0]
+  const beauty = extras?.layout === "beauty"
   const images = [...(product.images ?? [])].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)).map((i) => i.url)
   if (!images.length && product.thumbnail) images.push(product.thumbnail)
 
@@ -77,8 +79,16 @@ export default function ProductView({
             {extras?.brand && <p className="text-label uppercase text-ink-muted">{extras.brand.name}</p>}
             <h1 className="font-display text-display-l-phone sm:text-display-l">{product.title}</h1>
           </div>
-          <BuyBox options={options} variants={variants} title={product.title} hasSizeGuide={!!(extras?.curation.size_guide || extras?.curation.size_fit_note)} />
-          <ProductStory extras={extras} attributes={attributes} description={product.description ?? null} returnWindowDays={returnWindowDays} />
+          {beauty && extras && <KeyFacts extras={extras} attributes={attributes} />}
+          <BuyBox
+            options={options}
+            variants={variants}
+            title={product.title}
+            hasSizeGuide={!!(extras?.curation.size_guide || extras?.curation.size_fit_note)}
+            unitPrice={beauty && variants.length === 1 ? unitPrice(variants[0].price, extras?.declaration?.net_quantity) : null}
+          />
+          {beauty && extras?.lab_report && <LabBlock report={extras.lab_report} reportHref={`/api/products/${product.id}/lab-report`} />}
+          <ProductStory extras={extras} attributes={beauty ? attributes.filter((a) => a.code !== "skin_type" && a.code !== "hair_type") : attributes} description={product.description ?? null} returnWindowDays={returnWindowDays} beauty={beauty} />
         </section>
       </div>
       <PairsWellWith pairs={extras?.pairs_with ?? []} countryCode={countryCode} />

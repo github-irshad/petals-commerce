@@ -117,6 +117,7 @@ medusaIntegrationTestRunner({
       expect(data.pairs_with).toEqual([expect.objectContaining({ id: blouse, title: "Silk blouse", price: 1990 })])
       // No label details yet → null (the shop hides the section).
       expect(data.declaration).toBeNull()
+      expect(data).toMatchObject({ layout: "standard", lab_report: null, best_before: null })
       await api.post(`/admin/v1/products/${saree.id}/declaration`, { generic_name: "Saree", country_of_origin: "IN", net_quantity: { value: 1, unit: "piece" } }, admin)
       const after = await api.get(`/store/v1/products/${saree.id}/curation`, store)
       expect(after.data.declaration).toMatchObject({ generic_name: "Saree", country_of_origin: "IN", net_quantity: { value: 1, unit: "piece" } })

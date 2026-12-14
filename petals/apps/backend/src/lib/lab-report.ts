@@ -13,6 +13,22 @@ export const LabReportFields = z
       .regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date format YYYY-MM-DD.")
       .refine((d) => !Number.isNaN(Date.parse(d)) && Date.parse(d) <= Date.now(), "The report date can't be in the future."),
     batch_no: z.string().trim().min(1).max(40),
+    // Sent as a JSON string in the multipart form (#151). Plain text only.
+    results: z
+      .preprocess(
+        (v) => {
+          if (typeof v !== "string") return v
+          try {
+            return JSON.parse(v)
+          } catch {
+            return v
+          }
+        },
+        z
+          .array(z.object({ test: z.string().trim().min(2).max(80), result: z.string().trim().min(1).max(60) }).strict())
+          .max(10, "Add up to 10 results.")
+      )
+      .optional(),
   })
   .strict()
 export type LabReportFieldsType = z.infer<typeof LabReportFields>
@@ -35,4 +51,13 @@ export async function loadLabReportState(container: MedusaContainer, productId: 
 
 /** What a shopper or reviewer may see; the storage key stays server-side. */
 export const publicLabReport = (r: LabReport | null) =>
-  r ? { lab_name: r.lab_name, nabl_certificate_no: r.nabl_certificate_no, report_date: r.report_date, batch_no: r.batch_no, file_size: r.file_size } : null
+  r
+    ? {
+        lab_name: r.lab_name,
+        nabl_certificate_no: r.nabl_certificate_no,
+        report_date: r.report_date,
+        batch_no: r.batch_no,
+        results: (r.results ?? []) as { test: string; result: string }[],
+        file_size: r.file_size,
+      }
+    : null

@@ -14,6 +14,9 @@ const ProductLabReport = model.define("product_lab_report", {
   // "YYYY-MM-DD"
   report_date: model.text(),
   batch_no: model.text(),
+  // Key results from the report for the product page, e.g.
+  // [{ test: "Microbial count", result: "Within limits" }] (#151)
+  results: model.json().nullable(),
   file_key: model.text(),
   file_size: model.number(),
   file_sha256: model.text(),

@@ -2,6 +2,9 @@ import type { MedusaResponse, MedusaStoreRequest } from "@medusajs/framework/htt
 import { ContainerRegistrationKeys, getVariantAvailability, MedusaError } from "@medusajs/framework/utils"
 import { CURATION_DEFAULTS, LOW_STOCK_AT } from "../../../../../../lib/curation"
 import { BASE_PRICE_FIELDS, isBasePrice } from "../../../../../../lib/listing"
+import { loadLabReportState, publicLabReport } from "../../../../../../lib/lab-report"
+import { nextBestBefore } from "../../../../../../lib/batches"
+
 
 /** The label details a shopper must see (Legal Metrology rules 6(1), 6(10)); never internal fields. */
 function publicDeclaration(p: { product_declaration?: Record<string, any> | null }) {
@@ -45,6 +48,10 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
       "variants.manage_inventory",
       // Legal Metrology: what an e-commerce product page must show (#29, #149)
       "product_declaration.*",
+      // Skin and hair care: the batch that ships next decides "Best before" (#110, #151)
+      "variants.batches.expires_at",
+      "variants.batches.quantity",
+      "variants.batches.status",
     ],
     filters: { id: req.params.id, status: "published" },
   })
@@ -57,7 +64,7 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
   const { pairs_with_product_ids: pairIds, ...shown } = curation
 
   const tracked = (product.variants ?? []).filter((v) => v?.manage_inventory).map((v) => v!.id)
-  const [availability, pairs] = await Promise.all([
+  const [availability, pairs, lab] = await Promise.all([
     tracked.length ? getVariantAvailability(query, { variant_ids: tracked, sales_channel_id: channel }) : Promise.resolve({}),
     pairIds.length
       ? query
@@ -68,6 +75,7 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
           })
           .then((r) => r.data)
       : Promise.resolve([]),
+    loadLabReportState(req.scope, product.id),
   ])
   const low_stock: Record<string, number> = {}
   for (const [variantId, a] of Object.entries(availability as Record<string, { availability: number | null }>)) {
@@ -98,5 +106,9 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
         }
       }),
     declaration: publicDeclaration(product as never),
+    // "beauty" when the category needs a lab report (skin and hair care): the page shows the lab block and key facts.
+    layout: lab.required ? "beauty" : "standard",
+    lab_report: publicLabReport(lab.report),
+    best_before: nextBestBefore(product as never),
   })
 }

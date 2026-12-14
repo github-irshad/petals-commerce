@@ -4596,6 +4596,63 @@
                           "nullable": true
                         }
                       }
+                    },
+                    "layout": {
+                      "type": "string",
+                      "enum": [
+                        "beauty",
+                        "standard"
+                      ],
+                      "description": "beauty when the category needs a lab report (skin and hair care)."
+                    },
+                    "lab_report": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "lab_name": {
+                          "type": "string"
+                        },
+                        "nabl_certificate_no": {
+                          "type": "string"
+                        },
+                        "report_date": {
+                          "type": "string"
+                        },
+                        "batch_no": {
+                          "type": "string"
+                        },
+                        "results": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "test",
+                              "result"
+                            ],
+                            "properties": {
+                              "test": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              "result": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              }
+                            }
+                          }
+                        },
+                        "file_size": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "best_before": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "MM/YYYY of the on-sale batch that ships next."
                     }
                   }
                 }
@@ -4666,6 +4723,29 @@
                         },
                         "file_size": {
                           "type": "integer"
+                        },
+                        "results": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "test",
+                              "result"
+                            ],
+                            "properties": {
+                              "test": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              "result": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              }
+                            }
+                          }
                         }
                       }
                     },
@@ -4745,6 +4825,10 @@
                     "type": "string",
                     "format": "binary",
                     "description": "The report PDF, up to 10 MB, no scripts, attachments or encryption. Required the first time."
+                  },
+                  "results": {
+                    "type": "string",
+                    "description": "Optional key results as a JSON string: up to 10 {test, result} items, shown in the product page lab block."
                   }
                 }
               }
@@ -4782,6 +4866,29 @@
                         },
                         "file_size": {
                           "type": "integer"
+                        },
+                        "results": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "test",
+                              "result"
+                            ],
+                            "properties": {
+                              "test": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              "result": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              }
+                            }
+                          }
                         }
                       }
                     },
@@ -4863,6 +4970,29 @@
                         },
                         "file_size": {
                           "type": "integer"
+                        },
+                        "results": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "test",
+                              "result"
+                            ],
+                            "properties": {
+                              "test": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              "result": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              }
+                            }
+                          }
                         }
                       }
                     },
@@ -4945,6 +5075,10 @@
                     "type": "string",
                     "format": "binary",
                     "description": "The report PDF, up to 10 MB, no scripts, attachments or encryption. Required the first time."
+                  },
+                  "results": {
+                    "type": "string",
+                    "description": "Optional key results as a JSON string: up to 10 {test, result} items, shown in the product page lab block."
                   }
                 }
               }
@@ -4982,6 +5116,29 @@
                         },
                         "file_size": {
                           "type": "integer"
+                        },
+                        "results": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "test",
+                              "result"
+                            ],
+                            "properties": {
+                              "test": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              "result": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              }
+                            }
+                          }
                         }
                       }
                     },
@@ -5099,6 +5256,29 @@
                         },
                         "file_size": {
                           "type": "integer"
+                        },
+                        "results": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "test",
+                              "result"
+                            ],
+                            "properties": {
+                              "test": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              "result": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              }
+                            }
+                          }
                         }
                       }
                     }

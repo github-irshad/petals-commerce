@@ -80,6 +80,17 @@ export type ProductExtras = {
     manufactured_on: string | null
     dimensions: string | null
   } | null
+  // "beauty" for skin and hair care: key facts, unit price and the lab block (#151)
+  layout: "beauty" | "standard"
+  lab_report: {
+    lab_name: string
+    nabl_certificate_no: string
+    report_date: string
+    batch_no: string
+    results: { test: string; result: string }[]
+    file_size: number
+  } | null
+  best_before: string | null
 }
 
 export async function getProductAttributes(productId: string): Promise<{ code: string; label: string; type: string; unit: string | null; value: unknown }[]> {
