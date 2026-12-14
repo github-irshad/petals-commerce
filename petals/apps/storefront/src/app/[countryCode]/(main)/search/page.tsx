@@ -5,6 +5,7 @@ import { STORE_NAME } from "@lib/util/site"
 import { buildFilters } from "@modules/catalogue/build-filters"
 import { Listing, PAGE_SIZE, parsePage, parseSort } from "@modules/catalogue/listing"
 import SearchBox from "@modules/catalogue/search-box"
+import { SearchNoResults } from "@modules/catalogue/no-results"
 
 type Props = {
   params: Promise<{ countryCode: string }>
@@ -30,7 +31,7 @@ export default async function SearchPage(props: Props) {
   const sort = parseSort(sp.sort)
   const page = parsePage(sp.page)
 
-  const categories = await listCategories({ fields: "id,name,handle,rank,parent_category_id", parent_category_id: "null" }).catch(() => [])
+  const categories = await listCategories({ fields: "id,name,handle,rank,parent_category_id,metadata", parent_category_id: "null" }).catch(() => [])
   const options = (categories ?? [])
     .filter((c) => !c.parent_category_id)
     .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
@@ -48,6 +49,23 @@ export default async function SearchPage(props: Props) {
     : []
   if (results.some((r) => r === null)) throw new Error("Couldn't load products")
   const count = results[0]?.count ?? 0
+
+  // Nothing found (#147): suggest the shop's main categories and show Mike's picks.
+  const noResults =
+    searchable && count === 0 && !filters.active
+      ? await listShopProducts({ mikes_pick: "true", limit: 4 }, countryCode).then((picks) => (
+          <SearchNoResults
+            query={q}
+            countryCode={countryCode}
+            suggestions={(categories ?? [])
+              .filter((c) => typeof c.metadata?.nav_rank === "number")
+              .sort((a, b) => Number(a.metadata!.nav_rank) - Number(b.metadata!.nav_rank))
+              .slice(0, 4)
+              .map((c) => ({ label: typeof c.metadata?.nav_label === "string" ? c.metadata.nav_label : c.name, href: `/${countryCode}/categories/${c.handle}` }))}
+            picks={picks?.cards ?? []}
+          />
+        ))
+      : undefined
 
   return (
     <Listing
@@ -67,6 +85,7 @@ export default async function SearchPage(props: Props) {
           ? { title: `Nothing for "${q}" yet`, text: "Try a different word, a brand or a category." }
           : { title: "What are you looking for?", text: "Type at least two letters: a product, a brand or a category." }
       }
+      noResults={noResults}
       emptyAction={{ label: "See Mike's picks", href: `/${countryCode}/store?mikes_pick=true` }}
     />
   )

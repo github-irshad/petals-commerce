@@ -227,3 +227,7 @@ Left column from 1024 px; below that a "Filter (n)" button opens a full-height s
 ### Search (built, #146)
 
 `/search` uses the category layout with a search box under the title: results update 400 ms after typing stops (`router.replace`, focus stays in the box; no loading screen swap). Needs 2+ characters; searches title, subtitle and description (`GET /store/v1/products?q=`). Filters: a Category choice (one at a time) plus the shared filters; a category's own filters (size, type…) appear only once a category is picked. Query, category, filters, sort and page are all in the URL. Empty query → "What are you looking for?"; no results → "Nothing for \"…\" yet" with a link to Mike's picks (the full no-results page with suggestions and request-a-product is #147).
+
+### No results (built, #147)
+
+A search with no results and no filters shows the kit's `NoResultsState` (heading level 2 inside the page): "Nothing for \"…\" yet.", Try: the header categories, Request a product (goes to Contact until the request form, #95) and Browse everything, then "Meanwhile, Mike's picks" (4 cards). With filters on, it stays "Nothing matches these filters" with Clear all. State panels take `headingLevel` (1 or 2) so a page never has two h1s.
