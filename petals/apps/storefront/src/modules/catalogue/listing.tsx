@@ -1,6 +1,8 @@
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { CapsLabel, EmptyState, ProductCard, ProductGrid, ProductGridItem, type ProductCardData } from "@modules/ui"
 import SortSelect from "./sort-select"
+import { ActiveChips, FilterAside, FilterSheetButton } from "./filter-panel"
+import type { FilterGroup } from "./filters"
 
 /*
  * Category and search listing (board #144, design canvas "Listing"):
@@ -36,7 +38,8 @@ export function Listing({
   count,
   sort,
   page,
-  aside,
+  filters,
+  query = {},
   emptyAction,
 }: {
   /** e.g. /categories/footwear (without the country) */
@@ -49,11 +52,15 @@ export function Listing({
   count: number
   sort: Sort
   page: number
-  aside?: React.ReactNode
+  /** The filter panel (#145): groups, the active chips and how many are on. */
+  filters?: { groups: FilterGroup[]; chips: { key: string; value: string; label: string }[]; active: number }
+  /** Current URL parameters other than sort and page, kept by Load more. */
+  query?: Record<string, string[]>
   emptyAction: { label: string; href: string }
 }) {
   const shown = cards.length
   const more = new URLSearchParams()
+  for (const [k, vals] of Object.entries(query)) vals.forEach((v) => more.append(k, v))
   if (sort !== "featured") more.set("sort", sort)
   more.set("page", String(page + 1))
   return (
@@ -82,20 +89,30 @@ export function Listing({
         {intro && <p className="max-w-[620px] text-body text-ink-muted">{intro}</p>}
       </div>
 
-      <div className={aside ? "flex flex-col gap-8 lg:flex-row lg:gap-10" : ""}>
-        {aside}
+      <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
+        {filters && <FilterAside groups={filters.groups} basePath={basePath} />}
         <section aria-label="Products" className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-            <p className="text-body-s text-ink-muted" aria-live="polite">
-              {count} {count === 1 ? "product" : "products"}
-            </p>
+            <div className="flex items-center gap-3">
+              {filters && <FilterSheetButton groups={filters.groups} basePath={basePath} active={filters.active} count={count} />}
+              <p className="text-body-s text-ink-muted" aria-live="polite">
+                {count} {count === 1 ? "product" : "products"}
+              </p>
+            </div>
             <SortSelect basePath={basePath} value={sort} options={SORTS.map((s) => [s.value, s.label])} />
           </div>
+          {filters && <ActiveChips chips={filters.chips} basePath={basePath} />}
           {count === 0 ? (
             <div className="py-10">
-              <EmptyState label={title} title="Nothing here yet" primary={emptyAction}>
-                Mike is still choosing for this category. Have a look at what&apos;s new in the meantime.
-              </EmptyState>
+              {filters?.active ? (
+                <EmptyState label="0 results" title="Nothing matches these filters" primary={{ label: "Clear all filters", href: `/${countryCodeOf(emptyAction.href)}${basePath}` }}>
+                  Try removing a filter or two.
+                </EmptyState>
+              ) : (
+                <EmptyState label={title} title="Nothing here yet" primary={emptyAction}>
+                  Mike is still choosing for this category. Have a look at what&apos;s new in the meantime.
+                </EmptyState>
+              )}
             </div>
           ) : (
             <>
@@ -125,4 +142,9 @@ export function Listing({
       </div>
     </div>
   )
+}
+
+/** "/in/..." → "in" (the empty-state links carry the country already). */
+function countryCodeOf(href: string) {
+  return href.split("/")[1] ?? "in"
 }
