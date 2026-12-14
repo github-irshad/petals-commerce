@@ -1,4 +1,4 @@
-import { allocateFefo, endOfMonth, monthsLeft, onSaleQuantity, statusNow, type BatchRow } from "../batches"
+import { allocateFefo, endOfMonth, monthsLeft, nextBestBefore, onSaleQuantity, statusNow, type BatchRow } from "../batches"
 
 const now = new Date("2026-12-13T00:00:00Z")
 const b = (id: string, best: string, quantity: number, status: BatchRow["status"] = "live"): BatchRow => ({ id, batch_number: id, expires_at: endOfMonth(best), quantity, status })
@@ -24,5 +24,17 @@ describe("batches", () => {
       { batch_id: "late", batch_number: "late", quantity: 2 },
     ])
     expect(() => allocateFefo(batches, 20)).toThrow("Only 14 of 20")
+  })
+})
+
+describe("nextBestBefore (product page, #151)", () => {
+  it("shows the expiry of the on-sale batch that ships first", () => {
+    const variants = [
+      { batches: [{ expires_at: endOfMonth("2028-02"), quantity: 10, status: "live" }, { expires_at: endOfMonth("2027-03"), quantity: 0, status: "live" }] },
+      { batches: [{ expires_at: endOfMonth("2027-01"), quantity: 5, status: "off_sale" }, { expires_at: endOfMonth("2027-09"), quantity: 4, status: "live" }] },
+    ]
+    expect(nextBestBefore({ variants })).toBe("09/2027")
+    expect(nextBestBefore({ variants: [{ batches: [] }, { batches: null }] })).toBeNull()
+    expect(nextBestBefore({})).toBeNull()
   })
 })

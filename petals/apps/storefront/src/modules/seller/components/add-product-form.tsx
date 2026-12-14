@@ -128,6 +128,7 @@ export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; p
   })
   const [lab, setLab] = useState({ lab_name: "", nabl_certificate_no: "", report_date: "", batch_no: "" })
   const [labFile, setLabFile] = useState<File | null>(null)
+  const [labResults, setLabResults] = useState<{ test: string; result: string }[]>([{ test: "", result: "" }])
   const [photos, setPhotos] = useState<File[]>([])
   // After the first save attempt, errors update as the seller fixes fields.
   const [attempt, setAttempt] = useState<boolean | null>(null)
@@ -243,6 +244,8 @@ export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; p
         setProgress("Uploading the lab report…")
         const fd = new FormData()
         Object.entries(lab).forEach(([k, v]) => fd.set(k, v))
+        const results = labResults.map((r) => ({ test: r.test.trim(), result: r.result.trim() })).filter((r) => r.test && r.result)
+        if (results.length) fd.set("results", JSON.stringify(results))
         fd.set("file", labFile)
         const err = await upload(`/api/seller/products/${id}/lab-report`, fd)
         if (err) problems.push(`Lab report: ${err}`)
@@ -391,6 +394,26 @@ export function AddProductForm({ catalogue, prefill }: { catalogue: Catalogue; p
                 <Field label="Report date" type="date" value={lab.report_date} onChange={(e) => setLab({ ...lab, report_date: e.target.value })} />
                 <Field label="Batch number" maxLength={40} value={lab.batch_no} onChange={(e) => setLab({ ...lab, batch_no: e.target.value })} />
               </div>
+              <fieldset className="flex flex-col gap-3">
+                <legend className="pb-1.5 text-label uppercase text-ink-muted">Key results (optional)</legend>
+                <p className="text-body-s text-ink-muted">Copy up to 10 results from the report, e.g. &ldquo;Microbial count: Within limits&rdquo;. Shoppers see these on the product page.</p>
+                {labResults.map((r, i) => (
+                  <div key={i} className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:items-end">
+                    <Field label={`Test ${i + 1}`} maxLength={80} value={r.test} onChange={(e) => setLabResults(labResults.map((x, j) => (j === i ? { ...x, test: e.target.value } : x)))} />
+                    <Field label="Result" maxLength={60} value={r.result} onChange={(e) => setLabResults(labResults.map((x, j) => (j === i ? { ...x, result: e.target.value } : x)))} />
+                    {labResults.length > 1 && (
+                      <button type="button" onClick={() => setLabResults(labResults.filter((_, j) => j !== i))} className="min-h-11 px-2 text-body-s underline underline-offset-2">
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {labResults.length < 10 && (
+                  <button type="button" onClick={() => setLabResults([...labResults, { test: "", result: "" }])} className="min-h-11 self-start text-body-s underline underline-offset-2">
+                    Add a result
+                  </button>
+                )}
+              </fieldset>
               <label className="flex flex-col gap-1.5 text-label uppercase text-ink-muted">
                 Report PDF
                 <input type="file" accept="application/pdf" onChange={(e) => setLabFile(e.target.files?.[0] ?? null)} className="text-body normal-case text-ink" />

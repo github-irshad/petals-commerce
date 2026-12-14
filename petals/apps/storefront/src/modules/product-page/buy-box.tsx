@@ -22,7 +22,19 @@ export type BuyVariant = {
 }
 export type BuyOption = { title: string; values: string[] }
 
-export default function BuyBox({ options, variants, title, hasSizeGuide = false }: { options: BuyOption[]; variants: BuyVariant[]; title: string; hasSizeGuide?: boolean }) {
+export default function BuyBox({
+  options,
+  variants,
+  title,
+  hasSizeGuide = false,
+  unitPrice = null,
+}: {
+  options: BuyOption[]
+  variants: BuyVariant[]
+  title: string
+  hasSizeGuide?: boolean
+  unitPrice?: string | null
+}) {
   const router = useRouter()
   const { countryCode } = useParams<{ countryCode: string }>()
   // A single-value option (e.g. "Free size") is chosen for the shopper.
@@ -83,7 +95,7 @@ export default function BuyBox({ options, variants, title, hasSizeGuide = false 
     <div className="flex flex-col gap-6">
       <div>
         {priceLine}
-        <p className="text-[12px] leading-[18px] text-ink-muted">Inclusive of all taxes</p>
+        <p className="text-[12px] leading-[18px] text-ink-muted">{unitPrice ? `${unitPrice} · ` : ""}Inclusive of all taxes</p>
       </div>
 
       {options

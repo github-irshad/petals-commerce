@@ -37,6 +37,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (typeof v !== "string" || !v.trim()) return NextResponse.json({ ok: false, message: "Fill in all the lab report details." }, { status: 400 })
     out.set(k, v.trim().slice(0, 120))
   }
+  // Optional key results, a JSON list checked again by the backend (#151).
+  const results = form.get("results")
+  if (typeof results === "string" && results.length) {
+    if (results.length > 2000) return NextResponse.json({ ok: false, message: "Too many test results." }, { status: 400 })
+    out.set("results", results)
+  }
   out.set("file", file, "report")
   const res = await backend(`/seller/v1/products/${id}/lab-report`, { token, form: out })
   if (!res.ok) return NextResponse.json({ ok: false, sessionExpired: res.status === 401, message: res.message }, { status: res.status || 502 })

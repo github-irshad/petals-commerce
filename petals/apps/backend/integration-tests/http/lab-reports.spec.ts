@@ -114,7 +114,7 @@ medusaIntegrationTestRunner({
       expect((await api.post(`/seller/v1/products/${saree}/submit`, {}, seller)).status).toBe(200)
 
       const saved = await api.post(`/seller/v1/products/${oil}/lab-report`, form(FIELDS, PDF), seller)
-      expect(saved.data.report).toEqual({ ...FIELDS, file_size: PDF.length })
+      expect(saved.data.report).toEqual({ ...FIELDS, results: [], file_size: PDF.length })
       expect(JSON.stringify(saved.data)).not.toContain("file_key")
 
       // Stored encrypted, never as the plain PDF.
@@ -130,7 +130,10 @@ medusaIntegrationTestRunner({
       await api.post(`/admin/v1/products/${oil}/listing/decision`, { action: "approve" }, admin)
 
       const page = await api.get(`/store/v1/products/${oil}/lab-report`, store)
-      expect(page.data.lab_report).toEqual({ ...FIELDS, file_size: PDF.length })
+      expect(page.data.lab_report).toEqual({ ...FIELDS, results: [], file_size: PDF.length })
+      // The product page picks the beauty layout from the category and gets the lab block with it (#151).
+      const curation = await api.get(`/store/v1/products/${oil}/curation`, store)
+      expect(curation.data).toMatchObject({ layout: "beauty", lab_report: { batch_no: FIELDS.batch_no }, best_before: null })
       const file = await api.get(`/store/v1/products/${oil}/lab-report/file`, { ...store, responseType: "arraybuffer" })
       expect(file.headers["content-type"]).toContain("application/pdf")
       expect(file.headers["content-disposition"]).toMatch(/^inline/)
@@ -141,6 +144,22 @@ medusaIntegrationTestRunner({
       expect(changed.data.back_to_review).toBe(true)
       await expect(getPrivateStorage().get(key)).rejects.toThrow()
       expect((await api.get(`/store/v1/products/${oil}/lab-report`, store).catch(fail)).status).toBe(404)
+    })
+
+    it("keeps key test results with the report and refuses bad ones", async () => {
+      const results = [
+        { test: "Microbial count", result: "Within limits" },
+        { test: "pH", result: "5.5" },
+      ]
+      const saved = await api.post(`/seller/v1/products/${oil}/lab-report`, form({ ...FIELDS, results: JSON.stringify(results) }, PDF), seller)
+      expect(saved.data.report.results).toEqual(results)
+      const post = (r: unknown) => api.post(`/seller/v1/products/${oil}/lab-report`, form({ ...FIELDS, results: typeof r === "string" ? r : JSON.stringify(r) }), seller).catch(fail)
+      expect((await post("not json")).status).toBe(400)
+      expect((await post([{ test: "pH" }])).status).toBe(400)
+      expect((await post([{ test: "pH", result: "5", extra: 1 }])).status).toBe(400)
+      expect((await post(Array.from({ length: 11 }, (_, i) => ({ test: `Test ${i}`, result: "ok" })))).status).toBe(400)
+      // Details-only change keeps the PDF and clears the results when sent empty.
+      expect((await post([])).data.report.results).toEqual([])
     })
 
     it("refuses bad reports, other sellers and non-PDF files", async () => {

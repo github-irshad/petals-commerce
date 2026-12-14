@@ -48,16 +48,22 @@ export function ProductStory({
   attributes,
   description,
   returnWindowDays,
+  beauty = false,
 }: {
   extras: ProductExtras | null
   attributes: Attr[]
   description: string | null
   returnWindowDays: number | null
+  beauty?: boolean
 }) {
   const c = extras?.curation
   const d = extras?.declaration
   const returnable = c?.returnable !== false && (returnWindowDays ?? 0) > 0
-  const returnText = returnable ? `Returnable within ${returnWindowDays} days if unused, with tags` : "Not returnable"
+  const returnText = returnable
+    ? beauty
+      ? `Returnable within ${returnWindowDays} days if unopened, seal intact`
+      : `Returnable within ${returnWindowDays} days if unused, with tags`
+    : "Not returnable"
   const mrps = Object.values(d?.mrp ?? {})
   return (
     <div className="flex flex-col gap-6">
@@ -141,7 +147,16 @@ export function ProductStory({
           </Panel>
         )}
         <Panel title="Returns">
-          {returnable ? (
+          {beauty ? (
+            returnable ? (
+              <p>This item can be returned unopened, with its seal intact, within {returnWindowDays} days of delivery. The seller arranges the pickup.</p>
+            ) : (
+              <p>
+                For hygiene reasons this item can&apos;t be returned once delivered. If it arrives damaged, leaking, past its best-before date or not as described, tell us within
+                48 hours with photos and we&apos;ll put it right.
+              </p>
+            )
+          ) : returnable ? (
             <p>
               This item can be returned within {returnWindowDays} days of delivery if unused, with its tags and packaging. The seller arranges the pickup, and the
               refund goes to your original payment method.
@@ -178,6 +193,12 @@ export function ProductStory({
                 <p>
                   <span className="text-ink-muted">Country of origin: </span>
                   {d.country_of_origin === "IN" ? "India" : d.country_of_origin}
+                </p>
+              )}
+              {extras?.best_before && (
+                <p>
+                  <span className="text-ink-muted">Best before: </span>
+                  {extras.best_before}
                 </p>
               )}
               {d.manufactured_on && (

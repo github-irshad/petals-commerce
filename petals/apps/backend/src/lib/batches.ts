@@ -48,3 +48,11 @@ export function allocateFefo(batches: BatchRow[], quantity: number): { batch_id:
   if (left > 0) throw new Error(`Only ${quantity - left} of ${quantity} units are on sale.`)
   return out
 }
+
+/** "MM/YYYY" of the on-sale batch that ships first (first expiry, first out), or null. */
+export function nextBestBefore(p: { variants?: { batches?: { expires_at: string | Date; quantity: number; status: string }[] | null }[] | null }) {
+  const live = (p.variants ?? []).flatMap((v) => v?.batches ?? []).filter((b) => b && b.status === "live" && b.quantity > 0)
+  if (!live.length) return null
+  const first = live.map((b) => new Date(b.expires_at)).sort((a, b) => a.getTime() - b.getTime())[0]
+  return `${String(first.getUTCMonth() + 1).padStart(2, "0")}/${first.getUTCFullYear()}`
+}
