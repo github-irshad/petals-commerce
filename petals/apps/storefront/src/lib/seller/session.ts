@@ -52,7 +52,7 @@ function friendly(status: number, body: unknown): string {
 
 export async function backend<T>(
   path: string,
-  init: { method?: string; body?: unknown; token?: string | null; headers?: Record<string, string>; form?: FormData } = {}
+  init: { method?: string; body?: unknown; token?: string | null; headers?: Record<string, string>; form?: FormData; timeoutMs?: number } = {}
 ): Promise<BackendResult<T>> {
   const headers: Record<string, string> = { ...(init.headers ?? {}), ...(await forwardedClient()) }
   if (init.token) headers.authorization = `Bearer ${init.token}`
@@ -63,7 +63,7 @@ export async function backend<T>(
       headers,
       body: init.form ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined),
       cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(init.timeoutMs ?? TIMEOUT_MS),
     })
     const data = await res.json().catch(() => null)
     if (!res.ok) return { ok: false, status: res.status, message: friendly(res.status, data) }
