@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { forwardedClient } from "@lib/forwarded-client"
 
 /**
  * "View full report" on the product page (#151): streams the lab report PDF
@@ -13,7 +14,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   let res: Response
   try {
     res = await fetch(`${base}/store/v1/products/${id}/lab-report/file`, {
-      headers: { "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ?? "" },
+      // The visitor's IP goes along so the backend's rate limit counts per visitor, not per storefront server.
+      headers: { "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ?? "", ...(await forwardedClient()) },
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
     })
