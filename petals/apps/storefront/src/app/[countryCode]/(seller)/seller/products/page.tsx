@@ -2,6 +2,8 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import { buttonClasses, EmptyState, ErrorState, SessionExpiredState } from "@modules/ui"
 import { getSellerProducts, PAGE_SIZE, STATUSES, type ListingStatus } from "@lib/seller/products"
 import { SellerAppGate } from "@modules/seller/components/seller-app-gate"
+import { getSellerHelp } from "@lib/seller/help"
+import { PageFaqs } from "@modules/seller/components/help"
 import { ProductCards, ProductSearch, ProductsTable, ProductTabs } from "@modules/seller/components/products-table"
 import { SavedNote } from "@modules/seller/components/saved-note"
 
@@ -15,7 +17,7 @@ export default async function SellerProductsPage({ params, searchParams }: { par
   const status = STATUSES.includes(sp.status as ListingStatus) ? (sp.status as ListingStatus) : undefined
   const q = (sp.q ?? "").trim().slice(0, 80) || undefined
   const page = Math.max(1, Math.min(500, Number.parseInt(sp.page ?? "1", 10) || 1))
-  const r = await getSellerProducts({ status, q, page })
+  const [r, help] = await Promise.all([getSellerProducts({ status, q, page }), getSellerHelp("products")])
 
   const link = (p: number) => {
     const qs = new URLSearchParams()
@@ -102,6 +104,7 @@ export default async function SellerProductsPage({ params, searchParams }: { par
           </>
         )}
       </div>
+      <PageFaqs faqs={help.faqs} />
     </SellerAppGate>
   )
 }

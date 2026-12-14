@@ -2,12 +2,14 @@ import { EmptyState, ErrorState, NotFoundState, SessionExpiredState } from "@mod
 import { getProductBatches } from "@lib/seller/batches"
 import { BatchesView } from "@modules/seller/components/batches-view"
 import { SellerAppGate } from "@modules/seller/components/seller-app-gate"
+import { getSellerHelp } from "@lib/seller/help"
+import { PageFaqs } from "@modules/seller/components/help"
 
 export const metadata = { title: "Stock by batch · Seller Centre" }
 
 export default async function BatchesPage({ params }: { params: Promise<{ countryCode: string; id: string }> }) {
   const { countryCode, id } = await params
-  const r = await getProductBatches(id)
+  const [r, help] = await Promise.all([getProductBatches(id), getSellerHelp("batches")])
   return (
     <SellerAppGate countryCode={countryCode}>
       {r.state === "ok" ? (
@@ -25,6 +27,7 @@ export default async function BatchesPage({ params }: { params: Promise<{ countr
       ) : (
         <ErrorState primary={{ label: "Try again", href: `/${countryCode}/seller/products/${id}/batches` }}>{r.message}</ErrorState>
       )}
+      <PageFaqs faqs={help.faqs} />
     </SellerAppGate>
   )
 }

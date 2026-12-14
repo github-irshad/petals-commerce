@@ -13,7 +13,6 @@ const SOON: Record<string, string> = {
   payouts: "Payouts after each return window, with fees, GST and TCS, will be here once you have orders.",
   performance: "Late dispatch, cancellations and customer replies will be tracked here once orders start.",
   settings: "Your business details, pickup address, bank account and email preferences will be editable here soon.",
-  help: "Guides and answers for sellers are on their way. For now, write to seller support.",
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ section: string }> }) {
