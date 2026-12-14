@@ -10,7 +10,7 @@ type SP = Record<string, string | string[] | undefined>
  * attributes marked filterable in its set). Returns the API parameters for
  * the current selection, the chips and what Load more must keep.
  */
-export async function buildFilters(sp: SP, categoryId?: string) {
+export async function buildFilters(sp: SP, categoryId?: string, opts: { categories?: { value: string; label: string }[] } = {}) {
   const [categoryFilters, brands] = await Promise.all([categoryId ? listCategoryFilters(categoryId) : Promise.resolve([]), listShopBrands(categoryId)])
   const groups: FilterGroup[] = [
     { key: "price", title: "Price", options: PRICE_RANGES.map((r) => ({ value: r.value, label: r.label })) },
@@ -23,6 +23,8 @@ export async function buildFilters(sp: SP, categoryId?: string) {
       ],
     },
   ]
+  // Search (#146): pick a category first; its own filters then appear.
+  if (opts.categories?.length) groups.unshift({ key: "category", title: "Category", options: opts.categories })
   if (brands.length) groups.push({ key: "brand", title: "Brand", options: brands.slice(0, 30).map((b) => ({ value: b.handle, label: b.name })) })
   const attrGroups: FilterGroup[] = categoryFilters
     .filter((f) => (f.type === "select" || f.type === "multi_select") && f.options?.length)
@@ -39,11 +41,16 @@ export async function buildFilters(sp: SP, categoryId?: string) {
   const labelOf = (key: string, value: string) => groups.find((g) => g.key === key)?.options.find((o) => o.value === value)?.label ?? value
   const chips = [
     ...highlights.map((h) => ({ key: h, value: "true", label: labelOf("highlights", h) })),
+    ...(typeof sp.category === "string" && opts.categories?.some((c) => c.value === sp.category)
+      ? [{ key: "category", value: sp.category, label: labelOf("category", sp.category) }]
+      : []),
     ...Object.entries(sel)
       .filter(([k]) => k !== "mikes_pick" && k !== "on_sale" && (!k.startsWith("attr[") || allowed.has(k.slice(5, -1))))
       .flatMap(([k, vals]) => vals.map((v) => ({ key: k, value: v, label: labelOf(k, v) }))),
   ]
   // Keep filters (not sort/page) for Load more.
   const query: Record<string, string[]> = Object.fromEntries(Object.entries(sel))
-  return { groups, chips, active: activeCount(sel), api, query, highlights }
+  if (typeof sp.category === "string" && opts.categories?.some((c) => c.value === sp.category)) query.category = [sp.category]
+  const active = activeCount(sel) + (query.category ? 1 : 0)
+  return { groups, chips, active, api, query, highlights }
 }

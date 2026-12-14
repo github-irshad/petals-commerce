@@ -1,72 +1,73 @@
 import { Metadata } from "next"
-import { notFound } from "next/navigation"
-
-import { listProducts } from "@lib/data/products"
-import { getRegion } from "@lib/data/regions"
-import ProductPreview from "@modules/products/components/product-preview"
-import SearchForm from "@modules/search/components/search-form"
-
-const RESULT_LIMIT = 24
+import { listCategories } from "@lib/data/categories"
+import { listShopProducts } from "@lib/data/shop"
+import { STORE_NAME } from "@lib/util/site"
+import { buildFilters } from "@modules/catalogue/build-filters"
+import { Listing, PAGE_SIZE, parsePage, parseSort } from "@modules/catalogue/listing"
+import SearchBox from "@modules/catalogue/search-box"
 
 type Props = {
   params: Promise<{ countryCode: string }>
-  searchParams: Promise<{ q?: string | string[] }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
-const getQuery = (q?: string | string[]) =>
-  (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 200) ?? ""
+const getQuery = (q?: string | string[]) => ((Array.isArray(q) ? q[0] : q) ?? "").trim().slice(0, 80)
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const query = getQuery((await props.searchParams).q)
-  return {
-    title: query ? `Search results for "${query}"` : "Search",
-    robots: { index: false, follow: true },
-  }
+  const q = getQuery((await props.searchParams).q)
+  return { title: q ? `"${q}" · Search · ${STORE_NAME}` : `Search · ${STORE_NAME}`, robots: { index: false, follow: true } }
 }
 
+/**
+ * Search (board #146): the category layout with a debounced search box.
+ * Shared filters and a Category choice; a category's own filters (size,
+ * type…) appear once one is picked. Query, category and filters live in the URL.
+ */
 export default async function SearchPage(props: Props) {
   const { countryCode } = await props.params
-  const query = getQuery((await props.searchParams).q)
+  const sp = await props.searchParams
+  const q = getQuery(sp.q)
+  const sort = parseSort(sp.sort)
+  const page = parsePage(sp.page)
 
-  const region = await getRegion(countryCode)
-  if (!region) {
-    notFound()
-  }
+  const categories = await listCategories({ fields: "id,name,handle,rank,parent_category_id", parent_category_id: "null" }).catch(() => [])
+  const options = (categories ?? [])
+    .filter((c) => !c.parent_category_id)
+    .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+    .map((c) => ({ value: c.handle, label: c.name, id: c.id }))
+  const picked = typeof sp.category === "string" ? options.find((o) => o.value === sp.category) : undefined
+  const filters = await buildFilters(sp, picked?.id, { categories: options.map(({ value, label }) => ({ value, label })) })
 
-  const { response } = query
-    ? await listProducts({
-        countryCode,
-        queryParams: { q: query, limit: RESULT_LIMIT },
-      })
-    : { response: { products: [], count: 0 } }
+  const searchable = q.length >= 2
+  const results = searchable
+    ? await Promise.all(
+        Array.from({ length: page }, (_, i) =>
+          listShopProducts({ ...filters.api, q, ...(picked ? { category_id: picked.id } : {}), sort, limit: PAGE_SIZE, offset: i * PAGE_SIZE }, countryCode)
+        )
+      )
+    : []
+  if (results.some((r) => r === null)) throw new Error("Couldn't load products")
+  const count = results[0]?.count ?? 0
 
   return (
-    <div className="content-container py-6" data-testid="search-container">
-      <h1 className="text-2xl-semi mb-6">
-        {query ? `Search results for "${query}"` : "Search"}
-      </h1>
-      <SearchForm countryCode={countryCode} defaultValue={query} className="mb-8 max-w-xl" />
-      {query && (
-        <p className="text-small-regular text-ui-fg-subtle mb-6">
-          {response.count} {response.count === 1 ? "product" : "products"} found
-        </p>
-      )}
-      {query && response.products.length === 0 ? (
-        <p className="text-ui-fg-subtle">
-          No products match your search. Try a different keyword.
-        </p>
-      ) : (
-        <ul
-          className="grid grid-cols-2 w-full small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8"
-          data-testid="search-results"
-        >
-          {response.products.map((product) => (
-            <li key={product.id}>
-              <ProductPreview product={product} region={region} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <Listing
+      basePath="/search"
+      crumbs={[{ label: "Home", href: "/" }, { label: "Search" }]}
+      kicker="Search results"
+      title={searchable ? `Results for "${q}"` : "Search"}
+      above={<SearchBox initial={q} />}
+      cards={results.flatMap((r) => r!.cards)}
+      count={count}
+      sort={sort}
+      page={page}
+      filters={searchable ? { groups: filters.groups, chips: filters.chips, active: filters.active } : undefined}
+      query={{ ...filters.query, ...(q ? { q: [q] } : {}) }}
+      empty={
+        searchable
+          ? { title: `Nothing for "${q}" yet`, text: "Try a different word, a brand or a category." }
+          : { title: "What are you looking for?", text: "Type at least two letters: a product, a brand or a category." }
+      }
+      emptyAction={{ label: "See Mike's picks", href: `/${countryCode}/store?mikes_pick=true` }}
+    />
   )
 }
