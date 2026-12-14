@@ -14,6 +14,7 @@ import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
 import { ensureDemoSeller } from "../lib/demo-seller"
 import { SBM } from "../lib/sbm-channel"
 import { setProductAttributesWorkflow } from "../workflows/set-product-attributes"
+import { saveProductCurationWorkflow } from "../workflows/product-curation"
 
 type DemoProduct = {
   handle: string
@@ -25,6 +26,14 @@ type DemoProduct = {
   axis: { title: string; values: string[] }
   attributes: Record<string, string | number | boolean | string[]>
   description: string
+}
+
+/** Demo Mike's picks for the homepage (#143), with his one-line reason. */
+const PICKS: Record<string, string> = {
+  "leather-tote": "The one tote you'll actually keep.",
+  "handloom-cotton-kurta": "Hand-woven in Kerala; softer with every wash.",
+  "leather-kolhapuri": "Real leather, made by hand in Kolhapur.",
+  "kumkumadi-face-oil": "A few drops at night; skin looks rested by morning.",
 }
 
 const DEMO: DemoProduct[] = [
@@ -98,5 +107,20 @@ export default async function seedSbmDemo({ container }: ExecArgs) {
     })
   }
 
-  logger.info(`Demo catalogue: created ${todo.length}, skipped ${DEMO.length - todo.length}.`)
+  // Mike's picks, for products that aren't curated yet.
+  const { data: products } = await query.graph({
+    entity: "product",
+    fields: ["id", "handle", "product_curation.id"],
+    filters: { handle: Object.keys(PICKS).map((h) => `sbm-demo-${h}`) },
+  })
+  let picked = 0
+  for (const p of products as { id: string; handle: string; product_curation?: { id: string } | null }[]) {
+    if (p.product_curation) continue
+    await saveProductCurationWorkflow(container).run({
+      input: { product_id: p.id, curation: { is_mikes_pick: true, why_picked: PICKS[p.handle.replace(/^sbm-demo-/, "")] } },
+    })
+    picked++
+  }
+
+  logger.info(`Demo catalogue: created ${todo.length}, skipped ${DEMO.length - todo.length}, Mike's picks set on ${picked}.`)
 }
