@@ -7,6 +7,8 @@ import { toJsonLd } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
 import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
 import { Brands, CategoryTiles, Hero, MeetMike, ProductRow, Promises } from "@modules/home/sections"
+import { NewsletterSignup } from "@modules/home/newsletter"
+import { getBrandConfig } from "@lib/data/brand-config"
 
 export const revalidate = 60
 
@@ -31,14 +33,16 @@ export async function generateMetadata(props: { params: Promise<{ countryCode: s
 /** Homepage (board #143, design canvas "Home"). Server-rendered; every section hides itself when it has nothing to show. */
 export default async function Home(props: { params: Promise<{ countryCode: string }> }) {
   const { countryCode } = await props.params
-  const [picks, newest, brands, categories, origin, regions] = await Promise.all([
+  const [picks, newest, brands, categories, origin, regions, brand] = await Promise.all([
     listShopProducts({ mikes_pick: "true", limit: 4 }, countryCode),
     listShopProducts({ sort: "newest", limit: 8 }, countryCode),
     listShopBrands(),
     listCategories({ fields: "id,name,handle,rank,parent_category_id,metadata", parent_category_id: "null" }).catch(() => []),
     getSiteOrigin(),
     listRegions(),
+    getBrandConfig(),
   ])
+  const home = brand?.homepage ?? {}
 
   const tiles = (categories ?? [])
     .filter((c) => typeof c.metadata?.nav_rank === "number")
@@ -62,12 +66,13 @@ export default async function Home(props: { params: Promise<{ countryCode: strin
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }} />
-      <Hero />
+      <Hero home={home} />
       <CategoryTiles categories={tiles} />
-      <ProductRow label="Mike's picks" title="This week, these made the cut" cards={picks?.cards ?? []} viewAll="/store" />
-      <MeetMike />
-      <ProductRow label="New in" title="Just arrived" cards={(newest?.cards ?? []).filter((c) => !pickIds.has(c.href)).slice(0, 4)} viewAll="/store" />
+      <ProductRow label="Mike's picks" title={home.picks_title ?? "This week, these made the cut"} cards={picks?.cards ?? []} viewAll="/store" />
+      <MeetMike home={home} />
+      <ProductRow label="New in" title={home.newest_title ?? "Just arrived"} cards={(newest?.cards ?? []).filter((c) => !pickIds.has(c.href)).slice(0, 4)} viewAll="/store" />
       <Brands brands={brands} />
+      <NewsletterSignup />
       <Promises />
     </>
   )

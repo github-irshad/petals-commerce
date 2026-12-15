@@ -132,6 +132,9 @@ module.exports = defineConfig({
       resolve: './src/modules/help',
     },
     {
+      resolve: './src/modules/newsletter',
+    },
+    {
       resolve: '@medusajs/medusa/notification',
       options: { providers: notificationProviders },
     },

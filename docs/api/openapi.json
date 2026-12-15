@@ -7562,6 +7562,191 @@
           }
         }
       }
+    },
+    "/store/v1/newsletter": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Sign up for the weekly picks (#94)",
+        "operationId": "storeNewsletterSignup",
+        "parameters": [
+          {
+            "name": "x-turnstile-token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required where Turnstile is configured."
+          }
+        ],
+        "description": "Double opt-in: stores the email as pending and emails a confirm link (valid 48 hours, at most one email per 10 minutes per address). Always 202 with the same body, whether or not the email is known. 10 per hour per visitor.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad email or failed security check."
+          },
+          "429": {
+            "description": "Too many sign-ups."
+          }
+        },
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ]
+      }
+    },
+    "/store/v1/newsletter/confirm": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Confirm a weekly picks sign-up (#94)",
+        "operationId": "storeNewsletterConfirm",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{32,64}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "confirmed is false for an unknown, used or expired link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "confirmed": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed token."
+          },
+          "429": {
+            "description": "Too many tries."
+          }
+        },
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ]
+      }
+    },
+    "/store/v1/newsletter/unsubscribe": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Unsubscribe from the weekly picks (#94)",
+        "operationId": "storeNewsletterUnsubscribe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{32,64}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "unsubscribed is false for an unknown link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unsubscribed": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed token."
+          },
+          "429": {
+            "description": "Too many tries."
+          }
+        },
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -7715,6 +7900,47 @@
             "nullable": true,
             "maxLength": 120,
             "description": "One service fact for the shop's announcement bar (#142); null shows the return window."
+          },
+          "homepage": {
+            "type": "object",
+            "nullable": true,
+            "description": "Homepage words and photos (#94). Plain text; missing keys use the default copy.",
+            "additionalProperties": false,
+            "properties": {
+              "hero_label": {
+                "type": "string"
+              },
+              "hero_heading": {
+                "type": "string"
+              },
+              "hero_text": {
+                "type": "string"
+              },
+              "hero_cta_label": {
+                "type": "string"
+              },
+              "hero_cta_href": {
+                "type": "string"
+              },
+              "hero_image_url": {
+                "type": "string"
+              },
+              "picks_title": {
+                "type": "string"
+              },
+              "newest_title": {
+                "type": "string"
+              },
+              "meet_mike_heading": {
+                "type": "string"
+              },
+              "meet_mike_text": {
+                "type": "string"
+              },
+              "meet_mike_image_url": {
+                "type": "string"
+              }
+            }
           }
         }
       },
@@ -7831,6 +8057,47 @@
             "nullable": true,
             "maxLength": 120,
             "description": "One service fact for the shop's announcement bar (#142); null shows the return window."
+          },
+          "homepage": {
+            "type": "object",
+            "nullable": true,
+            "description": "Homepage words and photos (#94). Plain text; missing keys use the default copy.",
+            "additionalProperties": false,
+            "properties": {
+              "hero_label": {
+                "type": "string"
+              },
+              "hero_heading": {
+                "type": "string"
+              },
+              "hero_text": {
+                "type": "string"
+              },
+              "hero_cta_label": {
+                "type": "string"
+              },
+              "hero_cta_href": {
+                "type": "string"
+              },
+              "hero_image_url": {
+                "type": "string"
+              },
+              "picks_title": {
+                "type": "string"
+              },
+              "newest_title": {
+                "type": "string"
+              },
+              "meet_mike_heading": {
+                "type": "string"
+              },
+              "meet_mike_text": {
+                "type": "string"
+              },
+              "meet_mike_image_url": {
+                "type": "string"
+              }
+            }
           }
         }
       },

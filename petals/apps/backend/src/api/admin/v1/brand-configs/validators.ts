@@ -1,6 +1,13 @@
 import { z } from "@medusajs/framework/zod"
 
 const jsonObject = z.record(z.string(), z.unknown())
+const homeText = (max: number) => z.string().trim().min(1).max(max).regex(/^[^<>]*$/, "Use plain text.").optional()
+const imageUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .regex(/^(https:\/\/[^\s"'<>]+|\/static\/[A-Za-z0-9._\-/]+)$/, "Use an https link to the photo.")
+  .optional()
 
 // Whitelist of fields an admin can change. `handle` is fixed after creation.
 export const AdminUpdateBrandConfig = z
@@ -23,6 +30,23 @@ export const AdminUpdateBrandConfig = z
       })
       .nullable(),
     notification_templates: jsonObject.nullable(),
+    // Homepage words and photos (#94). Plain text; photos must be https (or our own /static path).
+    homepage: z
+      .object({
+        hero_label: homeText(40),
+        hero_heading: homeText(90),
+        hero_text: homeText(300),
+        hero_cta_label: homeText(30),
+        hero_cta_href: z.string().trim().regex(/^\/[a-z0-9\-/?=&]*$/i, "Use a shop path such as /store or /categories/bags.").max(120).optional(),
+        hero_image_url: imageUrl,
+        meet_mike_heading: homeText(120),
+        meet_mike_text: homeText(500),
+        meet_mike_image_url: imageUrl,
+        picks_title: homeText(60),
+        newest_title: homeText(60),
+      })
+      .strict()
+      .nullable(),
   })
   .partial()
   .strict()

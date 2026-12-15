@@ -1,3 +1,4 @@
+import type { BrandConfig } from "@lib/data/brand-config"
 import Image from "next/image"
 import { ReactNode } from "react"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -26,25 +27,32 @@ const TextLink = ({ href, children }: { href: string; children: ReactNode }) => 
   </LocalizedClientLink>
 )
 
-export function Hero() {
+export type HomeCopy = NonNullable<BrandConfig["homepage"]>
+
+// Admin photo links may be on any https host, so they skip Next's optimiser (no remote-host allowlist).
+const HomeImage = ({ src, alt, priority }: { src: string; alt: string; priority?: boolean }) => (
+  <Image src={src} alt={alt} fill priority={priority} unoptimized={!src.startsWith("/")} sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover" />
+)
+
+export function Hero({ home = {} }: { home?: HomeCopy }) {
   return (
     <section className="mx-auto flex max-w-[1440px] flex-col gap-8 px-4 pb-12 pt-8 sm:px-8 lg:flex-row lg:items-stretch lg:gap-12 lg:px-12 lg:pb-16 lg:pt-12">
       <div className="flex flex-1 flex-col justify-center gap-5 lg:py-8">
-        <CapsLabel>Things worth keeping</CapsLabel>
-        <h1 className="font-display text-display-xl-phone sm:text-display-xl">The best from the brands we trust. Nothing else.</h1>
+        <CapsLabel>{home.hero_label ?? "Things worth keeping"}</CapsLabel>
+        <h1 className="font-display text-display-xl-phone sm:text-display-xl">{home.hero_heading ?? "The best from the brands we trust. Nothing else."}</h1>
         <p className="max-w-[460px] text-body-l text-ink-muted">
-          Fashion, footwear, bags and beauty from independent brands and makers. Every product is picked by Mike, and every seller is verified
-          before they can list, so you only see what&apos;s worth buying.
+          {home.hero_text ??
+            "Fashion, footwear, bags and beauty from independent brands and makers. Every product is picked by Mike, and every seller is verified before they can list, so you only see what's worth buying."}
         </p>
         <div className="flex flex-wrap items-center gap-5 pt-2">
-          <LocalizedClientLink href="/store" className={buttonClasses("primary")}>
-            Shop new in
+          <LocalizedClientLink href={home.hero_cta_href ?? "/store"} className={buttonClasses("primary")}>
+            {home.hero_cta_label ?? "Shop new in"}
           </LocalizedClientLink>
+          <TextLink href="/how-mike-selects">How Mike selects</TextLink>
         </div>
       </div>
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-photo-bg lg:aspect-auto lg:min-h-[560px] lg:flex-[1.3]">
-        {/* Replaced by the homepage content editor (#94). */}
-        <Image src="/home/hero-placeholder.svg" alt="" fill priority sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover" />
+        <HomeImage src={home.hero_image_url ?? "/home/hero-placeholder.svg"} alt="" priority />
       </div>
     </section>
   )
@@ -83,21 +91,28 @@ export function ProductRow({ label, title, cards, viewAll }: { label: string; ti
   )
 }
 
-export function MeetMike() {
+export function MeetMike({ home = {} }: { home?: HomeCopy }) {
   return (
     <section className="bg-band text-band-ink">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-8 px-4 py-12 sm:px-8 lg:flex-row lg:items-center lg:gap-16 lg:px-12 lg:py-20">
         <div className="relative aspect-[4/5] w-full max-w-[520px] overflow-hidden bg-[#2a2622] lg:flex-1">
-          <span className="absolute inset-x-0 bottom-0 p-5 text-body-s text-band-muted">Photo of Mike coming soon</span>
+          {home.meet_mike_image_url ? (
+            <HomeImage src={home.meet_mike_image_url} alt="Mike" />
+          ) : (
+            <span className="absolute inset-x-0 bottom-0 p-5 text-body-s text-band-muted">Photo of Mike coming soon</span>
+          )}
         </div>
         <div className="flex flex-1 flex-col gap-5">
           <p className="text-label uppercase text-band-muted">Meet Mike</p>
-          <h2 className="font-display text-display-l-phone sm:text-display-l">I only list what I&apos;d buy for myself, or for the people I love.</h2>
+          <h2 className="font-display text-display-l-phone sm:text-display-l">{home.meet_mike_heading ?? "I only list what I'd buy for myself, or for the people I love."}</h2>
           <p className="max-w-[520px] text-body-l text-band-muted">
-            Most of what&apos;s sold online is filler. I go through the brands and what they make, and turn most of them down. If I wouldn&apos;t buy it for
-            myself or my family, it isn&apos;t here.
+            {home.meet_mike_text ??
+              "Most of what's sold online is filler. I go through the brands and what they make, and turn most of them down. If I wouldn't buy it for myself or my family, it isn't here."}
           </p>
           <Signature />
+          <LocalizedClientLink href="/how-mike-selects" className="self-start text-label uppercase underline underline-offset-4">
+            How Mike selects
+          </LocalizedClientLink>
         </div>
       </div>
     </section>

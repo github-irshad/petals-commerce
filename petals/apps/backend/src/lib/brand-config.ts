@@ -11,6 +11,7 @@ export const PUBLIC_BRAND_CONFIG_FIELDS = [
   "return_window_days",
   "cod_enabled",
   "announcement",
+  "homepage",
   "support_email",
   "support_phone",
   "grievance_officer",
@@ -31,6 +32,7 @@ export type BrandConfigRecord = {
   support_phone: string | null
   grievance_officer: Record<string, unknown> | null
   notification_templates: Record<string, unknown> | null
+  homepage: Record<string, string> | null
 }
 
 /**
