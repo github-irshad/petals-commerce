@@ -37,9 +37,17 @@ export async function signUp(container: MedusaContainer, emailRaw: string, sales
     confirm_expires_at: new Date(Date.now() + CONFIRM_TTL_MS),
     last_sent_at: new Date(),
   }
-  const row = existing
-    ? await svc.updateNewsletterSubscribers({ id: existing.id, ...fields, unsubscribe_token_hash: hash(unsubscribe), unsubscribed_at: null })
-    : await svc.createNewsletterSubscribers({ email, sales_channel_id: salesChannelId, ...fields, unsubscribe_token_hash: hash(unsubscribe) })
+  let row
+  try {
+    row = existing
+      ? await svc.updateNewsletterSubscribers({ id: existing.id, ...fields, unsubscribe_token_hash: hash(unsubscribe), unsubscribed_at: null })
+      : await svc.createNewsletterSubscribers({ email, sales_channel_id: salesChannelId, ...fields, unsubscribe_token_hash: hash(unsubscribe) })
+  } catch (e) {
+    // Two sign-ups for the same address at once: the unique index keeps one row,
+    // and that request already sent the email. Same answer either way.
+    if (!existing && /unique|duplicate|already exists/i.test(String((e as Error)?.message))) return
+    throw e
+  }
 
   const notifications = container.resolve(Modules.NOTIFICATION)
   const sent = await notifications.createNotifications({
