@@ -46,7 +46,15 @@ export const CompleteSignup = z
   .strict()
 
 const hash = (v: string) => crypto.createHash("sha256").update(v).digest("hex")
-const hashCode = (phone: string, code: string) => hash(`${phone}:${code}`)
+// Keyed, so a copy of the table alone can't be used to find live codes.
+// Outside development and tests a dedicated OTP_HASH_SECRET is required (fail closed).
+function otpKey(): string {
+  const key = process.env.OTP_HASH_SECRET
+  if (key && key.length >= 32) return key
+  if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") return key || "local-development-otp-key-not-for-production"
+  throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "Sign-in is not configured yet.")
+}
+const hashCode = (phone: string, code: string) => crypto.createHmac("sha256", otpKey()).update(`${phone}:${code}`).digest("hex")
 const svc = (c: MedusaContainer) => c.resolve(SHOPPER_AUTH_MODULE) as ShopperAuthModuleService
 const now = () => Date.now()
 const t = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : 0)

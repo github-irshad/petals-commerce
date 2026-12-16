@@ -8069,7 +8069,7 @@
             "publishableKey": []
           }
         ],
-        "description": "Texts a 6-digit code (valid 5 minutes) through the configured sender (OTP_PROVIDER; only 'dev' exists, which refuses to run in production). Same reply for new and known numbers. A new code at most every 30 seconds and 5 an hour per number; Turnstile where configured; 10 an hour per visitor.",
+        "description": "Texts a 6-digit code (valid 5 minutes) through the configured sender (OTP_PROVIDER; only 'dev' exists, which runs only in development and tests). Same reply for new and known numbers. A new code at most every 30 seconds and 5 an hour per number; Turnstile where configured; 10 an hour per visitor.",
         "requestBody": {
           "required": true,
           "content": {
