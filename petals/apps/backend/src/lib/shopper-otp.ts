@@ -88,21 +88,23 @@ export async function sendCode(container: MedusaContainer, phone: string): Promi
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Too many codes for this number. Please try again in an hour.")
   }
   const hasAccount = !!(await customerIdFor(container, phone))
-  const giveBack = await limits.beforeSend(phone, container.resolve(ContainerRegistrationKeys.LOGGER), { hasAccount })
-  // Hourly pause for a new number: the usual reply, no code (see lib/otp/limits).
-  if (!giveBack) return { resend_in: OTP.resendAfterMs / 1000 }
+  const sent = await limits.beforeSend(phone, container.resolve(ContainerRegistrationKeys.LOGGER), { hasAccount })
   const code = String(crypto.randomInt(0, 10 ** OTP.length)).padStart(OTP.length, "0")
   // The checks above give clear messages; this repeats them atomically so parallel requests send one code.
   const claimed = await svc(container).claimSend(phone, hashCode(phone, code), { ttlMs: OTP.ttlMs, resendAfterMs: OTP.resendAfterMs, maxPerHour: OTP.maxSendsPerHour })
   if (!claimed) {
-    await giveBack()
+    await sent.giveBack()
     return { resend_in: OTP.resendAfterMs / 1000 }
   }
+  // Hourly pause for a new number: everything as usual, but no text (see lib/otp/limits).
+  if (!sent.deliver) return { resend_in: OTP.resendAfterMs / 1000 }
   try {
     await otpSender().send(container, phone, code)
   } catch (e) {
-    // Not sent: doesn't count against the number or the hourly total.
-    await giveBack()
+    // Not delivered: the stored code is cleared (no guessing at it) and the
+    // hourly total is given back; the number's daily count stays.
+    await svc(container).updatePhoneOtps({ id: claimed.id, code_hash: null, expires_at: null })
+    await sent.giveBackSpend()
     throw e
   }
   return { resend_in: OTP.resendAfterMs / 1000 }

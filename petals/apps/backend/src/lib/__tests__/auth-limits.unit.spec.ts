@@ -46,32 +46,38 @@ describe("otpLimits", () => {
     for (let i = 0; i < 3; i++) await l.beforeSend("+919800000001", logger)
     await expect(l.beforeSend("+919800000001", logger)).rejects.toThrow("Too many codes for this number today")
     // Other numbers are not affected.
-    await expect(l.beforeSend("+919800000002", logger)).resolves.toBeInstanceOf(Function)
+    expect((await l.beforeSend("+919800000002", logger)).deliver).toBe(true)
   })
 
-  it("gives a send back when no code went out", async () => {
+  it("gives both counts back when no code was stored", async () => {
     const l = make()
-    for (let i = 0; i < 5; i++) await (await l.beforeSend("+919800000001", logger))!()
-    await expect(l.beforeSend("+919800000001", logger)).resolves.toBeInstanceOf(Function)
+    for (let i = 0; i < 5; i++) await (await l.beforeSend("+919800000001", logger)).giveBack()
+    expect((await l.beforeSend("+919800000001", logger)).deliver).toBe(true)
   })
 
-  it("pauses new numbers past the hourly total, keeps known ones going, and logs it once", async () => {
+  it("gives back only the hourly total when a stored code wasn't delivered", async () => {
+    const l = make({ maxSendsPerHourAll: 1 })
+    await (await l.beforeSend("+919800000001", logger)).giveBackSpend()
+    // The total is free again...
+    expect((await l.beforeSend("+919800000002", logger)).deliver).toBe(true)
+    // ...but the number's day still counts.
+    const own = make({ maxSendsPerDay: 1 })
+    await (await own.beforeSend("+919800000003", logger)).giveBackSpend()
+    await expect(own.beforeSend("+919800000003", logger)).rejects.toThrow("today")
+  })
+
+  it("past the hourly total, delivers only to numbers with an account, and logs once", async () => {
     const l = make({ maxSendsPerDay: 100 })
     for (let i = 0; i < 5; i++) await l.beforeSend(`+91980000000${i}`, logger)
-    // New numbers: no code (null), and the caller gives the usual reply.
-    await expect(l.beforeSend("+919800000009", logger)).resolves.toBeNull()
-    await expect(l.beforeSend("+919800000008", logger)).resolves.toBeNull()
-    // Numbers with an account still get codes.
-    await expect(l.beforeSend("+919800000007", logger, { hasAccount: true })).resolves.toBeInstanceOf(Function)
+    expect((await l.beforeSend("+919800000009", logger)).deliver).toBe(false)
+    expect((await l.beforeSend("+919800000008", logger)).deliver).toBe(false)
+    expect((await l.beforeSend("+919800000007", logger, { hasAccount: true })).deliver).toBe(true)
     expect(logger.error).toHaveBeenCalledTimes(1)
   })
 
-  it("leaves no per-number count behind when paused", async () => {
-    const store = new MemoryCounterStore()
-    const paused = otpLimits({ store, maxSendsPerDay: 1, maxSendsPerHourAll: 0 })
-    await expect(paused.beforeSend("+919800000001", logger)).resolves.toBeNull()
-    await store.clear("otp:send-all")
-    const later = otpLimits({ store, maxSendsPerDay: 1, maxSendsPerHourAll: 5 })
-    await expect(later.beforeSend("+919800000001", logger)).resolves.toBeInstanceOf(Function)
+  it("counts a paused new number's day like any other, so later replies match", async () => {
+    const l = make({ maxSendsPerDay: 1, maxSendsPerHourAll: 0 })
+    expect((await l.beforeSend("+919800000001", logger)).deliver).toBe(false)
+    await expect(l.beforeSend("+919800000001", logger)).rejects.toThrow("today")
   })
 })
