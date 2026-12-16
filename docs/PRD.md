@@ -218,7 +218,7 @@ Mike can see, for every order, whether it made money and how much: our earnings 
 
 ### Security and privacy
 
-- No passwords for shoppers. OTP limits: resend timer, 3 wrong attempts then a 15-minute wait. Rate limiting and short-lived tokens on auth routes.
+- No passwords for shoppers. OTP limits: resend timer, 3 wrong attempts then a 15-minute wait, at most 10 codes and 15 tries a day per number, and an hourly cap on codes sent for all numbers (SMS spend). Rate limiting and short-lived tokens on auth routes.
 - Admin users use 2FA (enforced at Cloudflare Access when deployed). Sellers get two-step login.
 - Sellers only ever see their own products, orders and payouts.
 - Seller documents are encrypted and visible to the onboarding team only.

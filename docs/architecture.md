@@ -186,7 +186,7 @@ flowchart LR
 
 | Flow | How |
 |---|---|
-| **Shopper sign-in** | `otp-auth` provider: send code through the OTP channel interface (SMS, WhatsApp or both, with fallback) → verify → Medusa auth identity linked to the customer by mobile number. Resend timer, 3 wrong tries → 15-minute lock, rate limiting on the routes, short-lived tokens. |
+| **Shopper sign-in** | `otp-auth` provider: send code through the OTP channel interface (SMS, WhatsApp or both, with fallback) → verify → Medusa auth identity linked to the customer by mobile number. Resend timer, 3 wrong tries → 15-minute lock, short-lived tokens. Limits (#36): per number 5 codes an hour and 10 a day, 15 code checks a day; per visitor 10 codes an hour and 30 a day; all numbers together `OTP_MAX_SENDS_PER_HOUR` (default 300, an SMS spend cap; past it codes pause for the hour and an error is logged). Turnstile on send. |
 | **Checkout and payment** | Cart grouped by seller → shipping options per seller → payment session with the chosen payment provider → provider webhook (signature checked, idempotent) → `completeCartWorkflow` creates the order → order events trigger notifications. COD goes through `cod-rules` before it is offered. |
 | **Product approval** | Seller creates or edits a product → status `pending` (not in the sales channel) → Mike approves → product published to the channel. A price change over 30% sets it back to `pending`. |
 | **Batch stock** | Variant stock = sum of live batches. Allocation is first-expiry-first-out. A daily job takes batches under 6 months' shelf life off sale. |
@@ -213,7 +213,7 @@ flowchart LR
 
 - **Perimeter:** Cloudflare WAF and DDoS protection; Turnstile on public forms (sign-in, newsletter, request a product, seller sign-up); the VM has **no open inbound ports** (Tunnel only); admin behind Access.
 - **VM:** SSH keys only, firewall, automatic security updates, containers run as non-root.
-- **App:** strict CORS per environment, security headers, validation on every custom route (Zod via Medusa middlewares), rate limiting on auth and OTP routes, short-lived tokens, ownership checks for customer and seller data.
+- **App:** strict CORS per environment, security headers, validation on every custom route (Zod via Medusa middlewares), rate limiting on auth and OTP routes (#36: every POST under `/auth` 100 per 15 minutes per visitor; admin and seller login per visitor and per visitor + email; reset-password emails 5 an hour per visitor and 3 per account; two-step and verification codes 10 per 15 minutes per visitor and per login; IPv6 counted by /64; counters shared in Valkey), short-lived tokens, ownership checks for customer and seller data.
 - **Secrets:** never in the repo (gitleaks runs in CI). `.env` files locally; Infisical or Doppler for servers.
 - **Supply chain:** Dependabot, OSV-Scanner on every PR, lockfile committed.
 - **Audit:** admin actions, price changes and refunds are logged (Sprint 6).
