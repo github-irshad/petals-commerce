@@ -53,7 +53,15 @@ const t = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : 
 
 async function row(container: MedusaContainer, phone: string) {
   const [r] = await svc(container).listPhoneOtps({ phone }, { take: 1 })
-  return r ?? (await svc(container).createPhoneOtps({ phone }))
+  if (r) return r
+  try {
+    return await svc(container).createPhoneOtps({ phone })
+  } catch {
+    // Another request for the same new number created it first.
+    const [again] = await svc(container).listPhoneOtps({ phone }, { take: 1 })
+    if (again) return again
+    throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "We couldn't send the code. Please try again.")
+  }
 }
 
 /** Sends a new code. Returns seconds until another can be sent. */
@@ -69,17 +77,9 @@ export async function sendCode(container: MedusaContainer, phone: string): Promi
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Too many codes for this number. Please try again in an hour.")
   }
   const code = String(crypto.randomInt(0, 10 ** OTP.length)).padStart(OTP.length, "0")
-  await svc(container).updatePhoneOtps({
-    id: r.id,
-    code_hash: hashCode(phone, code),
-    expires_at: new Date(now() + OTP.ttlMs),
-    attempts: 0,
-    last_sent_at: new Date(),
-    sends_in_window: inWindow ? r.sends_in_window + 1 : 1,
-    window_started_at: inWindow ? r.window_started_at : new Date(),
-    signup_ticket_hash: null,
-    signup_ticket_expires_at: null,
-  })
+  // The checks above give clear messages; this repeats them atomically so parallel requests send one code.
+  const claimed = await svc(container).claimSend(phone, hashCode(phone, code), { ttlMs: OTP.ttlMs, resendAfterMs: OTP.resendAfterMs, maxPerHour: OTP.maxSendsPerHour })
+  if (!claimed) return { resend_in: OTP.resendAfterMs / 1000 }
   await otpSender().send(container, phone, code)
   return { resend_in: OTP.resendAfterMs / 1000 }
 }

@@ -98,6 +98,11 @@ medusaIntegrationTestRunner({
       expect((await api.post("/store/v1/auth/otp/verify", { phone: "9123456780", code: codes[0] }, store).catch(fail)).status).toBe(400)
     })
 
+    it("sends one code when the same number asks many times at once", async () => {
+      await Promise.all(Array.from({ length: 6 }, () => api.post("/store/v1/auth/otp/send", { phone: "9000011111" }, store)))
+      expect(codes).toHaveLength(1)
+    })
+
     it("refuses bad numbers and codes", async () => {
       const post = (path: string, body: object) => api.post(path, body, store).catch(fail)
       expect((await post("/store/v1/auth/otp/send", { phone: "12345" })).status).toBe(400)
