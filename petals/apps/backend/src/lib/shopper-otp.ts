@@ -107,20 +107,20 @@ function tokenFor(container: MedusaContainer, customerId: string, identityId: st
 
 /** Checks a code: a token for a known number, or a sign-up ticket for a new one. */
 export async function verifyCode(container: MedusaContainer, phone: string, code: string): Promise<{ token: string } | { signup_ticket: string }> {
-  const [r] = await svc(container).listPhoneOtps({ phone }, { take: 1 })
   const wrong = "That code isn't right. Check the SMS and try again."
-  if (!r || !r.code_hash) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Ask for a new code first.")
-  if (t(r.locked_until) > now()) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `Too many wrong codes. Try again in ${Math.ceil((t(r.locked_until) - now()) / 60000)} minutes.`)
-  if (t(r.expires_at) < now()) throw new MedusaError(MedusaError.Types.INVALID_DATA, "This code has expired. Ask for a new one.")
-  const ok = crypto.timingSafeEqual(Buffer.from(r.code_hash, "hex"), Buffer.from(hashCode(phone, code), "hex"))
+  const lockedMsg = (until: Date | string | null) => `Too many wrong codes. Try again in ${Math.max(1, Math.ceil((t(until) - now()) / 60000))} minutes.`
+  const taken = await svc(container).takeAttempt(phone, OTP.maxAttempts)
+  if (!taken) {
+    const [r] = await svc(container).listPhoneOtps({ phone }, { take: 1 })
+    if (r && t(r.locked_until) > now()) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, lockedMsg(r.locked_until))
+    if (r?.code_hash && t(r.expires_at) < now()) throw new MedusaError(MedusaError.Types.INVALID_DATA, "This code has expired. Ask for a new one.")
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Ask for a new code first.")
+  }
+  const r = { id: taken.id }
+  const ok = crypto.timingSafeEqual(Buffer.from(taken.code_hash, "hex"), Buffer.from(hashCode(phone, code), "hex"))
   if (!ok) {
-    const attempts = r.attempts + 1
-    const locked = attempts >= OTP.maxAttempts
-    await svc(container).updatePhoneOtps({
-      id: r.id,
-      attempts,
-      ...(locked ? { locked_until: new Date(now() + OTP.lockMs), code_hash: null, expires_at: null } : {}),
-    })
+    const locked = taken.attempts >= OTP.maxAttempts
+    if (locked) await svc(container).updatePhoneOtps({ id: r.id, locked_until: new Date(now() + OTP.lockMs), code_hash: null, expires_at: null })
     throw new MedusaError(MedusaError.Types.INVALID_DATA, locked ? "Too many wrong codes. Try again in 15 minutes." : wrong)
   }
   // A code works once.
@@ -167,14 +167,18 @@ export async function completeSignup(container: MedusaContainer, input: z.infer<
     first_name: first,
     last_name: rest.join(" ") || null,
     phone,
-    email: input.email?.toLowerCase() ?? null,
+    // The email isn't confirmed yet, so it doesn't go on the account (where it would
+    // claim the address for receipts). Kept as unconfirmed until the shopper verifies it.
+    email: null,
     has_account: true,
-    metadata: { adult_confirmed_at: consentAt, privacy_consent_at: consentAt, whatsapp_updates: !!input.whatsapp_updates },
+    metadata: {
+      adult_confirmed_at: consentAt,
+      privacy_consent_at: consentAt,
+      whatsapp_updates: !!input.whatsapp_updates,
+      ...(input.email ? { email_unconfirmed: input.email.toLowerCase() } : {}),
+    },
   } as never)) as unknown as { id: string }
   } catch (e) {
-    if (/unique|already exists|duplicate/i.test(String((e as Error)?.message))) {
-      throw new MedusaError(MedusaError.Types.DUPLICATE_ERROR, "That email is already used by another account. Use a different one or leave it empty.")
-    }
     throw e
   }
   try {

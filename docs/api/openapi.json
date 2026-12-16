@@ -8128,7 +8128,7 @@
             "publishableKey": []
           }
         ],
-        "description": "A code works once. Three wrong codes lock the number for 15 minutes. A known number gets a customer token; a new number gets a sign-up ticket (10 minutes).",
+        "description": "A code works once. Three wrong codes lock the number for 15 minutes. A known number gets a customer token; a new number gets a sign-up ticket (10 minutes). Each check is counted in one database statement before the code is compared, so parallel guesses can't exceed the limit.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8194,7 +8194,7 @@
             "publishableKey": []
           }
         ],
-        "description": "Creates the customer (phone verified, name, optional email, 18+ and privacy consent recorded with the time) and returns a customer token. The ticket works once.",
+        "description": "Creates the customer (phone verified, name, 18+ and privacy consent recorded with the time) and returns a customer token. An email is kept as unconfirmed (metadata.email_unconfirmed) until the shopper confirms it; it is not set on the account. The ticket works once.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8259,9 +8259,6 @@
           },
           "400": {
             "description": "Invalid, or the ticket timed out."
-          },
-          "422": {
-            "description": "Email already used by another account."
           },
           "429": {
             "description": "Too many requests."

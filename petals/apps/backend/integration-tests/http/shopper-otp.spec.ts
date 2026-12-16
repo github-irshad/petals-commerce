@@ -63,8 +63,8 @@ medusaIntegrationTestRunner({
       const done = await api.post("/store/v1/auth/otp/signup", { ticket, full_name: "Anjali Menon", email: "Anjali@Example.com", adult: true, privacy_consent: true, whatsapp_updates: true }, store)
       expect(done.status).toBe(201)
       const profile = (await me(done.data.token)).data.customer
-      expect(profile).toMatchObject({ first_name: "Anjali", last_name: "Menon", phone: "+919847012345", email: "anjali@example.com", has_account: true })
-      expect(profile.metadata.whatsapp_updates).toBe(true)
+      expect(profile).toMatchObject({ first_name: "Anjali", last_name: "Menon", phone: "+919847012345", email: null, has_account: true })
+      expect(profile.metadata).toMatchObject({ whatsapp_updates: true, email_unconfirmed: "anjali@example.com" })
       // The ticket works once.
       expect((await bad({})).status).toBe(400)
 
@@ -83,9 +83,19 @@ medusaIntegrationTestRunner({
       expect((await verify(wrong)).status).toBe(400)
       expect((await verify(wrong)).data.message).toContain("15 minutes")
       // Locked: even the right code and a new code are refused.
+      expect((await verify(codes[0])).data.message).toContain("Too many wrong codes")
       expect((await verify(codes[0])).status).not.toBe(200)
       await skipTimer("+919876543210")
       expect((await api.post("/store/v1/auth/otp/send", { phone: "9876543210" }, store).catch(fail)).status).toBe(400)
+    })
+
+    it("counts parallel guesses, so at most 3 are checked", async () => {
+      await api.post("/store/v1/auth/otp/send", { phone: "9123456780" }, store)
+      const wrong = codes[0] === "000000" ? "111111" : "000000"
+      const results = await Promise.all(Array.from({ length: 8 }, () => api.post("/store/v1/auth/otp/verify", { phone: "9123456780", code: wrong }, store).catch(fail)))
+      const checked = results.filter((r) => /isn't right|15 minutes/.test(r.data.message ?? "") && !/Try again in \d+ minutes/.test(r.data.message ?? "")).length
+      expect(checked).toBeLessThanOrEqual(3)
+      expect((await api.post("/store/v1/auth/otp/verify", { phone: "9123456780", code: codes[0] }, store).catch(fail)).status).toBe(400)
     })
 
     it("refuses bad numbers and codes", async () => {
