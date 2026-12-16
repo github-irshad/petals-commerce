@@ -47,6 +47,10 @@
     },
     "react-router": "7.18.7",
     "react-router-dom": "7.18.7",
-    "dompurify": "^3.5.1"
+    "dompurify": "^3.5.1",
+    "vite": "7.3.8",
+    "@rushstack/node-core-library": {
+      "semver": "7.8.6"
+    }
   }
 }
