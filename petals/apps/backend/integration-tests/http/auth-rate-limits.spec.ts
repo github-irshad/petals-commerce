@@ -34,10 +34,11 @@ medusaIntegrationTestRunner({
       for (let i = 0; i < 3; i++) {
         expect((await post("/auth/seller_user/emailpass/reset-password", { identifier: "seller@example.com" })).status).toBe(201)
       }
-      expect((await post("/auth/user/emailpass/reset-password", { identifier: "SELLER@example.com" })).status).toBe(429)
+      expect((await post("/auth/seller_user/emailpass/reset-password", { identifier: "SELLER@example.com" })).status).toBe(429)
+      // An admin login with the same email is counted on its own.
+      expect((await post("/auth/user/emailpass/reset-password", { identifier: "seller@example.com" })).status).toBe(201)
       // Per visitor: 5 an hour across addresses (the refused one above counted).
-      expect((await post("/auth/user/emailpass/reset-password", { identifier: "other@example.com" })).status).toBe(201)
-      expect((await post("/auth/user/emailpass/reset-password", { identifier: "third@example.com" })).status).toBe(429)
+      expect((await post("/auth/user/emailpass/reset-password", { identifier: "other@example.com" })).status).toBe(429)
     })
 
     // Two-step routes need a signed-in login first (Medusa checks it before our

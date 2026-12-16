@@ -87,7 +87,10 @@ export async function sendCode(container: MedusaContainer, phone: string): Promi
   if (inWindow && r.sends_in_window >= OTP.maxSendsPerHour) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Too many codes for this number. Please try again in an hour.")
   }
-  const giveBack = await limits.beforeSend(phone, container.resolve(ContainerRegistrationKeys.LOGGER))
+  const hasAccount = !!(await customerIdFor(container, phone))
+  const giveBack = await limits.beforeSend(phone, container.resolve(ContainerRegistrationKeys.LOGGER), { hasAccount })
+  // Hourly pause for a new number: the usual reply, no code (see lib/otp/limits).
+  if (!giveBack) return { resend_in: OTP.resendAfterMs / 1000 }
   const code = String(crypto.randomInt(0, 10 ** OTP.length)).padStart(OTP.length, "0")
   // The checks above give clear messages; this repeats them atomically so parallel requests send one code.
   const claimed = await svc(container).claimSend(phone, hashCode(phone, code), { ttlMs: OTP.ttlMs, resendAfterMs: OTP.resendAfterMs, maxPerHour: OTP.maxSendsPerHour })
@@ -95,7 +98,13 @@ export async function sendCode(container: MedusaContainer, phone: string): Promi
     await giveBack()
     return { resend_in: OTP.resendAfterMs / 1000 }
   }
-  await otpSender().send(container, phone, code)
+  try {
+    await otpSender().send(container, phone, code)
+  } catch (e) {
+    // Not sent: doesn't count against the number or the hourly total.
+    await giveBack()
+    throw e
+  }
   return { resend_in: OTP.resendAfterMs / 1000 }
 }
 
@@ -132,8 +141,6 @@ export async function verifyCode(container: MedusaContainer, phone: string, code
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Ask for a new code first.")
   }
   const r = { id: taken.id }
-  // Counted only when a live code is compared, so junk requests can't use up a shopper's day.
-  await limits.beforeVerify(phone)
   const ok = crypto.timingSafeEqual(Buffer.from(taken.code_hash, "hex"), Buffer.from(hashCode(phone, code), "hex"))
   if (!ok) {
     const locked = taken.attempts >= OTP.maxAttempts
@@ -141,7 +148,6 @@ export async function verifyCode(container: MedusaContainer, phone: string, code
     throw new MedusaError(MedusaError.Types.INVALID_DATA, locked ? "Too many wrong codes. Try again in 15 minutes." : wrong)
   }
   // A code works once.
-  await limits.verified(phone)
   const known = await customerIdFor(container, phone)
   if (known) {
     await svc(container).updatePhoneOtps({ id: r.id, code_hash: null, expires_at: null, attempts: 0 })

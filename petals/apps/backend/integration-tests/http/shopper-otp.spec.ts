@@ -98,28 +98,6 @@ medusaIntegrationTestRunner({
       expect((await api.post("/store/v1/auth/otp/verify", { phone: "9123456780", code: codes[0] }, store).catch(fail)).status).toBe(400)
     })
 
-    it("stops code checks for a number after 15 in a day, even the right code (#36)", async () => {
-      const svc: ShopperAuthModuleService = getContainer().resolve(SHOPPER_AUTH_MODULE)
-      const phone = "+919555512345"
-      const verify = (code: string) => api.post("/store/v1/auth/otp/verify", { phone, code }, store).catch(fail)
-      // Requests with no live code don't count.
-      for (let i = 0; i < 20; i++) expect((await verify("000001")).data.message).not.toContain("today")
-      // Five codes, three wrong tries each; the lock and hourly count are cleared between them.
-      for (let round = 0; round < 5; round++) {
-        const [r] = await svc.listPhoneOtps({ phone })
-        if (r) await svc.updatePhoneOtps({ id: r.id, locked_until: null, last_sent_at: new Date(Date.now() - 60_000), window_started_at: null, sends_in_window: 0 })
-        await api.post("/store/v1/auth/otp/send", { phone }, store)
-        const wrong = codes.at(-1) === "000001" ? "000002" : "000001"
-        for (let i = 0; i < 3; i++) expect((await verify(wrong)).data.message).not.toContain("today")
-      }
-      const [r] = await svc.listPhoneOtps({ phone })
-      await svc.updatePhoneOtps({ id: r.id, locked_until: null, last_sent_at: new Date(Date.now() - 60_000), window_started_at: null, sends_in_window: 0 })
-      await api.post("/store/v1/auth/otp/send", { phone }, store)
-      const right = await verify(codes.at(-1)!)
-      expect(right.status).toBe(400)
-      expect(right.data.message).toContain("Too many tries for this number today")
-    })
-
     it("sends one code when the same number asks many times at once", async () => {
       await Promise.all(Array.from({ length: 6 }, () => api.post("/store/v1/auth/otp/send", { phone: "9000011111" }, store)))
       expect(codes).toHaveLength(1)

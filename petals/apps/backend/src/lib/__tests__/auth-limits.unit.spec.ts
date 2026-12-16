@@ -37,7 +37,7 @@ describe("loginKey", () => {
 describe("otpLimits", () => {
   const logger = { error: jest.fn() }
   const make = (over: Partial<Parameters<typeof otpLimits>[0]> = {}) =>
-    otpLimits({ store: new MemoryCounterStore(), maxSendsPerDay: 3, maxSendsPerHourAll: 5, maxVerifiesPerDay: 4, ...over })
+    otpLimits({ store: new MemoryCounterStore(), maxSendsPerDay: 3, maxSendsPerHourAll: 5, ...over })
 
   beforeEach(() => logger.error.mockReset())
 
@@ -51,32 +51,27 @@ describe("otpLimits", () => {
 
   it("gives a send back when no code went out", async () => {
     const l = make()
-    for (let i = 0; i < 5; i++) await (await l.beforeSend("+919800000001", logger))()
+    for (let i = 0; i < 5; i++) await (await l.beforeSend("+919800000001", logger))!()
     await expect(l.beforeSend("+919800000001", logger)).resolves.toBeInstanceOf(Function)
   })
 
-  it("stops all sends past the hourly total, and logs it once", async () => {
+  it("pauses new numbers past the hourly total, keeps known ones going, and logs it once", async () => {
     const l = make({ maxSendsPerDay: 100 })
     for (let i = 0; i < 5; i++) await l.beforeSend(`+91980000000${i}`, logger)
-    await expect(l.beforeSend("+919800000009", logger)).rejects.toThrow("Sign-in codes are busy")
-    await expect(l.beforeSend("+919800000008", logger)).rejects.toThrow("Sign-in codes are busy")
+    // New numbers: no code (null), and the caller gives the usual reply.
+    await expect(l.beforeSend("+919800000009", logger)).resolves.toBeNull()
+    await expect(l.beforeSend("+919800000008", logger)).resolves.toBeNull()
+    // Numbers with an account still get codes.
+    await expect(l.beforeSend("+919800000007", logger, { hasAccount: true })).resolves.toBeInstanceOf(Function)
     expect(logger.error).toHaveBeenCalledTimes(1)
   })
 
-  it("doesn't use up a number's daily allowance when the hourly total refuses it", async () => {
+  it("leaves no per-number count behind when paused", async () => {
     const store = new MemoryCounterStore()
-    const busy = otpLimits({ store, maxSendsPerDay: 1, maxSendsPerHourAll: 0, maxVerifiesPerDay: 4 })
-    await expect(busy.beforeSend("+919800000001", logger)).rejects.toThrow("busy")
+    const paused = otpLimits({ store, maxSendsPerDay: 1, maxSendsPerHourAll: 0 })
+    await expect(paused.beforeSend("+919800000001", logger)).resolves.toBeNull()
     await store.clear("otp:send-all")
-    const later = otpLimits({ store, maxSendsPerDay: 1, maxSendsPerHourAll: 5, maxVerifiesPerDay: 4 })
+    const later = otpLimits({ store, maxSendsPerDay: 1, maxSendsPerHourAll: 5 })
     await expect(later.beforeSend("+919800000001", logger)).resolves.toBeInstanceOf(Function)
-  })
-
-  it("caps code checks per number per day, and a correct code clears the count", async () => {
-    const l = make()
-    for (let i = 0; i < 4; i++) await l.beforeVerify("+919800000001")
-    await expect(l.beforeVerify("+919800000001")).rejects.toThrow("Too many tries for this number today")
-    await l.verified("+919800000001")
-    await expect(l.beforeVerify("+919800000001")).resolves.toBeUndefined()
   })
 })

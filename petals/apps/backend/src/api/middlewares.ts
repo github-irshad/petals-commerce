@@ -58,12 +58,13 @@ const loginEmail = (req: { body?: unknown }) =>
     .trim()
     .toLowerCase()
     .slice(0, 254)
-// Reset-password requests name the account in `identifier`.
-const resetIdentifier = (req: { body?: unknown }) =>
-  String((req.body as { identifier?: unknown })?.identifier ?? '')
+// Reset-password requests name the account in `identifier`; counted per
+// account type too, so an admin and a seller with the same email don't share a count.
+const resetIdentifier = (req: { body?: unknown; params?: Record<string, string> }) =>
+  `${req.params?.actor_type ?? ''}:${String((req.body as { identifier?: unknown })?.identifier ?? '')
     .trim()
     .toLowerCase()
-    .slice(0, 254)
+    .slice(0, 254)}`
 const MIN = 60 * 1000
 const HOUR = 60 * MIN
 
