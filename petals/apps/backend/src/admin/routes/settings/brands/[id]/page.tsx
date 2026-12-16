@@ -1,7 +1,7 @@
 import { Button, Container, Heading, Input, Label, Switch, Text, Textarea, toast } from "@medusajs/ui"
 import { FormEvent, useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
-import { toForm, toUpdate, useBrandConfig, useUpdateBrandConfig, validate, type BrandForm } from "../../../../lib/brand-configs"
+import { HOME_FIELDS, toForm, toUpdate, useBrandConfig, useUpdateBrandConfig, validate, type BrandForm } from "../../../../lib/brand-configs"
 
 /** Settings → Brands → one brand: edit its settings (board #194). */
 const BrandEditPage = () => {
@@ -109,6 +109,32 @@ const BrandEditPage = () => {
       <Container className="flex flex-col gap-y-4 px-6 py-4">
         <Heading level="h2">Announcement bar</Heading>
         {field("announcement", "Text on the shop's top bar", "One short service fact, up to 120 characters. Leave empty to show the return window.")}
+      </Container>
+
+      <Container className="flex flex-col gap-y-4 px-6 py-4">
+        <div>
+          <Heading level="h2">Homepage</Heading>
+          <Text size="small" className="text-ui-fg-subtle">
+            Words and photos on the shop&apos;s homepage. Leave a field empty to keep the default. Plain text only.
+          </Text>
+        </div>
+        {HOME_FIELDS.map(([k, label, max]) => (
+          <div key={k} className="flex flex-col gap-y-1">
+            <Label htmlFor={`home_${k}`} size="small" weight="plus">
+              {label}
+            </Label>
+            {max > 120 && !k.endsWith("_url") ? (
+              <Textarea id={`home_${k}`} maxLength={max} value={form.homepage[k]} onChange={(e) => setForm({ ...form, homepage: { ...form.homepage, [k]: e.target.value } })} aria-invalid={!!errors[`home_${k}`]} />
+            ) : (
+              <Input id={`home_${k}`} maxLength={max} value={form.homepage[k]} onChange={(e) => setForm({ ...form, homepage: { ...form.homepage, [k]: e.target.value } })} aria-invalid={!!errors[`home_${k}`]} />
+            )}
+            {errors[`home_${k}`] && (
+              <Text size="small" className="text-ui-fg-error">
+                {errors[`home_${k}`]}
+              </Text>
+            )}
+          </div>
+        ))}
       </Container>
 
       <Container className="flex flex-col gap-y-4 px-6 py-4">

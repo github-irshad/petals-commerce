@@ -29,6 +29,7 @@ import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
 import { LabReportFields } from '../lib/lab-report'
 import { HelpEntryInput, HelpEntryUpdate, HelpQuery, HelpSearchQuery } from '../lib/help'
+import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
 import { SellerProductsQuery } from '../lib/seller-product-list'
@@ -343,6 +344,22 @@ export default defineMiddlewares({
       middlewares: [validateAndTransformBody(SaveDeclaration)],
     },
     // Seller product create and edit (board #28)
+    // Weekly picks newsletter (board #94): double opt-in, Turnstile, rate limits
+    {
+      method: ['POST'],
+      matcher: '/store/v1/newsletter',
+      middlewares: [rateLimit({ name: 'store-newsletter', windowMs: 60 * 60 * 1000, max: 10 }), humanCheck, validateAndTransformBody(NewsletterSignup)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/newsletter/confirm',
+      middlewares: [rateLimit({ name: 'store-newsletter-token', windowMs: 60 * 60 * 1000, max: 30 }), validateAndTransformBody(NewsletterToken)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/newsletter/unsubscribe',
+      middlewares: [rateLimit({ name: 'store-newsletter-token', windowMs: 60 * 60 * 1000, max: 30 }), validateAndTransformBody(NewsletterToken)],
+    },
     // Help tips and FAQs (board #112)
     {
       method: ['GET'],

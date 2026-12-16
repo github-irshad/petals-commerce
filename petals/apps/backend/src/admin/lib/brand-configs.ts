@@ -12,14 +12,31 @@ export type BrandConfig = {
   support_email: string | null
   support_phone: string | null
   announcement: string | null
+  homepage: Partial<Record<HomeKey, string>> | null
   grievance_officer: { name: string; email: string; address: string } | null
   sales_channel?: { id: string; name: string } | null
   updated_at?: string
 }
 
 export type BrandConfigUpdate = Partial<
-  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "announcement" | "support_email" | "support_phone" | "grievance_officer">
+  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "announcement" | "homepage" | "support_email" | "support_phone" | "grievance_officer">
 >
+
+/** Homepage words and photos (#94). Empty = the shop's default copy. [key, label, max length] */
+export const HOME_FIELDS = [
+  ["hero_label", "Top section: small label", 40],
+  ["hero_heading", "Top section: heading", 90],
+  ["hero_text", "Top section: text", 300],
+  ["hero_cta_label", "Top section: button text", 30],
+  ["hero_cta_href", "Top section: button link (shop path, e.g. /store)", 120],
+  ["hero_image_url", "Top section: photo link (https)", 500],
+  ["picks_title", "Mike's picks: heading", 60],
+  ["newest_title", "New in: heading", 60],
+  ["meet_mike_heading", "Meet Mike: heading", 120],
+  ["meet_mike_text", "Meet Mike: text", 500],
+  ["meet_mike_image_url", "Meet Mike: photo link (https)", 500],
+] as const
+export type HomeKey = (typeof HOME_FIELDS)[number][0]
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { credentials: "include", ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } })
@@ -64,6 +81,7 @@ export type BrandForm = {
   officer_name: string
   officer_email: string
   officer_address: string
+  homepage: Record<HomeKey, string>
 }
 
 export const toForm = (b: BrandConfig): BrandForm => ({
@@ -77,6 +95,7 @@ export const toForm = (b: BrandConfig): BrandForm => ({
   officer_name: b.grievance_officer?.name ?? "",
   officer_email: b.grievance_officer?.email ?? "",
   officer_address: b.grievance_officer?.address ?? "",
+  homepage: Object.fromEntries(HOME_FIELDS.map(([k]) => [k, b.homepage?.[k] ?? ""])) as Record<HomeKey, string>,
 })
 
 /** Same rules as the backend validator, with messages people can act on. */
@@ -98,6 +117,14 @@ export function validate(f: BrandForm): Record<string, string> {
     if (!f.officer_address.trim()) e.officer_address = "Enter the postal address (legally required)."
     if (f.officer_address.trim().length > 500) e.officer_address = "Keep it under 500 characters."
   }
+  for (const [k, , max] of HOME_FIELDS) {
+    const v = f.homepage[k].trim()
+    if (!v) continue
+    if (v.length > max) e[`home_${k}`] = `Keep it under ${max} characters.`
+    else if (/[<>]/.test(v)) e[`home_${k}`] = "Use plain text."
+    else if (k === "hero_cta_href" && !/^\/[a-z0-9\-/?=&]*$/i.test(v)) e[`home_${k}`] = "Use a shop path such as /store or /categories/bags."
+    else if (k.endsWith("_image_url") && !/^https:\/\/\S+$/.test(v)) e[`home_${k}`] = "Use an https link to the photo."
+  }
   return e
 }
 
@@ -109,6 +136,10 @@ export function toUpdate(f: BrandForm): BrandConfigUpdate {
     return_window_days: Number(f.return_window_days),
     cod_enabled: f.cod_enabled,
     announcement: f.announcement.trim() || null,
+    homepage: (() => {
+      const h = Object.fromEntries(HOME_FIELDS.map(([k]) => [k, f.homepage[k].trim()]).filter(([, v]) => v))
+      return Object.keys(h).length ? h : null
+    })(),
     support_email: f.support_email.trim() || null,
     support_phone: f.support_phone.trim() || null,
     grievance_officer: anyOfficer

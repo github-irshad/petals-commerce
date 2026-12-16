@@ -10,6 +10,8 @@ export type BrandConfig = {
   return_window_days: number
   cod_enabled: boolean
   announcement: string | null
+  // Homepage words and photos edited in admin (#94); missing keys use the default copy
+  homepage: Partial<Record<"hero_label" | "hero_heading" | "hero_text" | "hero_cta_label" | "hero_cta_href" | "hero_image_url" | "picks_title" | "newest_title" | "meet_mike_heading" | "meet_mike_text" | "meet_mike_image_url", string>> | null
   support_email: string | null
   support_phone: string | null
   grievance_officer: { name: string; email: string; address: string } | null

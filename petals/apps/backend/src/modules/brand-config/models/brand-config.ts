@@ -22,6 +22,8 @@ const BrandConfig = model.define("brand_config", {
   cod_enabled: model.boolean().default(false),
   // One service fact on the shop's announcement bar (#142); null = a default from the return window
   announcement: model.text().nullable(),
+  // Homepage words and photos (#94), edited in admin; null fields use the shop's default copy
+  homepage: model.json().nullable(),
   support_email: model.text().nullable(),
   support_phone: model.text().nullable(),
   // { name, email, address }: legally required, shown on the grievance page

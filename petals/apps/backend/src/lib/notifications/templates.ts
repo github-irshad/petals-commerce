@@ -11,6 +11,7 @@ export const SELLER_TEMPLATES = [
   "seller-product-price-review",
   "seller-new-order",
   "seller-email-code",
+  "newsletter-confirm",
 ] as const
 export type SellerTemplate = (typeof SELLER_TEMPLATES)[number]
 
@@ -74,6 +75,26 @@ export function renderTemplate(template: string, data: Record<string, unknown>):
         [`Your code is ${code}. It works for 10 minutes.`, "If you didn't sign up to sell on Selected by Mike, ignore this email."],
         { label: "Open Seller Centre", path: "/onboarding" }
       )
+    }
+    case "newsletter-confirm": {
+      const shop = (process.env.STOREFRONT_URL || "http://localhost:8000/in").replace(/\/$/, "")
+      const tok = (v: unknown) => str(v, 64).replace(/[^A-Za-z0-9_-]/g, "")
+      const confirmUrl = `${shop}/newsletter/confirm?token=${tok(data.confirm_token)}`
+      const unsubUrl = `${shop}/newsletter/unsubscribe?token=${tok(data.unsubscribe_token)}`
+      const lines = [
+        "Please confirm you'd like Mike's weekly picks: one email a week, no daily sale emails.",
+        "If you didn't sign up, ignore this email and you won't hear from us.",
+      ]
+      const subject = "Confirm your weekly picks from Mike"
+      return {
+        subject,
+        text: [...lines, "", `Confirm: ${confirmUrl}`, "", `Unsubscribe: ${unsubUrl}`, "", "Selected by Mike"].join("\n"),
+        html: `<div style="font-family:Inter,Arial,sans-serif;color:#1a1714;max-width:560px">
+${lines.map((l) => `<p style="font-size:15px;line-height:24px;margin:0 0 12px">${esc(l)}</p>`).join("\n")}
+<p style="margin:20px 0"><a href="${esc(confirmUrl)}" style="background:#1a1714;color:#f7f5f0;padding:12px 20px;text-decoration:none;font-size:12px;letter-spacing:.12em;text-transform:uppercase">Confirm</a></p>
+<p style="font-size:12px;color:#5e574f">Selected by Mike · <a href="${esc(unsubUrl)}" style="color:#5e574f">Unsubscribe</a></p></div>`,
+        short: `${subject}: ${confirmUrl}`,
+      }
     }
     default:
       return message("Update from Selected by Mike", ["There is an update in Seller Centre."], { label: "Open Seller Centre", path: "" })
