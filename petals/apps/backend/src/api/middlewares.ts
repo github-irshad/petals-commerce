@@ -30,6 +30,7 @@ import { SaveCuration } from '../lib/curation'
 import { LabReportFields } from '../lib/lab-report'
 import { HelpEntryInput, HelpEntryUpdate, HelpQuery, HelpSearchQuery } from '../lib/help'
 import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
+import { CompleteSignup, SendOtp, VerifyOtp } from '../lib/shopper-otp'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
@@ -39,7 +40,7 @@ import { AddBatch, UpdateBatch } from '../lib/batch-validators'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { clientIp, rateLimit } from '../lib/rate-limit'
-import { humanCheck, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
+import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
 import { documentUpload, productPhotosUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import {
@@ -345,6 +346,27 @@ export default defineMiddlewares({
       middlewares: [validateAndTransformBody(SaveDeclaration)],
     },
     // Seller product create and edit (board #28)
+    // Shoppers have no passwords (board #33): close Medusa's customer emailpass routes
+    {
+      matcher: '/auth/customer/emailpass*',
+      middlewares: [noCustomerPasswords],
+    },
+    // Shopper sign-in with mobile + one-time code (board #33): Turnstile on send, limits per visitor
+    {
+      method: ['POST'],
+      matcher: '/store/v1/auth/otp/send',
+      middlewares: [rateLimit({ name: 'store-otp-send', windowMs: 60 * 60 * 1000, max: 10 }), humanCheck, validateAndTransformBody(SendOtp)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/auth/otp/verify',
+      middlewares: [rateLimit({ name: 'store-otp-verify', windowMs: 15 * 60 * 1000, max: 20 }), validateAndTransformBody(VerifyOtp)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/auth/otp/signup',
+      middlewares: [rateLimit({ name: 'store-otp-signup', windowMs: 60 * 60 * 1000, max: 10 }), validateAndTransformBody(CompleteSignup)],
+    },
     // Weekly picks newsletter (board #94): double opt-in, Turnstile, rate limits
     {
       method: ['POST'],
