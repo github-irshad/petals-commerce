@@ -6,7 +6,7 @@ import { MedusaError, Modules } from "@medusajs/framework/utils"
  * (ADR-003): SMS needs DLT registration and WhatsApp a business account,
  * so each real sender is added as its own provider and picked with
  * OTP_PROVIDER. Today only "dev" exists: it emails the code to a local
- * inbox (Mailpit) and refuses to run in production.
+ * inbox (Mailpit) and runs only when NODE_ENV is development or test.
  */
 export interface OtpSender {
   readonly name: string
@@ -16,7 +16,8 @@ export interface OtpSender {
 const devSender: OtpSender = {
   name: "dev",
   async send(container, phone, code) {
-    if (process.env.NODE_ENV === "production") {
+    // Fail closed: only on a developer's machine or in tests.
+    if (process.env.NODE_ENV !== "development" && process.env.NODE_ENV !== "test") {
       throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "Sign-in codes can't be sent yet.")
     }
     await container.resolve(Modules.NOTIFICATION).createNotifications({
