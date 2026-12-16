@@ -21,8 +21,7 @@ export function SearchNoResults({
       <NoResultsState
         query={query}
         suggestions={suggestions}
-        // Until "Request a product" (#95) has its own form, the request goes to Contact.
-        primary={{ label: "Request a product", href: `/${countryCode}/contact` }}
+        primary={{ label: "Request a product", href: `/${countryCode}/request-a-product?q=${encodeURIComponent(query.slice(0, 120))}` }}
         secondary={{ label: "Browse everything", href: `/${countryCode}/store` }}
         headingLevel={2}
       />
