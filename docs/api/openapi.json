@@ -8056,6 +8056,218 @@
           }
         }
       }
+    },
+    "/store/v1/auth/otp/send": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Send a sign-in code (#33)",
+        "operationId": "storeOtpSend",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "description": "Texts a 6-digit code (valid 5 minutes) through the configured sender (OTP_PROVIDER; only 'dev' exists, which refuses to run in production). Same reply for new and known numbers. A new code at most every 30 seconds and 5 an hour per number; Turnstile where configured; 10 an hour per visitor.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "phone"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "description": "Indian mobile number: 10 digits starting 6\u20139, with or without +91 or 0. Stored as +91XXXXXXXXXX."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Sent, or still waiting for the resend timer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resend_in": {
+                      "type": "integer",
+                      "description": "Seconds until another code can be sent."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad number, locked number or too many codes."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/auth/otp/verify": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Check a sign-in code (#33)",
+        "operationId": "storeOtpVerify",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "description": "A code works once. Three wrong codes lock the number for 15 minutes. A known number gets a customer token; a new number gets a sign-up ticket (10 minutes).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "phone",
+                  "code"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "description": "Indian mobile number: 10 digits starting 6\u20139, with or without +91 or 0. Stored as +91XXXXXXXXXX."
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Either token or signup_ticket.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "signup_ticket": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong, expired or no code; locked number."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/auth/otp/signup": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Finish sign-up for a new number (#33)",
+        "operationId": "storeOtpSignup",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "description": "Creates the customer (phone verified, name, optional email, 18+ and privacy consent recorded with the time) and returns a customer token. The ticket works once.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ticket",
+                  "full_name",
+                  "adult",
+                  "privacy_consent"
+                ],
+                "properties": {
+                  "ticket": {
+                    "type": "string"
+                  },
+                  "full_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "adult": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "privacy_consent": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "whatsapp_updates": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Signed up.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, or the ticket timed out."
+          },
+          "422": {
+            "description": "Email already used by another account."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
     }
   },
   "components": {

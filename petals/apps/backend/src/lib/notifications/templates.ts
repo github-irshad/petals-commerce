@@ -12,6 +12,7 @@ export const SELLER_TEMPLATES = [
   "seller-new-order",
   "seller-email-code",
   "newsletter-confirm",
+  "shopper-otp-dev",
 ] as const
 export type SellerTemplate = (typeof SELLER_TEMPLATES)[number]
 
@@ -75,6 +76,13 @@ export function renderTemplate(template: string, data: Record<string, unknown>):
         [`Your code is ${code}. It works for 10 minutes.`, "If you didn't sign up to sell on Selected by Mike, ignore this email."],
         { label: "Open Seller Centre", path: "/onboarding" }
       )
+    }
+    case "shopper-otp-dev": {
+      // Development only (lib/otp/sender.ts): stands in for the SMS.
+      const code = str(data.code, 6)
+      const phone = str(data.phone, 16)
+      const subject = `${code} is the sign-in code for ${phone}`
+      return { subject, text: `${subject}\n\n(Development: this would be sent by SMS.)`, html: `<p>${esc(subject)}</p><p>(Development: this would be sent by SMS.)</p>`, short: subject }
     }
     case "newsletter-confirm": {
       const shop = (process.env.STOREFRONT_URL || "http://localhost:8000/in").replace(/\/$/, "")

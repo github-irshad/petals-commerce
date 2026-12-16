@@ -1,0 +1,192 @@
+import crypto from "node:crypto"
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys, generateJwtToken, MedusaError, Modules } from "@medusajs/framework/utils"
+import { z } from "@medusajs/framework/zod"
+import { SHOPPER_AUTH_MODULE } from "../modules/shopper-auth"
+import type ShopperAuthModuleService from "../modules/shopper-auth/service"
+import { otpSender } from "./otp/sender"
+
+/*
+ * Shopper sign-in with mobile number + one-time code (board #33, CLAUDE.md
+ * Auth): no passwords. A correct code signs a known number in; for a new
+ * number it returns a short-lived ticket to finish sign-up (name, optional
+ * email, 18+ and privacy consent). Codes and tickets are stored as hashes.
+ */
+
+export const OTP = {
+  length: 6,
+  ttlMs: 5 * 60 * 1000,
+  resendAfterMs: 30 * 1000,
+  maxSendsPerHour: 5,
+  maxAttempts: 3,
+  lockMs: 15 * 60 * 1000,
+  ticketTtlMs: 10 * 60 * 1000,
+}
+export const PHONE_PROVIDER = "phone_otp"
+
+// Indian mobile numbers: 10 digits starting 6–9, with or without +91 / 0.
+export const IndianMobile = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s-]/g, ""))
+  .pipe(z.string().regex(/^(?:\+91|91|0)?[6-9]\d{9}$/, "Enter a 10-digit Indian mobile number."))
+  .transform((v) => `+91${v.slice(-10)}`)
+
+export const SendOtp = z.object({ phone: IndianMobile }).strict()
+export const VerifyOtp = z.object({ phone: IndianMobile, code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code.") }).strict()
+export const CompleteSignup = z
+  .object({
+    ticket: z.string().regex(/^[A-Za-z0-9_-]{32,64}$/),
+    full_name: z.string().trim().min(2).max(120).refine((v) => !/[<>]/.test(v), "Use plain text."),
+    email: z.email().max(254).optional(),
+    adult: z.literal(true, "You need to be 18 or older to shop here."),
+    privacy_consent: z.literal(true, "Please agree to the Terms and Privacy policy."),
+    whatsapp_updates: z.boolean().optional(),
+  })
+  .strict()
+
+const hash = (v: string) => crypto.createHash("sha256").update(v).digest("hex")
+const hashCode = (phone: string, code: string) => hash(`${phone}:${code}`)
+const svc = (c: MedusaContainer) => c.resolve(SHOPPER_AUTH_MODULE) as ShopperAuthModuleService
+const now = () => Date.now()
+const t = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : 0)
+
+async function row(container: MedusaContainer, phone: string) {
+  const [r] = await svc(container).listPhoneOtps({ phone }, { take: 1 })
+  return r ?? (await svc(container).createPhoneOtps({ phone }))
+}
+
+/** Sends a new code. Returns seconds until another can be sent. */
+export async function sendCode(container: MedusaContainer, phone: string): Promise<{ resend_in: number }> {
+  const r = await row(container, phone)
+  if (t(r.locked_until) > now()) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `Too many wrong codes. Try again in ${Math.ceil((t(r.locked_until) - now()) / 60000)} minutes.`)
+  }
+  const wait = t(r.last_sent_at) + OTP.resendAfterMs - now()
+  if (wait > 0) return { resend_in: Math.ceil(wait / 1000) }
+  const inWindow = t(r.window_started_at) > now() - 60 * 60 * 1000
+  if (inWindow && r.sends_in_window >= OTP.maxSendsPerHour) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Too many codes for this number. Please try again in an hour.")
+  }
+  const code = String(crypto.randomInt(0, 10 ** OTP.length)).padStart(OTP.length, "0")
+  await svc(container).updatePhoneOtps({
+    id: r.id,
+    code_hash: hashCode(phone, code),
+    expires_at: new Date(now() + OTP.ttlMs),
+    attempts: 0,
+    last_sent_at: new Date(),
+    sends_in_window: inWindow ? r.sends_in_window + 1 : 1,
+    window_started_at: inWindow ? r.window_started_at : new Date(),
+    signup_ticket_hash: null,
+    signup_ticket_expires_at: null,
+  })
+  await otpSender().send(container, phone, code)
+  return { resend_in: OTP.resendAfterMs / 1000 }
+}
+
+async function customerIdFor(container: MedusaContainer, phone: string): Promise<{ customer_id: string; identity_id: string } | null> {
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const { data } = await query.graph({
+    entity: "provider_identity",
+    fields: ["auth_identity_id", "auth_identity.app_metadata"],
+    filters: { provider: PHONE_PROVIDER, entity_id: phone },
+  })
+  const p = data[0] as { auth_identity_id: string; auth_identity?: { app_metadata?: Record<string, unknown> | null } } | undefined
+  const customerId = p?.auth_identity?.app_metadata?.customer_id
+  return p && typeof customerId === "string" ? { customer_id: customerId, identity_id: p.auth_identity_id } : null
+}
+
+function tokenFor(container: MedusaContainer, customerId: string, identityId: string) {
+  const { projectConfig } = container.resolve(ContainerRegistrationKeys.CONFIG_MODULE)
+  const http = projectConfig.http as { jwtSecret?: string; jwtExpiresIn?: string }
+  return generateJwtToken(
+    { actor_id: customerId, actor_type: "customer", auth_identity_id: identityId, app_metadata: { customer_id: customerId } },
+    { secret: http.jwtSecret!, expiresIn: http.jwtExpiresIn || "1d" }
+  )
+}
+
+/** Checks a code: a token for a known number, or a sign-up ticket for a new one. */
+export async function verifyCode(container: MedusaContainer, phone: string, code: string): Promise<{ token: string } | { signup_ticket: string }> {
+  const [r] = await svc(container).listPhoneOtps({ phone }, { take: 1 })
+  const wrong = "That code isn't right. Check the SMS and try again."
+  if (!r || !r.code_hash) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Ask for a new code first.")
+  if (t(r.locked_until) > now()) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `Too many wrong codes. Try again in ${Math.ceil((t(r.locked_until) - now()) / 60000)} minutes.`)
+  if (t(r.expires_at) < now()) throw new MedusaError(MedusaError.Types.INVALID_DATA, "This code has expired. Ask for a new one.")
+  const ok = crypto.timingSafeEqual(Buffer.from(r.code_hash, "hex"), Buffer.from(hashCode(phone, code), "hex"))
+  if (!ok) {
+    const attempts = r.attempts + 1
+    const locked = attempts >= OTP.maxAttempts
+    await svc(container).updatePhoneOtps({
+      id: r.id,
+      attempts,
+      ...(locked ? { locked_until: new Date(now() + OTP.lockMs), code_hash: null, expires_at: null } : {}),
+    })
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, locked ? "Too many wrong codes. Try again in 15 minutes." : wrong)
+  }
+  // A code works once.
+  const known = await customerIdFor(container, phone)
+  if (known) {
+    await svc(container).updatePhoneOtps({ id: r.id, code_hash: null, expires_at: null, attempts: 0 })
+    return { token: tokenFor(container, known.customer_id, known.identity_id) }
+  }
+  const ticket = crypto.randomBytes(32).toString("base64url")
+  await svc(container).updatePhoneOtps({
+    id: r.id,
+    code_hash: null,
+    expires_at: null,
+    attempts: 0,
+    signup_ticket_hash: hash(ticket),
+    signup_ticket_expires_at: new Date(now() + OTP.ticketTtlMs),
+  })
+  return { signup_ticket: ticket }
+}
+
+/** Creates the customer for a verified new number and signs them in. */
+export async function completeSignup(container: MedusaContainer, input: z.infer<typeof CompleteSignup>): Promise<{ token: string }> {
+  const [r] = await svc(container).listPhoneOtps({ signup_ticket_hash: hash(input.ticket) }, { take: 1 })
+  if (!r || t(r.signup_ticket_expires_at) < now()) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "This sign-up has timed out. Please start again with your number.")
+  }
+  const phone = r.phone
+  // The ticket works once, cleared after the account exists (a taken email can be fixed and retried).
+  const used = () => svc(container).updatePhoneOtps({ id: r.id, signup_ticket_hash: null, signup_ticket_expires_at: null })
+  // Another tab may have finished first.
+  const existing = await customerIdFor(container, phone)
+  if (existing) {
+    await used()
+    return { token: tokenFor(container, existing.customer_id, existing.identity_id) }
+  }
+
+  const [first, ...rest] = input.full_name.split(/\s+/)
+  const customers = container.resolve(Modules.CUSTOMER)
+  const auth = container.resolve(Modules.AUTH)
+  const consentAt = new Date().toISOString()
+  let customer: { id: string }
+  try {
+    customer = (await customers.createCustomers({
+    first_name: first,
+    last_name: rest.join(" ") || null,
+    phone,
+    email: input.email?.toLowerCase() ?? null,
+    has_account: true,
+    metadata: { adult_confirmed_at: consentAt, privacy_consent_at: consentAt, whatsapp_updates: !!input.whatsapp_updates },
+  } as never)) as unknown as { id: string }
+  } catch (e) {
+    if (/unique|already exists|duplicate/i.test(String((e as Error)?.message))) {
+      throw new MedusaError(MedusaError.Types.DUPLICATE_ERROR, "That email is already used by another account. Use a different one or leave it empty.")
+    }
+    throw e
+  }
+  try {
+    const identity = await auth.createAuthIdentities({
+      provider_identities: [{ provider: PHONE_PROVIDER, entity_id: phone }],
+      app_metadata: { customer_id: customer.id },
+    })
+    await used()
+    return { token: tokenFor(container, customer.id, identity.id) }
+  } catch (e) {
+    // Undo the customer so the number can try again.
+    await customers.deleteCustomers([customer.id]).catch(() => undefined)
+    throw e
+  }
+}

@@ -110,3 +110,11 @@ export async function releaseUnverifiedSellerEmail(req: MedusaRequest, _res: Med
   }
   next()
 }
+
+/**
+ * Shoppers sign in only with mobile + one-time code (board #33, CLAUDE.md:
+ * no passwords). Medusa's built-in customer password routes are closed.
+ */
+export function noCustomerPasswords(_req: MedusaRequest, res: MedusaResponse) {
+  res.status(404).json({ type: "not_found", message: "Sign in with your mobile number." })
+}
