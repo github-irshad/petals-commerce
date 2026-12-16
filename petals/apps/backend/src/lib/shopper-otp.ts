@@ -46,7 +46,9 @@ export const CompleteSignup = z
   .strict()
 
 const hash = (v: string) => crypto.createHash("sha256").update(v).digest("hex")
-const hashCode = (phone: string, code: string) => hash(`${phone}:${code}`)
+// Keyed, so a copy of the table alone can't be used to find live codes.
+const hashCode = (phone: string, code: string) =>
+  crypto.createHmac("sha256", process.env.OTP_HASH_SECRET || process.env.JWT_SECRET || "").update(`${phone}:${code}`).digest("hex")
 const svc = (c: MedusaContainer) => c.resolve(SHOPPER_AUTH_MODULE) as ShopperAuthModuleService
 const now = () => Date.now()
 const t = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : 0)
