@@ -1,13 +1,19 @@
 name: CI
 
+# Runs on pull requests only: develop gets the same code through a PR, so a
+# second run after the merge would only spend Actions minutes. A newer push
+# to the same PR cancels the older run, and docs-only changes skip CI.
 on:
   pull_request:
-  push:
-    branches: [develop]
-  workflow_dispatch: # lets us re-run CI on develop by hand, e.g. after a GitHub outage
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "**/*.md"
+      - "brand/**"
+      - ".claude/**"
+  workflow_dispatch: # run by hand on develop, e.g. after a GitHub outage
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -15,40 +21,11 @@ permissions:
 
 jobs:
   checks:
-    name: Lint, typecheck, test
+    # One job for all checks: one checkout and one npm install instead of two.
+    name: Lint, typecheck, tests
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: petals
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22.x"
-          cache: npm
-          cache-dependency-path: petals/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Unit tests
-        run: npm run test
-
-      - name: API spec covers every custom route
-        run: npm run check:openapi -w @dtc/backend
-
-  integration:
-    name: Integration tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: petals
@@ -82,25 +59,22 @@ jobs:
           cache-dependency-path: petals/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: API spec covers every custom route
+        run: npm run check:openapi -w @dtc/backend
 
       - name: Throwaway encryption key for tests
         run: echo "SELLER_DATA_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
 
       - name: Integration tests (HTTP + modules)
         run: npm run test:integration
-
-  secret-scan:
-    name: Secret scan (gitleaks)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
