@@ -43,6 +43,7 @@ import { loginKey, rateLimit, visitorKey } from '../lib/rate-limit'
 import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
 import { documentUpload, productPhotosUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
+import { requireAdminMfa } from './admin-mfa'
 import {
   SellerBankStep,
   SellerBusinessStep,
@@ -72,6 +73,11 @@ const HOUR = 60 * MIN
 // the route narrows it to published products in the key's sales channels.
 export default defineMiddlewares({
   routes: [
+    // Admin two-step sign-in is required (board #37); runs after Medusa's admin auth.
+    {
+      matcher: '/admin*',
+      middlewares: [requireAdminMfa],
+    },
     {
       method: ['POST'],
       matcher: '/store/search',

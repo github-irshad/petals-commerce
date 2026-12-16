@@ -84,6 +84,21 @@ const fileModule = {
   },
 }
 
+// Admin two-step sign-in (board #37): Medusa's authenticator-app (TOTP)
+// factor. The key encrypts each user's TOTP secret; required outside
+// development and tests (src/api/admin-mfa.ts blocks admin until it is set).
+const isLocal = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test'
+const authModule = {
+  resolve: '@medusajs/medusa/auth',
+  options: {
+    mfa: {
+      encryption_key: process.env.AUTH_MFA_ENCRYPTION_KEY || (isLocal ? 'local-development-mfa-key-not-for-production' : undefined),
+      providers: [{ id: 'totp', options: { issuer: 'Selected by Mike' } }],
+    },
+    providers: [{ resolve: '@medusajs/medusa/auth-emailpass', id: 'emailpass' }],
+  },
+}
+
 module.exports = defineConfig({
   projectConfig: {
     databaseUrl: process.env.DATABASE_URL,
@@ -101,6 +116,7 @@ module.exports = defineConfig({
   modules: [
     ...valkeyModules,
     fileModule,
+    authModule,
     {
       resolve: './src/modules/brand-config',
     },

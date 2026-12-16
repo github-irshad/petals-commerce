@@ -135,7 +135,7 @@ Entity details: [backend-schema.md](backend-schema.md).
 ### 3.3 Admin
 
 - The **Medusa admin dashboard**, served by the backend at `/app`, extended with widgets and custom routes in `apps/backend/src/admin/` (seller verification queue, product review, curation fields, shipping rules, payouts, seller health).
-- Protected by **Cloudflare Access** in staging and production, plus 2FA.
+- Protected by **Cloudflare Access** in staging and production, plus required in-app two-step sign-in (#37): Medusa's authenticator-app (TOTP) factor with recovery codes, issuer "Selected by Mike", secrets encrypted with `AUTH_MFA_ENCRYPTION_KEY`. `src/api/admin-mfa.ts` blocks the admin API (403) for team members without it, except the reads the admin needs to open Profile and set it up; a login that turned it on after signing in must sign in again (401). Always on outside development and tests (there, `ADMIN_MFA_REQUIRED=true` turns it on); without the key on a server, admin answers 503. Secret API keys and invite acceptance are not affected.
 
 ### 3.4 Data
 
