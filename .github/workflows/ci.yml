@@ -2,14 +2,12 @@ name: CI
 
 # Runs on pull requests only: develop gets the same code through a PR, so a
 # second run after the merge would only spend Actions minutes. A newer push
-# to the same PR cancels the older run, and docs-only changes skip CI.
+# to the same PR cancels the older run. Docs-only PRs still start the job
+# (branch protection requires it) but skip the work inside it. "Docs" means
+# Markdown under docs/ or at the top level, and brand/ files; renames count both paths.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore:
-      - "**/*.md"
-      - "brand/**"
-      - ".claude/**"
   workflow_dispatch: # run by hand on develop, e.g. after a GitHub outage
 
 concurrency:
@@ -51,30 +49,54 @@ jobs:
       MEDUSA_DISABLE_TELEMETRY: "true"
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Anything besides docs changed?
+        id: scope
+        working-directory: .
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -z "$BASE" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --no-renames --name-only "$BASE"...HEAD | grep -qvE '^(docs/.*\.md|[^/]+\.md|brand/.*)$'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "Only docs changed: skipping the checks."
+          fi
 
       - uses: actions/setup-node@v7
+        if: steps.scope.outputs.code == 'true'
         with:
           node-version: "22.x"
           cache: npm
           cache-dependency-path: petals/package-lock.json
 
       - name: Install dependencies
+        if: steps.scope.outputs.code == 'true'
         run: npm ci --prefer-offline --no-audit --no-fund
 
       - name: Lint
+        if: steps.scope.outputs.code == 'true'
         run: npm run lint
 
       - name: Typecheck
+        if: steps.scope.outputs.code == 'true'
         run: npm run typecheck
 
       - name: Unit tests
+        if: steps.scope.outputs.code == 'true'
         run: npm run test
 
       - name: API spec covers every custom route
+        if: steps.scope.outputs.code == 'true'
         run: npm run check:openapi -w @dtc/backend
 
       - name: Throwaway encryption key for tests
+        if: steps.scope.outputs.code == 'true'
         run: echo "SELLER_DATA_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
 
       - name: Integration tests (HTTP + modules)
+        if: steps.scope.outputs.code == 'true'
         run: npm run test:integration
