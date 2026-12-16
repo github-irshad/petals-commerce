@@ -3,7 +3,8 @@ name: CI
 # Runs on pull requests only: develop gets the same code through a PR, so a
 # second run after the merge would only spend Actions minutes. A newer push
 # to the same PR cancels the older run. Docs-only PRs still start the job
-# (branch protection requires it) but skip the work inside it.
+# (branch protection requires it) but skip the work inside it. "Docs" means
+# Markdown under docs/ or at the top level, and brand/ files; renames count both paths.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -58,7 +59,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ -z "$BASE" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if git diff --name-only "$BASE"...HEAD | grep -qvE '(\.md$|^brand/|^\.claude/)'; then
+          if git diff --no-renames --name-only "$BASE"...HEAD | grep -qvE '^(docs/.*\.md|[^/]+\.md|brand/.*)$'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
