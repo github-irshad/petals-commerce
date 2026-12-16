@@ -1,9 +1,12 @@
 name: OSV-Scanner
 
+# On pull requests that change dependencies, plus a weekly full scan of develop.
 on:
   pull_request:
-  push:
-    branches: [develop]
+    paths:
+      - "**/package.json"
+      - "**/package-lock.json"
+      - ".github/workflows/osv-scanner.yml"
   schedule:
     - cron: "30 3 * * 1" # Mondays 09:00 IST
   workflow_dispatch:
@@ -22,7 +25,7 @@ jobs:
       # Code scanning upload needs GitHub Advanced Security on private repos.
       upload-sarif: false
 
-  # On develop and weekly: report everything already in the tree, without failing.
+  # Weekly (and by hand): report everything already in the tree, without failing.
   scan-full:
     if: github.event_name != 'pull_request'
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1
