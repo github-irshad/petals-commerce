@@ -30,6 +30,7 @@ import { SaveCuration } from '../lib/curation'
 import { LabReportFields } from '../lib/lab-report'
 import { HelpEntryInput, HelpEntryUpdate, HelpQuery, HelpSearchQuery } from '../lib/help'
 import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
+import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
 import { SellerProductsQuery } from '../lib/seller-product-list'
@@ -359,6 +360,22 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/store/v1/newsletter/unsubscribe',
       middlewares: [rateLimit({ name: 'store-newsletter-token', windowMs: 60 * 60 * 1000, max: 30 }), validateAndTransformBody(NewsletterToken)],
+    },
+    // Request a product (board #95)
+    {
+      method: ['POST'],
+      matcher: '/store/v1/product-requests',
+      middlewares: [rateLimit({ name: 'store-product-request', windowMs: 60 * 60 * 1000, max: 10 }), humanCheck, validateAndTransformBody(CreateProductRequest)],
+    },
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/product-requests',
+      middlewares: [validateAndTransformQuery(ListProductRequests, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/product-requests/:id',
+      middlewares: [validateAndTransformBody(UpdateProductRequest)],
     },
     // Help tips and FAQs (board #112)
     {
