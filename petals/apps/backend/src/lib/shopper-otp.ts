@@ -4,6 +4,7 @@ import { ContainerRegistrationKeys, generateJwtToken, MedusaError, Modules } fro
 import { z } from "@medusajs/framework/zod"
 import { SHOPPER_AUTH_MODULE } from "../modules/shopper-auth"
 import type ShopperAuthModuleService from "../modules/shopper-auth/service"
+import { otpLimits } from "./otp/limits"
 import { otpSender } from "./otp/sender"
 
 /*
@@ -57,6 +58,8 @@ function otpKey(): string {
 const hashCode = (phone: string, code: string) => crypto.createHmac("sha256", otpKey()).update(`${phone}:${code}`).digest("hex")
 const svc = (c: MedusaContainer) => c.resolve(SHOPPER_AUTH_MODULE) as ShopperAuthModuleService
 const now = () => Date.now()
+// Daily caps per number and the hourly spend cap for all numbers (board #36).
+const limits = otpLimits()
 const t = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : 0)
 
 async function row(container: MedusaContainer, phone: string) {
@@ -84,11 +87,26 @@ export async function sendCode(container: MedusaContainer, phone: string): Promi
   if (inWindow && r.sends_in_window >= OTP.maxSendsPerHour) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Too many codes for this number. Please try again in an hour.")
   }
+  const hasAccount = !!(await customerIdFor(container, phone))
+  const sent = await limits.beforeSend(phone, container.resolve(ContainerRegistrationKeys.LOGGER), { hasAccount })
   const code = String(crypto.randomInt(0, 10 ** OTP.length)).padStart(OTP.length, "0")
   // The checks above give clear messages; this repeats them atomically so parallel requests send one code.
   const claimed = await svc(container).claimSend(phone, hashCode(phone, code), { ttlMs: OTP.ttlMs, resendAfterMs: OTP.resendAfterMs, maxPerHour: OTP.maxSendsPerHour })
-  if (!claimed) return { resend_in: OTP.resendAfterMs / 1000 }
-  await otpSender().send(container, phone, code)
+  if (!claimed) {
+    await sent.giveBack()
+    return { resend_in: OTP.resendAfterMs / 1000 }
+  }
+  // Hourly pause for a new number: everything as usual, but no text (see lib/otp/limits).
+  if (!sent.deliver) return { resend_in: OTP.resendAfterMs / 1000 }
+  try {
+    await otpSender().send(container, phone, code)
+  } catch (e) {
+    // Not delivered: the stored code is cleared (no guessing at it) and the
+    // hourly total is given back; the number's daily count stays.
+    await svc(container).updatePhoneOtps({ id: claimed.id, code_hash: null, expires_at: null })
+    await sent.giveBackSpend()
+    throw e
+  }
   return { resend_in: OTP.resendAfterMs / 1000 }
 }
 

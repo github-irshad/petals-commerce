@@ -39,7 +39,7 @@ import { SetProductBrand, StoreBrandsQuery } from '../lib/product-brand'
 import { AddBatch, UpdateBatch } from '../lib/batch-validators'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { SELLER_ACTOR } from '../lib/seller-context'
-import { clientIp, rateLimit } from '../lib/rate-limit'
+import { loginKey, rateLimit, visitorKey } from '../lib/rate-limit'
 import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
 import { documentUpload, productPhotosUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
@@ -58,6 +58,15 @@ const loginEmail = (req: { body?: unknown }) =>
     .trim()
     .toLowerCase()
     .slice(0, 254)
+// Reset-password requests name the account in `identifier`; counted per
+// account type too, so an admin and a seller with the same email don't share a count.
+const resetIdentifier = (req: { body?: unknown; params?: Record<string, string> }) =>
+  `${req.params?.actor_type ?? ''}:${String((req.body as { identifier?: unknown })?.identifier ?? '')
+    .trim()
+    .toLowerCase()
+    .slice(0, 254)}`
+const MIN = 60 * 1000
+const HOUR = 60 * MIN
 
 // The product index declares filterable `status` and `sales_channel_ids`, so
 // the route narrows it to published products in the key's sales channels.
@@ -159,6 +168,75 @@ export default defineMiddlewares({
       matcher: '/admin/v1/sellers/:id/users',
       middlewares: [validateAndTransformBody(AdminCreateSellerUser)],
     },
+    // Auth limits (board #36). Every POST under /auth counts per visitor;
+    // the routes below add tighter limits for logins, codes and reset emails.
+    {
+      method: ['POST'],
+      matcher: '/auth*',
+      middlewares: [rateLimit({ name: 'auth-any', windowMs: 15 * MIN, max: 100 })],
+    },
+    // Admin login: per visitor and per visitor + email. No bot check: the
+    // stock admin can't show one, and a step-up there would let a stranger
+    // lock the team out. Admin also sits behind Cloudflare Access and 2FA (#37).
+    {
+      method: ['POST'],
+      matcher: '/auth/user/emailpass',
+      middlewares: [
+        rateLimit({ name: 'admin-auth-login', windowMs: 15 * MIN, max: 20 }),
+        rateLimit({ name: 'admin-auth-login-email', windowMs: 15 * MIN, max: 10, key: (req) => `${visitorKey(req)}:${loginEmail(req)}` }),
+      ],
+    },
+    {
+      // Accepting an admin invite.
+      method: ['POST'],
+      matcher: '/auth/user/emailpass/register',
+      middlewares: [rateLimit({ name: 'admin-auth-register', windowMs: HOUR, max: 10 })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/auth/user/emailpass/update',
+      middlewares: [rateLimit({ name: 'admin-auth-update', windowMs: HOUR, max: 10 })],
+    },
+    {
+      // Reset-password emails (admin and sellers): per visitor and per address, so nobody's inbox can be flooded.
+      method: ['POST'],
+      matcher: '/auth/:actor_type/emailpass/reset-password',
+      middlewares: [
+        rateLimit({ name: 'auth-reset-password', windowMs: HOUR, max: 5 }),
+        rateLimit({ name: 'auth-reset-password-account', windowMs: HOUR, max: 3, key: resetIdentifier }),
+      ],
+    },
+    // Two-step login and verification codes. Medusa checks the login first,
+    // so these count per login (any IP) as well as per visitor.
+    {
+      method: ['POST'],
+      matcher: '/auth/mfa/challenges/:id/verify',
+      middlewares: [
+        rateLimit({ name: 'auth-mfa-challenge', windowMs: 15 * MIN, max: 10 }),
+        rateLimit({ name: 'auth-mfa-challenge-login', windowMs: 15 * MIN, max: 10, key: loginKey }),
+      ],
+    },
+    {
+      method: ['POST'],
+      matcher: '/auth/mfa/factors/:id/verify',
+      middlewares: [
+        rateLimit({ name: 'auth-mfa-factor', windowMs: 15 * MIN, max: 10 }),
+        rateLimit({ name: 'auth-mfa-factor-login', windowMs: 15 * MIN, max: 10, key: loginKey }),
+      ],
+    },
+    {
+      method: ['POST'],
+      matcher: '/auth/verification/request',
+      middlewares: [
+        rateLimit({ name: 'auth-verification-request', windowMs: HOUR, max: 10 }),
+        rateLimit({ name: 'auth-verification-request-login', windowMs: HOUR, max: 10, key: loginKey }),
+      ],
+    },
+    {
+      method: ['POST'],
+      matcher: '/auth/verification/confirm',
+      middlewares: [rateLimit({ name: 'auth-verification-confirm', windowMs: 15 * MIN, max: 10 })],
+    },
     // Seller sign-up (board #97). 1) create a login, 2) register the seller.
     {
       method: ['POST'],
@@ -186,7 +264,7 @@ export default defineMiddlewares({
           windowMs: 15 * 60 * 1000,
           max: 10,
           // IP + email: slows one source guessing one account.
-          key: (req) => `${clientIp(req)}:${loginEmail(req)}`,
+          key: (req) => `${visitorKey(req)}:${loginEmail(req)}`,
         }),
         // Per account: failed logins only, then a bot check instead of a block.
         loginStepUp,
@@ -352,10 +430,16 @@ export default defineMiddlewares({
       middlewares: [noCustomerPasswords],
     },
     // Shopper sign-in with mobile + one-time code (board #33): Turnstile on send, limits per visitor
+    // per hour and per day (#36); per-number and all-numbers caps are in lib/otp/limits.
     {
       method: ['POST'],
       matcher: '/store/v1/auth/otp/send',
-      middlewares: [rateLimit({ name: 'store-otp-send', windowMs: 60 * 60 * 1000, max: 10 }), humanCheck, validateAndTransformBody(SendOtp)],
+      middlewares: [
+        rateLimit({ name: 'store-otp-send', windowMs: HOUR, max: 10 }),
+        rateLimit({ name: 'store-otp-send-day', windowMs: 24 * HOUR, max: 30 }),
+        humanCheck,
+        validateAndTransformBody(SendOtp),
+      ],
     },
     {
       method: ['POST'],
@@ -438,7 +522,7 @@ export default defineMiddlewares({
           max: 20,
           key: (req) => {
             const actor = (req as { auth_context?: { actor_id?: string } }).auth_context?.actor_id
-            return actor ? `seller:${actor}` : clientIp(req)
+            return actor ? `seller:${actor}` : visitorKey(req)
           },
         }),
         validateAndTransformBody(ImportProducts),

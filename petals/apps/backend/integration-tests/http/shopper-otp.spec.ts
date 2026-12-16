@@ -98,6 +98,15 @@ medusaIntegrationTestRunner({
       expect((await api.post("/store/v1/auth/otp/verify", { phone: "9123456780", code: codes[0] }, store).catch(fail)).status).toBe(400)
     })
 
+    it("clears the code when it couldn't be sent, so nobody can guess at it (#36)", async () => {
+      const notifications = getContainer().resolve(Modules.NOTIFICATION)
+      ;(notifications.createNotifications as jest.Mock).mockRejectedValueOnce(new Error("provider down"))
+      const send = await api.post("/store/v1/auth/otp/send", { phone: "9444412345" }, store).catch(fail)
+      expect(send.status).toBeGreaterThanOrEqual(400)
+      const verify = await api.post("/store/v1/auth/otp/verify", { phone: "9444412345", code: "123456" }, store).catch(fail)
+      expect(verify.data.message).toContain("new code")
+    })
+
     it("sends one code when the same number asks many times at once", async () => {
       await Promise.all(Array.from({ length: 6 }, () => api.post("/store/v1/auth/otp/send", { phone: "9000011111" }, store)))
       expect(codes).toHaveLength(1)

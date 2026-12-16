@@ -8069,7 +8069,7 @@
             "publishableKey": []
           }
         ],
-        "description": "Texts a 6-digit code (valid 5 minutes) through the configured sender (OTP_PROVIDER; only 'dev' exists, which runs only in development and tests). Same reply for new and known numbers. A new code at most every 30 seconds and 5 an hour per number; Turnstile where configured; 10 an hour per visitor.",
+        "description": "Texts a 6-digit code (valid 5 minutes) through the configured sender (OTP_PROVIDER; only 'dev' exists, which runs only in development and tests). Same reply for new and known numbers. Per number: a new code at most every 30 seconds, 5 an hour and 10 a day. Per visitor (IPv6 counted by /64): 10 an hour and 30 a day. All numbers together: OTP_MAX_SENDS_PER_HOUR (default 300); past it, for the rest of the hour, only numbers with an account get a code (new numbers get the same 202 reply without one). Turnstile where configured.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8128,7 +8128,7 @@
             "publishableKey": []
           }
         ],
-        "description": "A code works once. Three wrong codes lock the number for 15 minutes. A known number gets a customer token; a new number gets a sign-up ticket (10 minutes). Each check is counted in one database statement before the code is compared, so parallel guesses can't exceed the limit.",
+        "description": "A code works once. Three wrong codes lock the number for 15 minutes; with 10 codes a day per number that is at most 30 guesses a day. A known number gets a customer token; a new number gets a sign-up ticket (10 minutes). Each check is counted in one database statement before the code is compared, so parallel guesses can't exceed the limit.",
         "requestBody": {
           "required": true,
           "content": {
