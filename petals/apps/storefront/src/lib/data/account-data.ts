@@ -2,7 +2,7 @@
 
 import { revalidateTag } from "next/cache"
 import { forwardedClient } from "@lib/forwarded-client"
-import { getAuthHeaders, getCacheTag, removeAuthToken, removeCartId } from "./cookies"
+import { endSession, getAuthHeaders, getCacheTag, removeCartId } from "./cookies"
 
 /*
  * Delete my account (board #39, DPDP). The shopper confirms with a fresh
@@ -56,7 +56,7 @@ export async function deleteMyAccount(code: string): Promise<AccountResult> {
     return { ok: false, message: "We couldn't delete your account. Check your connection and try again." }
   }
   // Signed out on this device; the bag belonged to the deleted account.
-  await removeAuthToken()
+  await endSession()
   await removeCartId()
   revalidateTag(await getCacheTag("customers"), { expire: 0 })
   revalidateTag(await getCacheTag("carts"), { expire: 0 })

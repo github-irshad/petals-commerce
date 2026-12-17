@@ -56,7 +56,7 @@ export default function YourData({ phone }: { phone: string | null }) {
   return (
     <section className="flex flex-col gap-6" data-testid="your-data">
       <div className="flex flex-col gap-2">
-        <h2 className="text-base-semi">Your data</h2>
+        <h2 className="text-[18px] font-semibold leading-7">Your data</h2>
         <p className="text-base-regular text-ink-muted">
           Download a copy of everything we hold about you: profile, consents, addresses, orders and sign-ups.
         </p>

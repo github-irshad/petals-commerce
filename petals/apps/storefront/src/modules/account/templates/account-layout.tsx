@@ -1,40 +1,29 @@
 import React from "react"
-
-import UnderlineLink from "@modules/common/components/interactive-link"
-
-import AccountNav from "../components/account-nav"
 import { HttpTypes } from "@medusajs/types"
+import AccountHubNav from "../components/account-hub-nav"
 
 interface AccountLayoutProps {
   customer: HttpTypes.StoreCustomer | null
   children: React.ReactNode
 }
 
-const AccountLayout: React.FC<AccountLayoutProps> = ({
-  customer,
-  children,
-}) => {
+/**
+ * Account hub (board #161, design: Account): side nav beside the page on
+ * desktop, tabs above it on phones. Signed out: the sign-in screens alone.
+ */
+const AccountLayout: React.FC<AccountLayoutProps> = ({ customer, children }) => {
+  if (!customer) {
+    return (
+      <div className="flex-1" data-testid="account-page">
+        {children}
+      </div>
+    )
+  }
   return (
-    <div className="flex-1 small:py-12" data-testid="account-page">
-      <div className="flex-1 content-container h-full max-w-5xl mx-auto bg-white flex flex-col">
-        <div className="grid grid-cols-1  small:grid-cols-[240px_1fr] py-12">
-          <div>{customer && <AccountNav customer={customer} />}</div>
-          <div className="flex-1">{children}</div>
-        </div>
-        <div className="flex flex-col small:flex-row items-end justify-between small:border-t border-gray-200 py-12 gap-8">
-          <div>
-            <h3 className="text-xl-semi mb-4">Got questions?</h3>
-            <span className="txt-medium">
-              You can find frequently asked questions and answers on our
-              customer service page.
-            </span>
-          </div>
-          <div>
-            <UnderlineLink href="/customer-service">
-              Customer Service
-            </UnderlineLink>
-          </div>
-        </div>
+    <div className="flex-1" data-testid="account-page">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 py-8 sm:px-8 lg:flex-row lg:items-start lg:gap-16 lg:py-12">
+        <AccountHubNav firstName={customer.first_name} phone={customer.phone} />
+        <section className="min-w-0 flex-1">{children}</section>
       </div>
     </div>
   )

@@ -32,6 +32,8 @@ import { HelpEntryInput, HelpEntryUpdate, HelpQuery, HelpSearchQuery } from '../
 import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
 import { CompleteSignup, SendOtp, VerifyOtp } from '../lib/shopper-otp'
 import { DeleteAccount } from '../lib/shopper-account'
+import { requireCurrentSession } from '../lib/shopper-session'
+import { ChangePhone, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
@@ -67,6 +69,10 @@ const resetIdentifier = (req: { body?: unknown; params?: Record<string, string> 
     .trim()
     .toLowerCase()
     .slice(0, 254)}`
+// Shopper profile changes go through /store/v1/account/profile (#162).
+const noShopperProfileUpdate = (_req: unknown, res: { status: (n: number) => { json: (b: object) => void } }) => {
+  res.status(404).json({ type: 'not_found', message: 'Update your profile from your account page.' })
+}
 const MIN = 60 * 1000
 const HOUR = 60 * MIN
 
@@ -461,7 +467,49 @@ export default defineMiddlewares({
     // Download my data and delete my account (board #39): signed-in shopper, own account only
     {
       matcher: '/store/v1/account*',
-      middlewares: [authenticate('customer', ['session', 'bearer'])],
+      middlewares: [authenticate('customer', ['session', 'bearer']), requireCurrentSession],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/sessions/end-others',
+      middlewares: [rateLimit({ name: 'store-account-end-sessions', windowMs: HOUR, max: 10 })],
+    },
+    // Profile and change number (#162). Medusa's own profile update is closed: it would let a
+    // shopper set their phone without a code or overwrite their consent records.
+    {
+      method: ['POST'],
+      matcher: '/store/customers/me',
+      middlewares: [noShopperProfileUpdate],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/profile',
+      middlewares: [rateLimit({ name: 'store-account-profile', windowMs: HOUR, max: 30 }), validateAndTransformBody(UpdateProfile)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/phone/current-code',
+      middlewares: [rateLimit({ name: 'store-account-phone-current-code', windowMs: HOUR, max: 5 })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/phone/code',
+      middlewares: [rateLimit({ name: 'store-account-phone-code', windowMs: HOUR, max: 5 }), validateAndTransformBody(PhoneCode)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/phone',
+      middlewares: [rateLimit({ name: 'store-account-phone', windowMs: 15 * MIN, max: 10 }), validateAndTransformBody(ChangePhone)],
+    },
+    // Ended sessions (#166): any store request or token refresh with an older shopper token is refused.
+    {
+      matcher: '/store*',
+      middlewares: [requireCurrentSession],
+    },
+    {
+      method: ['POST'],
+      matcher: '/auth/token/refresh',
+      middlewares: [requireCurrentSession],
     },
     {
       method: ['GET'],

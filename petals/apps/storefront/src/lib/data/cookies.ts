@@ -55,14 +55,27 @@ export const getCacheOptions = async (
 // the storefront would see a logged-out, cartless visitor and render a 404 for
 // the checkout page instead of resuming the order. "lax" is sent on top-level
 // GET navigations while still blocking cross-site subrequests.
+//
+// Idle sign-out (board #166): the session cookie lasts SESSION_IDLE_SECONDS
+// and the middleware renews it on every request, so 30 minutes without
+// activity signs the shopper out. A longer-lived marker remembers that they
+// were signed in, so the account shows "session expired" instead of a plain
+// sign-in page; a deliberate sign-out clears both.
+export const SESSION_IDLE_SECONDS = 30 * 60
+export const SESSION_MARKER = "_sbm_session"
+
+export const authCookieOptions = {
+  maxAge: SESSION_IDLE_SECONDS,
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+}
+
 export const setAuthToken = async (token: string) => {
   const cookies = await nextCookies()
-  cookies.set("_medusa_jwt", token, {
-    maxAge: 60 * 60 * 24 * 7,
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-  })
+  cookies.set("_medusa_jwt", token, authCookieOptions)
+  cookies.set(SESSION_MARKER, "1", { ...authCookieOptions, maxAge: 60 * 60 * 24 * 7 })
 }
 
 export const removeAuthToken = async () => {
@@ -70,6 +83,19 @@ export const removeAuthToken = async () => {
   cookies.set("_medusa_jwt", "", {
     maxAge: -1,
   })
+}
+
+/** Signed out on purpose (or the account is gone): no "session expired" afterwards. */
+export const endSession = async () => {
+  const cookies = await nextCookies()
+  cookies.set("_medusa_jwt", "", { maxAge: -1, path: "/" })
+  cookies.set(SESSION_MARKER, "", { maxAge: -1, path: "/" })
+}
+
+/** True while a session cookie or the "was signed in" marker is present. */
+export const hadSession = async () => {
+  const cookies = await nextCookies()
+  return !!cookies.get("_medusa_jwt")?.value || cookies.get(SESSION_MARKER)?.value === "1"
 }
 
 export type PendingCustomer = {

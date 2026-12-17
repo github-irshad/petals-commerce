@@ -84,10 +84,32 @@ async function getCountryCode(
   return countryCode
 }
 
+// Idle sign-out (board #166): renew the shopper session cookie for another
+// 30 minutes on every page request; with no activity it expires. Mirrors
+// authCookieOptions in lib/data/cookies.ts (middleware can't import server-only code).
+const SESSION_IDLE_SECONDS = 30 * 60
+function renewSession(request: NextRequest, response: NextResponse) {
+  const token = request.cookies.get("_medusa_jwt")?.value
+  // GET only: a POST may be a server action that signs out and clears the cookie itself.
+  if (!token || request.method !== "GET") return response
+  response.cookies.set("_medusa_jwt", token, {
+    maxAge: SESSION_IDLE_SECONDS,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+  })
+  return response
+}
+
 /**
  * Middleware to handle region selection and onboarding status.
  */
 export async function middleware(request: NextRequest) {
+  return renewSession(request, await route(request))
+}
+
+async function route(request: NextRequest): Promise<NextResponse> {
   if (request.nextUrl.pathname.includes(".")) {
     return NextResponse.next()
   }
