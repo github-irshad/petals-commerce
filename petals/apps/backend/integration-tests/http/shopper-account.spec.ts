@@ -63,7 +63,9 @@ medusaIntegrationTestRunner({
       expect(res.data.consents.whatsapp_updates).toBe(true)
       expect(res.data.consents.privacy_consent_at).toBeTruthy()
       expect(res.data.addresses).toEqual([expect.objectContaining({ address_1: "12 MG Road", city: "Kochi" })])
-      expect(res.data.newsletter).toEqual([expect.objectContaining({ email: "anjali@example.com", status: "pending" })])
+      // The sign-up email was never confirmed, so it may be someone else's: their newsletter sign-up isn't shown.
+      expect(res.data.newsletter).toEqual([])
+      expect(res.data.product_requests).toEqual([])
       // No internal ids or token hashes in the file.
       expect(JSON.stringify(res.data)).not.toMatch(/cus_|unsubscribe_token|"h1"/)
     })
@@ -71,6 +73,11 @@ medusaIntegrationTestRunner({
     it("refuses with orders in progress, then erases the account and keeps only invoice data on orders", async () => {
       const container = getContainer()
       const { token, customerId, e164 } = await signUp("9847022222", "meera@example.com")
+      // A confirmed email (email verification, #34, sets this) links her newsletter and requests.
+      await container.resolve(Modules.CUSTOMER).updateCustomers(customerId, { email: "meera@example.com" })
+      // Someone else's sign-up under an email this shopper only typed in is never touched.
+      await (container.resolve(NEWSLETTER_MODULE) as any).createNewsletterSubscribers({ email: "other@example.com", sales_channel_id: channelId, unsubscribe_token_hash: "h3" })
+      await container.resolve(Modules.CUSTOMER).updateCustomers(customerId, { metadata: { email_unconfirmed: "other@example.com" } })
       await api.post("/store/customers/me/addresses", { first_name: "Meera", address_1: "4 Beach Road", city: "Kochi", postal_code: "682001", country_code: "in", phone: "9847022222" }, as(token))
       await (container.resolve(NEWSLETTER_MODULE) as any).createNewsletterSubscribers({ email: "meera@example.com", sales_channel_id: channelId, unsubscribe_token_hash: "h2" })
       const [request] = await (container.resolve(PRODUCT_REQUEST_MODULE) as any).createProductRequests([{ sales_channel_id: channelId, query: "Linen kurta", email: "meera@example.com" }])
@@ -115,6 +122,7 @@ medusaIntegrationTestRunner({
       expect(await container.resolve(Modules.AUTH).listProviderIdentities({ entity_id: e164 })).toHaveLength(0)
       expect(await (container.resolve(SHOPPER_AUTH_MODULE) as any).listPhoneOtps({ phone: e164 })).toHaveLength(0)
       expect(await (container.resolve(NEWSLETTER_MODULE) as any).listNewsletterSubscribers({ email: "meera@example.com" })).toHaveLength(0)
+      expect(await (container.resolve(NEWSLETTER_MODULE) as any).listNewsletterSubscribers({ email: "other@example.com" })).toHaveLength(1)
       const [req] = await (container.resolve(PRODUCT_REQUEST_MODULE) as any).listProductRequests({ id: request.id })
       expect(req).toMatchObject({ query: "Linen kurta", email: null })
       const notes = await container.resolve(Modules.NOTIFICATION).listNotifications({ to: [e164, "meera@example.com"] })

@@ -38,10 +38,10 @@ async function customer(container: MedusaContainer, id: string): Promise<Custome
   return data[0] as unknown as Customer
 }
 
-const emailsOf = (c: Customer) => {
-  const unconfirmed = c.metadata?.email_unconfirmed
-  return [...new Set([c.email, typeof unconfirmed === "string" ? unconfirmed : null].filter((e): e is string => !!e).map((e) => e.toLowerCase()))]
-}
+// Only a confirmed email links other records (newsletter, product requests) to
+// the account. The unconfirmed one was typed at sign-up and never proved, so it
+// could be someone else's address.
+const emailsOf = (c: Customer) => (c.email ? [c.email.toLowerCase()] : [])
 
 const ADDRESS_FIELDS = ["first_name", "last_name", "company", "address_1", "address_2", "city", "province", "postal_code", "country_code", "phone", "is_default_shipping", "is_default_billing"]
 const pick = (o: Record<string, unknown> | null | undefined, keys: string[]) =>

@@ -36,8 +36,8 @@ const eraseShopperCheckStep = createStep("erase-shopper-check", async (input: { 
   const customer = (await container.resolve(Modules.CUSTOMER).retrieveCustomer(input.customer_id, {
     select: ["id", "phone", "email", "metadata"],
   })) as { id: string; phone: string | null; email: string | null; metadata: Record<string, unknown> | null }
-  const unconfirmed = customer.metadata?.email_unconfirmed
-  const emails = [customer.email, typeof unconfirmed === "string" ? unconfirmed : null].filter((e): e is string => !!e).map((e) => e.toLowerCase())
+  // Only a confirmed email: metadata.email_unconfirmed was never proved and could be someone else's.
+  const emails = customer.email ? [customer.email.toLowerCase()] : []
   const identities = await container.resolve(Modules.AUTH).listAuthIdentities({ app_metadata: { customer_id: input.customer_id } } as never, { select: ["id"] })
   return new StepResponse<Subject>({ customer_id: customer.id, phone: customer.phone, emails: [...new Set(emails)], identity_ids: identities.map((i) => i.id) })
 })

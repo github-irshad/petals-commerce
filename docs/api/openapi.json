@@ -8279,7 +8279,7 @@
             "customerBearer": []
           }
         ],
-        "description": "Everything held about the signed-in shopper's own account as a JSON file (Content-Disposition: attachment): profile, consents, addresses, orders, newsletter sign-ups and product requests made with their email. No internal ids or token hashes. 5 an hour per shopper.",
+        "description": "Everything held about the signed-in shopper's own account as a JSON file (Content-Disposition: attachment): profile, consents, addresses, orders, newsletter sign-ups and product requests made with their confirmed email (the unconfirmed sign-up email is never used). No internal ids or token hashes. 5 an hour per shopper.",
         "responses": {
           "200": {
             "description": "The export.",
@@ -8394,7 +8394,7 @@
             "customerBearer": []
           }
         ],
-        "description": "Erases the signed-in shopper's account at once after a correct code (DPDP). Refused while any order is in progress (order.status pending, requires_action or draft). Orders are kept for GST with invoice data only: unlinked from the account, email and address phone numbers blanked. Hard-deletes the customer, addresses, sign-in identities, carts, newsletter sign-ups, sign-in code state and notification log; product requests keep their text without the email. Cannot be undone; the storefront then clears the session cookie.",
+        "description": "Erases the signed-in shopper's account at once after a correct code (DPDP). Refused while any order is in progress (order.status pending, requires_action or draft). Orders are kept for GST with invoice data only: unlinked from the account, email and address phone numbers blanked. Hard-deletes the customer, addresses, sign-in identities, carts, newsletter sign-ups (confirmed email only), sign-in code state and notification log; product requests keep their text without the email. Cannot be undone; the storefront then clears the session cookie.",
         "requestBody": {
           "required": true,
           "content": {
