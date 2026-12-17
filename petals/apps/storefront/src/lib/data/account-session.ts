@@ -18,10 +18,13 @@ export async function signInAgain(countryCode: string) {
  * other session of the account is ended on the server first; this device is
  * signed out either way.
  */
-export async function signOutAccount(countryCode: string, everywhere: boolean) {
+export async function signOutAccount(countryCode: string, everywhere: boolean): Promise<{ ok: false; message: string } | void> {
   if (everywhere) {
+    // Fail closed: if the other sessions can't be ended, say so and keep this
+    // device signed in, rather than letting the shopper think they're all out.
+    const failed = { ok: false as const, message: "We couldn't sign out your other devices. Please try again." }
     try {
-      await fetch(`${BASE}/store/v1/account/sessions/end-others`, {
+      const res = await fetch(`${BASE}/store/v1/account/sessions/end-others`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -33,8 +36,10 @@ export async function signOutAccount(countryCode: string, everywhere: boolean) {
         cache: "no-store",
         signal: AbortSignal.timeout(15_000),
       })
+      // 401: this session had already ended, so there's nothing left to sign out elsewhere either.
+      if (!res.ok && res.status !== 401) return failed
     } catch {
-      // Still sign this device out; the shopper can try "everywhere" again after signing in.
+      return failed
     }
   }
   await signout(countryCode)

@@ -15,6 +15,7 @@ export default function SignOutDialog({ open, onClose }: { open: boolean; onClos
   const { countryCode } = useParams<{ countryCode: string }>()
   const [everywhere, setEverywhere] = useState(false)
   const [pending, start] = useTransition()
+  const [error, setError] = useState<string>()
 
   useEffect(() => {
     const d = ref.current
@@ -39,8 +40,19 @@ export default function SignOutDialog({ open, onClose }: { open: boolean; onClos
         <input type="checkbox" className="h-5 w-5 accent-ink" checked={everywhere} onChange={(e) => setEverywhere(e.target.checked)} />
         Also sign out on my other devices
       </label>
+      {error && (
+        <p role="alert" className="mt-4 text-[14px] leading-5 text-error">
+          {error}
+        </p>
+      )}
       <div className="mt-6 flex flex-wrap gap-3">
-        <Button pending={pending} pendingLabel="Signing out…" onClick={() => start(() => signOutAccount(countryCode, everywhere))}>
+        <Button pending={pending} pendingLabel="Signing out…" onClick={() =>
+            start(async () => {
+              setError(undefined)
+              const r = await signOutAccount(countryCode, everywhere)
+              if (r && !r.ok) setError(r.message)
+            })
+          }>
           Sign out
         </Button>
         <Button variant="outline" onClick={onClose} disabled={pending}>
