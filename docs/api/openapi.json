@@ -8481,6 +8481,229 @@
           }
         }
       }
+    },
+    "/store/v1/account/profile": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Update my profile (#162)",
+        "operationId": "storeAccountProfile",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Whitelisted profile fields only: full_name, email (kept unconfirmed in metadata until email verification #34; empty string removes it), birthday (YYYY-MM-DD, past; empty removes), sizes {top,bottom,shoe} (empty object removes), message_prefs {picks,offers} (order updates are always on). Consent records and the phone can't be changed here. Medusa's POST /store/customers/me is closed (404). 30 an hour per visitor.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "full_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "birthday": {
+                    "type": "string"
+                  },
+                  "sizes": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "top": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "bottom": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "shoe": {
+                        "type": "string",
+                        "maxLength": 20
+                      }
+                    }
+                  },
+                  "message_prefs": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "picks": {
+                        "type": "boolean"
+                      },
+                      "offers": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "saved": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unknown field."
+          },
+          "401": {
+            "description": "Not signed in or session ended."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/account/phone/code": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Send a code to a new mobile number (#162)",
+        "operationId": "storeAccountPhoneCode",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Texts a code to the new number (same sender, timer and caps as sign-in). Whether the number is free is only checked once its code proves the shopper holds it, so this can't be used to look up numbers. 5 an hour per visitor.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "phone"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Sent, or still waiting for the resend timer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resend_in": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad number, the current number, or too many codes."
+          },
+          "401": {
+            "description": "Not signed in or session ended."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/account/phone": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Change my mobile number (#162)",
+        "operationId": "storeAccountPhone",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "After a correct code for the new number, workflow change-shopper-phone moves the sign-in identity and the customer's phone (undone if a step fails) and ends every other session. Refused if the number belongs to another account. Returns a fresh token for this device.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "phone",
+                  "code"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong or expired code, the current number, or a number linked to another account."
+          },
+          "401": {
+            "description": "Not signed in or session ended."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
     }
   },
   "components": {

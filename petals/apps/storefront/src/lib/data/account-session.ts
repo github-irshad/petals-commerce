@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation"
 import { forwardedClient } from "@lib/forwarded-client"
-import { endSession, getAuthHeaders } from "./cookies"
+import { revalidateTag } from "next/cache"
+import { sdk } from "@lib/config"
+import { endSession, getAuthHeaders, getCacheTag, removeAuthToken, removeCartId } from "./cookies"
 import { signout } from "./customer"
 
 const BASE = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
@@ -18,10 +20,13 @@ export async function signInAgain(countryCode: string) {
  * other session of the account is ended on the server first; this device is
  * signed out either way.
  */
-export async function signOutAccount(countryCode: string, everywhere: boolean) {
+export async function signOutAccount(countryCode: string, everywhere: boolean): Promise<{ ok: false; message: string; signedOut?: boolean } | void> {
   if (everywhere) {
+    // Fail closed: if the other sessions can't be ended, say so and keep this
+    // device signed in, rather than letting the shopper think they're all out.
+    const failed = { ok: false as const, message: "We couldn't sign out your other devices. Please try again." }
     try {
-      await fetch(`${BASE}/store/v1/account/sessions/end-others`, {
+      const res = await fetch(`${BASE}/store/v1/account/sessions/end-others`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -33,8 +38,25 @@ export async function signOutAccount(countryCode: string, everywhere: boolean) {
         cache: "no-store",
         signal: AbortSignal.timeout(15_000),
       })
+      if (res.status === 401) {
+        // This session had already ended, possibly because someone else signed out
+        // everywhere and still holds a session. Sign this device out (keeping the
+        // "was signed in" marker, so the account shows "session expired") and say
+        // the other devices could not be confirmed as signed out.
+        await sdk.auth.logout().catch(() => undefined)
+        await removeAuthToken()
+        await removeCartId()
+        revalidateTag(await getCacheTag("customers"), { expire: 0 })
+        revalidateTag(await getCacheTag("carts"), { expire: 0 })
+        return {
+          ok: false,
+          signedOut: true,
+          message: "Your session had already ended, so we couldn't sign out your other devices. Sign in again and choose “Also sign out on my other devices”.",
+        }
+      }
+      if (!res.ok) return failed
     } catch {
-      // Still sign this device out; the shopper can try "everywhere" again after signing in.
+      return failed
     }
   }
   await signout(countryCode)

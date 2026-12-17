@@ -1,0 +1,246 @@
+"use client"
+
+import { useEffect, useState, useTransition } from "react"
+import { confirmNewNumber, saveProfile, sendNewNumberCode } from "@lib/data/account-profile"
+import { Button } from "@modules/ui/components/button"
+import { Field } from "@modules/ui/components/field"
+import { clx } from "@modules/ui/components/clx"
+import { formatMobile } from "../account-hub-nav"
+
+/*
+ * Profile (board #162, design: Account › Profile): personal details with
+ * the verified mobile and "change number" (a code to the new number),
+ * optional email, birthday and sizes; message preferences; "Your data"
+ * is passed in below.
+ */
+export type ProfileData = {
+  fullName: string
+  phone: string | null
+  email: string
+  birthday: string
+  sizes: { top?: string; bottom?: string; shoe?: string }
+  prefs: { picks: boolean; offers: boolean }
+}
+
+const PREFS = [
+  { k: "orders", title: "Order updates", text: "SMS and WhatsApp about orders, delivery and refunds. Always on.", locked: true },
+  { k: "picks", title: "Mike’s picks, weekly", text: "One email a week with new finds." },
+  { k: "offers", title: "Sales and offers", text: "Only when something good is on sale." },
+] as const
+
+function Switch({ on, locked, label, onToggle }: { on: boolean; locked?: boolean; label: string; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      aria-disabled={locked || undefined}
+      onClick={() => !locked && onToggle()}
+      className={clx(
+        "relative h-7 w-12 shrink-0 rounded-full border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+        on ? "border-ink bg-ink" : "border-line-strong bg-surface-200",
+        locked && "cursor-not-allowed opacity-60"
+      )}
+    >
+      <span className={clx("absolute top-[3px] h-5 w-5 rounded-full bg-surface-0 transition-[left]", on ? "left-[24px]" : "left-[3px]")} />
+    </button>
+  )
+}
+
+function ChangeNumber({ onDone }: { onDone: () => void }) {
+  const [step, setStep] = useState<"phone" | "code">("phone")
+  const [phone, setPhone] = useState("")
+  const [code, setCode] = useState("")
+  const [error, setError] = useState<string>()
+  const [resendIn, setResendIn] = useState(0)
+  const [pending, start] = useTransition()
+
+  useEffect(() => {
+    if (resendIn <= 0) return
+    const t = setTimeout(() => setResendIn((s) => s - 1), 1000)
+    return () => clearTimeout(t)
+  }, [resendIn])
+
+  const send = () =>
+    start(async () => {
+      setError(undefined)
+      const r = await sendNewNumberCode(phone)
+      if (!r.ok) return setError(r.message)
+      setResendIn(r.resend_in ?? 30)
+      setStep("code")
+    })
+  const confirm = () =>
+    start(async () => {
+      setError(undefined)
+      const r = await confirmNewNumber(phone, code)
+      if (!r.ok) return setError(r.message)
+      onDone()
+    })
+
+  return (
+    // Not a <form>: it sits inside the Personal details form, and nested forms are invalid.
+    <div
+      role="group"
+      aria-label="Change mobile number"
+      className="mt-3 flex max-w-sm flex-col gap-3 border border-line p-4"
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return
+        e.preventDefault()
+        if (step === "phone") send()
+        else if (code.length === 6) confirm()
+      }}
+      data-testid="change-number"
+    >
+      {step === "phone" ? (
+        <Field label="New mobile number" prefix="+91" inputMode="numeric" autoComplete="tel-national" value={phone} onChange={(e) => setPhone(e.target.value)} error={error} hint="We'll text a code to the new number." />
+      ) : (
+        <Field
+          label="Code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+          error={error}
+          hint={`Sent to +91 ${phone}. Your other devices will be signed out.`}
+        />
+      )}
+      <div className="flex flex-wrap gap-3">
+        <Button type="button" onClick={() => (step === "phone" ? send() : confirm())} pending={pending} pendingLabel={step === "phone" ? "Sending…" : "Changing…"} disabled={step === "code" && code.length !== 6}>
+          {step === "phone" ? "Send code" : "Change number"}
+        </Button>
+        {step === "code" && (
+          <Button type="button" variant="link" disabled={resendIn > 0 || pending} onClick={send}>
+            {resendIn > 0 ? `Resend in ${resendIn}s` : "Resend code"}
+          </Button>
+        )}
+        <Button type="button" variant="link" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+export default function ProfileView({ data, children }: { data: ProfileData; children?: React.ReactNode }) {
+  const [form, setForm] = useState({ fullName: data.fullName, email: data.email, birthday: data.birthday, ...data.sizes })
+  const [prefs, setPrefs] = useState(data.prefs)
+  const [changing, setChanging] = useState(false)
+  const [saved, setSaved] = useState<string>()
+  const [error, setError] = useState<string>()
+  const [prefError, setPrefError] = useState<string>()
+  const [pending, start] = useTransition()
+
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }))
+
+  const save = () =>
+    start(async () => {
+      setSaved(undefined)
+      setError(undefined)
+      if (form.fullName.trim().length < 2) return setError("Enter your full name.")
+      const r = await saveProfile({
+        full_name: form.fullName.trim(),
+        email: form.email.trim(),
+        birthday: form.birthday,
+        sizes: { top: form.top?.trim() || undefined, bottom: form.bottom?.trim() || undefined, shoe: form.shoe?.trim() || undefined },
+      })
+      if (!r.ok) return setError(r.message)
+      setSaved("Saved.")
+    })
+
+  // Optimistic: flip at once, put it back if saving fails.
+  const toggle = (k: "picks" | "offers") => {
+    const next = { ...prefs, [k]: !prefs[k] }
+    setPrefs(next)
+    setPrefError(undefined)
+    start(async () => {
+      const r = await saveProfile({ message_prefs: { [k]: next[k] } })
+      if (!r.ok) {
+        setPrefs((p) => ({ ...p, [k]: !next[k] }))
+        setPrefError(r.message)
+      }
+    })
+  }
+
+  return (
+    <div className="flex max-w-[720px] flex-col gap-10" data-testid="profile-page-wrapper">
+      <h1 className="font-display text-[36px] font-semibold leading-[44px]">Profile</h1>
+
+      <section aria-labelledby="pd-h" className="flex flex-col gap-5">
+        <h2 id="pd-h" className="text-[18px] font-semibold leading-7">Personal details</h2>
+        <form
+          className="flex flex-col gap-5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            save()
+          }}
+        >
+          <Field label="Full name" autoComplete="name" value={form.fullName} onChange={set("fullName")} />
+          <div className="flex flex-col gap-1.5">
+            <span className="text-label uppercase text-ink-muted">Mobile number</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[15px] leading-6">{formatMobile(data.phone)}</span>
+              <span className="rounded-sm border border-success px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-success">Verified</span>
+            </div>
+            {changing ? (
+              <ChangeNumber onDone={() => setChanging(false)} />
+            ) : (
+              <button type="button" onClick={() => setChanging(true)} className="min-h-11 self-start text-[14px] leading-5 text-ink underline">
+                Change number (needs a new code)
+              </button>
+            )}
+          </div>
+          <Field label="Email (optional)" type="email" autoComplete="email" placeholder="For invoices and receipts" value={form.email} onChange={set("email")} hint={data.email ? "Not confirmed yet. Confirming emails is coming soon." : undefined} />
+          <Field label="Birthday (optional)" type="date" value={form.birthday} onChange={set("birthday")} max={new Date().toISOString().slice(0, 10)} />
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-1.5 text-label uppercase text-ink-muted">Sizes (optional)</legend>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field label="Tops" placeholder="e.g. M" maxLength={20} value={form.top ?? ""} onChange={set("top")} />
+              <Field label="Bottoms" placeholder="e.g. 30" maxLength={20} value={form.bottom ?? ""} onChange={set("bottom")} />
+              <Field label="Shoes" placeholder="e.g. UK 7" maxLength={20} value={form.shoe ?? ""} onChange={set("shoe")} />
+            </div>
+          </fieldset>
+          {error && (
+            <p role="alert" className="text-[14px] leading-5 text-error">
+              {error}
+            </p>
+          )}
+          <div className="flex items-center gap-4">
+            <Button type="submit" pending={pending} pendingLabel="Saving…">
+              Save changes
+            </Button>
+            {saved && (
+              <span role="status" className="text-[14px] leading-5 text-ink-muted">
+                {saved}
+              </span>
+            )}
+          </div>
+        </form>
+      </section>
+
+      <section aria-labelledby="pn-h" className="flex flex-col gap-4">
+        <h2 id="pn-h" className="text-[18px] font-semibold leading-7">Messages from us</h2>
+        {PREFS.map((p) => {
+          const on = p.k === "orders" ? true : prefs[p.k]
+          return (
+            <div key={p.k} className="flex items-start justify-between gap-6 border-b border-line pb-4">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[15px] font-semibold leading-6">{p.title}</span>
+                <span className="text-[14px] leading-5 text-ink-muted">{p.text}</span>
+              </div>
+              <Switch on={on} locked={p.k === "orders"} label={p.title} onToggle={() => p.k !== "orders" && toggle(p.k)} />
+            </div>
+          )
+        })}
+        {prefError && (
+          <p role="alert" className="text-[14px] leading-5 text-error">
+            {prefError}
+          </p>
+        )}
+      </section>
+
+      {children}
+    </div>
+  )
+}

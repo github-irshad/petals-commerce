@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, useTransition } from "react"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { signOutAccount } from "@lib/data/account-session"
 import { Button } from "@modules/ui/components/button"
 
@@ -13,8 +13,10 @@ import { Button } from "@modules/ui/components/button"
 export default function SignOutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { countryCode } = useParams<{ countryCode: string }>()
+  const router = useRouter()
   const [everywhere, setEverywhere] = useState(false)
   const [pending, start] = useTransition()
+  const [error, setError] = useState<string>()
 
   useEffect(() => {
     const d = ref.current
@@ -39,8 +41,22 @@ export default function SignOutDialog({ open, onClose }: { open: boolean; onClos
         <input type="checkbox" className="h-5 w-5 accent-ink" checked={everywhere} onChange={(e) => setEverywhere(e.target.checked)} />
         Also sign out on my other devices
       </label>
+      {error && (
+        <p role="alert" className="mt-4 text-[14px] leading-5 text-error">
+          {error}
+        </p>
+      )}
       <div className="mt-6 flex flex-wrap gap-3">
-        <Button pending={pending} pendingLabel="Signing out…" onClick={() => start(() => signOutAccount(countryCode, everywhere))}>
+        <Button pending={pending} pendingLabel="Signing out…" onClick={() =>
+            start(async () => {
+              setError(undefined)
+              const r = await signOutAccount(countryCode, everywhere)
+              if (r && !r.ok) {
+                setError(r.message)
+                if (r.signedOut) setTimeout(() => router.refresh(), 4000)
+              }
+            })
+          }>
           Sign out
         </Button>
         <Button variant="outline" onClick={onClose} disabled={pending}>
