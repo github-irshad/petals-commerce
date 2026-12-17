@@ -1,0 +1,112 @@
+import { createStep, createWorkflow, StepResponse, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
+import type { INotificationModuleService } from "@medusajs/framework/types"
+import { NEWSLETTER_MODULE } from "../modules/newsletter"
+import type NewsletterModuleService from "../modules/newsletter/service"
+import { PRODUCT_REQUEST_MODULE } from "../modules/product-request"
+import type ProductRequestModuleService from "../modules/product-request/service"
+import { SHOPPER_AUTH_MODULE } from "../modules/shopper-auth"
+import type ShopperAuthModuleService from "../modules/shopper-auth/service"
+
+/*
+ * Delete my account (board #39, DPDP right to erasure). Decided 17 Dec 2026:
+ * - erased at once once the shopper confirms with a fresh code (no grace period);
+ * - refused while any order is in progress (docs/lifecycles.md §1: a seller
+ *   order is done when its order.status is completed or canceled);
+ * - orders are kept for GST with invoice data only: unlinked from the account,
+ *   order email and address phone numbers blanked (erasing them after the
+ *   retention period is a later job);
+ * - everything else is hard-deleted (Medusa's own customer delete is a soft
+ *   delete, which would keep the personal data in the row).
+ *
+ * Erasure can't be undone, so the steps have no compensation; each one is
+ * safe to run again, and a failed run is finished by retrying.
+ */
+
+const IN_PROGRESS = ["pending", "requires_action", "draft"]
+
+type Subject = { customer_id: string; phone: string | null; emails: string[]; identity_ids: string[] }
+
+const eraseShopperCheckStep = createStep("erase-shopper-check", async (input: { customer_id: string }, { container }) => {
+  const orders = container.resolve(Modules.ORDER)
+  const open = await orders.listOrders({ customer_id: input.customer_id, status: IN_PROGRESS } as never, { select: ["id"], take: 1 })
+  if (open.length) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "You have orders in progress. You can delete your account once they're complete.")
+  }
+  const customer = (await container.resolve(Modules.CUSTOMER).retrieveCustomer(input.customer_id, {
+    select: ["id", "phone", "email", "metadata"],
+  })) as { id: string; phone: string | null; email: string | null; metadata: Record<string, unknown> | null }
+  // Only a confirmed email: metadata.email_unconfirmed was never proved and could be someone else's.
+  const emails = customer.email ? [customer.email.toLowerCase()] : []
+  const identities = await container.resolve(Modules.AUTH).listAuthIdentities({ app_metadata: { customer_id: input.customer_id } } as never, { select: ["id"] })
+  return new StepResponse<Subject>({ customer_id: customer.id, phone: customer.phone, emails: [...new Set(emails)], identity_ids: identities.map((i) => i.id) })
+})
+
+const eraseShopperOrdersStep = createStep("erase-shopper-orders", async (s: Subject, { container }) => {
+  const orders = container.resolve(Modules.ORDER)
+  const list = (await orders.listOrders({ customer_id: s.customer_id }, { select: ["id", "shipping_address.id", "billing_address.id"], relations: ["shipping_address", "billing_address"] })) as unknown as {
+    id: string
+    shipping_address?: { id: string } | null
+    billing_address?: { id: string } | null
+  }[]
+  if (!list.length) return new StepResponse({ orders: 0 })
+  await orders.updateOrders(list.map((o) => ({ id: o.id, customer_id: null, email: null })) as never)
+  const addressIds = list.flatMap((o) => [o.shipping_address?.id, o.billing_address?.id]).filter((id): id is string => !!id)
+  if (addressIds.length) await orders.updateOrderAddresses(addressIds.map((id) => ({ id, phone: null })) as never)
+  return new StepResponse({ orders: list.length })
+})
+
+const eraseShopperRecordsStep = createStep("erase-shopper-records", async (s: Subject, { container }) => {
+  // Carts (they hold email and addresses).
+  const carts = container.resolve(Modules.CART)
+  const cartIds = (await carts.listCarts({ customer_id: s.customer_id }, { select: ["id"] })).map((c) => c.id)
+  if (cartIds.length) await carts.deleteCarts(cartIds)
+
+  // Newsletter sign-ups and the email on product requests (the request itself stays).
+  if (s.emails.length) {
+    const newsletter: NewsletterModuleService = container.resolve(NEWSLETTER_MODULE)
+    const subs = await newsletter.listNewsletterSubscribers({ email: s.emails }, { select: ["id"] })
+    if (subs.length) await newsletter.deleteNewsletterSubscribers(subs.map((x) => x.id))
+    const requests: ProductRequestModuleService = container.resolve(PRODUCT_REQUEST_MODULE)
+    const reqs = await requests.listProductRequests({ email: s.emails }, { select: ["id"] })
+    if (reqs.length) await requests.updateProductRequests(reqs.map((r) => ({ id: r.id, email: null })))
+  }
+
+  // Sign-in code state for the number.
+  if (s.phone) {
+    const otp: ShopperAuthModuleService = container.resolve(SHOPPER_AUTH_MODULE)
+    const rows = await otp.listPhoneOtps({ phone: s.phone }, { select: ["id"] })
+    if (rows.length) await otp.deletePhoneOtps(rows.map((r) => r.id))
+  }
+
+  // Messages we sent them (the log keeps the phone number or email).
+  // deleteNotifications comes from MedusaService; Medusa's interface doesn't list it.
+  const notifications = container.resolve<INotificationModuleService & { deleteNotifications(ids: string[]): Promise<void> }>(Modules.NOTIFICATION)
+  const to = [s.phone, ...s.emails].filter((v): v is string => !!v)
+  const sent = [
+    ...(await notifications.listNotifications({ receiver_id: s.customer_id }, { select: ["id"] })),
+    ...(to.length ? await notifications.listNotifications({ to }, { select: ["id"] }) : []),
+  ]
+  if (sent.length) await notifications.deleteNotifications([...new Set(sent.map((n) => n.id))])
+  return new StepResponse({ carts: cartIds.length })
+})
+
+const eraseShopperCustomerStep = createStep("erase-shopper-customer", async (s: Subject, { container }) => {
+  // Sign-in identities (with their phone_otp provider identity).
+  if (s.identity_ids.length) await container.resolve(Modules.AUTH).deleteAuthIdentities(s.identity_ids)
+  // Links to the customer (e.g. groups, payment account holders), then the customer and addresses for good.
+  await container.resolve(ContainerRegistrationKeys.LINK).delete({ [Modules.CUSTOMER]: { customer_id: s.customer_id } })
+  const customers = container.resolve(Modules.CUSTOMER)
+  const addresses = await customers.listCustomerAddresses({ customer_id: s.customer_id }, { select: ["id"] })
+  if (addresses.length) await customers.deleteCustomerAddresses(addresses.map((a) => a.id))
+  await customers.deleteCustomers([s.customer_id])
+  return new StepResponse({ erased: true })
+})
+
+export const eraseShopperAccountWorkflow = createWorkflow("erase-shopper-account", (input: { customer_id: string }) => {
+  const subject = eraseShopperCheckStep(input)
+  eraseShopperOrdersStep(subject)
+  eraseShopperRecordsStep(subject)
+  const done = eraseShopperCustomerStep(subject)
+  return new WorkflowResponse(done)
+})

@@ -8265,6 +8265,183 @@
           }
         }
       }
+    },
+    "/store/v1/account/data": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Download my data (#39)",
+        "operationId": "storeAccountData",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Everything held about the signed-in shopper's own account as a JSON file (Content-Disposition: attachment): profile, consents, addresses, orders, newsletter sign-ups and product requests made with their confirmed email (the unconfirmed sign-up email is never used). No internal ids or token hashes. 5 an hour per shopper.",
+        "responses": {
+          "200": {
+            "description": "The export.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "exported_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "profile": {
+                      "type": "object"
+                    },
+                    "consents": {
+                      "type": "object"
+                    },
+                    "addresses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "newsletter": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "product_requests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "404": {
+            "description": "The account no longer exists."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/account/delete/code": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Send a code to confirm deleting my account (#39)",
+        "operationId": "storeAccountDeleteCode",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Texts a one-time code to the signed-in account's own mobile number (same sender, timer and caps as sign-in codes). 5 an hour per visitor.",
+        "responses": {
+          "202": {
+            "description": "Sent, or still waiting for the resend timer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resend_in": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No mobile number on the account, locked number or too many codes."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/account/delete": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Delete my account (#39)",
+        "operationId": "storeAccountDelete",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Erases the signed-in shopper's account at once after a correct code (DPDP). Refused while any order is in progress (order.status pending, requires_action or draft). Orders are kept for GST with invoice data only: unlinked from the account, email and address phone numbers blanked. Hard-deletes the customer, addresses, sign-in identities, carts, newsletter sign-ups (confirmed email only), sign-in code state and notification log; product requests keep their text without the email. Cannot be undone; the storefront then clears the session cookie.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong, expired or missing code, locked number, or orders in progress."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8290,6 +8467,11 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "description": "Seller user token (actor type seller_user)"
+      },
+      "customerBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Signed-in shopper token (actor customer), from POST /store/v1/auth/otp/verify or /signup. The storefront keeps it in the HTTP-only _medusa_jwt cookie."
       }
     },
     "responses": {

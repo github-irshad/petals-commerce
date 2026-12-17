@@ -131,8 +131,12 @@ function tokenFor(container: MedusaContainer, customerId: string, identityId: st
   )
 }
 
-/** Checks a code: a token for a known number, or a sign-up ticket for a new one. */
-export async function verifyCode(container: MedusaContainer, phone: string, code: string): Promise<{ token: string } | { signup_ticket: string }> {
+/**
+ * Checks a code for a number: counts the attempt first (parallel guesses
+ * can't get past the limit) and locks the number after the last wrong one.
+ * Returns the phone_otp row id; throws for a wrong, expired or missing code.
+ */
+async function takeCode(container: MedusaContainer, phone: string, code: string): Promise<string> {
   const wrong = "That code isn't right. Check the SMS and try again."
   const lockedMsg = (until: Date | string | null) => `Too many wrong codes. Try again in ${Math.max(1, Math.ceil((t(until) - now()) / 60000))} minutes.`
   const taken = await svc(container).takeAttempt(phone, OTP.maxAttempts)
@@ -142,13 +146,24 @@ export async function verifyCode(container: MedusaContainer, phone: string, code
     if (r?.code_hash && t(r.expires_at) < now()) throw new MedusaError(MedusaError.Types.INVALID_DATA, "This code has expired. Ask for a new one.")
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Ask for a new code first.")
   }
-  const r = { id: taken.id }
   const ok = crypto.timingSafeEqual(Buffer.from(taken.code_hash, "hex"), Buffer.from(hashCode(phone, code), "hex"))
   if (!ok) {
     const locked = taken.attempts >= OTP.maxAttempts
-    if (locked) await svc(container).updatePhoneOtps({ id: r.id, locked_until: new Date(now() + OTP.lockMs), code_hash: null, expires_at: null })
+    if (locked) await svc(container).updatePhoneOtps({ id: taken.id, locked_until: new Date(now() + OTP.lockMs), code_hash: null, expires_at: null })
     throw new MedusaError(MedusaError.Types.INVALID_DATA, locked ? "Too many wrong codes. Try again in 15 minutes." : wrong)
   }
+  return taken.id
+}
+
+/** A correct code for this number, used up (e.g. to confirm deleting the account, #39). */
+export async function confirmCode(container: MedusaContainer, phone: string, code: string): Promise<void> {
+  const id = await takeCode(container, phone, code)
+  await svc(container).updatePhoneOtps({ id, code_hash: null, expires_at: null, attempts: 0 })
+}
+
+/** Checks a code: a token for a known number, or a sign-up ticket for a new one. */
+export async function verifyCode(container: MedusaContainer, phone: string, code: string): Promise<{ token: string } | { signup_ticket: string }> {
+  const r = { id: await takeCode(container, phone, code) }
   // A code works once.
   const known = await customerIdFor(container, phone)
   if (known) {
