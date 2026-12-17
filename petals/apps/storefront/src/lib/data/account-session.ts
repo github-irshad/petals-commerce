@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation"
 import { forwardedClient } from "@lib/forwarded-client"
-import { endSession, getAuthHeaders } from "./cookies"
+import { endSession, getAuthHeaders, removeAuthToken } from "./cookies"
 import { signout } from "./customer"
 
 const BASE = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
@@ -18,7 +18,7 @@ export async function signInAgain(countryCode: string) {
  * other session of the account is ended on the server first; this device is
  * signed out either way.
  */
-export async function signOutAccount(countryCode: string, everywhere: boolean): Promise<{ ok: false; message: string } | void> {
+export async function signOutAccount(countryCode: string, everywhere: boolean): Promise<{ ok: false; message: string; signedOut?: boolean } | void> {
   if (everywhere) {
     // Fail closed: if the other sessions can't be ended, say so and keep this
     // device signed in, rather than letting the shopper think they're all out.
@@ -36,8 +36,19 @@ export async function signOutAccount(countryCode: string, everywhere: boolean): 
         cache: "no-store",
         signal: AbortSignal.timeout(15_000),
       })
-      // 401: this session had already ended, so there's nothing left to sign out elsewhere either.
-      if (!res.ok && res.status !== 401) return failed
+      if (res.status === 401) {
+        // This session had already ended, possibly because someone else signed out
+        // everywhere and still holds a session. Sign this device out (keeping the
+        // "was signed in" marker, so the account shows "session expired") and say
+        // the other devices could not be confirmed as signed out.
+        await removeAuthToken()
+        return {
+          ok: false,
+          signedOut: true,
+          message: "Your session had already ended, so we couldn't sign out your other devices. Sign in again and choose “Also sign out on my other devices”.",
+        }
+      }
+      if (!res.ok) return failed
     } catch {
       return failed
     }
