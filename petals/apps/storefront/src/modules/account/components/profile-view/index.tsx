@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useTransition } from "react"
-import { confirmNewNumber, saveProfile, sendNewNumberCode } from "@lib/data/account-profile"
+import { confirmNewNumber, saveProfile, sendCurrentNumberCode, sendNewNumberCode } from "@lib/data/account-profile"
 import { Button } from "@modules/ui/components/button"
 import { Field } from "@modules/ui/components/field"
 import { clx } from "@modules/ui/components/clx"
@@ -48,8 +48,10 @@ function Switch({ on, locked, label, onToggle }: { on: boolean; locked?: boolean
   )
 }
 
-function ChangeNumber({ onDone }: { onDone: () => void }) {
-  const [step, setStep] = useState<"phone" | "code">("phone")
+function ChangeNumber({ current, onDone }: { current: string; onDone: () => void }) {
+  // 1. a code to the current number, 2. the new number, 3. a code to the new number.
+  const [step, setStep] = useState<"start" | "current" | "phone" | "code">("start")
+  const [currentCode, setCurrentCode] = useState("")
   const [phone, setPhone] = useState("")
   const [code, setCode] = useState("")
   const [error, setError] = useState<string>()
@@ -62,7 +64,15 @@ function ChangeNumber({ onDone }: { onDone: () => void }) {
     return () => clearTimeout(t)
   }, [resendIn])
 
-  const send = () =>
+  const sendCurrent = () =>
+    start(async () => {
+      setError(undefined)
+      const r = await sendCurrentNumberCode()
+      if (!r.ok) return setError(r.message)
+      setResendIn(r.resend_in ?? 30)
+      setStep("current")
+    })
+  const sendNew = () =>
     start(async () => {
       setError(undefined)
       const r = await sendNewNumberCode(phone)
@@ -73,10 +83,28 @@ function ChangeNumber({ onDone }: { onDone: () => void }) {
   const confirm = () =>
     start(async () => {
       setError(undefined)
-      const r = await confirmNewNumber(phone, code)
-      if (!r.ok) return setError(r.message)
+      const r = await confirmNewNumber(phone, code, currentCode)
+      if (!r.ok) {
+        // A wrong code for the current number means starting again with a new one.
+        if (r.message.startsWith("Code for your current number")) {
+          setCurrentCode("")
+          setCode("")
+          setStep("start")
+        }
+        return setError(r.message)
+      }
       onDone()
     })
+  const next = () => {
+    if (step === "start") sendCurrent()
+    else if (step === "current" && currentCode.length === 6) {
+      setError(undefined)
+      setStep("phone")
+    } else if (step === "phone") sendNew()
+    else if (step === "code" && code.length === 6) confirm()
+  }
+
+  const digits = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => set(e.target.value.replace(/\D/g, ""))
 
   return (
     // Not a <form>: it sits inside the Personal details form, and nested forms are invalid.
@@ -87,31 +115,50 @@ function ChangeNumber({ onDone }: { onDone: () => void }) {
       onKeyDown={(e) => {
         if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return
         e.preventDefault()
-        if (step === "phone") send()
-        else if (code.length === 6) confirm()
+        next()
       }}
       data-testid="change-number"
     >
-      {step === "phone" ? (
+      {step === "start" && (
+        <p className="text-[14px] leading-5">
+          First we’ll text a code to your current number, {current}, to check it’s you. No longer have that number? Contact us and we’ll help.
+        </p>
+      )}
+      {error && step === "start" && (
+        <p role="alert" className="text-[14px] leading-5 text-error">
+          {error}
+        </p>
+      )}
+      {step === "current" && (
+        <Field label={`Code sent to ${current}`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={currentCode} onChange={digits(setCurrentCode)} error={error} />
+      )}
+      {step === "phone" && (
         <Field label="New mobile number" prefix="+91" inputMode="numeric" autoComplete="tel-national" value={phone} onChange={(e) => setPhone(e.target.value)} error={error} hint="We'll text a code to the new number." />
-      ) : (
+      )}
+      {step === "code" && (
         <Field
-          label="Code"
+          label={`Code sent to +91 ${phone}`}
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={6}
           value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+          onChange={digits(setCode)}
           error={error}
-          hint={`Sent to +91 ${phone}. Your other devices will be signed out.`}
+          hint="Your other devices will be signed out."
         />
       )}
       <div className="flex flex-wrap gap-3">
-        <Button type="button" onClick={() => (step === "phone" ? send() : confirm())} pending={pending} pendingLabel={step === "phone" ? "Sending…" : "Changing…"} disabled={step === "code" && code.length !== 6}>
-          {step === "phone" ? "Send code" : "Change number"}
+        <Button
+          type="button"
+          onClick={next}
+          pending={pending}
+          pendingLabel={step === "code" ? "Changing…" : "Sending…"}
+          disabled={(step === "current" && currentCode.length !== 6) || (step === "code" && code.length !== 6)}
+        >
+          {step === "start" ? "Send code" : step === "current" ? "Continue" : step === "phone" ? "Send code" : "Change number"}
         </Button>
-        {step === "code" && (
-          <Button type="button" variant="link" disabled={resendIn > 0 || pending} onClick={send}>
+        {(step === "current" || step === "code") && (
+          <Button type="button" variant="link" disabled={resendIn > 0 || pending} onClick={step === "current" ? sendCurrent : sendNew}>
             {resendIn > 0 ? `Resend in ${resendIn}s` : "Resend code"}
           </Button>
         )}
@@ -184,7 +231,7 @@ export default function ProfileView({ data, children }: { data: ProfileData; chi
               <span className="rounded-sm border border-success px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-success">Verified</span>
             </div>
             {changing ? (
-              <ChangeNumber onDone={() => setChanging(false)} />
+              <ChangeNumber current={formatMobile(data.phone)} onDone={() => setChanging(false)} />
             ) : (
               <button type="button" onClick={() => setChanging(true)} className="min-h-11 self-start text-[14px] leading-5 text-ink underline">
                 Change number (needs a new code)

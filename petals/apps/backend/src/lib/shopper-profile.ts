@@ -34,7 +34,10 @@ export const UpdateProfile = z
   .strict()
 
 export const PhoneCode = z.object({ phone: IndianMobile }).strict()
-export const ChangePhone = z.object({ phone: IndianMobile, code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code.") }).strict()
+const SixDigits = z.string().regex(/^\d{6}$/, "Enter the 6-digit code.")
+// Both numbers must prove themselves: a code from the current number (so a stolen or
+// unattended session can't move the account away) and one from the new number.
+export const ChangePhone = z.object({ phone: IndianMobile, code: SixDigits, current_code: SixDigits }).strict()
 
 type Customer = { id: string; phone: string | null; metadata: Record<string, unknown> | null }
 
@@ -79,22 +82,53 @@ export async function sendChangePhoneCode(container: MedusaContainer, customerId
   return sendCode(container, phone)
 }
 
-/**
- * Moves the account to a new number after its code: the sign-in identity,
- * the customer's phone, and every other session is ended. Returns a fresh
- * token for this device.
- */
-export async function changePhone(container: MedusaContainer, customerId: string, identityId: string, phone: string, code: string) {
+/** Texts a code to the account's current number: the first step of changing it. */
+export async function sendCurrentPhoneCode(container: MedusaContainer, customerId: string) {
   const c = await load(container, customerId)
+  if (!c.phone) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Your account can't change its number here. Please contact support.")
+  return sendCode(container, c.phone)
+}
+
+/**
+ * Moves the account to a new number after a code from the current number and
+ * one from the new number: the sign-in identity, the customer's phone, and
+ * every other session is ended. The old number is told. Returns a fresh token
+ * for this device. A shopper who no longer has the old number goes through
+ * support.
+ */
+export async function changePhone(container: MedusaContainer, customerId: string, identityId: string, input: { phone: string; code: string; current_code: string }) {
+  const c = await load(container, customerId)
+  const phone = input.phone
+  if (!c.phone) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Your account can't change its number here. Please contact support.")
   if (c.phone === phone) throw new MedusaError(MedusaError.Types.INVALID_DATA, "That's already your number.")
-  await confirmCode(container, phone, code)
+  try {
+    await confirmCode(container, c.phone, input.current_code)
+  } catch (e) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, `Code for your current number: ${(e as Error).message}`)
+  }
+  try {
+    await confirmCode(container, phone, input.code)
+  } catch (e) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, `Code for your new number: ${(e as Error).message}`)
+  }
   if (await customerIdFor(container, phone)) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This number is already linked to another account.")
   }
   const [provider] = await container.resolve(Modules.AUTH).listProviderIdentities({ provider: PHONE_PROVIDER, auth_identity_id: identityId }, { select: ["id"] })
-  if (!provider || !c.phone) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Your account can't change its number here. Please contact support.")
+  if (!provider) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Your account can't change its number here. Please contact support.")
   await changeShopperPhoneWorkflow(container).run({
     input: { customer_id: customerId, provider_identity_id: provider.id, identity_id: identityId, from: c.phone, to: phone },
   })
+  // Tell the old number, so a change the owner didn't make is noticed. Best effort.
+  await container
+    .resolve(Modules.NOTIFICATION)
+    .createNotifications({
+      to: c.phone,
+      channel: "sms",
+      template: "shopper-phone-changed",
+      trigger_type: "shopper-phone-changed",
+      data: { new_phone_last4: phone.slice(-4) },
+    })
+    .catch(() => undefined)
   return { token: await customerToken(container, customerId, identityId) }
 }

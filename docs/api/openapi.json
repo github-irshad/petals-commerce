@@ -8652,7 +8652,7 @@
             "customerBearer": []
           }
         ],
-        "description": "After a correct code for the new number, workflow change-shopper-phone moves the sign-in identity and the customer's phone (undone if a step fails) and ends every other session. Refused if the number belongs to another account. Returns a fresh token for this device.",
+        "description": "Needs a code from the current number (current_code, checked first) and one from the new number (code). Then workflow change-shopper-phone moves the sign-in identity and the customer's phone (undone if a step fails), ends every other session, and the old number gets an SMS saying it was changed. Refused if the new number belongs to another account. Returns a fresh token for this device. A shopper who no longer has the old number goes through support.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8662,13 +8662,18 @@
                 "additionalProperties": false,
                 "required": [
                   "phone",
-                  "code"
+                  "code",
+                  "current_code"
                 ],
                 "properties": {
                   "phone": {
                     "type": "string"
                   },
                   "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  },
+                  "current_code": {
                     "type": "string",
                     "pattern": "^\\d{6}$"
                   }
@@ -8694,7 +8699,49 @@
             }
           },
           "400": {
-            "description": "Wrong or expired code, the current number, or a number linked to another account."
+            "description": "Wrong or expired code (the message says which number), the current number, or a number linked to another account."
+          },
+          "401": {
+            "description": "Not signed in or session ended."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/account/phone/current-code": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Send a code to my current mobile number (#162)",
+        "operationId": "storeAccountPhoneCurrentCode",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "First step of changing number: texts a code to the account's current number, so a stolen or unattended session can't move the account away. 5 an hour per visitor.",
+        "responses": {
+          "202": {
+            "description": "Sent, or still waiting for the resend timer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resend_in": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No number on the account, locked number or too many codes."
           },
           "401": {
             "description": "Not signed in or session ended."
