@@ -1,54 +1,37 @@
 import { Metadata } from "next"
-
-import ProfilePhone from "@modules/account//components/profile-phone"
-import ProfileBillingAddress from "@modules/account/components/profile-billing-address"
-import ProfileEmail from "@modules/account/components/profile-email"
-import ProfileName from "@modules/account/components/profile-name"
-import YourData from "@modules/account/components/your-data"
 import { notFound } from "next/navigation"
-import { listRegions } from "@lib/data/regions"
 import { retrieveCustomer } from "@lib/data/customer"
+import ProfileView from "@modules/account/components/profile-view"
+import YourData from "@modules/account/components/your-data"
 
 export const metadata: Metadata = {
   title: "Profile",
-  description: "View and edit your Medusa Store profile.",
+  description: "Your details, mobile number and message preferences.",
 }
+
+const str = (v: unknown) => (typeof v === "string" ? v : "")
 
 export default async function Profile() {
   const customer = await retrieveCustomer()
-  const regions = await listRegions()
+  if (!customer) notFound()
 
-  if (!customer || !regions) {
-    notFound()
-  }
+  const meta = (customer.metadata ?? {}) as Record<string, unknown>
+  const sizes = (meta.sizes && typeof meta.sizes === "object" ? meta.sizes : {}) as Record<string, unknown>
+  const prefs = (meta.message_prefs && typeof meta.message_prefs === "object" ? meta.message_prefs : {}) as Record<string, unknown>
 
   return (
-    <div className="w-full" data-testid="profile-page-wrapper">
-      <div className="mb-8 flex flex-col gap-y-4">
-        <h1 className="text-2xl-semi">Profile</h1>
-        <p className="text-base-regular">
-          View and update your profile information, including your name, email,
-          and phone number. You can also update your billing address, or change
-          your password.
-        </p>
-      </div>
-      <div className="flex flex-col gap-y-8 w-full">
-        <ProfileName customer={customer} />
-        <Divider />
-        <ProfileEmail customer={customer} />
-        <Divider />
-        <ProfilePhone customer={customer} />
-        <Divider />
-        {/* <ProfilePassword customer={customer} />
-        <Divider /> */}
-        <ProfileBillingAddress customer={customer} regions={regions} />
-        <Divider />
-        <YourData phone={customer.phone ?? null} />
-      </div>
-    </div>
+    <ProfileView
+      data={{
+        fullName: [customer.first_name, customer.last_name].filter(Boolean).join(" "),
+        phone: customer.phone ?? null,
+        // Confirmed email when there is one (#34), else the one given at sign-up.
+        email: customer.email ?? str(meta.email_unconfirmed),
+        birthday: str(meta.birthday),
+        sizes: { top: str(sizes.top), bottom: str(sizes.bottom), shoe: str(sizes.shoe) },
+        prefs: { picks: prefs.picks === true, offers: prefs.offers === true },
+      }}
+    >
+      <YourData phone={customer.phone ?? null} />
+    </ProfileView>
   )
-}
-
-const Divider = () => {
-  return <div className="w-full h-px bg-gray-200" />
 }

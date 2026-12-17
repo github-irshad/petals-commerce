@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation"
 import { forwardedClient } from "@lib/forwarded-client"
-import { endSession, getAuthHeaders, removeAuthToken } from "./cookies"
+import { revalidateTag } from "next/cache"
+import { sdk } from "@lib/config"
+import { endSession, getAuthHeaders, getCacheTag, removeAuthToken, removeCartId } from "./cookies"
 import { signout } from "./customer"
 
 const BASE = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
@@ -41,7 +43,11 @@ export async function signOutAccount(countryCode: string, everywhere: boolean): 
         // everywhere and still holds a session. Sign this device out (keeping the
         // "was signed in" marker, so the account shows "session expired") and say
         // the other devices could not be confirmed as signed out.
+        await sdk.auth.logout().catch(() => undefined)
         await removeAuthToken()
+        await removeCartId()
+        revalidateTag(await getCacheTag("customers"), { expire: 0 })
+        revalidateTag(await getCacheTag("carts"), { expire: 0 })
         return {
           ok: false,
           signedOut: true,

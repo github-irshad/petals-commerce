@@ -111,7 +111,7 @@ export async function sendCode(container: MedusaContainer, phone: string): Promi
   return { resend_in: OTP.resendAfterMs / 1000 }
 }
 
-async function customerIdFor(container: MedusaContainer, phone: string): Promise<{ customer_id: string; identity_id: string } | null> {
+export async function customerIdFor(container: MedusaContainer, phone: string): Promise<{ customer_id: string; identity_id: string } | null> {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({
     entity: "provider_identity",
