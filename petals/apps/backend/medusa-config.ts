@@ -157,6 +157,9 @@ module.exports = defineConfig({
       resolve: './src/modules/shopper-auth',
     },
     {
+      resolve: './src/modules/wishlist',
+    },
+    {
       resolve: '@medusajs/medusa/notification',
       options: { providers: notificationProviders },
     },

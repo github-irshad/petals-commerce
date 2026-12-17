@@ -48,6 +48,7 @@ import { documentUpload, productPhotosUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
 import { changedIndianAddress, newIndianAddress } from './address-guard'
+import { AddToWishlist, WishlistQuery } from '../lib/wishlist'
 import {
   SellerBankStep,
   SellerBusinessStep,
@@ -501,6 +502,21 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/store/v1/account/phone',
       middlewares: [rateLimit({ name: 'store-account-phone', windowMs: 15 * MIN, max: 10 }), validateAndTransformBody(ChangePhone)],
+    },
+    // Wishlist (#86): signed-in shopper, own items only.
+    {
+      matcher: '/store/v1/wishlist*',
+      middlewares: [authenticate('customer', ['session', 'bearer']), requireCurrentSession, rateLimit({ name: 'store-wishlist', windowMs: MIN, max: 120 })],
+    },
+    {
+      method: ['GET'],
+      matcher: '/store/v1/wishlist',
+      middlewares: [validateAndTransformQuery(WishlistQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/wishlist',
+      middlewares: [validateAndTransformBody(AddToWishlist)],
     },
     // Saved addresses (#164): Indian addresses only, capped per account.
     {
