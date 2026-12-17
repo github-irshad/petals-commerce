@@ -29,7 +29,9 @@ jobs:
         working-directory: petals
     services:
       postgres:
-        image: postgres:17-alpine
+        # Google's public mirror of the official Docker Hub image: anonymous Docker Hub
+        # pulls from GitHub runners started failing with "authentication required" (Dec 2026).
+        image: mirror.gcr.io/library/postgres:17-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres # throwaway CI-only database
