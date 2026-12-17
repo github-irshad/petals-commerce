@@ -53,6 +53,16 @@ export async function saveProfile(input: ProfileInput): Promise<ProfileResult> {
   }
 }
 
+export async function sendCurrentNumberCode(): Promise<ProfileResult> {
+  try {
+    const r = await post("/store/v1/account/phone/current-code", {})
+    if (r.status === 202) return { ok: true, resend_in: Number(r.data.resend_in) || 30 }
+    return { ok: false, message: message(r.status, r.data, "We couldn't send the code. Please try again.") }
+  } catch {
+    return { ok: false, message: "We couldn't send the code. Check your connection and try again." }
+  }
+}
+
 export async function sendNewNumberCode(phone: string): Promise<ProfileResult> {
   try {
     const r = await post("/store/v1/account/phone/code", { phone: phone.slice(0, 20) })
@@ -63,9 +73,9 @@ export async function sendNewNumberCode(phone: string): Promise<ProfileResult> {
   }
 }
 
-export async function confirmNewNumber(phone: string, code: string): Promise<ProfileResult> {
+export async function confirmNewNumber(phone: string, code: string, currentCode: string): Promise<ProfileResult> {
   try {
-    const r = await post("/store/v1/account/phone", { phone: phone.slice(0, 20), code: code.slice(0, 6) })
+    const r = await post("/store/v1/account/phone", { phone: phone.slice(0, 20), code: code.slice(0, 6), current_code: currentCode.slice(0, 6) })
     if (r.status !== 200 || typeof r.data.token !== "string") return { ok: false, message: message(r.status, r.data, "That code isn't right. Check the SMS and try again.") }
     // Other devices were signed out; this one carries on with a fresh session.
     await setAuthToken(r.data.token)

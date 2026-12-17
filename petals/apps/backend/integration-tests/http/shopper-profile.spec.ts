@@ -85,24 +85,44 @@ medusaIntegrationTestRunner({
       expect((await api.post("/store/v1/account/profile", { full_name: "X Y" }, store).catch(fail)).status).toBe(401)
     })
 
-    it("changes the number with a code to the new number, ends other sessions, and frees the old number", async () => {
+    // Both codes, current number first (so a stolen session can't move the account), then the new one.
+    async function codesFor(token: string, current: string, next: string) {
+      await skipTimer(`+91${current}`)
+      expect((await api.post("/store/v1/account/phone/current-code", {}, as(token))).status).toBe(202)
+      const currentCode = codes.at(-1)!
+      await skipTimer(`+91${next}`)
+      expect((await api.post("/store/v1/account/phone/code", { phone: next }, as(token))).status).toBe(202)
+      return { current_code: currentCode, code: codes.at(-1)! }
+    }
+    const other = (c: string) => (c === "000000" ? "111111" : "000000")
+
+    it("changes the number with codes from both numbers, ends other sessions, tells the old number, and frees it", async () => {
       const token = await signUp("9847082222", "Ravi Menon")
       const otherDevice = (await signIn("9847082222")).token!
       const customerId = (await me(token)).data.customer.id
 
       expect((await api.post("/store/v1/account/phone/code", { phone: "9847082222" }, as(token)).catch(fail)).status).toBe(400)
-      expect((await api.post("/store/v1/account/phone/code", { phone: "9847083333" }, as(token))).status).toBe(202)
-      const sent = codes.at(-1)!
-      const wrong = await api.post("/store/v1/account/phone", { phone: "9847083333", code: sent === "000000" ? "111111" : "000000" }, as(token)).catch(fail)
-      expect(wrong.status).toBe(400)
+      let c = await codesFor(token, "9847082222", "9847083333")
+      // The new number's code alone isn't enough.
+      expect((await api.post("/store/v1/account/phone", { phone: "9847083333", code: c.code }, as(token)).catch(fail)).status).toBe(400)
+      // A wrong code for the current number changes nothing.
+      const wrongCurrent = await api.post("/store/v1/account/phone", { phone: "9847083333", code: c.code, current_code: other(c.current_code) }, as(token)).catch(fail)
+      expect(wrongCurrent.status).toBe(400)
+      expect(wrongCurrent.data.message).toContain("current number")
       expect((await me(token)).data.customer.phone).toBe("+919847082222")
 
-      const changed = await api.post("/store/v1/account/phone", { phone: "9847083333", code: sent }, as(token))
+      c = await codesFor(token, "9847082222", "9847083333")
+      const notifications = getContainer().resolve(Modules.NOTIFICATION)
+      const changed = await api.post("/store/v1/account/phone", { phone: "9847083333", ...c }, as(token))
       const fresh = changed.data.token as string
       expect((await me(fresh)).data.customer).toMatchObject({ id: customerId, phone: "+919847083333" })
       // Every other session, including the one that made the change, has ended.
       expect((await me(token)).status).toBe(401)
       expect((await me(otherDevice)).status).toBe(401)
+      // The old number is told.
+      const told = await notifications.listNotifications({ to: "+919847082222", template: "shopper-phone-changed" } as never)
+      expect(told).toHaveLength(1)
+      expect((told[0] as any).data).toEqual({ new_phone_last4: "3333" })
 
       // The new number signs in to the same account; the old one is free for a new sign-up.
       const viaNew = await signIn("9847083333")
@@ -115,9 +135,8 @@ medusaIntegrationTestRunner({
     it("refuses a number that belongs to another account, after its code, and changes nothing", async () => {
       await signUp("9847084444", "Owner Of Number")
       const token = await signUp("9847085555", "Someone Else")
-      await skipTimer("+919847084444")
-      expect((await api.post("/store/v1/account/phone/code", { phone: "9847084444" }, as(token))).status).toBe(202)
-      const r = await api.post("/store/v1/account/phone", { phone: "9847084444", code: codes.at(-1) }, as(token)).catch(fail)
+      const c = await codesFor(token, "9847085555", "9847084444")
+      const r = await api.post("/store/v1/account/phone", { phone: "9847084444", ...c }, as(token)).catch(fail)
       expect(r.status).toBe(400)
       expect(r.data.message).toContain("already linked to another account")
       expect((await me(token)).data.customer.phone).toBe("+919847085555")

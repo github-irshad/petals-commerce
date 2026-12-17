@@ -488,6 +488,11 @@ export default defineMiddlewares({
     },
     {
       method: ['POST'],
+      matcher: '/store/v1/account/phone/current-code',
+      middlewares: [rateLimit({ name: 'store-account-phone-current-code', windowMs: HOUR, max: 5 })],
+    },
+    {
+      method: ['POST'],
       matcher: '/store/v1/account/phone/code',
       middlewares: [rateLimit({ name: 'store-account-phone-code', windowMs: HOUR, max: 5 }), validateAndTransformBody(PhoneCode)],
     },
