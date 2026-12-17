@@ -1,9 +1,10 @@
 "use client"
 
+import { useState } from "react"
 import { useParams, usePathname } from "next/navigation"
-import { signout } from "@lib/data/customer"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { clx } from "@modules/ui/components/clx"
+import SignOutDialog from "../sign-out-dialog"
 
 /*
  * Account hub navigation (board #161, design: Account). Desktop: a 220 px
@@ -45,7 +46,8 @@ export default function AccountHubNav({ firstName, phone }: { firstName?: string
   const { countryCode } = useParams<{ countryCode: string }>()
   const local = path.replace(new RegExp(`^/${countryCode}`), "") || "/"
   const isCurrent = (href: string) => local === href || local.startsWith(`${href}/`)
-  const out = () => signout(countryCode)
+  const [signingOut, setSigningOut] = useState(false)
+  const out = () => setSigningOut(true)
 
   return (
     <>
@@ -105,6 +107,7 @@ export default function AccountHubNav({ firstName, phone }: { firstName?: string
           Sign out
         </button>
       </nav>
+      <SignOutDialog open={signingOut} onClose={() => setSigningOut(false)} />
     </>
   )
 }

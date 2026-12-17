@@ -1,10 +1,11 @@
 import crypto from "node:crypto"
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, generateJwtToken, MedusaError, Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { SHOPPER_AUTH_MODULE } from "../modules/shopper-auth"
 import type ShopperAuthModuleService from "../modules/shopper-auth/service"
 import { otpLimits } from "./otp/limits"
+import { customerToken } from "./shopper-session"
 import { otpSender } from "./otp/sender"
 
 /*
@@ -122,14 +123,6 @@ async function customerIdFor(container: MedusaContainer, phone: string): Promise
   return p && typeof customerId === "string" ? { customer_id: customerId, identity_id: p.auth_identity_id } : null
 }
 
-function tokenFor(container: MedusaContainer, customerId: string, identityId: string) {
-  const { projectConfig } = container.resolve(ContainerRegistrationKeys.CONFIG_MODULE)
-  const http = projectConfig.http as { jwtSecret?: string; jwtExpiresIn?: string }
-  return generateJwtToken(
-    { actor_id: customerId, actor_type: "customer", auth_identity_id: identityId, app_metadata: { customer_id: customerId } },
-    { secret: http.jwtSecret!, expiresIn: http.jwtExpiresIn || "1d" }
-  )
-}
 
 /**
  * Checks a code for a number: counts the attempt first (parallel guesses
@@ -168,7 +161,7 @@ export async function verifyCode(container: MedusaContainer, phone: string, code
   const known = await customerIdFor(container, phone)
   if (known) {
     await svc(container).updatePhoneOtps({ id: r.id, code_hash: null, expires_at: null, attempts: 0 })
-    return { token: tokenFor(container, known.customer_id, known.identity_id) }
+    return { token: await customerToken(container, known.customer_id, known.identity_id) }
   }
   const ticket = crypto.randomBytes(32).toString("base64url")
   await svc(container).updatePhoneOtps({
@@ -195,7 +188,7 @@ export async function completeSignup(container: MedusaContainer, input: z.infer<
   const existing = await customerIdFor(container, phone)
   if (existing) {
     await used()
-    return { token: tokenFor(container, existing.customer_id, existing.identity_id) }
+    return { token: await customerToken(container, existing.customer_id, existing.identity_id) }
   }
 
   const [first, ...rest] = input.full_name.split(/\s+/)
@@ -228,7 +221,7 @@ export async function completeSignup(container: MedusaContainer, input: z.infer<
       app_metadata: { customer_id: customer.id },
     })
     await used()
-    return { token: tokenFor(container, customer.id, identity.id) }
+    return { token: await customerToken(container, customer.id, identity.id) }
   } catch (e) {
     // Undo the customer so the number can try again.
     await customers.deleteCustomers([customer.id]).catch(() => undefined)

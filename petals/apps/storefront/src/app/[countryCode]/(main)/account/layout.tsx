@@ -1,4 +1,4 @@
-import { getAuthHeaders } from "@lib/data/cookies"
+import { hadSession } from "@lib/data/cookies"
 import { retrieveCustomer } from "@lib/data/customer"
 import { signInAgain } from "@lib/data/account-session"
 import AccountLayout from "@modules/account/templates/account-layout"
@@ -17,9 +17,10 @@ export default async function AccountPageLayout({
   const { countryCode } = await params
   const customer = await retrieveCustomer().catch(() => null)
 
-  // A token that no longer works (expired, signed out elsewhere, account
-  // gone): say so instead of silently showing sign-in.
-  if (!customer && "authorization" in (await getAuthHeaders())) {
+  // Was signed in, but the session is gone or no longer works (idle for 30
+  // minutes, signed out on another device, account deleted): say so instead
+  // of silently showing sign-in.
+  if (!customer && (await hadSession())) {
     return (
       <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-8" data-testid="account-session-expired">
         <SessionExpiredState
