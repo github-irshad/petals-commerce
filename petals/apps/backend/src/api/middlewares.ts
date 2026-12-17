@@ -31,6 +31,7 @@ import { LabReportFields } from '../lib/lab-report'
 import { HelpEntryInput, HelpEntryUpdate, HelpQuery, HelpSearchQuery } from '../lib/help'
 import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
 import { CompleteSignup, SendOtp, VerifyOtp } from '../lib/shopper-otp'
+import { DeleteAccount } from '../lib/shopper-account'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
@@ -456,6 +457,26 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/store/v1/auth/otp/signup',
       middlewares: [rateLimit({ name: 'store-otp-signup', windowMs: 60 * 60 * 1000, max: 10 }), validateAndTransformBody(CompleteSignup)],
+    },
+    // Download my data and delete my account (board #39): signed-in shopper, own account only
+    {
+      matcher: '/store/v1/account*',
+      middlewares: [authenticate('customer', ['session', 'bearer'])],
+    },
+    {
+      method: ['GET'],
+      matcher: '/store/v1/account/data',
+      middlewares: [rateLimit({ name: 'store-account-data', windowMs: HOUR, max: 5, key: (req) => `customer:${(req as { auth_context?: { actor_id?: string } }).auth_context?.actor_id ?? visitorKey(req)}` })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/delete/code',
+      middlewares: [rateLimit({ name: 'store-account-delete-code', windowMs: HOUR, max: 5 })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/delete',
+      middlewares: [rateLimit({ name: 'store-account-delete', windowMs: 15 * MIN, max: 10 }), validateAndTransformBody(DeleteAccount)],
     },
     // Weekly picks newsletter (board #94): double opt-in, Turnstile, rate limits
     {
