@@ -92,7 +92,11 @@ export async function visibleProductsWhere(container: MedusaContainer, channelId
   return { where, bind }
 }
 
-export async function listStoreProducts(container: MedusaContainer, channelIds: string[], q: StoreListingQueryType) {
+/**
+ * @param onlyIds restrict to these products (e.g. a shopper's wishlist, #86);
+ *   the usual visibility rules still apply.
+ */
+export async function listStoreProducts(container: MedusaContainer, channelIds: string[], q: StoreListingQueryType, onlyIds?: string[]) {
   const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
   if (!channelIds.length) return { products: [] as ProductCard[], count: 0, limit: q.limit, offset: q.offset }
   if (q.attr && !q.category_id) {
@@ -145,6 +149,12 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
         where lb.product_id = p.id and lb.deleted_at is null and b.handle = any(?))`
     )
     bind.push([...new Set(Array.isArray(q.brand) ? q.brand : [q.brand])])
+  }
+
+  if (onlyIds) {
+    if (!onlyIds.length) return { products: [] as ProductCard[], count: 0, limit: q.limit, offset: q.offset }
+    where.push("p.id = any(?)")
+    bind.push(onlyIds)
   }
 
   if (q.q) {

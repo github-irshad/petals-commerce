@@ -7,6 +7,7 @@ import { PRODUCT_REQUEST_MODULE } from "../modules/product-request"
 import type ProductRequestModuleService from "../modules/product-request/service"
 import { SHOPPER_AUTH_MODULE } from "../modules/shopper-auth"
 import type ShopperAuthModuleService from "../modules/shopper-auth/service"
+import { clearWishlist } from "../lib/wishlist"
 
 /*
  * Delete my account (board #39, DPDP right to erasure). Decided 17 Dec 2026:
@@ -71,6 +72,9 @@ const eraseShopperRecordsStep = createStep("erase-shopper-records", async (s: Su
     const reqs = await requests.listProductRequests({ email: s.emails }, { select: ["id"] })
     if (reqs.length) await requests.updateProductRequests(reqs.map((r) => ({ id: r.id, email: null })))
   }
+
+  // Saved products (#86).
+  await clearWishlist(container, s.customer_id)
 
   // Sign-in code state for the number.
   if (s.phone) {
