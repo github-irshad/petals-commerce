@@ -47,6 +47,7 @@ import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEm
 import { documentUpload, productPhotosUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
+import { changedIndianAddress, newIndianAddress } from './address-guard'
 import {
   SellerBankStep,
   SellerBusinessStep,
@@ -500,6 +501,17 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/store/v1/account/phone',
       middlewares: [rateLimit({ name: 'store-account-phone', windowMs: 15 * MIN, max: 10 }), validateAndTransformBody(ChangePhone)],
+    },
+    // Saved addresses (#164): Indian addresses only, capped per account.
+    {
+      method: ['POST'],
+      matcher: '/store/customers/me/addresses',
+      middlewares: [rateLimit({ name: 'store-addresses', windowMs: HOUR, max: 60 }), newIndianAddress],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/customers/me/addresses/:address_id',
+      middlewares: [rateLimit({ name: 'store-addresses', windowMs: HOUR, max: 60 }), changedIndianAddress],
     },
     // Ended sessions (#166): any store request or token refresh with an older shopper token is refused.
     {
