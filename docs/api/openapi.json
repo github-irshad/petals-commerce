@@ -8442,6 +8442,45 @@
           }
         }
       }
+    },
+    "/store/v1/account/sessions/end-others": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Sign out on my other devices (#166)",
+        "operationId": "storeAccountEndOtherSessions",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Ends every other session of the signed-in shopper's login: raises session_version on the auth identity, so every token issued before is refused on /store routes and /auth/token/refresh (401 'Your session has ended'). Returns a fresh token for this device. 10 an hour per visitor.",
+        "responses": {
+          "200": {
+            "description": "Other sessions ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or this session has already ended."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
     }
   },
   "components": {

@@ -12,7 +12,7 @@ import {
   getCacheTag,
   getCartId,
   getPendingCustomer,
-  removeAuthToken,
+  endSession,
   removeCartId,
   removePendingCustomer,
   setAuthToken,
@@ -248,9 +248,9 @@ export async function confirmEmailVerification(
 }
 
 export async function signout(countryCode: string) {
-  await sdk.auth.logout()
+  await sdk.auth.logout().catch(() => undefined)
 
-  await removeAuthToken()
+  await endSession()
 
   const customerCacheTag = await getCacheTag("customers")
   revalidateTag(customerCacheTag, { expire: 0 })

@@ -32,6 +32,7 @@ import { HelpEntryInput, HelpEntryUpdate, HelpQuery, HelpSearchQuery } from '../
 import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
 import { CompleteSignup, SendOtp, VerifyOtp } from '../lib/shopper-otp'
 import { DeleteAccount } from '../lib/shopper-account'
+import { requireCurrentSession } from '../lib/shopper-session'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
@@ -461,7 +462,22 @@ export default defineMiddlewares({
     // Download my data and delete my account (board #39): signed-in shopper, own account only
     {
       matcher: '/store/v1/account*',
-      middlewares: [authenticate('customer', ['session', 'bearer'])],
+      middlewares: [authenticate('customer', ['session', 'bearer']), requireCurrentSession],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/sessions/end-others',
+      middlewares: [rateLimit({ name: 'store-account-end-sessions', windowMs: HOUR, max: 10 })],
+    },
+    // Ended sessions (#166): any store request or token refresh with an older shopper token is refused.
+    {
+      matcher: '/store*',
+      middlewares: [requireCurrentSession],
+    },
+    {
+      method: ['POST'],
+      matcher: '/auth/token/refresh',
+      middlewares: [requireCurrentSession],
     },
     {
       method: ['GET'],

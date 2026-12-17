@@ -96,7 +96,12 @@ medusaIntegrationTestRunner({
       // Needs a code, and the order in progress blocks it.
       await skipTimer(e164)
       const before = codes.length
-      expect((await api.post("/store/v1/account/delete/code", {}, as(token))).status).toBe(202)
+      const sentRes = await api.post("/store/v1/account/delete/code", {}, as(token))
+      expect(sentRes.status).toBe(202)
+      if (codes.length !== before + 1) {
+        const [row] = await (getContainer().resolve(SHOPPER_AUTH_MODULE) as any).listPhoneOtps({ phone: e164 })
+        console.log("DEBUG no code sent", JSON.stringify(sentRes.data), JSON.stringify(row), new Date().toISOString())
+      }
       expect(codes.length).toBe(before + 1)
       const blocked = await api.post("/store/v1/account/delete", { code: codes.at(-1) }, as(token)).catch(fail)
       expect(blocked.status).toBe(400)
@@ -134,10 +139,9 @@ medusaIntegrationTestRunner({
       expect((kept as any).shipping_address).toMatchObject({ first_name: "Meera", address_1: "4 Beach Road", phone: null })
       expect((kept as any).items).toHaveLength(1)
 
-      // The old token finds no account (tokens are stateless; the storefront also clears its cookie),
-      // and the number can sign up again as new.
-      expect((await api.get("/store/customers/me", as(token)).catch(fail)).status).toBe(404)
-      expect((await api.get("/store/v1/account/data", as(token)).catch(fail)).status).toBe(404)
+      // The old token is refused (its login is gone, #166), and the number can sign up again as new.
+      expect((await api.get("/store/customers/me", as(token)).catch(fail)).status).toBe(401)
+      expect((await api.get("/store/v1/account/data", as(token)).catch(fail)).status).toBe(401)
       await api.post("/store/v1/auth/otp/send", { phone: "9847022222" }, store)
       const again = await api.post("/store/v1/auth/otp/verify", { phone: "9847022222", code: codes.at(-1) }, store)
       expect(again.data.signup_ticket).toBeTruthy()
