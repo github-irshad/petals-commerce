@@ -8970,6 +8970,134 @@
           }
         }
       }
+    },
+    "/store/v1/account/email/code": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Email a code to confirm an address (#34)",
+        "operationId": "storeAccountEmailCode",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Sends a 6-digit code to the given email (bound to that address) and marks it as the shopper's unconfirmed email. 10 minutes, 5 tries; one code a minute, 5 an hour, 10 wrong tries a day. Only a keyed hash is stored; the code is blanked in the notification log. Whether another account uses the email is only checked when confirming. 10 an hour per visitor.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sent_to": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad email, already confirmed, too soon or too many codes."
+          },
+          "401": {
+            "description": "Not signed in or session ended."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/account/email": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Confirm my email (#34)",
+        "operationId": "storeAccountEmailConfirm",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Checks the code against the latest one sent (the try is counted first, under a lock). On success the address becomes the customer's email (receipts and invoices) and the unconfirmed copy is removed, unless another account already uses it.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "confirmed": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong, expired or used code, too many tries, or the email is used by another account."
+          },
+          "401": {
+            "description": "Not signed in or session ended."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
     }
   },
   "components": {

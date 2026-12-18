@@ -33,7 +33,7 @@ import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
 import { CompleteSignup, SendOtp, VerifyOtp } from '../lib/shopper-otp'
 import { DeleteAccount } from '../lib/shopper-account'
 import { requireCurrentSession } from '../lib/shopper-session'
-import { ChangePhone, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
+import { ChangePhone, ConfirmEmail, EmailCode, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
@@ -502,6 +502,17 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/store/v1/account/phone',
       middlewares: [rateLimit({ name: 'store-account-phone', windowMs: 15 * MIN, max: 10 }), validateAndTransformBody(ChangePhone)],
+    },
+    // Email verification (#34)
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/email/code',
+      middlewares: [rateLimit({ name: 'store-account-email-code', windowMs: HOUR, max: 10 }), validateAndTransformBody(EmailCode)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/email',
+      middlewares: [rateLimit({ name: 'store-account-email', windowMs: 15 * MIN, max: 20 }), validateAndTransformBody(ConfirmEmail)],
     },
     // Wishlist (#86): signed-in shopper, own items only.
     {

@@ -76,6 +76,11 @@ const eraseShopperRecordsStep = createStep("erase-shopper-records", async (s: Su
   // Saved products (#86).
   await clearWishlist(container, s.customer_id)
 
+  // Email confirmation codes (#34): they hold the addresses the shopper tried.
+  const shopperAuth: ShopperAuthModuleService = container.resolve(SHOPPER_AUTH_MODULE)
+  const emailCodes = await shopperAuth.listShopperEmailCodes({ customer_id: s.customer_id }, { select: ["id"] })
+  if (emailCodes.length) await shopperAuth.deleteShopperEmailCodes(emailCodes.map((c) => c.id))
+
   // Sign-in code state for the number.
   if (s.phone) {
     const otp: ShopperAuthModuleService = container.resolve(SHOPPER_AUTH_MODULE)

@@ -380,3 +380,5 @@ Written by a subscriber on domain events, never by the request handler directly.
 | ~~Field-level encryption approach~~ | Decided 12 Dec 2026: app-level AES-256-GCM (ADR-005) |
 | Customer profile extras: `metadata` vs own module | Sprint 3 |
 | ~~Attribute values: own table vs product `metadata`~~ | Decided in #27: own table, linked to the product |
+
+**`shopper_email_code`** (module `shopper_auth`, prefix `shecode`; built in #34): `customer_id`, `email` (the address the code was sent to), `code_hash` (keyed), `expires_at`, `attempts`, `used_at`. Index on (`customer_id`, `created_at`). Erased with the account.

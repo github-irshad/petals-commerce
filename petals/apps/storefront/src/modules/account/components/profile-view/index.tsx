@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useTransition } from "react"
-import { confirmNewNumber, saveProfile, sendCurrentNumberCode, sendNewNumberCode } from "@lib/data/account-profile"
+import { confirmEmailCode, confirmNewNumber, saveProfile, sendCurrentNumberCode, sendEmailCode, sendNewNumberCode } from "@lib/data/account-profile"
 import { Button } from "@modules/ui/components/button"
 import { Field } from "@modules/ui/components/field"
 import { clx } from "@modules/ui/components/clx"
@@ -17,6 +17,8 @@ export type ProfileData = {
   fullName: string
   phone: string | null
   email: string
+  /** The confirmed email (#34), if any. */
+  confirmedEmail: string | null
   birthday: string
   sizes: { top?: string; bottom?: string; shoe?: string }
   prefs: { picks: boolean; offers: boolean }
@@ -170,6 +172,69 @@ function ChangeNumber({ current, onDone }: { current: string; onDone: () => void
   )
 }
 
+// Confirm an email with a code sent to it (#34). Not a <form>: it sits inside Personal details.
+function EmailConfirm({ email, confirmed }: { email: string; confirmed: boolean }) {
+  const [sent, setSent] = useState(false)
+  const [code, setCode] = useState("")
+  const [error, setError] = useState<string>()
+  const [done, setDone] = useState(false)
+  const [pending, start] = useTransition()
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+
+  if (confirmed || done) {
+    return (
+      <p className="flex items-center gap-2 text-[13px] leading-5">
+        <span className="rounded-sm border border-success px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-success">Confirmed</span>
+        Receipts and invoices go here.
+      </p>
+    )
+  }
+  if (!valid) return null
+  const send = () =>
+    start(async () => {
+      setError(undefined)
+      const r = await sendEmailCode(email)
+      if (!r.ok) return setError(r.message)
+      setSent(true)
+    })
+  const confirm = () =>
+    start(async () => {
+      setError(undefined)
+      const r = await confirmEmailCode(code)
+      if (!r.ok) return setError(r.message)
+      setDone(true)
+    })
+  return (
+    <div
+      role="group"
+      aria-label="Confirm your email"
+      className="flex flex-col gap-3"
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return
+        e.preventDefault()
+        if (sent && code.length === 6) confirm()
+      }}
+      data-testid="email-confirm"
+    >
+      {!sent ? (
+        <p className="flex flex-wrap items-center gap-3 text-[13px] leading-5 text-ink-muted">
+          Not confirmed yet. We only send receipts and invoices to a confirmed email.
+          <Button type="button" variant="link" onClick={send} pending={pending} pendingLabel="Sending…">Send code</Button>
+        </p>
+      ) : (
+        <div className="flex max-w-sm flex-col gap-3 border border-line p-4">
+          <Field label={`Code sent to ${email.trim().toLowerCase()}`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} error={error} />
+          <div className="flex flex-wrap gap-3">
+            <Button type="button" onClick={confirm} pending={pending} pendingLabel="Confirming…" disabled={code.length !== 6}>Confirm email</Button>
+            <Button type="button" variant="link" onClick={send} disabled={pending}>Send a new code</Button>
+          </div>
+        </div>
+      )}
+      {error && !sent && <p role="alert" className="text-[13px] leading-5 text-error">{error}</p>}
+    </div>
+  )
+}
+
 export default function ProfileView({ data, children }: { data: ProfileData; children?: React.ReactNode }) {
   const [form, setForm] = useState({ fullName: data.fullName, email: data.email, birthday: data.birthday, ...data.sizes })
   const [prefs, setPrefs] = useState(data.prefs)
@@ -238,7 +303,10 @@ export default function ProfileView({ data, children }: { data: ProfileData; chi
               </button>
             )}
           </div>
-          <Field label="Email (optional)" type="email" autoComplete="email" placeholder="For invoices and receipts" value={form.email} onChange={set("email")} hint={data.email ? "Not confirmed yet. Confirming emails is coming soon." : undefined} />
+          <div className="flex flex-col gap-2">
+            <Field label="Email (optional)" type="email" autoComplete="email" placeholder="For invoices and receipts" value={form.email} onChange={set("email")} />
+            <EmailConfirm key={form.email.trim().toLowerCase()} email={form.email} confirmed={!!data.confirmedEmail && form.email.trim().toLowerCase() === data.confirmedEmail} />
+          </div>
           <Field label="Birthday (optional)" type="date" value={form.birthday} onChange={set("birthday")} max={new Date().toISOString().slice(0, 10)} />
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-1.5 text-label uppercase text-ink-muted">Sizes (optional)</legend>

@@ -2,8 +2,9 @@ import { InjectManager, MedusaContext, MedusaService } from "@medusajs/framework
 import type { Context } from "@medusajs/framework/types"
 import type { EntityManager } from "@medusajs/framework/mikro-orm/knex"
 import PhoneOtp from "./models/phone-otp"
+import ShopperEmailCode from "./models/shopper-email-code"
 
-class ShopperAuthModuleService extends MedusaService({ PhoneOtp }) {
+class ShopperAuthModuleService extends MedusaService({ PhoneOtp, ShopperEmailCode }) {
   /**
    * Claims the right to send a new code in one statement: only when the
    * resend timer has passed, the number isn't locked and the hourly cap
