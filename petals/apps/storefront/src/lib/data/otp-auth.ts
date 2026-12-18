@@ -4,6 +4,7 @@ import { revalidateTag } from "next/cache"
 import { forwardedClient } from "@lib/forwarded-client"
 import { getCacheTag, setAuthToken } from "./cookies"
 import { transferCart } from "./customer"
+import { resumePendingWish } from "./wishlist"
 
 /*
  * Shopper sign-in with mobile number + one-time code (board #33). The
@@ -31,13 +32,15 @@ const message = (status: number, data: Record<string, unknown>, fallback: string
   return m && !/^Invalid request|Invalid input/i.test(m) ? m : fallback
 }
 
-async function signIn(token: string) {
+async function signIn(token: string): Promise<string | null> {
   await setAuthToken(token)
   revalidateTag(await getCacheTag("customers"), { expire: 0 })
   await transferCart().catch(() => undefined)
+  // A product a signed-out shopper tried to save (#165): save it and go back to where they were.
+  return resumePendingWish().catch(() => null)
 }
 
-export type OtpResult = { ok: true; resend_in?: number; next?: "signed_in" | "signup"; ticket?: string } | { ok: false; message: string }
+export type OtpResult = { ok: true; resend_in?: number; next?: "signed_in" | "signup"; ticket?: string; redirect?: string | null } | { ok: false; message: string }
 
 export async function sendSignInCode(phone: string, turnstileToken: string): Promise<OtpResult> {
   try {
@@ -54,8 +57,7 @@ export async function verifySignInCode(phone: string, code: string): Promise<Otp
     const r = await post("/store/v1/auth/otp/verify", { phone: phone.slice(0, 20), code: code.slice(0, 6) })
     if (r.status !== 200) return { ok: false, message: message(r.status, r.data, "That code isn't right. Check the SMS and try again.") }
     if (typeof r.data.token === "string") {
-      await signIn(r.data.token)
-      return { ok: true, next: "signed_in" }
+      return { ok: true, next: "signed_in", redirect: await signIn(r.data.token) }
     }
     return { ok: true, next: "signup", ticket: String(r.data.signup_ticket ?? "") }
   } catch {
@@ -78,8 +80,7 @@ export async function finishSignup(input: { ticket: string; full_name: string; e
       whatsapp_updates: input.whatsapp_updates,
     })
     if (r.status !== 201 || typeof r.data.token !== "string") return { ok: false, message: message(r.status, r.data, "We couldn't create your account. Please check the details.") }
-    await signIn(r.data.token)
-    return { ok: true, next: "signed_in" }
+    return { ok: true, next: "signed_in", redirect: await signIn(r.data.token) }
   } catch {
     return { ok: false, message: "We couldn't create your account. Check your connection and try again." }
   }

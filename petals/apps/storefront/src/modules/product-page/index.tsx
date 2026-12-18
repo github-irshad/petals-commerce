@@ -81,6 +81,7 @@ export default function ProductView({
           </div>
           {beauty && extras && <KeyFacts extras={extras} attributes={attributes} />}
           <BuyBox
+            productId={product.id}
             options={options}
             variants={variants}
             title={product.title}
