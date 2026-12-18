@@ -33,7 +33,7 @@ export function SearchNoResults({
           <ProductGrid label="Mike's picks">
             {picks.map((p) => (
               <ProductGridItem key={p.href}>
-                <ProductCard product={p} wishlistHref={`/${countryCode}/wishlist`} />
+                <ProductCard product={p} />
               </ProductGridItem>
             ))}
           </ProductGrid>

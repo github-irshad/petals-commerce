@@ -5,6 +5,8 @@ import { useMemo, useState, useTransition } from "react"
 import { addToCart } from "@lib/data/cart"
 import { BAG_CHANGED } from "@modules/layout/components/bag-link"
 import { Icon, Price } from "@modules/ui"
+import { WishlistHeart } from "@modules/wishlist/heart"
+import { useWishlist } from "@modules/wishlist/provider"
 
 /*
  * Price, options and Add to bag (board #148). Every option (size, colour…)
@@ -23,12 +25,14 @@ export type BuyVariant = {
 export type BuyOption = { title: string; values: string[] }
 
 export default function BuyBox({
+  productId,
   options,
   variants,
   title,
   hasSizeGuide = false,
   unitPrice = null,
 }: {
+  productId: string
   options: BuyOption[]
   variants: BuyVariant[]
   title: string
@@ -45,6 +49,7 @@ export default function BuyBox({
   const [state, setState] = useState<"idle" | "added" | "error">("idle")
   const [message, setMessage] = useState<string | null>(null)
   const [pending, start] = useTransition()
+  const wishlist = useWishlist()
 
   const chosen = useMemo(
     () => (options.every((o) => picked[o.title]) ? variants.find((v) => options.every((o) => v.options[o.title] === picked[o.title])) : undefined),
@@ -71,6 +76,10 @@ export default function BuyBox({
       try {
         await addToCart({ variantId: chosen.id, quantity: 1, countryCode })
         window.dispatchEvent(new Event(BAG_CHANGED)) // header bag count
+        // "Move to bag" from the wishlist (#165): once it's in the bag, take it off the wishlist.
+        if (new URLSearchParams(window.location.search).get("from") === "wishlist" && wishlist.saved.has(productId)) {
+          await wishlist.toggle(productId)
+        }
         router.refresh()
       } catch {
         setState("error")
@@ -161,6 +170,7 @@ export default function BuyBox({
         >
           {label}
         </button>
+        <WishlistHeart productId={productId} title={title} variant="inline" />
       </div>
       {state === "added" && !pending && (
         <p role="status" className="text-body-s text-success">
@@ -184,6 +194,7 @@ export default function BuyBox({
           <p className="truncate text-[12px] leading-4 text-ink-muted">{title}</p>
           {priceLine}
         </div>
+        <WishlistHeart productId={productId} title={title} variant="inline" />
         <button
           type="button"
           onClick={add}

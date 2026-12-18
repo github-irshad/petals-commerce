@@ -5,6 +5,7 @@ import { clx } from "./clx"
 import { Icon } from "./icon"
 import { MikesPickBadge } from "./mikes-pick-badge"
 import { Price } from "./price"
+import { WishlistHeart } from "@modules/wishlist/heart"
 
 /**
  * Product card (board #152, design canvas "Home · Mike's picks" and
@@ -13,6 +14,8 @@ import { Price } from "./price"
  * and price in the sale style. The same card is used by every grid.
  */
 export type ProductCardData = {
+  /** Product id; with it the heart saves to the wishlist (#165). */
+  id?: string
   href: string
   title: string
   thumbnail: string | null
@@ -32,7 +35,7 @@ export function ProductCard({
   sizes = "(min-width: 1024px) 25vw, (min-width: 600px) 33vw, 50vw",
 }: {
   product: ProductCardData
-  /** Where the heart goes until the wishlist is built (Sprint 3). */
+  /** Fallback for cards without an id (e.g. the UI kit): the heart is a link. */
   wishlistHref?: string
   /** Eager-load the first row above the fold. */
   priority?: boolean
@@ -70,7 +73,11 @@ export function ProductCard({
           )}
         </span>
       </Link>
-      {wishlistHref && (
+      {p.id ? (
+        <span className="absolute right-1 top-1">
+          <WishlistHeart productId={p.id} title={p.title} />
+        </span>
+      ) : wishlistHref && (
         <Link
           href={wishlistHref}
           aria-label={`Save ${p.title} to your wishlist`}

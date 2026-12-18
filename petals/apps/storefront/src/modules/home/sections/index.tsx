@@ -83,7 +83,7 @@ export function ProductRow({ label, title, cards, viewAll }: { label: string; ti
       <ProductGrid label={title}>
         {cards.map((p) => (
           <ProductGridItem key={p.href}>
-            <ProductCard product={p} wishlistHref={p.href.replace(/\/products\/.*$/, "/wishlist")} />
+            <ProductCard product={p} />
           </ProductGridItem>
         ))}
       </ProductGrid>

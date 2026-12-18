@@ -74,8 +74,9 @@ export default function OtpSignIn() {
     setStep("code")
   }
 
-  const done = () => {
-    router.push(`/${countryCode}/account`)
+  // Back to where a signed-out shopper came from (e.g. the product they saved, #165), else the account.
+  const done = (redirect?: string | null) => {
+    router.push(redirect || `/${countryCode}/account`)
     router.refresh()
   }
 
@@ -92,7 +93,7 @@ export default function OtpSignIn() {
     if (r.next === "signup") {
       setTicket(r.ticket ?? "")
       setStep("signup")
-    } else done()
+    } else done(r.redirect)
   }
 
   const create = async () => {
@@ -107,7 +108,7 @@ export default function OtpSignIn() {
       }
       return setError(r.message)
     }
-    done()
+    done(r.redirect)
   }
 
   const kicker = step === "signup" ? "New here · last step" : step === "code" ? "Step 2 of 2" : "Sign in or create an account"
