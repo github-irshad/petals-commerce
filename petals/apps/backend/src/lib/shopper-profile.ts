@@ -34,6 +34,8 @@ export const UpdateProfile = z
   .strict()
 
 export const PhoneCode = z.object({ phone: IndianMobile }).strict()
+export const EmailCode = z.object({ email: z.email().max(254) }).strict()
+export const ConfirmEmail = z.object({ code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code.") }).strict()
 const SixDigits = z.string().regex(/^\d{6}$/, "Enter the 6-digit code.")
 // Both numbers must prove themselves: a code from the current number (so a stolen or
 // unattended session can't move the account away) and one from the new number.

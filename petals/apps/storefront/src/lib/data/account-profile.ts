@@ -85,3 +85,29 @@ export async function confirmNewNumber(phone: string, code: string, currentCode:
     return { ok: false, message: "We couldn't change your number. Check your connection and try again." }
   }
 }
+
+/** Email a code to confirm this address (#34). */
+export async function sendEmailCode(email: string): Promise<ProfileResult> {
+  try {
+    const r = await post("/store/v1/account/email/code", { email: email.trim().slice(0, 254) })
+    if (r.status === 202) {
+      await refresh()
+      return { ok: true }
+    }
+    return { ok: false, message: message(r.status, r.data, "Enter a valid email address.") }
+  } catch {
+    return { ok: false, message: "We couldn't send the code. Check your connection and try again." }
+  }
+}
+
+/** Confirm the email the last code went to (#34). */
+export async function confirmEmailCode(code: string): Promise<ProfileResult> {
+  try {
+    const r = await post("/store/v1/account/email", { code: code.slice(0, 6) })
+    if (r.status !== 200) return { ok: false, message: message(r.status, r.data, "That code isn't right. Check the email and try again.") }
+    await refresh()
+    return { ok: true }
+  } catch {
+    return { ok: false, message: "We couldn't confirm your email. Check your connection and try again." }
+  }
+}

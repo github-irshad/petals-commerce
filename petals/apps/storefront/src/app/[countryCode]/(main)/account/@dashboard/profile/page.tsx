@@ -24,8 +24,9 @@ export default async function Profile() {
       data={{
         fullName: [customer.first_name, customer.last_name].filter(Boolean).join(" "),
         phone: customer.phone ?? null,
-        // Confirmed email when there is one (#34), else the one given at sign-up.
-        email: customer.email ?? str(meta.email_unconfirmed),
+        // An address waiting for its code first (#34), else the confirmed one.
+        email: str(meta.email_unconfirmed) || customer.email || "",
+        confirmedEmail: customer.email ?? null,
         birthday: str(meta.birthday),
         sizes: { top: str(sizes.top), bottom: str(sizes.bottom), shoe: str(sizes.shoe) },
         prefs: { picks: prefs.picks === true, offers: prefs.offers === true },
