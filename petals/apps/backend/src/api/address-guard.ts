@@ -37,7 +37,10 @@ const NewAddress = z.object(fields).strict()
 const AddressChange = z.object(fields).partial().strict()
 
 function check(schema: z.ZodTypeAny, req: MedusaRequest, res: MedusaResponse): Record<string, unknown> | null {
-  const parsed = schema.safeParse((req as { validatedBody?: unknown }).validatedBody ?? req.body ?? {})
+  const raw = ((req as { validatedBody?: unknown }).validatedBody ?? req.body ?? {}) as Record<string, unknown>
+  // Keys Medusa's own validation left empty (undefined) aren't values; drop them before the strict check.
+  const body = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined))
+  const parsed = schema.safeParse(body)
   if (!parsed.success) {
     const first = parsed.error.issues[0]
     res.status(400).json({ type: "invalid_data", message: first?.message ?? "Please check the address.", field: first?.path?.join(".") })
