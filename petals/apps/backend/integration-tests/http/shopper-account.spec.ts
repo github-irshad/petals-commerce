@@ -53,7 +53,7 @@ medusaIntegrationTestRunner({
 
     it("downloads the signed-in shopper's own data, and nobody else's", async () => {
       const { token, e164 } = await signUp("9847011111", "anjali@example.com")
-      await api.post("/store/customers/me/addresses", { first_name: "Anjali", last_name: "Menon", address_1: "12 MG Road", city: "Kochi", postal_code: "682001", country_code: "in", phone: "9847011111" }, as(token))
+      await api.post("/store/customers/me/addresses", { first_name: "Anjali", last_name: "Menon", address_1: "12 MG Road", city: "Kochi", province: "KL", postal_code: "682001", country_code: "in", phone: "9847011111" }, as(token))
       await (getContainer().resolve(NEWSLETTER_MODULE) as any).createNewsletterSubscribers({ email: "anjali@example.com", sales_channel_id: channelId, unsubscribe_token_hash: "h1" })
 
       expect((await api.get("/store/v1/account/data", store).catch(fail)).status).toBe(401)
@@ -78,7 +78,7 @@ medusaIntegrationTestRunner({
       // Someone else's sign-up under an email this shopper only typed in is never touched.
       await (container.resolve(NEWSLETTER_MODULE) as any).createNewsletterSubscribers({ email: "other@example.com", sales_channel_id: channelId, unsubscribe_token_hash: "h3" })
       await container.resolve(Modules.CUSTOMER).updateCustomers(customerId, { metadata: { email_unconfirmed: "other@example.com" } })
-      await api.post("/store/customers/me/addresses", { first_name: "Meera", address_1: "4 Beach Road", city: "Kochi", postal_code: "682001", country_code: "in", phone: "9847022222" }, as(token))
+      await api.post("/store/customers/me/addresses", { first_name: "Meera", address_1: "4 Beach Road", city: "Kochi", province: "KL", postal_code: "682001", country_code: "in", phone: "9847022222" }, as(token))
       await (container.resolve(NEWSLETTER_MODULE) as any).createNewsletterSubscribers({ email: "meera@example.com", sales_channel_id: channelId, unsubscribe_token_hash: "h2" })
       const [request] = await (container.resolve(PRODUCT_REQUEST_MODULE) as any).createProductRequests([{ sales_channel_id: channelId, query: "Linen kurta", email: "meera@example.com" }])
       const orders = container.resolve(Modules.ORDER)
@@ -89,7 +89,7 @@ medusaIntegrationTestRunner({
           currency_code: "inr",
           status: "pending",
           items: [{ title: "Handloom saree", quantity: 1, unit_price: 2400 }],
-          shipping_address: { first_name: "Meera", address_1: "4 Beach Road", city: "Kochi", postal_code: "682001", country_code: "in", phone: "9847022222" },
+          shipping_address: { first_name: "Meera", address_1: "4 Beach Road", city: "Kochi", province: "KL", postal_code: "682001", country_code: "in", phone: "9847022222" },
         },
       ] as never)
 
