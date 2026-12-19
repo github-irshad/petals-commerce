@@ -87,6 +87,23 @@ const fileModule = {
 // Admin two-step sign-in (board #37): Medusa's authenticator-app (TOTP)
 // factor. The key encrypts each user's TOTP secret; required outside
 // development and tests (src/api/admin-mfa.ts blocks admin until it is set).
+// Payments (board #41, ADR-003): Razorpay when its keys are set. Use test-mode
+// keys (rzp_test_...) everywhere but production. Without keys only Medusa's
+// system provider exists (no online payment). Cash on delivery comes with #89.
+const razorpay = process.env.RAZORPAY_KEY_ID
+  ? [
+      {
+        resolve: './src/modules/payment-razorpay',
+        id: 'razorpay',
+        options: {
+          key_id: process.env.RAZORPAY_KEY_ID,
+          key_secret: process.env.RAZORPAY_KEY_SECRET,
+          webhook_secret: process.env.RAZORPAY_WEBHOOK_SECRET,
+        },
+      },
+    ]
+  : []
+
 const isLocal = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test'
 const authModule = {
   resolve: '@medusajs/medusa/auth',
@@ -162,6 +179,11 @@ module.exports = defineConfig({
     {
       resolve: '@medusajs/medusa/notification',
       options: { providers: notificationProviders },
+    },
+    {
+      resolve: '@medusajs/medusa/payment',
+      // Provider id "pp_razorpay_razorpay"; webhooks at POST /hooks/payment/razorpay_razorpay.
+      options: { providers: razorpay },
     },
     {
       resolve: '@medusajs/medusa/fulfillment',
