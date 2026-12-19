@@ -5,7 +5,7 @@ import { counterStore, type CounterStore } from "../counter-store"
  * Extra sign-in code limits (board #36), on top of the per-number ones kept
  * in the phone_otp row (30-second resend timer, 5 codes an hour, 3 wrong
  * codes then a 15-minute lock):
- * - codes per number per day, so one number can't be sent texts all day.
+ * - codes per number per day (OTP_MAX_SENDS_PER_NUMBER_PER_DAY, default 10), so one number can't be sent texts all day.
  *   This also bounds guessing: at most 10 codes × 3 tries = 30 a day;
  * - codes for all numbers per hour, a spend cap so rotating numbers and
  *   IPs can't run up the SMS bill (OTP_MAX_SENDS_PER_HOUR). Past it, numbers
@@ -24,7 +24,7 @@ type Logger = { error: (message: string) => void }
 
 export function otpLimits({
   store = counterStore("refuse"),
-  maxSendsPerDay = 10,
+  maxSendsPerDay = Number(process.env.OTP_MAX_SENDS_PER_NUMBER_PER_DAY) || 10,
   maxSendsPerHourAll = Number(process.env.OTP_MAX_SENDS_PER_HOUR) || 300,
 }: { store?: CounterStore; maxSendsPerDay?: number; maxSendsPerHourAll?: number } = {}) {
   return {

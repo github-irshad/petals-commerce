@@ -13,6 +13,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import Spinner from "@modules/common/icons/spinner"
 import Thumbnail from "@modules/products/components/thumbnail"
 import { useState } from "react"
+import { MoveToWishlist } from "@modules/wishlist/move-to-wishlist"
 
 type ItemProps = {
   item: HttpTypes.StoreCartLineItem
@@ -70,6 +71,9 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
           {item.product_title}
         </Text>
         <LineItemOptions variant={item.variant} data-testid="product-variant" />
+        {type === "full" && item.product_id && (
+          <MoveToWishlist lineId={item.id} productId={item.product_id} title={item.product_title ?? "this product"} />
+        )}
       </Table.Cell>
 
       {type === "full" && (

@@ -33,7 +33,7 @@ import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
 import { CompleteSignup, SendOtp, VerifyOtp } from '../lib/shopper-otp'
 import { DeleteAccount } from '../lib/shopper-account'
 import { requireCurrentSession } from '../lib/shopper-session'
-import { ChangePhone, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
+import { ChangePhone, ConfirmEmail, EmailCode, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
@@ -47,6 +47,8 @@ import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEm
 import { documentUpload, productPhotosUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
+import { changedIndianAddress, newIndianAddress } from './address-guard'
+import { AddToWishlist, WishlistQuery } from '../lib/wishlist'
 import {
   SellerBankStep,
   SellerBusinessStep,
@@ -500,6 +502,43 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/store/v1/account/phone',
       middlewares: [rateLimit({ name: 'store-account-phone', windowMs: 15 * MIN, max: 10 }), validateAndTransformBody(ChangePhone)],
+    },
+    // Email verification (#34)
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/email/code',
+      middlewares: [rateLimit({ name: 'store-account-email-code', windowMs: HOUR, max: 10 }), validateAndTransformBody(EmailCode)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/email',
+      middlewares: [rateLimit({ name: 'store-account-email', windowMs: 15 * MIN, max: 20 }), validateAndTransformBody(ConfirmEmail)],
+    },
+    // Wishlist (#86): signed-in shopper, own items only.
+    {
+      matcher: '/store/v1/wishlist*',
+      middlewares: [authenticate('customer', ['session', 'bearer']), requireCurrentSession, rateLimit({ name: 'store-wishlist', windowMs: MIN, max: 120 })],
+    },
+    {
+      method: ['GET'],
+      matcher: '/store/v1/wishlist',
+      middlewares: [validateAndTransformQuery(WishlistQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/wishlist',
+      middlewares: [validateAndTransformBody(AddToWishlist)],
+    },
+    // Saved addresses (#164): Indian addresses only, capped per account.
+    {
+      method: ['POST'],
+      matcher: '/store/customers/me/addresses',
+      middlewares: [rateLimit({ name: 'store-addresses', windowMs: HOUR, max: 60 }), newIndianAddress],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/customers/me/addresses/:address_id',
+      middlewares: [rateLimit({ name: 'store-addresses', windowMs: HOUR, max: 60 }), changedIndianAddress],
     },
     // Ended sessions (#166): any store request or token refresh with an older shopper token is refused.
     {

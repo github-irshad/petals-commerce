@@ -48,6 +48,10 @@ jobs:
       DB_PORT: "5432"
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
+      # The OTP caps keep in-memory counters shared by every test file in the worker
+      # process; a full run sends far more codes than one shopper ever would.
+      OTP_MAX_SENDS_PER_HOUR: "100000"
+      OTP_MAX_SENDS_PER_NUMBER_PER_DAY: "100000"
       MEDUSA_DISABLE_TELEMETRY: "true"
     steps:
       - uses: actions/checkout@v7

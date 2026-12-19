@@ -13,6 +13,8 @@ export const SELLER_TEMPLATES = [
   "seller-email-code",
   "newsletter-confirm",
   "shopper-otp-dev",
+  "shopper-email-code",
+  "shopper-phone-changed",
 ] as const
 export type SellerTemplate = (typeof SELLER_TEMPLATES)[number]
 
@@ -76,6 +78,20 @@ export function renderTemplate(template: string, data: Record<string, unknown>):
         [`Your code is ${code}. It works for 10 minutes.`, "If you didn't sign up to sell on Selected by Mike, ignore this email."],
         { label: "Open Seller Centre", path: "/onboarding" }
       )
+    }
+    case "shopper-email-code": {
+      // Board #34: proves the shopper owns the email they added. Shopper wording, no Seller Centre link.
+      const code = str(data.code, 6)
+      const subject = `${code} is your Selected by Mike email code`
+      const lines = [`Your code is ${code}. It works for 10 minutes.`, "Enter it in your profile to confirm this email for receipts and invoices.", "If you didn't ask for it, you can ignore this email."]
+      const html = `<div style="font-family:Inter,Arial,sans-serif;color:#1a1714;max-width:560px">${lines.map((l) => `<p style="font-size:15px;line-height:24px;margin:0 0 12px">${esc(l)}</p>`).join("")}<p style="font-size:12px;color:#5e574f">Selected by Mike</p></div>`
+      return { subject, text: [...lines, "", "Selected by Mike"].join("\n"), html, short: `${subject}. ${lines[0]}` }
+    }
+    case "shopper-phone-changed": {
+      // Board #162: sent to the old number when the account moves to a new one.
+      const last4 = str(data.new_phone_last4, 4).replace(/\D/g, "")
+      const text = `The mobile number on your Selected by Mike account was changed to one ending ${last4}. If this wasn't you, contact us right away.`
+      return { subject: "Your mobile number was changed", text, html: `<p>${esc(text)}</p>`, short: text }
     }
     case "shopper-otp-dev": {
       // Development only (lib/otp/sender.ts): stands in for the SMS.

@@ -121,7 +121,7 @@ erDiagram
   PRODUCT ||..o| listing : "link (Seller S1)"
   PRODUCT ||..o| curation : "link (Sprint 2)"
   PRODUCT_VARIANT ||..o{ batch : "link (Seller S2)"
-  CUSTOMER ||..o{ wishlist_item : "link (Sprint 3)"
+  CUSTOMER ||..o{ wishlist_item : "customer_id (#86)"
   order_group ||..o{ ORDER : "link (Sprint 4, ADR-004)"
   seller ||--o{ payout_ledger_entry : "Seller S4"
   seller ||--o{ payout : "Seller S4"
@@ -313,7 +313,7 @@ Indexes: `(variant_id, batch_number)` unique, `(expires_at, status)`, `seller_id
 
 **`otp-auth`** provider (board #33): **`otp_challenge`** (prefix `otp`): `id`, `phone_hash`, `code_hash`, `purpose` (`sign_in`, `checkout`, `change_number`), `attempts`, `locked_until`, `expires_at`, `consumed_at`, `ip`. Codes are hashed, expire in minutes, 3 wrong tries lock for 15 minutes. Index on `(phone_hash, created_at)`. Rows older than 30 days are deleted by a job.
 
-**`wishlist`** (board #86): **`wishlist_item`** (prefix `wli`): `id`, `customer_id`, `product_id`, `variant_id` (nullable). Unique on `(customer_id, product_id, variant_id)`. Every query is scoped to the signed-in customer.
+**`wishlist`** (board #86, built): **`wishlist_item`** (prefix `wli`): `id`, `customer_id`, `product_id`. Saved by product, not size (the size is picked when adding to the bag), so no `variant_id`. Unique on `(customer_id, product_id)` among live rows; index on `(customer_id, created_at)`. Every query is scoped to the signed-in customer; at most 200 per shopper. No link table: cards come from the store listing restricted to the saved ids, so unpublished or other-channel products drop out. In the data download and erased with the account (#39).
 
 Customer profile extras (birthday, sizes, consent, 18+ confirmation) go in Medusa customer `metadata` until they need filtering; then they move to a small `customer-profile` module.
 
@@ -380,3 +380,5 @@ Written by a subscriber on domain events, never by the request handler directly.
 | ~~Field-level encryption approach~~ | Decided 12 Dec 2026: app-level AES-256-GCM (ADR-005) |
 | Customer profile extras: `metadata` vs own module | Sprint 3 |
 | ~~Attribute values: own table vs product `metadata`~~ | Decided in #27: own table, linked to the product |
+
+**`shopper_email_code`** (module `shopper_auth`, prefix `shecode`; built in #34): `customer_id`, `email` (the address the code was sent to), `code_hash` (keyed), `expires_at`, `attempts`, `used_at`. Index on (`customer_id`, `created_at`). Erased with the account.

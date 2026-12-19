@@ -7,6 +7,7 @@ import { PRODUCT_REQUEST_MODULE } from "../modules/product-request"
 import type ProductRequestModuleService from "../modules/product-request/service"
 import { confirmCode, sendCode } from "./shopper-otp"
 import { eraseShopperAccountWorkflow } from "../workflows/erase-shopper-account"
+import { wishlistIds } from "./wishlist"
 
 /*
  * Download my data and delete my account (board #39, DPDP). Both only for
@@ -90,6 +91,8 @@ export async function exportShopperData(container: MedusaContainer, customerId: 
       shipping_address: pick(o.shipping_address, ADDRESS_FIELDS),
       billing_address: pick(o.billing_address, ADDRESS_FIELDS),
     })),
+    // Product ids saved to the wishlist (#86), newest first.
+    wishlist: await wishlistIds(container, customerId),
     newsletter: subs,
     product_requests: reqs,
   }

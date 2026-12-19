@@ -131,7 +131,7 @@ export function Listing({
               <ProductGrid label={title} className="pt-6">
                 {cards.map((p, i) => (
                   <ProductGridItem key={p.href}>
-                    <ProductCard product={p} priority={i < 4} wishlistHref={p.href.replace(/\/products\/.*$/, "/wishlist")} sizes="(min-width: 1024px) 22vw, (min-width: 600px) 33vw, 50vw" />
+                    <ProductCard product={p} priority={i < 4} sizes="(min-width: 1024px) 22vw, (min-width: 600px) 33vw, 50vw" />
                   </ProductGridItem>
                 ))}
               </ProductGrid>

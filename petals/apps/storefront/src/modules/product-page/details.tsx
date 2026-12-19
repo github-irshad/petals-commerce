@@ -241,8 +241,7 @@ export function PairsWellWith({ pairs, countryCode }: { pairs: ProductExtras["pa
         {pairs.slice(0, 4).map((p) => (
           <ProductGridItem key={p.id}>
             <ProductCard
-              product={{ href: `/${countryCode}/products/${p.handle}`, title: p.title, thumbnail: p.thumbnail, brand: p.brand, category: p.category, why_picked: p.why_picked, price: p.price }}
-              wishlistHref={`/${countryCode}/wishlist`}
+              product={{ id: p.id, href: `/${countryCode}/products/${p.handle}`, title: p.title, thumbnail: p.thumbnail, brand: p.brand, category: p.category, why_picked: p.why_picked, price: p.price }}
             />
           </ProductGridItem>
         ))}
