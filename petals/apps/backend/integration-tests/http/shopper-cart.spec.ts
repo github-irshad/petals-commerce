@@ -52,7 +52,7 @@ medusaIntegrationTestRunner({
       // 50 kurtas in stock at the store's location.
       const { data: loc } = await query.graph({ entity: "stock_location", fields: ["id"], filters: { name: "Selected by Mike – India" } })
       const { data: inv } = await query.graph({ entity: "product_variant", fields: ["inventory_items.inventory_item_id"], filters: { id: kurta } })
-      await createInventoryLevelsWorkflow(container).run({ input: { inventory_levels: [{ inventory_item_id: inv[0].inventory_items[0].inventory_item_id, location_id: loc[0].id, stocked_quantity: 50 }] } })
+      await createInventoryLevelsWorkflow(container).run({ input: { inventory_levels: [{ inventory_item_id: inv[0].inventory_items![0]!.inventory_item_id, location_id: loc[0].id, stocked_quantity: 50 }] } })
 
       codes = []
       const notifications = container.resolve(Modules.NOTIFICATION)
