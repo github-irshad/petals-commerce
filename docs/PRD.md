@@ -147,7 +147,7 @@ Seller verification queue, product review screen, curation fields, order status 
   - **Weight:** the higher of the actual weight and the volumetric weight (L × W × H in cm ÷ 5,000), rounded up to the next slab (for example 0.5 kg steps).
   - **Zone:** from the seller's pickup pincode to the delivery pincode: local (same city), regional (same state or zone), national (rest of India), and special areas (North-East, J&K, islands).
   - **Rates:** a table of zone × weight slab, editable in admin (brand shipping rules). Nothing is hard-coded. The courier's real cost is what we pay through the shipping provider; any gap between it and the slab is ours, and the slabs are reviewed against real costs once orders run.
-- Pincode check gives deliverability and a delivery estimate.
+- Pincode check gives deliverability and a delivery estimate. Until a courier is connected, the zone is read from the two PIN codes (ADR-006) and admin can block PIN codes and prefixes; arrival = the seller's ships-in days plus the zone's transit days.
 
 ### Unit economics (decided 13 Dec 2026, board #197)
 

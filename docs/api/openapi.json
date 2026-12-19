@@ -4670,6 +4670,117 @@
         ]
       }
     },
+    "/store/v1/products/{id}/delivery": {
+      "get": {
+        "tags": [
+          "Delivery"
+        ],
+        "summary": "Check delivery to a PIN code (#87)",
+        "description": "The product page's 'Check delivery'. Whether one of this product (its heaviest variant) can reach the PIN code, and the earliest and latest arrival dates: the seller's ships-in days, then the zone's transit days (working days Monday to Saturday, India time). Zone comes from the seller's pickup PIN code and the delivery PIN code (local, regional, national, special areas); rules are the brand's delivery charges in admin. Published products in the key's sales channels only. Requires a publishable key. 30 a minute per visitor.",
+        "operationId": "storeCheckProductDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pincode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-8]\\d{5}$"
+            },
+            "description": "6-digit Indian PIN code."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deliverable with dates, or not deliverable with the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "pincode",
+                        "deliverable",
+                        "arrives_from",
+                        "arrives_to"
+                      ],
+                      "properties": {
+                        "pincode": {
+                          "type": "string"
+                        },
+                        "deliverable": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "arrives_from": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "arrives_to": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "pincode",
+                        "deliverable",
+                        "reason"
+                      ],
+                      "properties": {
+                        "pincode": {
+                          "type": "string"
+                        },
+                        "deliverable": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "not_serviced",
+                            "too_heavy"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a valid PIN code, or no publishable key."
+          },
+          "404": {
+            "description": "Product not found in this store."
+          },
+          "429": {
+            "description": "Too many checks; try again in a minute."
+          }
+        },
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ]
+      }
+    },
     "/seller/v1/products/{id}/lab-report": {
       "get": {
         "tags": [

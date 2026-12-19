@@ -49,6 +49,7 @@ import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
 import { changedIndianAddress, newIndianAddress } from './address-guard'
 import { AddToWishlist, WishlistQuery } from '../lib/wishlist'
+import { DeliveryCheckQuery } from '../lib/delivery'
 import {
   SellerBankStep,
   SellerBusinessStep,
@@ -402,6 +403,12 @@ export default defineMiddlewares({
       method: ['GET'],
       matcher: '/store/v1/products',
       middlewares: [rateLimit({ name: 'store-product-listing', windowMs: 60 * 1000, max: 120 }), validateAndTransformQuery(StoreListingQuery, {})],
+    },
+    // Pincode check on the product page (board #87)
+    {
+      method: ['GET'],
+      matcher: '/store/v1/products/:id/delivery',
+      middlewares: [rateLimit({ name: 'store-delivery-check', windowMs: 60 * 1000, max: 30 }), validateAndTransformQuery(DeliveryCheckQuery, {})],
     },
     // Lab reports for skin and hair care (board #85)
     {
