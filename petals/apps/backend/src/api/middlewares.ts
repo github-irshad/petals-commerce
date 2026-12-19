@@ -50,6 +50,7 @@ import { requireAdminMfa } from './admin-mfa'
 import { changedIndianAddress, newIndianAddress } from './address-guard'
 import { AddToWishlist, WishlistQuery } from '../lib/wishlist'
 import { DeliveryCheckQuery } from '../lib/delivery'
+import { cartLimits, ClaimCart } from '../lib/shopper-cart'
 import {
   SellerBankStep,
   SellerBusinessStep,
@@ -535,6 +536,27 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/store/v1/wishlist',
       middlewares: [validateAndTransformBody(AddToWishlist)],
+    },
+    // Bags (#79): the account bag on every device, guest bag merged at sign-in, and bag limits.
+    {
+      method: ['POST'],
+      matcher: '/store/v1/carts/mine',
+      middlewares: [authenticate('customer', ['session', 'bearer']), requireCurrentSession, rateLimit({ name: 'store-cart-mine', windowMs: MIN, max: 30 }), validateAndTransformBody(ClaimCart)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/carts',
+      middlewares: [cartLimits],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/carts/:id/line-items',
+      middlewares: [rateLimit({ name: 'store-cart-add', windowMs: MIN, max: 60 }), cartLimits],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/carts/:id/line-items/:line_id',
+      middlewares: [cartLimits],
     },
     // The bag's delivery per seller package (#40, #88)
     {

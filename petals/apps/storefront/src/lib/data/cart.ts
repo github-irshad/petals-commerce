@@ -15,6 +15,7 @@ import {
 } from "./cookies"
 import { getRegion } from "./regions"
 import { getLocale } from "./locale-actions"
+import { transferCart } from "./customer"
 
 /**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
@@ -63,6 +64,12 @@ export async function getOrSetCart(countryCode: string) {
 
   const headers = {
     ...(await getAuthHeaders()),
+  }
+
+  // Signed in on a device with no bag yet: use the account bag (#79).
+  if (!cart && "authorization" in headers) {
+    const mine = await transferCart().catch(() => null)
+    if (mine) cart = await retrieveCart(mine, "id,region_id")
   }
 
   if (!cart) {
@@ -155,6 +162,20 @@ export async function addToCart({
       revalidateTag(fulfillmentCacheTag, { expire: 0 })
     })
     .catch(medusaError)
+}
+
+/** Bag limits (#79) the shopper should see as they are; other failures get the caller's own message. */
+const BAG_LIMIT = /You can have up to \d+ of one item in your bag\.|Your bag can hold up to \d+ different items\. Remove one to add this\./
+
+/** addToCart for client components: returns a shopper-safe message instead of throwing (server action errors are hidden in production). */
+export async function addToBag(input: { variantId: string; quantity: number; countryCode: string }): Promise<{ ok: true } | { ok: false; message: string | null }> {
+  try {
+    await addToCart(input)
+    return { ok: true }
+  } catch (e) {
+    const m = e instanceof Error ? e.message : ""
+    return { ok: false, message: m.match(BAG_LIMIT)?.[0] ?? null }
+  }
 }
 
 export async function updateLineItem({
