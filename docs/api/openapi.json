@@ -66,6 +66,138 @@
         "description": "Brand comes from the publishable key's sales channel. Internal rules (return, shipping, templates) are never returned."
       }
     },
+    "/store/v1/carts/{id}/delivery": {
+      "get": {
+        "tags": [
+          "Delivery"
+        ],
+        "summary": "The bag's delivery per seller package (#40, #88)",
+        "description": "One package per seller: zone, weight, charge and arrival dates, and the total that the calculated 'Standard delivery' shipping option charges (Medusa's /store/shipping-options and /store/carts/:id/shipping-methods use the same server-side quote, so nothing the shopper sends changes the price). Not deliverable: reason no_address (no Indian delivery address yet), empty, not_serviced (a PIN code we don't deliver to) or too_heavy; total is 0 and the shipping method is dropped from the cart. Anyone holding the cart id, like Medusa's cart routes, except a cart that belongs to a shopper is shown only to that shopper. Requires a publishable key; the cart must be in its sales channel. 60 a minute per visitor.",
+        "operationId": "storeGetCartDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delivery quote.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "delivery": {
+                      "type": "object",
+                      "required": [
+                        "deliverable",
+                        "total",
+                        "pincode",
+                        "packages"
+                      ],
+                      "properties": {
+                        "deliverable": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "no_address",
+                            "empty",
+                            "not_serviced",
+                            "too_heavy"
+                          ]
+                        },
+                        "total": {
+                          "type": "number"
+                        },
+                        "pincode": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "packages": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "seller_name": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "line_item_ids": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "weight_g": {
+                                "type": "integer",
+                                "description": "Package weight: per item the higher of actual and volumetric weight."
+                              },
+                              "deliverable": {
+                                "type": "boolean"
+                              },
+                              "zone": {
+                                "type": "string",
+                                "enum": [
+                                  "local",
+                                  "regional",
+                                  "national",
+                                  "special"
+                                ]
+                              },
+                              "amount": {
+                                "type": "number",
+                                "description": "Rupees, GST included."
+                              },
+                              "chargeable_weight_g": {
+                                "type": "integer",
+                                "description": "Rounded up to whole weight slabs."
+                              },
+                              "arrives_from": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "arrives_to": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "not_serviced",
+                                  "too_heavy"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such open bag in this store, or it belongs to another shopper."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ]
+      }
+    },
     "/store/v1/products/{id}/attributes": {
       "get": {
         "summary": "A product's attribute values",

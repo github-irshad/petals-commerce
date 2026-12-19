@@ -164,6 +164,17 @@ module.exports = defineConfig({
       options: { providers: notificationProviders },
     },
     {
+      resolve: '@medusajs/medusa/fulfillment',
+      options: {
+        providers: [
+          // Medusa's own, kept for the platform location and returns.
+          { resolve: '@medusajs/medusa/fulfillment-manual', id: 'manual' },
+          // "Standard delivery" priced per seller package (#40, ADR-006): provider id "sbm-delivery_sbm".
+          { resolve: './src/modules/delivery-fulfillment', id: 'sbm' },
+        ],
+      },
+    },
+    {
       resolve: '@medusajs/medusa/tax',
       options: {
         providers: [

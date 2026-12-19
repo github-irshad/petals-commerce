@@ -536,6 +536,12 @@ export default defineMiddlewares({
       matcher: '/store/v1/wishlist',
       middlewares: [validateAndTransformBody(AddToWishlist)],
     },
+    // The bag's delivery per seller package (#40, #88)
+    {
+      method: ['GET'],
+      matcher: '/store/v1/carts/:id/delivery',
+      middlewares: [authenticate('customer', ['session', 'bearer'], { allowUnauthenticated: true }), rateLimit({ name: 'store-cart-delivery', windowMs: MIN, max: 60 })],
+    },
     // Saved addresses (#164): Indian addresses only, capped per account.
     {
       method: ['POST'],
