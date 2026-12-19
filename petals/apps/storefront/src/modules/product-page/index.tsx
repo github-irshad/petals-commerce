@@ -89,7 +89,7 @@ export default function ProductView({
             unitPrice={beauty && variants.length === 1 ? unitPrice(variants[0].price, extras?.declaration?.net_quantity) : null}
           />
           {beauty && extras?.lab_report && <LabBlock report={extras.lab_report} reportHref={`/api/products/${product.id}/lab-report`} />}
-          <ProductStory extras={extras} attributes={beauty ? attributes.filter((a) => a.code !== "skin_type" && a.code !== "hair_type") : attributes} description={product.description ?? null} returnWindowDays={returnWindowDays} beauty={beauty} />
+          <ProductStory productId={product.id} extras={extras} attributes={beauty ? attributes.filter((a) => a.code !== "skin_type" && a.code !== "hair_type") : attributes} description={product.description ?? null} returnWindowDays={returnWindowDays} beauty={beauty} />
         </section>
       </div>
       <PairsWellWith pairs={extras?.pairs_with ?? []} countryCode={countryCode} />
