@@ -112,7 +112,7 @@ class RazorpayProviderService extends AbstractPaymentProvider<RazorpayOptions> {
     if (captured) return { status: "captured", payment: captured }
     const authorized = items.find((p) => p.status === "authorized" && valid(p))
     if (authorized) return { status: "authorized", payment: authorized }
-    if (items.length && items.every((p) => p.status === "failed")) return { status: "error" }
+    // Failed attempts leave it pending: the shopper can pay again on the same Razorpay order.
     return { status: "pending" }
   }
 
@@ -167,6 +167,8 @@ class RazorpayProviderService extends AbstractPaymentProvider<RazorpayOptions> {
 
   /**
    * POST /hooks/payment/razorpay_razorpay. Signature-checked on the raw body.
+   * payment.failed needs nothing from Medusa (the shopper can pay again), so
+   * it isn't passed on: Medusa would otherwise try to place the order.
    * The event only names the session; Medusa then authorises it through
    * authorizePayment (which asks Razorpay), so a replayed or reordered event
    * changes nothing.
@@ -184,9 +186,7 @@ class RazorpayProviderService extends AbstractPaymentProvider<RazorpayOptions> {
         ? PaymentActions.SUCCESSFUL
         : body.event === "payment.authorized"
           ? PaymentActions.AUTHORIZED
-          : body.event === "payment.failed"
-            ? PaymentActions.FAILED
-            : null
+          : null
     if (!action || !orderId) return noWebhook()
     try {
       const order = await this.client_.getOrder(orderId)
