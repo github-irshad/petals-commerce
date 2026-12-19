@@ -155,7 +155,7 @@ One record per brand. A brand = sales channel + publishable key + this record + 
 | `return_window_days` | number | Default window; products can be stricter |
 | `announcement` | text, nullable | One service fact on the shop's announcement bar (#142); empty = "Hand-picked by Mike · N-day returns" |
 | `return_rules` | json | Non-returnable categories, tag-code rule, batch match for beauty |
-| `shipping_rules` | json | Rate card reference, weight limit, COD fee |
+| `shipping_rules` | json | Delivery rules (#87, schema `ShippingRules` in `src/lib/delivery/rules.ts`): `provider` (`manual`), `slab_g`, `default_item_weight_g`, `volumetric_divisor`, `max_package_g`, `fallback_origin_pincode`, `zones` (local, regional, national, special: `first_slab`, `extra_slab`, `transit_days_min`, `transit_days_max`), `blocked_pincodes`, `blocked_prefixes`. COD fee comes with #89 |
 | `cod_enabled` | boolean | Brand-level switch; `cod-rules` decides per order |
 | `support_email`, `support_phone` | text | Shown in emails and help |
 | `grievance_officer` | json | Name, email, address (legal requirement) |

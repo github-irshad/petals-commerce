@@ -9,5 +9,6 @@ One file per decision that is hard to reverse. Copy `template.md`, give it the n
 | [003](0003-provider-neutral-integrations.md) | Provider-neutral integrations, several providers at once | Accepted |
 | [004](0004-one-order-per-seller.md) | One Medusa order per seller, grouped under one checkout | Accepted |
 | [005](0005-encrypt-seller-kyc-and-bank-data.md) | App-level encryption for seller KYC and bank data | Accepted |
+| [006](0006-delivery-zones-and-trusted-pricing.md) | Delivery zones from PIN codes, priced on the server | Accepted |
 
 Statuses: Proposed, Accepted, Superseded by ADR-NNN, Rejected. Never edit an accepted ADR's decision; write a new one that supersedes it.

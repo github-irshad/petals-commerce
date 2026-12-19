@@ -1,4 +1,5 @@
 import { z } from "@medusajs/framework/zod"
+import { ShippingRules } from "../../../../lib/delivery/rules"
 
 const jsonObject = z.record(z.string(), z.unknown())
 const homeText = (max: number) => z.string().trim().min(1).max(max).regex(/^[^<>]*$/, "Use plain text.").optional()
@@ -17,7 +18,8 @@ export const AdminUpdateBrandConfig = z
     theme_key: z.string().trim().min(1).max(60),
     return_window_days: z.number().int().min(0).max(365),
     return_rules: jsonObject.nullable(),
-    shipping_rules: jsonObject.nullable(),
+    // Delivery zones, slabs and blocked PIN codes (#87, PRD §5 Delivery); checked in full so the cart can always read them.
+    shipping_rules: ShippingRules.nullable(),
     cod_enabled: z.boolean(),
     announcement: z.string().trim().max(120).regex(/^[^<>]*$/, "Use plain text.").nullable(),
     support_email: z.email().nullable(),
