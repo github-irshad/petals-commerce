@@ -52,6 +52,10 @@ jobs:
       # process; a full run sends far more codes than one shopper ever would.
       OTP_MAX_SENDS_PER_HOUR: "100000"
       OTP_MAX_SENDS_PER_NUMBER_PER_DAY: "100000"
+      # Razorpay provider in tests (#41): dummy values, Razorpay's API is stubbed.
+      RAZORPAY_KEY_ID: rzp_test_dummy
+      RAZORPAY_KEY_SECRET: dummy-secret
+      RAZORPAY_WEBHOOK_SECRET: dummy-webhook-secret
       MEDUSA_DISABLE_TELEMETRY: "true"
     steps:
       - uses: actions/checkout@v7

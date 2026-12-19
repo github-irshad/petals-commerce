@@ -1,0 +1,104 @@
+import crypto from "node:crypto"
+
+/*
+ * The few Razorpay REST calls we need (Orders API), with plain fetch: no
+ * vendor SDK in our code (ADR-003). Every call has a timeout.
+ * https://razorpay.com/docs/api/
+ */
+
+export const RAZORPAY_API = "https://api.razorpay.com/v1"
+const TIMEOUT_MS = 10_000
+
+export type RazorpayOrder = {
+  id: string
+  entity: "order"
+  amount: number
+  amount_paid: number
+  currency: string
+  receipt: string | null
+  status: "created" | "attempted" | "paid"
+  notes?: Record<string, string> | []
+}
+
+export type RazorpayPayment = {
+  id: string
+  entity: "payment"
+  amount: number
+  currency: string
+  status: "created" | "authorized" | "captured" | "refunded" | "failed"
+  order_id: string | null
+  method?: string
+  captured?: boolean
+  error_description?: string | null
+}
+
+export type RazorpayRefund = { id: string; entity: "refund"; amount: number; payment_id: string; status: string }
+
+export class RazorpayError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message)
+  }
+}
+
+export class RazorpayClient {
+  constructor(
+    private readonly keyId: string,
+    private readonly keySecret: string
+  ) {}
+
+  private async call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+    const res = await fetch(`${RAZORPAY_API}${path}`, {
+      method,
+      headers: {
+        authorization: `Basic ${Buffer.from(`${this.keyId}:${this.keySecret}`).toString("base64")}`,
+        "content-type": "application/json",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    const data = (await res.json().catch(() => ({}))) as { error?: { description?: string } } & T
+    if (!res.ok) throw new RazorpayError(data?.error?.description || `Razorpay answered ${res.status}`, res.status)
+    return data
+  }
+
+  createOrder(input: { amount: number; currency: string; receipt: string; notes: Record<string, string> }) {
+    // payment_capture: 1 = Razorpay captures as soon as the shopper pays (lifecycles §5).
+    return this.call<RazorpayOrder>("POST", "/orders", { ...input, payment_capture: 1 })
+  }
+
+  getOrder(orderId: string) {
+    return this.call<RazorpayOrder>("GET", `/orders/${encodeURIComponent(orderId)}`)
+  }
+
+  listOrderPayments(orderId: string) {
+    return this.call<{ items: RazorpayPayment[] }>("GET", `/orders/${encodeURIComponent(orderId)}/payments`)
+  }
+
+  getPayment(paymentId: string) {
+    return this.call<RazorpayPayment>("GET", `/payments/${encodeURIComponent(paymentId)}`)
+  }
+
+  capturePayment(paymentId: string, amount: number, currency: string) {
+    return this.call<RazorpayPayment>("POST", `/payments/${encodeURIComponent(paymentId)}/capture`, { amount, currency })
+  }
+
+  refundPayment(paymentId: string, amount: number, notes: Record<string, string>) {
+    return this.call<RazorpayRefund>("POST", `/payments/${encodeURIComponent(paymentId)}/refund`, { amount, notes })
+  }
+}
+
+/** Webhook signature: hex HMAC-SHA256 of the raw body with the webhook secret, compared in constant time. */
+export function validWebhookSignature(rawBody: string | Buffer, signature: string | undefined, secret: string): boolean {
+  if (!signature || !secret) return false
+  const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex")
+  const a = Buffer.from(expected, "utf8")
+  const b = Buffer.from(String(signature), "utf8")
+  return a.length === b.length && crypto.timingSafeEqual(a, b)
+}
+
+/** Rupees (Medusa amounts) to paise (Razorpay amounts). */
+export const toPaise = (rupees: number) => Math.round(rupees * 100)
+export const toRupees = (paise: number) => paise / 100
