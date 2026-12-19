@@ -150,7 +150,9 @@ The shopper pays once for the whole order group. The captured amount is **alloca
 - **Online payments** are captured at checkout (no separate capture step), unless a provider requires delayed capture.
 - **Cash on delivery** is its own payment provider: `cod_pending` (order placed, nothing paid) → `cod_collected` (courier collected on delivery) → `cod_remitted` (shipping provider paid us). A COD package that goes to RTO ends `cod_cancelled`.
 - Payment events come from the provider's webhook, signature-checked and idempotent (CLAUDE.md). The order is placed only on a confirmed capture or a confirmed COD order, never on the browser redirect alone.
-- Stock reserved at checkout is released if payment `failed` or nothing arrives within 30 minutes (*default*).
+- Stock is reserved only when the order is placed, after the payment is confirmed (#42), so a failed or abandoned payment never holds stock and there is nothing to release. A failed attempt leaves the payment `pending`: the shopper can pay again on the same provider order.
+- **Paid but not placed:** a **payment check** every 5 minutes (job `reconcile-razorpay-payments`) looks at bags paid through the provider that have no order and have been quiet for 15 minutes. If the provider confirms full payment it places the order (shopper closed the window and the webhook was lost); if the order can't be placed (an item sold out meanwhile), Medusa's cart-completion compensation refunds the payment in full. Bags still being paid for are never touched.
+- **One order per payment (#42):** placing the order is idempotent per bag (lock on the cart plus a check for an existing order), so pressing Place order twice, retries after a slow confirmation and repeated webhooks all end in the same single order.
 
 ---
 
