@@ -1,6 +1,7 @@
 import { ReactNode } from "react"
 import type { ProductExtras } from "@lib/data/shop"
 import { Icon, ProductCard, ProductGrid, ProductGridItem, Signature } from "@modules/ui"
+import { DeliveryCheck } from "./delivery-check"
 
 /*
  * Product page, under the buy box (board #149, design canvas "Product"):
@@ -44,12 +45,14 @@ function Party({ label, p }: { label: string; p: { name: string; address: string
 }
 
 export function ProductStory({
+  productId,
   extras,
   attributes,
   description,
   returnWindowDays,
   beauty = false,
 }: {
+  productId: string
   extras: ProductExtras | null
   attributes: Attr[]
   description: string | null
@@ -74,6 +77,8 @@ export function ProductStory({
           <Signature />
         </div>
       )}
+
+      <DeliveryCheck productId={productId} />
 
       <ul className="flex flex-col gap-3 text-body-s">
         <li className="flex items-start gap-2.5">

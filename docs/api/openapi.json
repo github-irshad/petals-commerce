@@ -66,6 +66,199 @@
         "description": "Brand comes from the publishable key's sales channel. Internal rules (return, shipping, templates) are never returned."
       }
     },
+    "/store/v1/carts/{id}/delivery": {
+      "get": {
+        "tags": [
+          "Delivery"
+        ],
+        "summary": "The bag's delivery per seller package (#40, #88)",
+        "description": "One package per seller: zone, weight, charge and arrival dates, and the total that the calculated 'Standard delivery' shipping option charges (Medusa's /store/shipping-options and /store/carts/:id/shipping-methods use the same server-side quote, so nothing the shopper sends changes the price). Not deliverable: reason no_address (no Indian delivery address yet), empty, not_serviced (a PIN code we don't deliver to) or too_heavy; total is 0 and the shipping method is dropped from the cart. Anyone holding the cart id, like Medusa's cart routes, except a cart that belongs to a shopper is shown only to that shopper. Requires a publishable key; the cart must be in its sales channel. 60 a minute per visitor.",
+        "operationId": "storeGetCartDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delivery quote.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "delivery": {
+                      "type": "object",
+                      "required": [
+                        "deliverable",
+                        "total",
+                        "pincode",
+                        "packages"
+                      ],
+                      "properties": {
+                        "deliverable": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "no_address",
+                            "empty",
+                            "not_serviced",
+                            "too_heavy"
+                          ]
+                        },
+                        "total": {
+                          "type": "number"
+                        },
+                        "pincode": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "packages": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "seller_name": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "line_item_ids": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "weight_g": {
+                                "type": "integer",
+                                "description": "Package weight: per item the higher of actual and volumetric weight."
+                              },
+                              "deliverable": {
+                                "type": "boolean"
+                              },
+                              "zone": {
+                                "type": "string",
+                                "enum": [
+                                  "local",
+                                  "regional",
+                                  "national",
+                                  "special"
+                                ]
+                              },
+                              "amount": {
+                                "type": "number",
+                                "description": "Rupees, GST included."
+                              },
+                              "chargeable_weight_g": {
+                                "type": "integer",
+                                "description": "Rounded up to whole weight slabs."
+                              },
+                              "arrives_from": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "arrives_to": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "not_serviced",
+                                  "too_heavy"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such open bag in this store, or it belongs to another shopper."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ]
+      }
+    },
+    "/store/v1/carts/mine": {
+      "post": {
+        "tags": [
+          "Bag"
+        ],
+        "summary": "The signed-in shopper's bag (#79)",
+        "description": "The account bag for this store, the same on every device. Send the guest bag this device had before signing in as cart_id: its items move into the account bag (at most 10 of one item and 30 different items; anything past that is left out), or it becomes the account bag when there is none. A bag that belongs to another account, is completed or is in another store is ignored. cart_id null: no bag yet. Signed-in shopper only; 30 a minute per visitor. Bag limits also apply on Medusa's POST /store/carts, /store/carts/:id/line-items (60 a minute) and /store/carts/:id/line-items/:line_id (400 'You can have up to 10 of one item in your bag.' / 'Your bag can hold up to 30 different items. Remove one to add this.'). Bags never reserve stock; placing the order does.",
+        "operationId": "storeClaimMyCart",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "cart_id": {
+                    "type": "string",
+                    "pattern": "^cart_[A-Za-z0-9]{1,60}$",
+                    "description": "This device's guest bag."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The bag to use.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cart_id": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "cart_id isn't a bag id."
+          },
+          "401": {
+            "description": "Not signed in, or the session ended."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ]
+      }
+    },
     "/store/v1/products/{id}/attributes": {
       "get": {
         "summary": "A product's attribute values",
@@ -4661,6 +4854,117 @@
           },
           "404": {
             "description": "Not published or not in this storefront."
+          }
+        },
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ]
+      }
+    },
+    "/store/v1/products/{id}/delivery": {
+      "get": {
+        "tags": [
+          "Delivery"
+        ],
+        "summary": "Check delivery to a PIN code (#87)",
+        "description": "The product page's 'Check delivery'. Whether one of this product (its heaviest variant) can reach the PIN code, and the earliest and latest arrival dates: the seller's ships-in days, then the zone's transit days (working days Monday to Saturday, India time). Zone comes from the seller's pickup PIN code and the delivery PIN code (local, regional, national, special areas); rules are the brand's delivery charges in admin. Published products in the key's sales channels only. Requires a publishable key. 30 a minute per visitor.",
+        "operationId": "storeCheckProductDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pincode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-8]\\d{5}$"
+            },
+            "description": "6-digit Indian PIN code."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deliverable with dates, or not deliverable with the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "pincode",
+                        "deliverable",
+                        "arrives_from",
+                        "arrives_to"
+                      ],
+                      "properties": {
+                        "pincode": {
+                          "type": "string"
+                        },
+                        "deliverable": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "arrives_from": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "arrives_to": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "pincode",
+                        "deliverable",
+                        "reason"
+                      ],
+                      "properties": {
+                        "pincode": {
+                          "type": "string"
+                        },
+                        "deliverable": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "not_serviced",
+                            "too_heavy"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a valid PIN code, or no publishable key."
+          },
+          "404": {
+            "description": "Product not found in this store."
+          },
+          "429": {
+            "description": "Too many checks; try again in a minute."
           }
         },
         "security": [

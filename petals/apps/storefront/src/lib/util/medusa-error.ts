@@ -24,7 +24,8 @@ export default function medusaError(error: unknown): never {
         ? data.message || String(data)
         : data
 
-    throw new Error(message.charAt(0).toUpperCase() + message.slice(1) + ".")
+    const text = message.charAt(0).toUpperCase() + message.slice(1)
+    throw new Error(/[.!?]$/.test(text) ? text : text + ".")
   } else if (err.request) {
     throw new Error("No response received: " + String(err.request))
   } else {

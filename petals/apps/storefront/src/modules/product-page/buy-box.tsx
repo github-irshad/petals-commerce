@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation"
 import { useMemo, useState, useTransition } from "react"
-import { addToCart } from "@lib/data/cart"
+import { addToBag } from "@lib/data/cart"
 import { BAG_CHANGED } from "@modules/layout/components/bag-link"
 import { Icon, Price } from "@modules/ui"
 import { WishlistHeart } from "@modules/wishlist/heart"
@@ -74,7 +74,12 @@ export default function BuyBox({
     setState("added") // optimistic
     start(async () => {
       try {
-        await addToCart({ variantId: chosen.id, quantity: 1, countryCode })
+        const r = await addToBag({ variantId: chosen.id, quantity: 1, countryCode })
+        if (!r.ok) {
+          setState("error")
+          setMessage(r.message ?? "We couldn't add this to your bag. Please try again.")
+          return
+        }
         window.dispatchEvent(new Event(BAG_CHANGED)) // header bag count
         // "Move to bag" from the wishlist (#165): once it's in the bag, take it off the wishlist.
         if (new URLSearchParams(window.location.search).get("from") === "wishlist" && wishlist.saved.has(productId)) {

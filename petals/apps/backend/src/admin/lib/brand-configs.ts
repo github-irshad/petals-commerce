@@ -14,13 +14,35 @@ export type BrandConfig = {
   announcement: string | null
   homepage: Partial<Record<HomeKey, string>> | null
   grievance_officer: { name: string; email: string; address: string } | null
+  shipping_rules?: DeliveryRules | null
   sales_channel?: { id: string; name: string } | null
   updated_at?: string
 }
 
 export type BrandConfigUpdate = Partial<
-  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "announcement" | "homepage" | "support_email" | "support_phone" | "grievance_officer">
+  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "announcement" | "homepage" | "support_email" | "support_phone" | "grievance_officer" | "shipping_rules">
 >
+
+/** Delivery charges and areas (#87, PRD §5 Delivery); the server checks them in full (lib/delivery/rules.ts). */
+export const DELIVERY_ZONES = [
+  ["local", "Local", "Same first 3 PIN digits (about the same city)"],
+  ["regional", "Regional", "Same postal circle (about the same state)"],
+  ["national", "National", "Rest of India"],
+  ["special", "Special areas", "North-East, Jammu & Kashmir, Ladakh, Sikkim, Andaman & Nicobar, Lakshadweep"],
+] as const
+export type DeliveryZone = (typeof DELIVERY_ZONES)[number][0]
+export type ZoneRate = { first_slab: number; extra_slab: number; transit_days_min: number; transit_days_max: number }
+export type DeliveryRules = {
+  provider: "manual"
+  slab_g: number
+  default_item_weight_g: number
+  volumetric_divisor: number
+  max_package_g: number
+  fallback_origin_pincode: string
+  zones: Record<DeliveryZone, ZoneRate>
+  blocked_pincodes: string[]
+  blocked_prefixes: string[]
+}
 
 /** Homepage words and photos (#94). Empty = the shop's default copy. [key, label, max length] */
 export const HOME_FIELDS = [
