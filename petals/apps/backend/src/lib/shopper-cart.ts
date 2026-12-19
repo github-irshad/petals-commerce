@@ -122,13 +122,18 @@ export async function cartLimits(req: MedusaRequest, _res: MedusaResponse, next:
       return next()
     }
 
+    if (Number(body.quantity) > MAX_LINE_QUANTITY) throw tooMany()
+    const { data } = await req.scope.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "cart", fields: ["id", "items.id", "items.variant_id", "items.quantity"], filters: { id: cartId } })
+    const items = ((data[0] as unknown as { items?: ({ id: string; variant_id?: string | null; quantity: number } | null)[] } | undefined)?.items ?? []).filter((i): i is NonNullable<typeof i> => !!i)
+
     if (lineId) {
-      if (Number(body.quantity) > MAX_LINE_QUANTITY) throw tooMany()
+      // Other lines of the same item count too.
+      const line = items.find((i) => i.id === lineId)
+      const others = line ? items.filter((i) => i.id !== lineId && i.variant_id === line.variant_id).reduce((n, i) => n + Number(i.quantity), 0) : 0
+      if (others + Number(body.quantity) > MAX_LINE_QUANTITY) throw tooMany()
       return next()
     }
 
-    const { data } = await req.scope.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "cart", fields: ["id", "items.variant_id", "items.quantity"], filters: { id: cartId } })
-    const items = ((data[0] as unknown as CartRow | undefined)?.items ?? []).filter((i): i is NonNullable<typeof i> => !!i)
     const variants = new Set(items.map((i) => i.variant_id))
     const existing = items.filter((i) => i.variant_id === body.variant_id).reduce((n, i) => n + Number(i.quantity), 0)
     if (existing + Number(body.quantity ?? 1) > MAX_LINE_QUANTITY) throw tooMany()
