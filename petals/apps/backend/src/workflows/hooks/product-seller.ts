@@ -5,6 +5,7 @@ import { SELLER_MODULE } from "../../modules/seller"
 import type SellerModuleService from "../../modules/seller/service"
 import { PRODUCT_APPROVAL_MODULE } from "../../modules/product-approval"
 import type ProductApprovalModuleService from "../../modules/product-approval/service"
+import { linkDefaultShippingProfile } from "../../lib/shipping-profile"
 
 /**
  * Every product belongs to a seller (board #96). Product creation must pass
@@ -57,7 +58,10 @@ createProductsWorkflow.hooks.productsCreated(
       [PRODUCT_APPROVAL_MODULE]: { listing_id: listings[i].id },
     }))
     await link.create(listingLinks)
-    return new StepResponse(links, { links: [...links, ...listingLinks], listingIds: listings.map((l) => l.id) })
+
+    // Products need a shipping profile to be offered delivery (#40).
+    const profileLinks = await linkDefaultShippingProfile(container, products.map((p) => p.id))
+    return new StepResponse(links, { links: [...links, ...listingLinks, ...profileLinks], listingIds: listings.map((l) => l.id) })
   },
   async (undo, { container }) => {
     if (!undo?.links?.length) {

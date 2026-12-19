@@ -16,7 +16,8 @@ export const SBM = {
   },
   fulfillmentSetName: "Selected by Mike – India delivery",
   serviceZoneName: "India",
-  // Placeholder until per-seller delivery charges (board #88); editable in admin.
+  // Flat placeholder made by sales-channel-sbm; sbm-delivery-option replaces it with
+  // the calculated per-seller charge (#40, ADR-006). `amount` is used only by that placeholder.
   standardShipping: { name: "Standard delivery", amount: 99, code: "standard" },
 } as const
 
