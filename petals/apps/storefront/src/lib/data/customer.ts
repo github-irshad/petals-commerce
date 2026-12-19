@@ -16,6 +16,7 @@ import {
   removeCartId,
   removePendingCustomer,
   setAuthToken,
+  setCartId,
   setPendingCustomer,
 } from "./cookies"
 
@@ -263,18 +264,27 @@ export async function signout(countryCode: string) {
   redirect(`/${countryCode}/account`)
 }
 
-export async function transferCart() {
-  const cartId = await getCartId()
-
-  if (!cartId) {
-    return
-  }
-
+/**
+ * The signed-in shopper's account bag (#79), the same on every device. This
+ * device's guest bag is sent along: its items move into the account bag, or
+ * it becomes the account bag. The bag cookie then points at the result.
+ */
+export async function transferCart(): Promise<string | null> {
   const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) return null
 
-  await sdk.store.cart.transferCart(cartId, {}, headers)
+  const cookieId = await getCartId()
+  const guest = cookieId && /^cart_[A-Za-z0-9]{1,60}$/.test(cookieId) ? cookieId : undefined
+  const { cart_id } = await sdk.client.fetch<{ cart_id: string | null }>("/store/v1/carts/mine", {
+    method: "POST",
+    body: guest ? { cart_id: guest } : {},
+    headers,
+    cache: "no-store",
+  })
+  if (cart_id && cart_id !== cookieId) await setCartId(cart_id)
 
   const cartCacheTag = await getCacheTag("carts")
   revalidateTag(cartCacheTag, { expire: 0 })
+  return cart_id
 }
 

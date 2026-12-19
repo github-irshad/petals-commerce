@@ -198,6 +198,67 @@
         ]
       }
     },
+    "/store/v1/carts/mine": {
+      "post": {
+        "tags": [
+          "Bag"
+        ],
+        "summary": "The signed-in shopper's bag (#79)",
+        "description": "The account bag for this store, the same on every device. Send the guest bag this device had before signing in as cart_id: its items move into the account bag (at most 10 of one item and 30 different items; anything past that is left out), or it becomes the account bag when there is none. A bag that belongs to another account, is completed or is in another store is ignored. cart_id null: no bag yet. Signed-in shopper only; 30 a minute per visitor. Bag limits also apply on Medusa's POST /store/carts, /store/carts/:id/line-items (60 a minute) and /store/carts/:id/line-items/:line_id (400 'You can have up to 10 of one item in your bag.' / 'Your bag can hold up to 30 different items. Remove one to add this.'). Bags never reserve stock; placing the order does.",
+        "operationId": "storeClaimMyCart",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "cart_id": {
+                    "type": "string",
+                    "pattern": "^cart_[A-Za-z0-9]{1,60}$",
+                    "description": "This device's guest bag."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The bag to use.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cart_id": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "cart_id isn't a bag id."
+          },
+          "401": {
+            "description": "Not signed in, or the session ended."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ]
+      }
+    },
     "/store/v1/products/{id}/attributes": {
       "get": {
         "summary": "A product's attribute values",
