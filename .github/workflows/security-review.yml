@@ -50,7 +50,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: anthropics/claude-code-action@ec1c53dd7d807f616c51b3a896319ec433396a0b # v1
+      - uses: anthropics/claude-code-action@900b4e4012c91a2eec5090052a40db5ade04e996 # v1
         if: steps.token.outputs.present == 'true'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
