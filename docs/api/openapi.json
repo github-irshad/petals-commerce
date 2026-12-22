@@ -72,7 +72,7 @@
           "Delivery"
         ],
         "summary": "The bag's delivery per seller package (#40, #88)",
-        "description": "One package per seller: zone, weight, charge and arrival dates, and the total that the calculated 'Standard delivery' shipping option charges (Medusa's /store/shipping-options and /store/carts/:id/shipping-methods use the same server-side quote, so nothing the shopper sends changes the price). Not deliverable: reason no_address (no Indian delivery address yet), empty, not_serviced (a PIN code we don't deliver to) or too_heavy; total is 0 and the shipping method is dropped from the cart. Anyone holding the cart id, like Medusa's cart routes, except a cart that belongs to a shopper is shown only to that shopper. Requires a publishable key; the cart must be in its sales channel. 60 a minute per visitor.",
+        "description": "One package per seller: zone, weight, charge and arrival dates, and the total that the calculated 'Standard delivery' shipping option charges (Medusa's /store/shipping-options and /store/carts/:id/shipping-methods use the same server-side quote, so nothing the shopper sends changes the price). Packages are listed even before there is an address (seller name and city, the lines in each, brand and whether each line is returnable), with reason no_address and no price. Query pincode prices a bag that has no address yet (e.g. the PIN code checked on a product page); the cart's own address always wins. Not deliverable: reason no_address (no Indian delivery address or PIN code yet), empty, not_serviced (a PIN code we don't deliver to) or too_heavy; total is 0 and the shipping method is dropped from the cart. Anyone holding the cart id, like Medusa's cart routes, except a cart that belongs to a shopper is shown only to that shopper. Requires a publishable key; the cart must be in its sales channel. 60 a minute per visitor.",
         "operationId": "storeGetCartDelivery",
         "parameters": [
           {
@@ -81,6 +81,16 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "pincode",
+            "in": "query",
+            "required": false,
+            "description": "6-digit Indian PIN code to preview charges and dates for a bag with no address yet. Ignored when the bag has an address.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-8][0-9]{5}$"
             }
           }
         ],
@@ -129,10 +139,39 @@
                                 "type": "string",
                                 "nullable": true
                               },
+                              "seller_city": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "The seller's pickup city."
+                              },
                               "line_item_ids": {
                                 "type": "array",
                                 "items": {
                                   "type": "string"
+                                }
+                              },
+                              "lines": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "required": [
+                                    "line_item_id",
+                                    "brand",
+                                    "returnable"
+                                  ],
+                                  "properties": {
+                                    "line_item_id": {
+                                      "type": "string"
+                                    },
+                                    "brand": {
+                                      "type": "string",
+                                      "nullable": true,
+                                      "description": "The maker's brand, kept as the product's own."
+                                    },
+                                    "returnable": {
+                                      "type": "boolean"
+                                    }
+                                  }
                                 }
                               },
                               "weight_g": {
@@ -170,6 +209,7 @@
                               "reason": {
                                 "type": "string",
                                 "enum": [
+                                  "no_address",
                                   "not_serviced",
                                   "too_heavy"
                                 ]
@@ -189,6 +229,9 @@
           },
           "429": {
             "description": "Too many requests."
+          },
+          "400": {
+            "description": "pincode is not a 6-digit Indian PIN code."
           }
         },
         "security": [

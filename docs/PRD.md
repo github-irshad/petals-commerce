@@ -213,7 +213,7 @@ Mike can see, for every order, whether it made money and how much: our earnings 
 ### Tax
 
 - HSN, GST rate and unit live on the product. Invoices are frozen once issued; corrections go through credit notes.
-- Same state: CGST + SGST. Different states: IGST. Union territories: UTGST.
+- "Same state" means the seller's GST state and the delivery state (each seller is the supplier, not the marketplace). Same state: CGST + SGST. Different states: IGST. Within a union territory without a legislature (Chandigarh, Ladakh, Lakshadweep, Andaman and Nicobar, Dadra and Nagar Haveli and Daman and Diu): CGST + UTGST. A delivery charge covering several sellers' packages is split by each package's share.
 - Every fee charged to sellers carries 18% GST on a proper tax invoice.
 
 ### Security and privacy
