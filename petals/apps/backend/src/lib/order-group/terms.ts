@@ -59,6 +59,8 @@ export async function writeOrderTerms(
         delivery_zone: priced?.zone ?? null,
         weight_slab_g: priced?.chargeable_weight_g ?? null,
         delivery_charge: priced?.amount ?? 0,
+        arrives_from: priced?.arrives_from ?? null,
+        arrives_to: priced?.arrives_to ?? null,
         return_window_days: returnWindow,
         cod: input.cod,
         shopper_terms_version: shopperTerms?.version ?? null,

@@ -288,3 +288,30 @@ export async function placeMyOrder(): Promise<PlaceResult> {
     return { ok: false, message: "We're still confirming your payment.", retry: true }
   }
 }
+
+export type ConfirmationPackage = {
+  seller_name: string | null
+  seller_city: string | null
+  arrives_from: string | null
+  arrives_to: string | null
+  items: { title: string; variant: string | null; quantity: number; thumbnail: string | null }[]
+}
+export type Confirmation =
+  | { status: "pending"; first_name: string | null }
+  | { status: "placed"; number: string; first_name: string | null; placed_at: string; total: number; currency_code: string; packages: ConfirmationPackage[] }
+
+/**
+ * The "Order placed" page (#177, API GET /store/v1/orders/:id/confirmation):
+ * "signed_out" when there is no session, null when it isn't this shopper's order.
+ */
+export async function getOrderConfirmation(orderId: string): Promise<Confirmation | "signed_out" | null> {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) return "signed_out"
+  if (!/^order_[A-Za-z0-9]{1,60}$/.test(orderId)) return null
+  try {
+    const { confirmation } = await sdk.client.fetch<{ confirmation: Confirmation }>(`/store/v1/orders/${orderId}/confirmation`, { headers, cache: "no-store" })
+    return confirmation
+  } catch {
+    return null
+  }
+}

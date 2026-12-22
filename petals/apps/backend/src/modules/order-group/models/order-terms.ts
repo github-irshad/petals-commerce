@@ -20,6 +20,9 @@ const OrderTerms = model
     delivery_zone: model.text().nullable(),
     weight_slab_g: model.number().nullable(),
     delivery_charge: model.bigNumber(),
+    // The delivery promise shown at checkout (#177), as IST calendar dates.
+    arrives_from: model.text().nullable(),
+    arrives_to: model.text().nullable(),
     return_window_days: model.number(),
     cod: model.boolean().default(false),
     shopper_terms_version: model.text().nullable(),

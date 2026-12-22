@@ -21,6 +21,7 @@ medusaIntegrationTestRunner({
     let regionId: string
     let sellers: Record<string, string>
     let variants: Record<string, string>
+    let codes: string[]
 
     beforeEach(async () => {
       const container = getContainer()
@@ -60,16 +61,34 @@ medusaIntegrationTestRunner({
       }
     })
 
-    async function place(lines: string[]) {
-      const { data } = await api.post("/store/carts", { region_id: regionId, email: "asha@example.com" }, store)
+    beforeEach(() => {
+      codes = []
+      const notifications = getContainer().resolve(Modules.NOTIFICATION)
+      const original = notifications.createNotifications.bind(notifications)
+      jest.spyOn(notifications, "createNotifications").mockImplementation(async (n: any) => {
+        if (n.template === "shopper-otp-dev") codes.push(n.data.code)
+        return original(n)
+      })
+    })
+    afterEach(() => jest.restoreAllMocks())
+
+    const as = (token: string) => ({ headers: { ...store.headers, authorization: `Bearer ${token}` } })
+    async function signUp(phone: string) {
+      await api.post("/store/v1/auth/otp/send", { phone }, store)
+      const v = await api.post("/store/v1/auth/otp/verify", { phone, code: codes.at(-1) }, store)
+      return (await api.post("/store/v1/auth/otp/signup", { ticket: v.data.signup_ticket, full_name: "Asha K", adult: true, privacy_consent: true }, store)).data.token as string
+    }
+
+    async function place(lines: string[], who = store) {
+      const { data } = await api.post("/store/carts", { region_id: regionId, email: "asha@example.com" }, who)
       const cartId = data.cart.id as string
-      for (const v of lines) await api.post(`/store/carts/${cartId}/line-items`, { variant_id: variants[v], quantity: 1 }, store)
-      await api.post(`/store/carts/${cartId}`, { shipping_address: { first_name: "Asha", address_1: "2 Church St", city: "Bengaluru", province: "in-ka", postal_code: "560034", country_code: "in", phone: "9800000000" } }, store)
-      const { data: opts } = await api.get(`/store/shipping-options?cart_id=${cartId}`, store)
-      await api.post(`/store/carts/${cartId}/shipping-methods`, { option_id: opts.shipping_options[0].id }, store)
-      const { data: pc } = await api.post("/store/payment-collections", { cart_id: cartId }, store)
-      await api.post(`/store/payment-collections/${pc.payment_collection.id}/payment-sessions`, { provider_id: "pp_system_default" }, store)
-      const { data: done } = await api.post(`/store/carts/${cartId}/complete`, {}, store)
+      for (const v of lines) await api.post(`/store/carts/${cartId}/line-items`, { variant_id: variants[v], quantity: 1 }, who)
+      await api.post(`/store/carts/${cartId}`, { shipping_address: { first_name: "Asha", address_1: "2 Church St", city: "Bengaluru", province: "in-ka", postal_code: "560034", country_code: "in", phone: "9800000000" } }, who)
+      const { data: opts } = await api.get(`/store/shipping-options?cart_id=${cartId}`, who)
+      await api.post(`/store/carts/${cartId}/shipping-methods`, { option_id: opts.shipping_options[0].id }, who)
+      const { data: pc } = await api.post("/store/payment-collections", { cart_id: cartId }, who)
+      await api.post(`/store/payment-collections/${pc.payment_collection.id}/payment-sessions`, { provider_id: "pp_system_default" }, who)
+      const { data: done } = await api.post(`/store/carts/${cartId}/complete`, {}, who)
       expect(done.type).toBe("order")
       return { cartId, orderId: done.order.id as string }
     }
@@ -230,6 +249,33 @@ medusaIntegrationTestRunner({
       expect(await groups.listOrderGroups({ cart_id: cartId })).toHaveLength(0)
     })
 
+    it("shows the order confirmation only to the shopper who placed it", async () => {
+      const asha = await signUp("9811111111")
+      const ravi = await signUp("9822222222")
+      const { cartId, orderId } = await place(["Saree", "Mundu"], as(asha))
+      await groupFor(cartId)
+      const { data } = await api.get(`/store/v1/orders/${orderId}/confirmation`, as(asha))
+      const c = data.confirmation
+      expect(c).toMatchObject({ status: "placed", number: expect.stringMatching(/^SBM-\d{4,}$/), first_name: "Asha" })
+      expect(c.packages).toHaveLength(2)
+      expect(c.packages.map((p: Row) => p.seller_name).sort()).toEqual(["blr-looms", "kochi-craft"])
+      expect(c.packages[0].arrives_from).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(c.packages.flatMap((p: Row) => p.items.map((i: Row) => i.title)).sort()).toEqual(["Mundu", "Saree"])
+      expect((await api.get(`/store/v1/orders/${orderId}/confirmation`, as(ravi)).catch((e: any) => e.response)).status).toBe(404)
+      expect((await api.get(`/store/v1/orders/${orderId}/confirmation`, store).catch((e: any) => e.response)).status).toBe(401)
+    })
+
+    it("says pending until the order is grouped", async () => {
+      const asha = await signUp("9833333333")
+      const { cartId, orderId } = await place(["Mundu"], as(asha))
+      await groupFor(cartId)
+      const groups = getContainer().resolve(ORDER_GROUP_MODULE) as any
+      const [g] = await groups.listOrderGroups({ cart_id: cartId })
+      await groups.deleteOrderGroups([g.id])
+      const { data } = await api.get(`/store/v1/orders/${orderId}/confirmation`, as(asha))
+      expect(data.confirmation).toEqual({ status: "pending", first_name: "Asha" })
+    })
+
     it("groups orders the event missed, once", async () => {
       const { cartId, orderId } = await place(["Saree", "Mundu"])
       await groupFor(cartId)
@@ -237,7 +283,7 @@ medusaIntegrationTestRunner({
       const groups = getContainer().resolve(ORDER_GROUP_MODULE) as any
       const [g] = await groups.listOrderGroups({ cart_id: cartId })
       const { undoOrderGroup } = require("../../src/lib/order-group/place")
-      const links = (await query().graph({ entity: "order_group", fields: ["orders.id"], filters: { id: g.id } })).data[0].orders.map((o: Row) => o.id)
+      const links = ((await query().graph({ entity: "order_group", fields: ["orders.id"], filters: { id: g.id } })).data[0] as Row).orders.map((o: Row) => o.id)
       const { data: kids } = await query().graph({ entity: "order", fields: ["id", "seller.id", "items.id"], filters: { id: links } })
       const holds = await getContainer().resolve(Modules.INVENTORY).listReservationItems({})
       await undoOrderGroup(getContainer(), {
