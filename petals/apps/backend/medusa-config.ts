@@ -177,6 +177,9 @@ module.exports = defineConfig({
       resolve: './src/modules/wishlist',
     },
     {
+      resolve: './src/modules/order-group',
+    },
+    {
       resolve: '@medusajs/medusa/notification',
       options: { providers: notificationProviders },
     },
