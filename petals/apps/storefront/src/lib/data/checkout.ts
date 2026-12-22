@@ -243,6 +243,14 @@ export async function startPayment(kind: "razorpay" | "test"): Promise<PaymentSt
       cache: "no-store",
     })
     if (!cart.region_id) return { ok: false, message: "Your bag has expired. Please go back to your bag." }
+    // Pressing Pay again (e.g. the first window paid but the page didn't confirm) must reuse the
+    // Razorpay order already made for this total: a new session would delete the one holding the
+    // payment, leaving it with no order to match.
+    const existing = ((cart.payment_collection?.payment_sessions ?? []) as SessionRow[]).find((s) => s?.provider_id === RAZORPAY)
+    const ed = (existing?.data ?? {}) as { razorpay_order_id?: string; key_id?: string; amount?: number; currency?: string }
+    if (kind === "razorpay" && ed.razorpay_order_id && ed.key_id && Number(ed.amount) === Math.round(Number(cart.total) * 100)) {
+      return { ok: true, kind: "razorpay", razorpay_order_id: String(ed.razorpay_order_id), key_id: String(ed.key_id), amount: Number(ed.amount), currency: String(ed.currency ?? "INR") }
+    }
     await sdk.store.payment.initiatePaymentSession(cart, { provider_id: provider }, {}, headers)
     await refreshCart()
     if (kind === "test") return { ok: true, kind: "test" }
