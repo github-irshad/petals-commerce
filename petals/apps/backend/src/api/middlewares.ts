@@ -47,7 +47,7 @@ import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEm
 import { documentUpload, productPhotosUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
-import { changedIndianAddress, newIndianAddress } from './address-guard'
+import { cartAddresses, changedIndianAddress, newIndianAddress } from './address-guard'
 import { AddToWishlist, WishlistQuery } from '../lib/wishlist'
 import { DeliveryCheckQuery } from '../lib/delivery'
 import { cartLimits, ClaimCart } from '../lib/shopper-cart'
@@ -546,7 +546,13 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/store/carts',
-      middlewares: [cartLimits],
+      middlewares: [cartLimits, cartAddresses],
+    },
+    // Bag addresses are Indian; a GSTIN is the only extra on billing (#174)
+    {
+      method: ['POST'],
+      matcher: '/store/carts/:id',
+      middlewares: [rateLimit({ name: 'store-cart-update', windowMs: MIN, max: 60 }), cartAddresses],
     },
     {
       method: ['POST'],

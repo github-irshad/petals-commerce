@@ -30,8 +30,8 @@ export type SavedAddress = {
   is_default_shipping: boolean
 }
 
-const stateName = (code?: string | null) => STATES.find(([c]) => c === code)?.[1] ?? code ?? ""
-const blank: AddressInput = { address_name: "Home", first_name: "", last_name: "", phone: "", address_1: "", address_2: "", city: "", province: "", postal_code: "", is_default_shipping: false }
+export const stateName = (code?: string | null) => STATES.find(([c]) => c === code)?.[1] ?? code ?? ""
+export const blankAddress: AddressInput = { address_name: "Home", first_name: "", last_name: "", phone: "", address_1: "", address_2: "", city: "", province: "", postal_code: "", is_default_shipping: false }
 
 function toInput(a: SavedAddress): AddressInput {
   return {
@@ -63,7 +63,7 @@ const SERVER_FIELD: Record<string, string> = {
   first_name: "ad-first", phone: "ad-phone", address_1: "ad-line1", city: "ad-city", postal_code: "ad-pin", province: "ad-state", address_name: "ad-label",
 }
 
-function AddressForm({ initial, id, onDone }: { initial: AddressInput; id: string | null; onDone: () => void }) {
+export function AddressForm({ initial, id, onDone, onCancel }: { initial: AddressInput; id: string | null; onDone: () => void; onCancel?: () => void }) {
   const [v, setV] = useState(initial)
   const [errors, setErrors] = useState<FormError[]>([])
   const [pending, start] = useTransition()
@@ -129,7 +129,7 @@ function AddressForm({ initial, id, onDone }: { initial: AddressInput; id: strin
       </label>
       <div className="flex flex-wrap gap-3">
         <Button type="submit" pending={pending} pendingLabel="Saving…">{id ? "Save address" : "Add address"}</Button>
-        <Button type="button" variant="outline" onClick={onDone} disabled={pending}>Cancel</Button>
+        <Button type="button" variant="outline" onClick={onCancel ?? onDone} disabled={pending}>Cancel</Button>
       </div>
     </form>
   )
@@ -197,7 +197,7 @@ export default function AddressesView({ addresses }: { addresses: SavedAddress[]
         <AddressForm
           key={editing}
           id={editing === "new" ? null : editing}
-          initial={current ? toInput(current) : { ...blank, is_default_shipping: addresses.length === 0 }}
+          initial={current ? toInput(current) : { ...blankAddress, is_default_shipping: addresses.length === 0 }}
           onDone={() => setEditing(null)}
         />
       )}

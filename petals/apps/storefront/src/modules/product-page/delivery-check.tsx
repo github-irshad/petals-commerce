@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState, useTransition } from "react"
 import { checkDelivery, type DeliveryCheck as Result } from "@lib/data/delivery"
 import { Button, Icon, useOnline } from "@modules/ui"
+import { arrivalText } from "@lib/util/arrival"
 
 /*
  * "Check delivery" on the product page (#150, design canvas "Product"):
@@ -13,17 +14,7 @@ import { Button, Icon, useOnline } from "@modules/ui"
 const KEY = "sbm_pincode"
 const PIN = /^[1-8]\d{5}$/
 
-const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })
-const weekday = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
-
-export function arrivalText(from: string, to: string) {
-  if (from === to) return `Arrives by ${weekday(to)}`
-  const [fy, fm] = from.split("-")
-  const [ty, tm] = to.split("-")
-  // Same month: "Arrives 24–29 Dec"; else "Arrives 30 Dec – 2 Jan".
-  if (fy === ty && fm === tm) return `Arrives ${Number(from.slice(8))}–${day(to)}`
-  return `Arrives ${day(from)} – ${day(to)}`
-}
+export { arrivalText } from "@lib/util/arrival"
 
 export function DeliveryCheck({ productId }: { productId: string }) {
   const online = useOnline()
