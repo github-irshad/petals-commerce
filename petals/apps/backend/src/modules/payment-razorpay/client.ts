@@ -29,6 +29,11 @@ export type RazorpayPayment = {
   order_id: string | null
   method?: string
   captured?: boolean
+  /** Paise already refunded. */
+  amount_refunded?: number
+  refund_status?: "partial" | "full" | null
+  /** Unix seconds. */
+  created_at?: number
   error_description?: string | null
 }
 
@@ -81,12 +86,18 @@ export class RazorpayClient {
     return this.call<RazorpayPayment>("GET", `/payments/${encodeURIComponent(paymentId)}`)
   }
 
+  /** Payments created between `from` and `to` (unix seconds), newest first, at most 100 a page. */
+  listPayments(input: { from: number; to: number; count: number; skip: number }) {
+    const q = new URLSearchParams({ from: String(input.from), to: String(input.to), count: String(input.count), skip: String(input.skip) })
+    return this.call<{ items: RazorpayPayment[] }>("GET", `/payments?${q}`)
+  }
+
   capturePayment(paymentId: string, amount: number, currency: string) {
     return this.call<RazorpayPayment>("POST", `/payments/${encodeURIComponent(paymentId)}/capture`, { amount, currency })
   }
 
-  refundPayment(paymentId: string, amount: number, notes: Record<string, string>) {
-    return this.call<RazorpayRefund>("POST", `/payments/${encodeURIComponent(paymentId)}/refund`, { amount, notes })
+  refundPayment(paymentId: string, amount: number, notes: Record<string, string>, receipt?: string) {
+    return this.call<RazorpayRefund>("POST", `/payments/${encodeURIComponent(paymentId)}/refund`, { amount, notes, ...(receipt ? { receipt } : {}) })
   }
 }
 

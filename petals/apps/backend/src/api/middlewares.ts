@@ -35,6 +35,7 @@ import { DeleteAccount } from '../lib/shopper-account'
 import { requireCurrentSession } from '../lib/shopper-session'
 import { ChangePhone, ConfirmEmail, EmailCode, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
+import { ListOrphanRefunds } from '../lib/payment-orphans'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
 import { SellerProductsQuery } from '../lib/seller-product-list'
@@ -670,6 +671,12 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/admin/v1/product-requests/:id',
       middlewares: [validateAndTransformBody(UpdateProductRequest)],
+    },
+    // Payments refunded because they had no order (board #208)
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/payment-checks/refunds',
+      middlewares: [validateAndTransformQuery(ListOrphanRefunds, {})],
     },
     // Help tips and FAQs (board #112)
     {

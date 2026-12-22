@@ -8408,6 +8408,149 @@
         }
       }
     },
+    "/admin/v1/payment-checks/refunds": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List payments refunded because they had no order (#208)",
+        "operationId": "adminListOrphanPaymentRefunds",
+        "description": "Captured payments that ended up with no order (for example, the bag changed after paying), found by the payment check every 15 minutes and refunded in full, once.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "refunded",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "refunds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "provider": {
+                            "type": "string",
+                            "example": "razorpay"
+                          },
+                          "provider_payment_id": {
+                            "type": "string"
+                          },
+                          "provider_order_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "cart_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "amount": {
+                            "type": "integer",
+                            "description": "Smallest currency unit (paise) refunded."
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "refunded",
+                              "failed"
+                            ]
+                          },
+                          "provider_refund_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "error": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "attempts": {
+                            "type": "integer"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad filter."
+          },
+          "401": {
+            "description": "Not signed in."
+          }
+        }
+      }
+    },
     "/store/v1/auth/otp/send": {
       "post": {
         "tags": [
