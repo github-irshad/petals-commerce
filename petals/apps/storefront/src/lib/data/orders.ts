@@ -29,40 +29,6 @@ export const retrieveOrder = async (id: string) => {
     .catch((err) => medusaError(err))
 }
 
-export const listOrders = async (
-  limit: number = 10,
-  offset: number = 0,
-  filters?: Record<string, unknown>
-) => {
-  const headers = {
-    ...(await getAuthHeaders()),
-  }
-
-  const next = {
-    ...(await getCacheOptions("orders")),
-  }
-
-  return sdk.client
-    .fetch<HttpTypes.StoreOrderListResponse>(`/store/orders`, {
-      method: "GET",
-      query: {
-        limit,
-        offset,
-        order: "-created_at",
-        fields: "*items,+items.metadata,*items.variant,*items.product,+metadata",
-        ...filters,
-      },
-      headers,
-      next,
-      cache: "force-cache",
-    })
-    // One row per checkout (ADR-007): a multi-seller checkout also has one order per seller
-    // (marked sbm_checkout_order_id); they are listed through their checkout until the order
-    // pages show order groups.
-    .then(({ orders }) => orders.filter((o) => !(o.metadata as Record<string, unknown> | null)?.sbm_checkout_order_id))
-    .catch((err) => medusaError(err))
-}
-
 export const createTransferRequest = async (
   state: {
     success: boolean
