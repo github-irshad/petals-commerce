@@ -18,8 +18,8 @@ export async function groupPlacedOrder(container: MedusaContainer, orderId: stri
   const groups = container.resolve(ORDER_GROUP_MODULE) as OrderGroupModuleService
   const [existing] = await groups.listOrderGroups({ cart_id: order.cart.id }, { select: ["id"] })
   if (existing) return false
-  await placeOrderGroupWorkflow(container).run({ input: { order_id: order.id, cart_id: order.cart.id } })
-  return true
+  const { result } = await placeOrderGroupWorkflow(container).run({ input: { order_id: order.id, cart_id: order.cart.id } })
+  return !!result
 }
 
 /**
@@ -48,8 +48,8 @@ export async function groupUngroupedOrders(container: MedusaContainer, { minAgeM
       const grouped = new Set((await groups.listOrderGroups({ cart_id: candidates.map((o) => o.cart!.id) }, { select: ["cart_id"] })).map((g) => g.cart_id))
       for (const o of candidates.filter((c) => !grouped.has(c.cart!.id))) {
         try {
-          await placeOrderGroupWorkflow(container).run({ input: { order_id: o.id, cart_id: o.cart!.id } })
-          done++
+          const { result } = await placeOrderGroupWorkflow(container).run({ input: { order_id: o.id, cart_id: o.cart!.id } })
+          if (result) done++
         } catch (e) {
           logger.error(`Order split for ${o.id} failed: ${(e as Error).message}`)
         }
