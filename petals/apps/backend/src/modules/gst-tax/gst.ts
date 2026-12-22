@@ -19,7 +19,7 @@ export type GstRateInput = {
 export type GstLine = {
   rate_id?: string
   rate: number
-  code: "CGST" | "SGST" | "IGST"
+  code: "CGST" | "SGST" | "UTGST" | "IGST"
   name: string
 }
 
@@ -68,7 +68,19 @@ export function resolveRate(
 }
 
 /**
- * Splits a rate into CGST + SGST (delivery in the same state as the supplier)
+ * Union territories without their own legislature charge UTGST instead of
+ * SGST on supplies within them (UTGST Act 2017): Chandigarh, Dadra and Nagar
+ * Haveli and Daman and Diu, Lakshadweep, Andaman and Nicobar, Ladakh.
+ */
+const UTGST_TERRITORIES = new Set(["CH", "DH", "LD", "AN", "LA"])
+
+/** "SGST", or "UTGST" in a union territory without a legislature. */
+function stateTax(state: string): "SGST" | "UTGST" {
+  return UTGST_TERRITORIES.has(state) ? "UTGST" : "SGST"
+}
+
+/**
+ * Splits a rate into CGST + SGST/UTGST (delivery in the same state as the supplier)
  * or IGST (another state, or the state is not known yet). The total rate is
  * the same either way, so cart totals do not change when the address does.
  */
@@ -84,13 +96,65 @@ export function splitGst(
 
   if (originState && destinationState && originState === destinationState) {
     const half = totalRate / 2
+    const local = stateTax(destinationState)
     return [
       { rate_id: rateId, rate: half, code: "CGST", name: `CGST ${half}%` },
-      { rate_id: rateId, rate: half, code: "SGST", name: `SGST ${half}%` },
+      { rate_id: rateId, rate: half, code: local, name: `${local} ${half}%` },
     ]
   }
 
   return [
     { rate_id: rateId, rate: totalRate, code: "IGST", name: `IGST ${totalRate}%` },
   ]
+}
+
+/** One part of a charge and the state it is supplied from (e.g. one seller's package). */
+export type OriginShare = { origin: string | null; weight: number }
+
+/**
+ * Splits one charge that covers several suppliers, such as a bag's delivery
+ * made of one package per seller (#196). Each part is taxed by its own
+ * origin: the same-state share as CGST + SGST (or UTGST) and the rest as IGST, weighted
+ * by each part's amount. The total rate never changes.
+ */
+export function splitGstByShares(
+  totalRate: number,
+  shares: OriginShare[],
+  destinationState: string | null,
+  rateId?: string
+): GstLine[] {
+  const parts = shares.filter((s) => s.weight > 0)
+  const total = parts.reduce((sum, s) => sum + s.weight, 0)
+  if (totalRate <= 0 || !parts.length || total <= 0) {
+    return splitGst(totalRate, parts[0]?.origin ?? null, destinationState, rateId)
+  }
+  const sameWeight = parts
+    .filter((s) => s.origin && destinationState && s.origin === destinationState)
+    .reduce((sum, s) => sum + s.weight, 0)
+  if (sameWeight === 0) {
+    return splitGst(totalRate, null, destinationState, rateId)
+  }
+  if (sameWeight === total) {
+    return splitGst(totalRate, destinationState, destinationState, rateId)
+  }
+  const round = (n: number) => Math.round(n * 10000) / 10000
+  const half = round((totalRate * sameWeight) / total / 2)
+  const igst = round(totalRate - half * 2)
+  const local = stateTax(destinationState ?? "")
+  return [
+    { rate_id: rateId, rate: half, code: "CGST", name: `CGST ${half}%` },
+    { rate_id: rateId, rate: half, code: local, name: `${local} ${half}%` },
+    { rate_id: rateId, rate: igst, code: "IGST", name: `IGST ${igst}%` },
+  ]
+}
+
+/**
+ * Supply origins worked out on the server (src/workflows/hooks/gst-origin.ts)
+ * and passed to the provider as additional_context.sbm_gst.
+ */
+export type GstOrigins = {
+  /** line item id → the selling seller's state */
+  items: Record<string, string | null>
+  /** shipping method id → each package's state and delivery charge */
+  shipping: Record<string, OriginShare[]>
 }
