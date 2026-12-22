@@ -103,6 +103,14 @@ medusaIntegrationTestRunner({
       expect((await api.get(`/store/v1/carts/${id}/billing`, as(asha))).data.billing).toEqual({ gstin: "29ABCDE1234F1Z5" })
       expect((await api.get(`/store/v1/carts/${id}/billing`, as(ravi)).catch(fail)).status).toBe(404)
       expect((await api.get(`/store/v1/carts/${id}/billing`, store).catch(fail)).status).toBe(401)
+
+      // Medusa's own cart routes never show it either, whatever fields are asked for.
+      for (const fields of ["*billing_address", "billing_address.*", "billing_address.metadata", "+billing_address.metadata", "*shipping_address,*billing_address"]) {
+        for (const who of [store, as(ravi), as(asha)]) {
+          const r = await api.get(`/store/carts/${id}?fields=${encodeURIComponent(fields)}`, who).catch(fail)
+          expect(JSON.stringify(r.data)).not.toContain("29ABCDE1234F1Z5")
+        }
+      }
     })
   },
 })
