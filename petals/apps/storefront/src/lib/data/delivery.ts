@@ -1,6 +1,7 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { getAuthHeaders } from "./cookies"
 
 export type DeliveryCheck =
   | { ok: true; deliverable: true; arrives_from: string; arrives_to: string }
@@ -26,5 +27,46 @@ export async function checkDelivery(productId: string, pincode: string): Promise
     if (status === 429) return { ok: false, message: "Too many checks. Please wait a minute and try again." }
     if (status === 400) return { ok: false, message: "Enter a 6-digit PIN code." }
     return { ok: false, message: "We couldn't check delivery right now. Please try again." }
+  }
+}
+
+export type BagPackageLine = { line_item_id: string; brand: string | null; returnable: boolean }
+export type BagPackage = {
+  seller_name: string | null
+  seller_city: string | null
+  line_item_ids: string[]
+  lines: BagPackageLine[]
+} & (
+  | { deliverable: true; amount: number; arrives_from: string; arrives_to: string; zone: string }
+  | { deliverable: false; reason: "no_address" | "not_serviced" | "too_heavy" }
+)
+export type BagDelivery = {
+  deliverable: boolean
+  reason?: "no_address" | "empty" | "not_serviced" | "too_heavy"
+  total: number
+  pincode: string | null
+  packages: BagPackage[]
+}
+
+const CART = /^cart_[A-Za-z0-9]{1,60}$/
+
+/**
+ * The bag's packages, one per seller, with each package's delivery charge and
+ * dates once there is a PIN code (#88, API GET /store/v1/carts/:id/delivery).
+ * `pincode` previews a bag with no address yet; the bag's own address wins.
+ * Returns null when it can't be loaded, so the page can still show the bag.
+ */
+export async function getBagDelivery(cartId: string, pincode?: string | null): Promise<BagDelivery | null> {
+  if (!CART.test(cartId)) return null
+  const pin = pincode && PIN.test(String(pincode).trim()) ? String(pincode).trim() : undefined
+  try {
+    const r = await sdk.client.fetch<{ delivery: BagDelivery }>(`/store/v1/carts/${cartId}/delivery`, {
+      query: pin ? { pincode: pin } : {},
+      headers: { ...(await getAuthHeaders()) },
+      cache: "no-store",
+    })
+    return r.delivery
+  } catch {
+    return null
   }
 }

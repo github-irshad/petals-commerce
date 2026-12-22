@@ -1,5 +1,6 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
+import { z } from "@medusajs/framework/zod"
 import { cartDeliveryQuote } from "../../../../../../lib/delivery/cart"
 
 /**
@@ -9,8 +10,18 @@ import { cartDeliveryQuote } from "../../../../../../lib/delivery/cart"
  * routes (whoever holds the cart id), except that a cart that belongs to a
  * shopper with an account is only shown to that shopper (guest checkouts stay
  * visible to the cart holder), and only in the key's sales channels.
+ *
+ * Packages are listed even before there is an address (seller, city, lines,
+ * brand, returnable). `?pincode=` prices a bag with no address yet, e.g. the
+ * PIN code checked on a product page; the cart's own address always wins.
  */
+const Query = z.object({ pincode: z.string().trim().regex(/^[1-8]\d{5}$/, "Enter a 6-digit PIN code.").optional() }).strict()
+
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
+  const parsed = Query.safeParse(req.query ?? {})
+  if (!parsed.success) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, parsed.error.issues[0]?.message ?? "Enter a 6-digit PIN code.")
+  }
   const channelIds = (req as unknown as { publishable_key_context?: { sales_channel_ids?: string[] } }).publishable_key_context?.sales_channel_ids ?? []
   const { data } = await req.scope.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "cart",
@@ -22,7 +33,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   if (!cart || cart.completed_at || !cart.sales_channel_id || !channelIds.includes(cart.sales_channel_id) || (cart.customer_id && cart.customer?.has_account !== false && cart.customer_id !== me)) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Bag not found.")
   }
-  const quote = await cartDeliveryQuote(req.scope, cart.id)
+  const quote = await cartDeliveryQuote(req.scope, cart.id, new Date(), parsed.data.pincode)
   res.json({
     delivery: {
       ...quote,
