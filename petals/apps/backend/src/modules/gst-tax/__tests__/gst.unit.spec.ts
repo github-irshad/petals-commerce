@@ -1,4 +1,4 @@
-import { normaliseState, resolveRate, splitGst } from "../gst"
+import { normaliseState, resolveRate, splitGst, splitGstByShares } from "../gst"
 
 const apparel = {
   id: "txr_apparel",
@@ -69,5 +69,37 @@ describe("splitGst", () => {
 
   it("returns no lines for a zero rate", () => {
     expect(splitGst(0, "KL", "KL")).toEqual([])
+  })
+})
+
+describe("splitGstByShares", () => {
+  it("is CGST + SGST when every part is from the delivery state", () => {
+    expect(splitGstByShares(18, [{ origin: "KA", weight: 40 }, { origin: "KA", weight: 70 }], "KA").map((l) => [l.code, l.rate])).toEqual([["CGST", 9], ["SGST", 9]])
+  })
+
+  it("is IGST when no part is from the delivery state", () => {
+    expect(splitGstByShares(18, [{ origin: "KL", weight: 40 }, { origin: null, weight: 70 }], "KA").map((l) => [l.code, l.rate])).toEqual([["IGST", 18]])
+  })
+
+  it("weights a mixed charge by each part, keeping the total rate", () => {
+    const lines = splitGstByShares(18, [{ origin: "KA", weight: 50 }, { origin: "KL", weight: 50 }], "KA")
+    expect(lines.map((l) => [l.code, l.rate])).toEqual([["CGST", 4.5], ["SGST", 4.5], ["IGST", 9]])
+  })
+
+  it("ignores empty parts and is IGST without a delivery state", () => {
+    expect(splitGstByShares(18, [{ origin: "KA", weight: 0 }, { origin: "KL", weight: 10 }], "KA").map((l) => l.code)).toEqual(["IGST"])
+    expect(splitGstByShares(18, [{ origin: "KA", weight: 10 }], null).map((l) => l.code)).toEqual(["IGST"])
+    expect(splitGstByShares(0, [{ origin: "KA", weight: 10 }], "KA")).toEqual([])
+  })
+})
+
+describe("UTGST", () => {
+  it("charges CGST + UTGST within a union territory without a legislature", () => {
+    expect(splitGst(5, "CH", "CH").map((l) => l.code)).toEqual(["CGST", "UTGST"])
+    expect(splitGstByShares(18, [{ origin: "LA", weight: 1 }, { origin: "KL", weight: 1 }], "LA").map((l) => l.code)).toEqual(["CGST", "UTGST", "IGST"])
+  })
+
+  it("keeps SGST in Delhi, Puducherry and Jammu and Kashmir", () => {
+    for (const s of ["DL", "PY", "JK"]) expect(splitGst(5, s, s).map((l) => l.code)).toEqual(["CGST", "SGST"])
   })
 })
