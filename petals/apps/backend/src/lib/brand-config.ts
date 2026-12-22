@@ -27,6 +27,7 @@ export type BrandConfigRecord = {
   return_rules: Record<string, unknown> | null
   shipping_rules: Record<string, unknown> | null
   cod_enabled: boolean
+  cod_rules?: Record<string, unknown> | null
   announcement: string | null
   support_email: string | null
   support_phone: string | null

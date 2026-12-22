@@ -29,6 +29,11 @@ export type RazorpayPayment = {
   order_id: string | null
   method?: string
   captured?: boolean
+  /** Paise already refunded. */
+  amount_refunded?: number
+  refund_status?: "partial" | "full" | null
+  /** Unix seconds. */
+  created_at?: number
   error_description?: string | null
 }
 
@@ -81,12 +86,18 @@ export class RazorpayClient {
     return this.call<RazorpayPayment>("GET", `/payments/${encodeURIComponent(paymentId)}`)
   }
 
+  /** Payments created between `from` and `to` (unix seconds), newest first, at most 100 a page. */
+  listPayments(input: { from: number; to: number; count: number; skip: number }) {
+    const q = new URLSearchParams({ from: String(input.from), to: String(input.to), count: String(input.count), skip: String(input.skip) })
+    return this.call<{ items: RazorpayPayment[] }>("GET", `/payments?${q}`)
+  }
+
   capturePayment(paymentId: string, amount: number, currency: string) {
     return this.call<RazorpayPayment>("POST", `/payments/${encodeURIComponent(paymentId)}/capture`, { amount, currency })
   }
 
-  refundPayment(paymentId: string, amount: number, notes: Record<string, string>) {
-    return this.call<RazorpayRefund>("POST", `/payments/${encodeURIComponent(paymentId)}/refund`, { amount, notes })
+  refundPayment(paymentId: string, amount: number, notes: Record<string, string>, receipt?: string) {
+    return this.call<RazorpayRefund>("POST", `/payments/${encodeURIComponent(paymentId)}/refund`, { amount, notes, ...(receipt ? { receipt } : {}) })
   }
 }
 
@@ -97,6 +108,19 @@ export function validWebhookSignature(rawBody: string | Buffer, signature: strin
   const a = Buffer.from(expected, "utf8")
   const b = Buffer.from(String(signature), "utf8")
   return a.length === b.length && crypto.timingSafeEqual(a, b)
+}
+
+/**
+ * Which deployment made a Razorpay order (#208), kept in the order's notes.
+ * Development, staging and production can share one Razorpay account (test
+ * keys), so the payment check refunds only orders carrying its own tag.
+ * PAYMENT_DEPLOYMENT_TAG if set, else derived from the database URL (one
+ * per deployment); a hash, so nothing about the database is revealed.
+ */
+export function deploymentTag(env: NodeJS.ProcessEnv = process.env): string {
+  const set = env.PAYMENT_DEPLOYMENT_TAG?.trim()
+  if (set) return set.slice(0, 40)
+  return crypto.createHash("sha256").update(`sbm-payments:${env.DATABASE_URL ?? ""}`).digest("hex").slice(0, 16)
 }
 
 /** Rupees (Medusa amounts) to paise (Razorpay amounts). */

@@ -34,6 +34,12 @@ export function DeliveryLines({ delivery }: { delivery: BagDelivery | null }) {
           <span className="tabular-nums">{p.deliverable ? (p.amount === 0 ? "Free" : formatInr(p.amount)) : "Add PIN code"}</span>
         </div>
       ))}
+      {!!delivery.cod_fee && (
+        <div className="flex justify-between gap-3 text-ink-muted" data-testid="cod-fee-line">
+          <span>Cash on delivery fee</span>
+          <span className="tabular-nums">{formatInr(delivery.cod_fee)}</span>
+        </div>
+      )}
     </>
   )
 }

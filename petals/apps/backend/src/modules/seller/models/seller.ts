@@ -50,6 +50,8 @@ const Seller = model
     sells_other_brands: model.boolean().nullable(),
     // { name, phone, email }: shown to customers with orders (legal requirement)
     grievance_contact: model.json().nullable(),
+    // Admin can turn cash on delivery off for all of this seller's products (#89)
+    cod_allowed: model.boolean().default(true),
     users: model.hasMany(() => SellerUser, { mappedBy: "seller" }),
     addresses: model.hasMany(() => SellerAddress, { mappedBy: "seller" }),
     bank_accounts: model.hasMany(() => SellerBankAccount, { mappedBy: "seller" }),
