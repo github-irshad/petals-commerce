@@ -298,7 +298,8 @@ export async function undoOrderGroup(container: MedusaContainer, placed: PlacedG
       ? await container.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "order", fields: ["status", "canceled_at"], filters: { id: placedId } })
       : { data: [] }
     const current = now[0] as Row | undefined
-    if (!current || (current.status !== "canceled" && !current.canceled_at)) {
+    // Missing or cancelled: never give stock holds back.
+    if (current && current.status !== "canceled" && !current.canceled_at) {
       await inventory.restoreReservationItemsByLineItem(placed.moved_reservations.from)
     }
   }
