@@ -83,7 +83,7 @@ export function CheckoutPage({
                         {done ? "✓" : i + 1}
                       </span>
                       {STEP_TITLES[step]}
-                      {done && <span className="sr-only">, done</span>}
+                      {done && <span className="sr-only"> (done)</span>}
                     </h2>
                     {canChange && (
                       <LocalizedClientLink href={`/checkout?step=${step}`} className="min-h-11 content-center text-[13px] font-medium leading-5 underline" aria-label={`Change ${STEP_TITLES[step].toLowerCase()}`}>

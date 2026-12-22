@@ -109,3 +109,108 @@ export async function myCheckoutAddresses() {
     return []
   }
 }
+
+/**
+ * "Continue to payment" (#175): puts Standard delivery on the bag. Its price
+ * is worked out on the server from the bag's packages (ADR-006), so nothing
+ * is sent but the option.
+ */
+export async function chooseDelivery(): Promise<CheckoutResult> {
+  const headers = await getAuthHeaders()
+  const cartId = await getCartId()
+  if (!cartId) return { ok: false, message: "Your bag has expired. Please go back to your bag." }
+  try {
+    const quote = await getBagDelivery(cartId)
+    if (!quote?.deliverable) return { ok: false, message: "We can't deliver this bag to your address. Change the address or remove an item." }
+    const { shipping_options } = await sdk.client.fetch<{ shipping_options: { id: string; provider_id?: string; price_type?: string }[] }>("/store/shipping-options", {
+      query: { cart_id: cartId },
+      headers,
+      cache: "no-store",
+    })
+    const option = shipping_options.find((o) => o.provider_id?.startsWith("sbm-delivery")) ?? (shipping_options.length === 1 ? shipping_options[0] : undefined)
+    if (!option) return { ok: false, message: "Delivery isn't available for this bag right now. Please try again shortly." }
+    await sdk.store.cart.addShippingMethod(cartId, { option_id: option.id }, {}, headers)
+    await refreshCart()
+    return { ok: true }
+  } catch {
+    return { ok: false, message: "We couldn't add delivery. Please try again." }
+  }
+}
+
+export type BillingInput = {
+  same: boolean
+  name: string
+  gstin: string
+  address_1: string
+  city: string
+  postal_code: string
+  province: string
+}
+
+/**
+ * Billing for the invoice (#175): the delivery address, or a separate one
+ * with the name on the invoice and an optional GSTIN (checked again on the
+ * server, which also checks the GSTIN's state matches).
+ */
+export async function saveBilling(input: BillingInput): Promise<CheckoutResult & { field?: string }> {
+  const headers = await getAuthHeaders()
+  const cartId = await getCartId()
+  if (!cartId) return { ok: false, message: "Your bag has expired. Please go back to your bag." }
+  try {
+    const { cart } = await sdk.client.fetch<{ cart: { shipping_address?: Record<string, string | null> | null } }>(`/store/carts/${cartId}`, {
+      query: { fields: "shipping_address.*" },
+      headers,
+      cache: "no-store",
+    })
+    const ship = cart.shipping_address
+    if (!ship?.address_1) return { ok: false, message: "Add a delivery address first." }
+    const billing = input.same
+      ? {
+          first_name: ship.first_name ?? "",
+          last_name: ship.last_name ?? "",
+          phone: ship.phone ?? "",
+          address_1: ship.address_1 ?? "",
+          address_2: ship.address_2 ?? "",
+          city: ship.city ?? "",
+          province: ship.province ?? "",
+          postal_code: ship.postal_code ?? "",
+          country_code: "in",
+          company: "",
+          metadata: { gstin: null },
+        }
+      : {
+          first_name: input.name.trim().slice(0, 60),
+          last_name: "",
+          company: input.name.trim().slice(0, 120),
+          phone: ship.phone ?? "",
+          address_1: input.address_1.trim().slice(0, 200),
+          address_2: "",
+          city: input.city.trim().slice(0, 60),
+          province: input.province,
+          postal_code: input.postal_code.trim(),
+          country_code: "in",
+          metadata: { gstin: input.gstin.trim() ? input.gstin.replace(/\s/g, "").toUpperCase() : null },
+        }
+    await sdk.store.cart.update(cartId, { billing_address: billing }, {}, headers)
+    await refreshCart()
+    return { ok: true }
+  } catch (e) {
+    const m = e instanceof Error ? e.message : ""
+    if (/GSTIN/i.test(m)) return { ok: false, message: m, field: "gstin" }
+    if (/PIN code/i.test(m)) return { ok: false, message: m, field: "postal_code" }
+    if (/state/i.test(m)) return { ok: false, message: m, field: "province" }
+    return { ok: false, message: "We couldn't save the billing address. Please check it and try again." }
+  }
+}
+
+/** The GSTIN saved on the bag's billing address (Medusa's cart routes never return address metadata). */
+export async function bagBillingGstin(cartId: string): Promise<string | null> {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers) || !/^cart_[A-Za-z0-9]{1,60}$/.test(cartId)) return null
+  try {
+    const { billing } = await sdk.client.fetch<{ billing: { gstin: string | null } }>(`/store/v1/carts/${cartId}/billing`, { headers, cache: "no-store" })
+    return billing.gstin
+  } catch {
+    return null
+  }
+}
