@@ -71,6 +71,7 @@ medusaIntegrationTestRunner({
       // No address yet: the option has no price, and the breakdown says why.
       const before = await api.get(`/store/v1/carts/${cart.id}/delivery`, store)
       expect(before.data.delivery).toMatchObject({ deliverable: false, reason: "no_address", total: 0 })
+      expect(before.data.delivery.packages).toHaveLength(2)
 
       // Deliver to Bengaluru. BLR Looms: local, 900 g → 2 slabs = 40 + 15. Kochi Craft: national, 400 g = 70.
       await api.post(`/store/carts/${cart.id}`, { shipping_address: { first_name: "Asha", address_1: "2 Church St", city: "Bengaluru", province: "in-ka", postal_code: "560034", country_code: "in", phone: "9800000000" } }, store)
@@ -104,6 +105,36 @@ medusaIntegrationTestRunner({
       expect(moved.data.cart.shipping_methods).toHaveLength(0)
       expect((await api.get(`/store/v1/carts/${cart.id}/delivery`, store)).data.delivery).toMatchObject({ deliverable: false, reason: "not_serviced", total: 0 })
       expect((await api.post(`/store/carts/${cart.id}/shipping-methods`, { option_id: optionId }, store).catch(fail)).status).toBe(400)
+    })
+
+    it("lists the packages before there is an address, and previews charges from a PIN code", async () => {
+      const {
+        data: { cart },
+      } = await api.post("/store/carts", { region_id: regionId }, store)
+      for (const v of ["Saree", "Mundu"]) await api.post(`/store/carts/${cart.id}/line-items`, { variant_id: variants[v], quantity: 1 }, store)
+
+      // No address: packages by seller, not priced yet.
+      const bare = (await api.get(`/store/v1/carts/${cart.id}/delivery`, store)).data.delivery
+      expect(bare).toMatchObject({ deliverable: false, reason: "no_address", total: 0 })
+      expect(bare.packages.map((p: any) => [p.seller_name, p.seller_city, p.deliverable, p.reason, p.lines.length])).toEqual(
+        expect.arrayContaining([["blr-looms", "x", false, "no_address", 1], ["kochi-craft", "x", false, "no_address", 1]])
+      )
+      expect(bare.packages[0].lines[0]).toEqual({ line_item_id: expect.any(String), brand: null, returnable: true })
+      expect(bare.packages[0]).not.toHaveProperty("seller_id")
+
+      // A PIN code from the product page prices it: Bengaluru → BLR local 600 g = 55, Kochi national 400 g = 70.
+      const preview = (await api.get(`/store/v1/carts/${cart.id}/delivery?pincode=560034`, store)).data.delivery
+      expect(preview).toMatchObject({ deliverable: true, total: 125, pincode: "560034" })
+
+      // Bad PIN codes are refused.
+      for (const pin of ["12345", "960001", "abcdef"]) {
+        expect((await api.get(`/store/v1/carts/${cart.id}/delivery?pincode=${pin}`, store).catch(fail)).status).toBe(400)
+      }
+
+      // The bag's own address always wins over a preview.
+      await api.post(`/store/carts/${cart.id}`, { shipping_address: { first_name: "Asha", address_1: "1 MG Rd", city: "Kochi", province: "in-kl", postal_code: "682016", country_code: "in", phone: "9800000000" } }, store)
+      const own = (await api.get(`/store/v1/carts/${cart.id}/delivery?pincode=560034`, store)).data.delivery
+      expect(own.pincode).toBe("682016")
     })
 
     it("shows a shopper's bag only to them", async () => {

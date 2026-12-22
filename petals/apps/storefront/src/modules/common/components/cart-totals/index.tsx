@@ -1,6 +1,8 @@
 "use client"
 
 import { convertToLocale } from "@lib/util/money"
+import type { BagDelivery } from "@lib/data/delivery"
+import { DeliveryLines } from "@modules/cart/components/packages/delivery-lines"
 import React from "react"
 
 type CartTotalsProps = {
@@ -13,9 +15,11 @@ type CartTotalsProps = {
     shipping_subtotal?: number | null
     discount_subtotal?: number | null
   }
+  /** Delivery per seller package (#88); without it, one "Shipping" line. */
+  delivery?: BagDelivery | null
 }
 
-const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
+const CartTotals: React.FC<CartTotalsProps> = ({ totals, delivery }) => {
   const {
     currency_code,
     total,
@@ -34,12 +38,16 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
             {convertToLocale({ amount: item_subtotal ?? 0, currency_code })}
           </span>
         </div>
-        <div className="flex items-center justify-between">
-          <span>Shipping</span>
-          <span data-testid="cart-shipping" data-value={shipping_subtotal || 0}>
-            {convertToLocale({ amount: shipping_subtotal ?? 0, currency_code })}
-          </span>
-        </div>
+        {delivery !== undefined ? (
+          <DeliveryLines delivery={delivery} />
+        ) : (
+          <div className="flex items-center justify-between">
+            <span>Shipping</span>
+            <span data-testid="cart-shipping" data-value={shipping_subtotal || 0}>
+              {convertToLocale({ amount: shipping_subtotal ?? 0, currency_code })}
+            </span>
+          </div>
+        )}
         {!!discount_subtotal && (
           <div className="flex items-center justify-between">
             <span>Discount</span>

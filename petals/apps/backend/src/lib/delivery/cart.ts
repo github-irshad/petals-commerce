@@ -9,11 +9,20 @@ import { DEFAULT_SHIPS_IN_DAYS, deliveryRulesFor, pickupPincode, quotePackages, 
  * anything the shopper sends (ADR-006).
  */
 
-export type CartPackage = PackageQuote & { seller_name: string | null; line_item_ids: string[] }
+/** What the bag shows for each line: who makes it and whether it can be returned. */
+export type PackageLine = { line_item_id: string; brand: string | null; returnable: boolean }
+
+type PackageGroup = { seller_name: string | null; seller_city: string | null; line_item_ids: string[]; lines: PackageLine[] }
+
+/** A seller's package. Without a PIN code it is not priced yet (reason "no_address"). */
+export type CartPackage = PackageGroup &
+  ({ seller_id: string | null; weight_g?: number } & (PackageQuote | { deliverable: false; reason: "no_address" }))
 
 export type CartDeliveryQuote =
   | { deliverable: true; total: number; pincode: string; packages: CartPackage[] }
   | { deliverable: false; reason: "no_address" | "empty" | "not_serviced" | "too_heavy"; total: 0; pincode: string | null; packages: CartPackage[] }
+
+const PIN = /^[1-8]\d{5}$/
 
 type CartRow = {
   sales_channel_id?: string | null
@@ -23,12 +32,18 @@ type CartRow = {
 
 type ProductRow = {
   id: string
-  product_curation?: { ships_in_days?: number | null } | null
-  seller?: { id: string; display_name?: string | null; addresses?: ({ type?: string | null; pincode?: string | null } | null)[] } | null
+  product_curation?: { ships_in_days?: number | null; returnable?: boolean | null } | null
+  product_brand?: { name?: string | null } | null
+  seller?: { id: string; display_name?: string | null; city?: string | null; addresses?: ({ type?: string | null; pincode?: string | null; city?: string | null } | null)[] } | null
   variants?: ({ id: string; weight?: number | null; length?: number | null; width?: number | null; height?: number | null } | null)[]
 }
 
-export async function cartDeliveryQuote(container: MedusaContainer, cartId: string, now = new Date()): Promise<CartDeliveryQuote> {
+/**
+ * `previewPincode` prices a bag that has no delivery address yet (the PIN
+ * code the shopper checked on a product page). The cart's own address always
+ * wins, so what checkout charges never depends on it.
+ */
+export async function cartDeliveryQuote(container: MedusaContainer, cartId: string, now = new Date(), previewPincode?: string | null): Promise<CartDeliveryQuote> {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data: carts } = await query.graph({
     entity: "cart",
@@ -37,11 +52,11 @@ export async function cartDeliveryQuote(container: MedusaContainer, cartId: stri
   })
   const cart = carts[0] as unknown as CartRow | undefined
   const items = (cart?.items ?? []).filter((i): i is NonNullable<typeof i> => !!i && i.requires_shipping !== false)
-  const pincode = cart?.shipping_address?.postal_code?.trim() ?? null
+  const own = cart?.shipping_address?.postal_code?.trim() || null
+  const abroad = !!own && (cart?.shipping_address?.country_code ?? "in").toLowerCase() !== "in"
+  const preview = !own && previewPincode && PIN.test(previewPincode) ? previewPincode : null
+  const pincode = own ?? preview
   if (!items.length) return { deliverable: false, reason: "empty", total: 0, pincode, packages: [] }
-  if (!pincode || (cart?.shipping_address?.country_code ?? "in").toLowerCase() !== "in") {
-    return { deliverable: false, reason: "no_address", total: 0, pincode, packages: [] }
-  }
 
   const productIds = [...new Set(items.map((i) => i.product_id).filter((id): id is string => !!id))]
   const { data } = productIds.length
@@ -50,10 +65,14 @@ export async function cartDeliveryQuote(container: MedusaContainer, cartId: stri
         fields: [
           "id",
           "product_curation.ships_in_days",
+          "product_curation.returnable",
+          "product_brand.name",
           "seller.id",
           "seller.display_name",
+          "seller.city",
           "seller.addresses.type",
           "seller.addresses.pincode",
+          "seller.addresses.city",
           "variants.id",
           "variants.weight",
           "variants.length",
@@ -66,7 +85,7 @@ export async function cartDeliveryQuote(container: MedusaContainer, cartId: stri
   const products = new Map((data as unknown as ProductRow[]).map((p) => [p.id, p]))
 
   // One package per seller; ships when the slowest item in it is ready.
-  const groups = new Map<string, SellerPackageInput & { seller_name: string | null; line_item_ids: string[] }>()
+  const groups = new Map<string, SellerPackageInput & PackageGroup>()
   for (const item of items) {
     const product = item.product_id ? products.get(item.product_id) : undefined
     const seller = product?.seller ?? null
@@ -75,18 +94,26 @@ export async function cartDeliveryQuote(container: MedusaContainer, cartId: stri
     const shipsIn = product?.product_curation?.ships_in_days ?? DEFAULT_SHIPS_IN_DAYS
     let group = groups.get(key)
     if (!group) {
-      group = { seller_id: seller?.id ?? null, seller_name: seller?.display_name ?? null, origin_pincode: pickupPincode(seller?.addresses), ships_in_days: shipsIn, items: [], line_item_ids: [] }
+      const pickupCity = seller?.addresses?.find((a) => a?.type === "pickup")?.city ?? null
+      group = { seller_id: seller?.id ?? null, seller_name: seller?.display_name ?? null, seller_city: pickupCity ?? seller?.city ?? null, origin_pincode: pickupPincode(seller?.addresses), ships_in_days: shipsIn, items: [], line_item_ids: [], lines: [] }
       groups.set(key, group)
     }
     group.ships_in_days = Math.max(group.ships_in_days, shipsIn)
     group.items.push({ quantity: Number(item.quantity), weight: variant?.weight, length: variant?.length, width: variant?.width, height: variant?.height })
     group.line_item_ids.push(item.id)
+    group.lines.push({ line_item_id: item.id, brand: product?.product_brand?.name ?? null, returnable: product?.product_curation?.returnable !== false })
+  }
+
+  const list = [...groups.values()]
+  const shown = (g: SellerPackageInput & PackageGroup): PackageGroup => ({ seller_name: g.seller_name, seller_city: g.seller_city, line_item_ids: g.line_item_ids, lines: g.lines })
+  if (!pincode || abroad) {
+    const packages: CartPackage[] = list.map((g) => ({ seller_id: g.seller_id, ...shown(g), deliverable: false, reason: "no_address" }))
+    return { deliverable: false, reason: "no_address", total: 0, pincode, packages }
   }
 
   const rules = await deliveryRulesFor(container, cart?.sales_channel_id ? [cart.sales_channel_id] : [])
-  const list = [...groups.values()]
   const result = await quotePackages(rules, pincode, list, now)
-  const packages: CartPackage[] = result.packages.map((q, i) => ({ ...q, seller_name: list[i].seller_name, line_item_ids: list[i].line_item_ids }))
+  const packages: CartPackage[] = result.packages.map((q, i) => ({ ...q, ...shown(list[i]) }))
   if (result.deliverable) return { deliverable: true, total: result.total, pincode, packages }
   const failed = result.packages.find((p) => !p.deliverable) as { reason: "not_serviced" | "too_heavy" } | undefined
   return { deliverable: false, reason: failed?.reason ?? "not_serviced", total: 0, pincode, packages }
