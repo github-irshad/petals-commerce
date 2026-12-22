@@ -47,7 +47,7 @@ import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEm
 import { documentUpload, productPhotosUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
-import { cartAddresses, changedIndianAddress, hideCartAddressMetadata, newIndianAddress } from './address-guard'
+import { cartAddresses, changedIndianAddress, hideCartAddressMetadata, newIndianAddress, noReservedMetadata } from './address-guard'
 import { AddToWishlist, WishlistQuery } from '../lib/wishlist'
 import { DeliveryCheckQuery } from '../lib/delivery'
 import { cartLimits, ClaimCart } from '../lib/shopper-cart'
@@ -546,7 +546,7 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/store/carts',
-      middlewares: [cartLimits, cartAddresses],
+      middlewares: [cartLimits, cartAddresses, noReservedMetadata],
     },
     // Cart responses never carry address metadata (the GSTIN is owner-only, #175)
     {
@@ -561,17 +561,17 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/store/carts/:id',
-      middlewares: [rateLimit({ name: 'store-cart-update', windowMs: MIN, max: 60 }), cartAddresses],
+      middlewares: [rateLimit({ name: 'store-cart-update', windowMs: MIN, max: 60 }), cartAddresses, noReservedMetadata],
     },
     {
       method: ['POST'],
       matcher: '/store/carts/:id/line-items',
-      middlewares: [rateLimit({ name: 'store-cart-add', windowMs: MIN, max: 60 }), cartLimits],
+      middlewares: [rateLimit({ name: 'store-cart-add', windowMs: MIN, max: 60 }), cartLimits, noReservedMetadata],
     },
     {
       method: ['POST'],
       matcher: '/store/carts/:id/line-items/:line_id',
-      middlewares: [cartLimits],
+      middlewares: [cartLimits, noReservedMetadata],
     },
     // The bag's delivery per seller package (#40, #88)
     {

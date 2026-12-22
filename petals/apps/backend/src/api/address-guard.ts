@@ -171,3 +171,18 @@ export function hideCartAddressMetadata(_req: MedusaRequest, res: MedusaResponse
   }) as typeof res.json
   next()
 }
+
+/*
+ * Keys starting with `sbm_` in bag and line metadata are ours (order
+ * grouping, ADR-007): Medusa copies bag and line metadata onto the order,
+ * so shoppers may not set them.
+ */
+export function noReservedMetadata(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
+  const body = ((req as { validatedBody?: unknown }).validatedBody ?? req.body ?? {}) as { metadata?: unknown; items?: { metadata?: unknown }[] }
+  const reserved = (m: unknown) => !!m && typeof m === "object" && Object.keys(m as object).some((k) => k.toLowerCase().startsWith("sbm_"))
+  if (reserved(body.metadata) || (Array.isArray(body.items) && body.items.some((i) => reserved(i?.metadata)))) {
+    res.status(400).json({ type: "invalid_data", message: "That information can't be saved on a bag." })
+    return
+  }
+  next()
+}
