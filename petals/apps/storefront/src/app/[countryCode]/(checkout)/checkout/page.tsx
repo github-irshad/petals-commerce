@@ -3,13 +3,12 @@ import { retrieveCustomer } from "@lib/data/customer"
 import { getBagDelivery } from "@lib/data/delivery"
 import { listCartPaymentMethods } from "@lib/data/payment"
 import OtpSignIn from "@modules/account/components/otp-sign-in"
-import Payment from "@modules/checkout/components/payment"
-import PaymentWrapper from "@modules/checkout/components/payment-wrapper"
-import Review from "@modules/checkout/components/review"
 import { bagBillingGstin, myCheckoutAddresses } from "@lib/data/checkout"
 import { AddressStep } from "@modules/checkout/sbm/address-step"
 import { BillingSection, type BillingNow } from "@modules/checkout/sbm/billing-section"
 import { DeliveryStep } from "@modules/checkout/sbm/delivery-step"
+import { checkoutTotals } from "@modules/checkout/sbm/order-summary"
+import { PaymentStep } from "@modules/checkout/sbm/payment-step"
 import { CheckoutPage } from "@modules/checkout/sbm/checkout-page"
 import { currentStep, shownStep } from "@modules/checkout/sbm/steps"
 import { Metadata } from "next"
@@ -37,7 +36,7 @@ export default async function Checkout(props: { params: Promise<{ countryCode: s
   const selectedId =
     addresses.find((a) => onBag && a.address_1 === onBag.address_1 && a.postal_code === onBag.postal_code && a.first_name === onBag.first_name)?.id ?? null
 
-  const paymentMethods = shown === "payment" ? await listCartPaymentMethods(cart.region?.id ?? "") : null
+  const providerIds = shown === "payment" ? ((await listCartPaymentMethods(cart.region?.id ?? "")) ?? []).map((p) => p.id) : []
   const itemNames = Object.fromEntries((cart.items ?? []).map((i) => [i.id, `${i.product_title ?? i.title}${Number(i.quantity) > 1 ? ` × ${i.quantity}` : ""}`]))
 
   // Billing for the invoice (#175): the delivery address unless it differs or has a GSTIN.
@@ -56,7 +55,7 @@ export default async function Checkout(props: { params: Promise<{ countryCode: s
   }
 
   return (
-    <PaymentWrapper cart={cart}>
+    <>
       <CheckoutPage
         cart={cart}
         customer={customer}
@@ -67,15 +66,24 @@ export default async function Checkout(props: { params: Promise<{ countryCode: s
           contact: <OtpSignIn variant="checkout" />,
           address: <AddressStep addresses={addresses} selectedId={selectedId} />,
           delivery: delivery?.deliverable ? <DeliveryStep delivery={delivery} itemNames={itemNames} /> : null,
-          payment: paymentMethods ? (
-            <div className="flex flex-col gap-8 pt-5">
-              <BillingSection initial={billing} />
-              <Payment cart={cart} availablePaymentMethods={paymentMethods} />
-              <Review cart={cart} />
+          payment: (
+            <div className="pt-5">
+              <PaymentStep
+                total={checkoutTotals(cart, delivery).total}
+                onlineAvailable={providerIds.includes("pp_razorpay_razorpay")}
+                // The manual provider places orders without money: offered only in development (the backend refuses it in production too).
+                testAvailable={process.env.NODE_ENV !== "production" && providerIds.includes("pp_system_default")}
+                prefill={{
+                  name: [ship?.first_name, ship?.last_name].filter(Boolean).join(" ") || undefined,
+                  contact: ship?.phone ?? customer?.phone ?? undefined,
+                  email: customer?.email ?? undefined,
+                }}
+                billing={<BillingSection initial={billing} />}
+              />
             </div>
-          ) : null,
+          ),
         }}
       />
-    </PaymentWrapper>
+    </>
   )
 }
