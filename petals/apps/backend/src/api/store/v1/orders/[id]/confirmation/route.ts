@@ -51,6 +51,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       first_name: order.shipping_address?.first_name ?? null,
       placed_at: order.created_at,
       total: Number(group.total),
+      // Cash on delivery (#89): nothing paid yet; each package is paid for when it arrives.
+      cod: terms.some((t) => t.cod),
       currency_code: group.currency_code,
       packages: orderIds
         .map((id) => byId.get(id))

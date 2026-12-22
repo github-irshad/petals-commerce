@@ -2,20 +2,23 @@
 
 import { ReactNode, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { placeMyOrder, startPayment } from "@lib/data/checkout"
+import { choosePaymentMethod, placeMyOrder, startPayment, type CodOption } from "@lib/data/checkout"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { buttonClasses, formatInr, useOnline } from "@modules/ui"
 
 /*
  * Checkout step 4, payment (#176, design canvas "Checkout"): UPI, card and
  * net banking through Razorpay's own window (card details never reach us),
- * cash on delivery shown as not available until #89. Pressing Pay asks our
+ * and cash on delivery when the bag allows it (#89: with its fee, or "Not
+ * available for this order" and why). Choosing COD asks the backend to put
+ * the bag on COD, which adds the fee to delivery; choosing an online method
+ * takes it off again. Pressing Pay asks our
  * backend for a Razorpay order for the bag's current total; when Razorpay
  * says it's paid, the backend checks with Razorpay before the order is
  * placed (#41, #42). The browser callback is never taken as proof.
  */
 
-type Method = "upi" | "card" | "netbanking" | "test"
+type Method = "upi" | "card" | "netbanking" | "test" | "cod"
 
 type RazorpayHandle = { open: () => void; on: (event: string, cb: (r: { error?: { description?: string } }) => void) => void }
 type RazorpayCtor = new (options: Record<string, unknown>) => RazorpayHandle
@@ -54,8 +57,10 @@ export function PaymentStep({
   testAvailable,
   prefill,
   billing,
+  cod,
 }: {
   billing?: ReactNode
+  cod: CodOption | null
   total: number
   onlineAvailable: boolean
   testAvailable: boolean
@@ -64,7 +69,8 @@ export function PaymentStep({
   const router = useRouter()
   const online = useOnline()
   const { countryCode } = useParams<{ countryCode: string }>()
-  const [method, setMethod] = useState<Method | null>(onlineAvailable ? "upi" : testAvailable ? "test" : null)
+  const codOn = !!cod?.available
+  const [method, setMethodState] = useState<Method | null>(cod?.selected && codOn ? "cod" : onlineAvailable ? "upi" : testAvailable ? "test" : null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -87,11 +93,39 @@ export function PaymentStep({
     setBusy(false)
   }
 
+  // Moving to or from cash on delivery changes the delivery charge (the COD fee): the backend sets it, then the summary refreshes.
+  const setMethod = async (next: Method) => {
+    const wasCod = method === "cod"
+    setMethodState(next)
+    setError(undefined)
+    if ((next === "cod") === wasCod) return
+    if (!online) return setError("You're offline. Check your connection and try again.")
+    setBusy(true)
+    const r = await choosePaymentMethod(next === "cod" ? "cod" : "online")
+    setBusy(false)
+    if (!r.ok) {
+      setError(r.message)
+      if (next === "cod") setMethodState(onlineAvailable ? "upi" : testAvailable ? "test" : null)
+    }
+    router.refresh()
+  }
+
   const pay = async () => {
     if (!method) return setError("Choose how you'd like to pay.")
     if (!online) return setError("You're offline. Check your connection and try again.")
     setError(undefined)
     setBusy(true)
+    if (method === "cod") {
+      // Checked again on the server with today's bag; the order is placed with nothing to pay now.
+      const r = await choosePaymentMethod("cod")
+      if (!r.ok) {
+        setError(r.message)
+        setBusy(false)
+        router.refresh()
+        return
+      }
+      return place()
+    }
     const start = await startPayment(method === "test" ? "test" : "razorpay")
     if (!start.ok) {
       setError(start.message)
@@ -124,7 +158,7 @@ export function PaymentStep({
     }
   }
 
-  const label = busy ? "Processing…" : `Pay ${formatInr(total)}`
+  const label = busy ? "Processing…" : method === "cod" ? `Place order ${formatInr(total)}` : `Pay ${formatInr(total)}`
   const payButton = (
     <button type="button" onClick={pay} disabled={busy || !method} className={buttonClasses("primary", { className: "min-h-[52px] w-full sm:w-auto sm:px-10" })} data-testid="pay-button">
       {label}
@@ -141,7 +175,7 @@ export function PaymentStep({
           return (
             <label key={m.id} className={`flex cursor-pointer flex-col border ${on ? "border-ink bg-surface-0" : off ? "border-line bg-surface-200 text-ink-muted" : "border-line bg-surface-0"}`}>
               <span className="flex items-center gap-3 p-4">
-                <input type="radio" name="payment-method" value={m.id} checked={on} disabled={off || busy} onChange={() => setMethod(m.id)} className="h-[18px] w-[18px] shrink-0 accent-ink" />
+                <input type="radio" name="payment-method" value={m.id} checked={on} disabled={off || busy} onChange={() => void setMethod(m.id)} className="h-[18px] w-[18px] shrink-0 accent-ink" />
                 <span className="flex flex-col text-[14px] leading-[22px]">
                   <span className="font-semibold">{m.name}</span>
                   <span className="text-[13px] text-ink-muted">{off ? "Online payment isn't set up yet" : m.sub}</span>
@@ -151,20 +185,41 @@ export function PaymentStep({
             </label>
           )
         })}
-        <div className="flex flex-col border border-line bg-surface-200 text-ink-muted" aria-disabled="true" data-testid="cod-method">
-          <span className="flex items-center gap-3 p-4">
-            <span aria-hidden="true" className="h-[18px] w-[18px] shrink-0 rounded-full border border-line-strong" />
-            <span className="flex flex-col text-[14px] leading-[22px]">
-              <span className="font-semibold">Cash on delivery</span>
-              <span className="text-[13px]">Not available for this order</span>
+        {codOn ? (
+          <label className={`flex cursor-pointer flex-col border ${method === "cod" ? "border-ink bg-surface-0" : "border-line bg-surface-0"}`} data-testid="cod-method">
+            <span className="flex items-center gap-3 p-4">
+              <input type="radio" name="payment-method" value="cod" checked={method === "cod"} disabled={busy} onChange={() => void setMethod("cod")} className="h-[18px] w-[18px] shrink-0 accent-ink" />
+              <span className="flex flex-col text-[14px] leading-[22px]">
+                <span className="font-semibold">Cash on delivery</span>
+                <span className="text-[13px] text-ink-muted">{formatInr(cod!.fee)} fee · pay when it arrives</span>
+              </span>
             </span>
-          </span>
-          <span className="px-4 pb-4 pl-[46px] text-[13px] leading-5">Cash on delivery is coming soon. Please pay online for this order.</span>
-        </div>
+            {method === "cod" && (
+              <span className="px-4 pb-4 pl-[46px] text-[13px] leading-5 text-ink-muted">
+                Pay in cash or by UPI to the courier. Each seller&apos;s package is paid for when it arrives. The {formatInr(cod!.fee)} fee is added to delivery.
+              </span>
+            )}
+          </label>
+        ) : (
+          <div className="flex flex-col border border-line bg-surface-200 text-ink-muted" aria-disabled="true" data-testid="cod-method">
+            <span className="flex items-center gap-3 p-4">
+              <span aria-hidden="true" className="h-[18px] w-[18px] shrink-0 rounded-full border border-line-strong" />
+              <span className="flex flex-col text-[14px] leading-[22px]">
+                <span className="font-semibold">Cash on delivery</span>
+                <span className="text-[13px]">Not available for this order</span>
+              </span>
+            </span>
+            <span className="flex flex-col gap-1 px-4 pb-4 pl-[46px] text-[13px] leading-5" data-testid="cod-reasons">
+              {(cod?.reasons.length ? cod.reasons.map((r) => r.message) : ["Please pay online for this order."]).map((m) => (
+                <span key={m}>{m}</span>
+              ))}
+            </span>
+          </div>
+        )}
         {testAvailable && (
           <label className={`flex cursor-pointer flex-col border border-dashed ${method === "test" ? "border-ink" : "border-line-strong"} bg-surface-0`}>
             <span className="flex items-center gap-3 p-4">
-              <input type="radio" name="payment-method" value="test" checked={method === "test"} disabled={busy} onChange={() => setMethod("test")} className="h-[18px] w-[18px] shrink-0 accent-ink" />
+              <input type="radio" name="payment-method" value="test" checked={method === "test"} disabled={busy} onChange={() => void setMethod("test")} className="h-[18px] w-[18px] shrink-0 accent-ink" />
               <span className="flex flex-col text-[14px] leading-[22px]">
                 <span className="font-semibold">Test payment (development only)</span>
                 <span className="text-[13px] text-ink-muted">Places the order without taking money. Never offered on the live store.</span>

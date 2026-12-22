@@ -219,6 +219,50 @@ export async function bagBillingGstin(cartId: string): Promise<string | null> {
 const RAZORPAY = "pp_razorpay_razorpay"
 const MANUAL = "pp_system_default"
 
+/** Cash on delivery for this bag (#89, API GET /store/v1/carts/:id/cod). */
+export type CodOption = {
+  available: boolean
+  selected: boolean
+  fee: number
+  max_order_total: number
+  total_with_fee: number
+  reasons: { code: string; message: string }[]
+  blocking_items: { line_item_id: string; title: string }[]
+}
+
+export async function getCodOption(cartId: string): Promise<CodOption | null> {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers) || !/^cart_[A-Za-z0-9]{1,60}$/.test(cartId)) return null
+  try {
+    const { cod } = await sdk.client.fetch<{ cod: CodOption }>(`/store/v1/carts/${cartId}/cod`, { headers, cache: "no-store" })
+    return cod
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Cash on delivery or online (#89): COD puts the bag on COD (the backend adds
+ * the fee to delivery and makes the COD payment session, only if the bag
+ * allows it); online takes the fee off again.
+ */
+export async function choosePaymentMethod(method: "cod" | "online"): Promise<CheckoutResult & { total?: number }> {
+  const headers = await getAuthHeaders()
+  const cartId = await getCartId()
+  if (!cartId) return { ok: false, message: "Your bag has expired. Please go back to your bag." }
+  try {
+    const r = await sdk.client.fetch<{ total: number }>(`/store/v1/carts/${cartId}/payment-method`, { method: "POST", body: { method }, headers, cache: "no-store" })
+    await refreshCart()
+    return { ok: true, total: r.total }
+  } catch (e) {
+    await refreshCart()
+    const m = e instanceof Error ? e.message : ""
+    // The backend's reasons are written for shoppers (src/lib/cod.ts); anything else gets a plain message.
+    if (/cash on delivery|Not available for|Choose delivery first|Sign in/i.test(m) && m.length < 300) return { ok: false, message: m }
+    return { ok: false, message: method === "cod" ? "We couldn't set cash on delivery. Please try again." : "We couldn't switch to online payment. Please try again." }
+  }
+}
+
 export type PaymentStart =
   | { ok: true; kind: "razorpay"; razorpay_order_id: string; key_id: string; amount: number; currency: string }
   | { ok: true; kind: "test" }
@@ -237,11 +281,19 @@ export async function startPayment(kind: "razorpay" | "test"): Promise<PaymentSt
   if (!cartId) return { ok: false, message: "Your bag has expired. Please go back to your bag." }
   const provider = kind === "razorpay" ? RAZORPAY : MANUAL
   try {
-    const { cart } = await sdk.client.fetch<{ cart: HttpTypes.StoreCart }>(`/store/carts/${cartId}`, {
-      query: { fields: "id,total,currency_code,region_id,*payment_collection,*payment_collection.payment_sessions" },
-      headers,
-      cache: "no-store",
-    })
+    const load = () =>
+      sdk.client.fetch<{ cart: HttpTypes.StoreCart }>(`/store/carts/${cartId}`, {
+        query: { fields: "id,total,currency_code,region_id,metadata,*payment_collection,*payment_collection.payment_sessions" },
+        headers,
+        cache: "no-store",
+      })
+    let { cart } = await load()
+    // Paying online takes the bag off cash on delivery first, so the COD fee isn't charged (#89).
+    if ((cart.metadata as Record<string, unknown> | null | undefined)?.sbm_payment === "cod") {
+      const off = await choosePaymentMethod("online")
+      if (!off.ok) return { ok: false, message: off.message }
+      ;({ cart } = await load())
+    }
     if (!cart.region_id) return { ok: false, message: "Your bag has expired. Please go back to your bag." }
     // Pressing Pay again (e.g. the first window paid but the page didn't confirm) must reuse the
     // Razorpay order already made for this total: a new session would delete the one holding the
@@ -306,7 +358,7 @@ export type ConfirmationPackage = {
 }
 export type Confirmation =
   | { status: "pending"; first_name: string | null }
-  | { status: "placed"; number: string; first_name: string | null; placed_at: string; total: number; currency_code: string; packages: ConfirmationPackage[] }
+  | { status: "placed"; number: string; first_name: string | null; placed_at: string; total: number; cod?: boolean; currency_code: string; packages: ConfirmationPackage[] }
 
 /**
  * The "Order placed" page (#177, API GET /store/v1/orders/:id/confirmation):

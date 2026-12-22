@@ -12,17 +12,26 @@ export const RAZORPAY_PROVIDER_ID = "pp_razorpay_razorpay"
  * Razorpay under Settings → Regions → India in admin).
  */
 export async function enableRazorpayInIndia(container: MedusaContainer): Promise<boolean> {
+  return offerInIndia(container, RAZORPAY_PROVIDER_ID, "Razorpay")
+}
+
+/** Cash on delivery (#89) in the India region. Whether a bag may use it is decided by src/lib/cod.ts. */
+export async function enableCodInIndia(container: MedusaContainer): Promise<boolean> {
+  return offerInIndia(container, "pp_cod_cod", "Cash on delivery")
+}
+
+async function offerInIndia(container: MedusaContainer, providerId: string, name: string): Promise<boolean> {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const [{ data: providers }, { data: regions }] = await Promise.all([
-    query.graph({ entity: "payment_provider", fields: ["id", "is_enabled"], filters: { id: RAZORPAY_PROVIDER_ID } }),
+    query.graph({ entity: "payment_provider", fields: ["id", "is_enabled"], filters: { id: providerId } }),
     query.graph({ entity: "region", fields: ["id", "payment_providers.id"], filters: { name: INDIA.regionName } }),
   ])
   const region = regions[0] as { id: string; payment_providers?: ({ id: string } | null)[] } | undefined
   if (!providers[0] || !region) return false
   const ids = (region.payment_providers ?? []).map((p) => p?.id).filter((id): id is string => !!id)
-  if (ids.includes(RAZORPAY_PROVIDER_ID)) return true
-  await updateRegionsWorkflow(container).run({ input: { selector: { id: region.id }, update: { payment_providers: [...ids, RAZORPAY_PROVIDER_ID] } } })
-  container.resolve(ContainerRegistrationKeys.LOGGER).info("Razorpay is now offered in the India region.")
+  if (ids.includes(providerId)) return true
+  await updateRegionsWorkflow(container).run({ input: { selector: { id: region.id }, update: { payment_providers: [...ids, providerId] } } })
+  container.resolve(ContainerRegistrationKeys.LOGGER).info(`${name} is now offered in the India region.`)
   return true
 }
 

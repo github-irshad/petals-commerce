@@ -89,7 +89,10 @@ const fileModule = {
 // development and tests (src/api/admin-mfa.ts blocks admin until it is set).
 // Payments (board #41, ADR-003): Razorpay when its keys are set. Use test-mode
 // keys (rzp_test_...) everywhere but production. Without keys only Medusa's
-// system provider exists (no online payment). Cash on delivery comes with #89.
+// system provider exists (no online payment). Cash on delivery (#89) is its
+// own provider, always registered ("pp_cod_cod"); src/lib/cod.ts decides when
+// a bag may use it.
+const cod = { resolve: './src/modules/payment-cod', id: 'cod' }
 const razorpay = process.env.RAZORPAY_KEY_ID
   ? [
       {
@@ -189,7 +192,7 @@ module.exports = defineConfig({
     {
       resolve: '@medusajs/medusa/payment',
       // Provider id "pp_razorpay_razorpay"; webhooks at POST /hooks/payment/razorpay_razorpay.
-      options: { providers: razorpay },
+      options: { providers: [...razorpay, cod] },
     },
     {
       resolve: '@medusajs/medusa/fulfillment',

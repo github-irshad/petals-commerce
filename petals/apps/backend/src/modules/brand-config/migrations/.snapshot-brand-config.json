@@ -150,6 +150,22 @@
           "enumItems": [],
           "mappedType": "boolean"
         },
+        "cod_rules": {
+          "name": "cod_rules",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
         "announcement": {
           "name": "announcement",
           "type": "text",
@@ -165,6 +181,22 @@
           "comment": null,
           "enumItems": [],
           "mappedType": "text"
+        },
+        "homepage": {
+          "name": "homepage",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "json"
         },
         "support_email": {
           "name": "support_email",

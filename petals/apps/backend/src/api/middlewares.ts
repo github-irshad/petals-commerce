@@ -48,7 +48,8 @@ import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEm
 import { documentUpload, productPhotosUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
-import { noManualPaymentCompletion, noManualPaymentSession } from './payment-guard'
+import { codCompletionRules, codSessionsOnlyThroughCheckout, noManualPaymentCompletion, noManualPaymentSession, noShopperCustomerMetadata } from './payment-guard'
+import { AdminSellerCod, ChoosePaymentMethod } from '../lib/cod'
 import { cartAddresses, changedIndianAddress, hideCartAddressMetadata, newIndianAddress, noReservedMetadata } from './address-guard'
 import { AddToWishlist, WishlistQuery } from '../lib/wishlist'
 import { DeliveryCheckQuery } from '../lib/delivery'
@@ -493,6 +494,12 @@ export default defineMiddlewares({
       matcher: '/store/customers/me',
       middlewares: [noShopperProfileUpdate],
     },
+    // Customer metadata holds admin-only flags (e.g. cod_blocked, #89): never set by shoppers.
+    {
+      method: ['POST'],
+      matcher: '/store/customers',
+      middlewares: [noShopperCustomerMetadata],
+    },
     {
       method: ['POST'],
       matcher: '/store/v1/account/profile',
@@ -550,16 +557,33 @@ export default defineMiddlewares({
       matcher: '/store/carts',
       middlewares: [cartLimits, cartAddresses, noReservedMetadata],
     },
-    // No unpaid orders outside development and tests (#176)
+    // No unpaid orders outside development and tests (#176); cash on delivery only through the payment step (#89)
     {
       method: ['POST'],
       matcher: '/store/payment-collections/:id/payment-sessions',
-      middlewares: [noManualPaymentSession],
+      middlewares: [noManualPaymentSession, codSessionsOnlyThroughCheckout],
     },
     {
       method: ['POST'],
       matcher: '/store/carts/:id/complete',
-      middlewares: [noManualPaymentCompletion],
+      middlewares: [noManualPaymentCompletion, codCompletionRules],
+    },
+    // Cash on delivery (#89): the signed-in owner's own bag
+    {
+      method: ['GET'],
+      matcher: '/store/v1/carts/:id/cod',
+      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-cart-cod', windowMs: MIN, max: 60 })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/carts/:id/payment-method',
+      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-cart-payment-method', windowMs: MIN, max: 30 }), validateAndTransformBody(ChoosePaymentMethod)],
+    },
+    // Admin: cash on delivery for all of one seller's products (#89)
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/sellers/:id/cod',
+      middlewares: [validateAndTransformBody(AdminSellerCod)],
     },
     // Cart responses never carry address metadata (the GSTIN is owner-only, #175)
     {

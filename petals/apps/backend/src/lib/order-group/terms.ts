@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { getBrandConfigForSalesChannels } from "../brand-config"
 import { LAUNCH_FEES } from "../fee-preview"
 import type { CartDeliveryQuote } from "../delivery/cart"
+import { shareOut } from "./split"
 import { ORDER_GROUP_MODULE } from "../../modules/order-group"
 import type OrderGroupModuleService from "../../modules/order-group/service"
 import { POLICY_MODULE } from "../../modules/policy"
@@ -42,10 +43,16 @@ export async function writeOrderTerms(
     agreementOf.set(a.seller_id, a.version)
   }
   const packageOf = new Map((input.quote?.packages ?? []).map((p) => [p.seller_id ?? "none", p]))
+  // The COD fee (#89) is inside the delivery price, shared like it: by each package's charge (ADR-007).
+  const codFee = input.cod && input.quote?.deliverable ? input.quote.cod_fee : 0
+  const codShares = shareOut(codFee, input.orders.map((o) => {
+    const p = packageOf.get(o.seller_id ?? "none")
+    return p && p.deliverable ? p.amount : 0
+  }))
 
   const groups = container.resolve(ORDER_GROUP_MODULE) as OrderGroupModuleService
   return groups.createOrderTerms(
-    input.orders.map((o) => {
+    input.orders.map((o, n) => {
       const p = packageOf.get(o.seller_id ?? "none")
       const priced = p && p.deliverable ? p : null
       return {
@@ -63,6 +70,7 @@ export async function writeOrderTerms(
         arrives_to: priced?.arrives_to ?? null,
         return_window_days: returnWindow,
         cod: input.cod,
+        cod_fee: codShares[n] ?? 0,
         shopper_terms_version: shopperTerms?.version ?? null,
         returns_policy_version: returns?.version ?? null,
         privacy_version: privacy?.version ?? null,

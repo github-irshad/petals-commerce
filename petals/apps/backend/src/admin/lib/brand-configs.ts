@@ -9,6 +9,7 @@ export type BrandConfig = {
   theme_key: string
   return_window_days: number
   cod_enabled: boolean
+  cod_rules?: { fee: number; max_order_total: number } | null
   support_email: string | null
   support_phone: string | null
   announcement: string | null
@@ -20,7 +21,7 @@ export type BrandConfig = {
 }
 
 export type BrandConfigUpdate = Partial<
-  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "announcement" | "homepage" | "support_email" | "support_phone" | "grievance_officer" | "shipping_rules">
+  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "cod_rules" | "announcement" | "homepage" | "support_email" | "support_phone" | "grievance_officer" | "shipping_rules">
 >
 
 /** Delivery charges and areas (#87, PRD §5 Delivery); the server checks them in full (lib/delivery/rules.ts). */
@@ -97,6 +98,8 @@ export type BrandForm = {
   domain: string
   return_window_days: string
   cod_enabled: boolean
+  cod_fee: string
+  cod_max_order_total: string
   announcement: string
   support_email: string
   support_phone: string
@@ -111,6 +114,8 @@ export const toForm = (b: BrandConfig): BrandForm => ({
   domain: b.domain ?? "",
   return_window_days: String(b.return_window_days),
   cod_enabled: b.cod_enabled,
+  cod_fee: String(b.cod_rules?.fee ?? 49),
+  cod_max_order_total: String(b.cod_rules?.max_order_total ?? 5000),
   announcement: b.announcement ?? "",
   support_email: b.support_email ?? "",
   support_phone: b.support_phone ?? "",
@@ -128,6 +133,10 @@ export function validate(f: BrandForm): Record<string, string> {
   if (f.domain.trim() && !DOMAIN.test(f.domain.trim())) e.domain = "Enter a domain like selectedbymike.in, without https://."
   const days = Number(f.return_window_days)
   if (!/^\d+$/.test(f.return_window_days.trim()) || days < 0 || days > 365) e.return_window_days = "Enter whole days from 0 to 365. 0 means no returns."
+  const fee = Number(f.cod_fee)
+  if (!/^\d+(\.\d{1,2})?$/.test(f.cod_fee.trim()) || fee > 1000) e.cod_fee = "Enter rupees from 0 to 1,000, e.g. 49."
+  const limit = Number(f.cod_max_order_total)
+  if (!/^\d+$/.test(f.cod_max_order_total.trim()) || limit > 1_000_000) e.cod_max_order_total = "Enter whole rupees, e.g. 5000."
   if (f.announcement.trim().length > 120) e.announcement = "Keep it under 120 characters."
   if (/[<>]/.test(f.announcement)) e.announcement = "Use plain text."
   if (f.support_email.trim() && !EMAIL.test(f.support_email.trim())) e.support_email = "Enter an email like care@selectedbymike.in."
@@ -157,6 +166,7 @@ export function toUpdate(f: BrandForm): BrandConfigUpdate {
     domain: f.domain.trim() || null,
     return_window_days: Number(f.return_window_days),
     cod_enabled: f.cod_enabled,
+    cod_rules: { fee: Number(f.cod_fee), max_order_total: Number(f.cod_max_order_total) },
     announcement: f.announcement.trim() || null,
     homepage: (() => {
       const h = Object.fromEntries(HOME_FIELDS.map(([k]) => [k, f.homepage[k].trim()]).filter(([, v]) => v))
