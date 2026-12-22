@@ -134,5 +134,41 @@ export function cartAddresses(req: MedusaRequest, res: MedusaResponse, next: Med
     out[key] = parsed.data
   }
   ;(req as { validatedBody?: unknown }).validatedBody = out
+  // Also on the raw body, so the checked addresses win even if Medusa ever
+  // validated after this middleware.
+  req.body = out
+  next()
+}
+
+/*
+ * Medusa's store cart routes return whatever address fields are asked for
+ * (?fields=*billing_address includes metadata). The GSTIN on a bag's billing
+ * address is shown only to its signed-in owner (GET
+ * /store/v1/carts/:id/billing), so every /store/carts and /store/orders
+ * response (orders copy the bag's addresses) drops address metadata,
+ * whichever fields were requested.
+ */
+type WithAddresses = { shipping_address?: Record<string, unknown> | null; billing_address?: Record<string, unknown> | null }
+
+function stripAddressMetadata(cart: unknown) {
+  if (!cart || typeof cart !== "object") return
+  for (const key of ["shipping_address", "billing_address"] as const) {
+    const a = (cart as WithAddresses)[key]
+    if (a && typeof a === "object") delete a.metadata
+  }
+}
+
+export function hideCartAddressMetadata(_req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
+  const json = res.json.bind(res)
+  res.json = ((body: unknown) => {
+    if (body && typeof body === "object") {
+      const b = body as { cart?: unknown; carts?: unknown[]; order?: unknown; orders?: unknown[] }
+      stripAddressMetadata(b.cart)
+      stripAddressMetadata(b.order)
+      if (Array.isArray(b.carts)) b.carts.forEach(stripAddressMetadata)
+      if (Array.isArray(b.orders)) b.orders.forEach(stripAddressMetadata)
+    }
+    return json(body)
+  }) as typeof res.json
   next()
 }
