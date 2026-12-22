@@ -18,8 +18,10 @@ const BrandConfig = model.define("brand_config", {
   return_rules: model.json().nullable(),
   // e.g. rate card reference, weight limit, COD fee
   shipping_rules: model.json().nullable(),
-  // Brand-level switch; per-order rules come in board #89
+  // Brand-level switch; per-order rules in src/lib/cod.ts (#89)
   cod_enabled: model.boolean().default(false),
+  // { fee, max_order_total } in ₹ (#89, schema CodRules); null = ₹49 fee, ₹5,000 limit
+  cod_rules: model.json().nullable(),
   // One service fact on the shop's announcement bar (#142); null = a default from the return window
   announcement: model.text().nullable(),
   // Homepage words and photos (#94), edited in admin; null fields use the shop's default copy

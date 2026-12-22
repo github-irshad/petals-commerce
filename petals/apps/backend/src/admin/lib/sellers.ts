@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 /** Sellers for the admin product screens (board #192). */
-export type SellerOption = { id: string; display_name: string; handle: string; status: string }
+export type SellerOption = { id: string; display_name: string; handle: string; status: string; cod_allowed?: boolean }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { credentials: "include", ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } })
@@ -24,6 +24,16 @@ export const useProductSeller = (productId: string) =>
     queryKey: ["sbm-product-seller", productId],
     queryFn: () => call<{ seller: SellerOption | null }>(`/admin/v1/products/${productId}/seller`),
   })
+
+/** Cash on delivery for all of one seller's products (#89). */
+export function useSetSellerCod(productId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ sellerId, cod_allowed }: { sellerId: string; cod_allowed: boolean }) =>
+      call<{ seller: SellerOption }>(`/admin/v1/sellers/${sellerId}/cod`, { method: "POST", body: JSON.stringify({ cod_allowed }) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["sbm-product-seller", productId] }),
+  })
+}
 
 export function useSetProductSeller(productId: string) {
   const client = useQueryClient()

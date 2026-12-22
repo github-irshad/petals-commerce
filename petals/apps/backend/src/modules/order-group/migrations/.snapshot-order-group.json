@@ -479,6 +479,22 @@
           "enumItems": [],
           "mappedType": "boolean"
         },
+        "cod_fee": {
+          "name": "cod_fee",
+          "type": "numeric",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "0",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "decimal"
+        },
         "shopper_terms_version": {
           "name": "shopper_terms_version",
           "type": "text",
@@ -587,6 +603,22 @@
           "precision": null,
           "scale": null,
           "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
+        "raw_cod_fee": {
+          "name": "raw_cod_fee",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'{\"value\":\"0\",\"precision\":20}'",
           "comment": null,
           "enumItems": [],
           "mappedType": "json"

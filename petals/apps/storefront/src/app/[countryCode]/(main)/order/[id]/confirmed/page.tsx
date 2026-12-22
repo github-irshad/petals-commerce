@@ -83,7 +83,7 @@ export default async function OrderConfirmedPage(props: Props) {
           </div>
         ))}
         <p className="m-0 flex justify-between border-t border-line pt-3 text-[15px]">
-          <span className="font-semibold">Paid</span>
+          <span className="font-semibold">{c.cod ? "To pay on delivery" : "Paid"}</span>
           <span className="tabular-nums">{formatInr(c.total)}</span>
         </p>
       </section>

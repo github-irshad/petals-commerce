@@ -1,5 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { getBrandConfigForSalesChannels } from "../brand-config"
+import { codRulesOf, isOnCod } from "../cod"
 import { DEFAULT_SHIPS_IN_DAYS, deliveryRulesFor, pickupPincode, quotePackages, type PackageQuote, type SellerPackageInput } from "./index"
 
 /*
@@ -18,14 +20,19 @@ type PackageGroup = { seller_name: string | null; seller_city: string | null; li
 export type CartPackage = PackageGroup &
   ({ seller_id: string | null; weight_g?: number } & (PackageQuote | { deliverable: false; reason: "no_address" }))
 
+/**
+ * `total` is what Standard delivery charges: the packages' sum, plus the
+ * cash on delivery fee (`cod_fee`) while the bag is on COD (#89).
+ */
 export type CartDeliveryQuote =
-  | { deliverable: true; total: number; pincode: string; packages: CartPackage[] }
+  | { deliverable: true; total: number; cod_fee: number; pincode: string; packages: CartPackage[] }
   | { deliverable: false; reason: "no_address" | "empty" | "not_serviced" | "too_heavy"; total: 0; pincode: string | null; packages: CartPackage[] }
 
 const PIN = /^[1-8]\d{5}$/
 
 type CartRow = {
   sales_channel_id?: string | null
+  metadata?: Record<string, unknown> | null
   shipping_address?: { postal_code?: string | null; country_code?: string | null } | null
   items?: ({ id: string; quantity: number; product_id?: string | null; variant_id?: string | null; requires_shipping?: boolean | null } | null)[]
 }
@@ -47,7 +54,7 @@ export async function cartDeliveryQuote(container: MedusaContainer, cartId: stri
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data: carts } = await query.graph({
     entity: "cart",
-    fields: ["id", "sales_channel_id", "shipping_address.postal_code", "shipping_address.country_code", "items.id", "items.quantity", "items.product_id", "items.variant_id", "items.requires_shipping"],
+    fields: ["id", "sales_channel_id", "metadata", "shipping_address.postal_code", "shipping_address.country_code", "items.id", "items.quantity", "items.product_id", "items.variant_id", "items.requires_shipping"],
     filters: { id: cartId },
   })
   const cart = carts[0] as unknown as CartRow | undefined
@@ -114,7 +121,15 @@ export async function cartDeliveryQuote(container: MedusaContainer, cartId: stri
   const rules = await deliveryRulesFor(container, cart?.sales_channel_id ? [cart.sales_channel_id] : [])
   const result = await quotePackages(rules, pincode, list, now)
   const packages: CartPackage[] = result.packages.map((q, i) => ({ ...q, ...shown(list[i]) }))
-  if (result.deliverable) return { deliverable: true, total: result.total, pincode, packages }
+  if (result.deliverable) {
+    // Cash on delivery fee (#89), charged inside the delivery price while the bag is on COD (set by our server only).
+    let codFee = 0
+    if (isOnCod(cart?.metadata)) {
+      const brand = await getBrandConfigForSalesChannels(container, cart?.sales_channel_id ? [cart.sales_channel_id] : [], ["id", "cod_rules"])
+      codFee = codRulesOf(brand?.cod_rules).fee
+    }
+    return { deliverable: true, total: Math.round((result.total + codFee) * 100) / 100, cod_fee: codFee, pincode, packages }
+  }
   const failed = result.packages.find((p) => !p.deliverable) as { reason: "not_serviced" | "too_heavy" } | undefined
   return { deliverable: false, reason: failed?.reason ?? "not_serviced", total: 0, pincode, packages }
 }

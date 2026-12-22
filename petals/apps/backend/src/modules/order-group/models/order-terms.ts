@@ -25,6 +25,8 @@ const OrderTerms = model
     arrives_to: model.text().nullable(),
     return_window_days: model.number(),
     cod: model.boolean().default(false),
+    // This seller order's share of the cash on delivery fee (#89), inside its delivery charge on the order.
+    cod_fee: model.bigNumber().default(0),
     shopper_terms_version: model.text().nullable(),
     returns_policy_version: model.text().nullable(),
     privacy_version: model.text().nullable(),

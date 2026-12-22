@@ -7,7 +7,7 @@ async function sellerOf(req: AuthenticatedMedusaRequest) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({
     entity: "product",
-    fields: ["id", "seller.id", "seller.display_name", "seller.handle", "seller.status"],
+    fields: ["id", "seller.id", "seller.display_name", "seller.handle", "seller.status", "seller.cod_allowed"],
     filters: { id: req.params.id },
   })
   if (!data[0]) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Product not found.")
