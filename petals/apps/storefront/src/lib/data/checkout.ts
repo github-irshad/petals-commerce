@@ -1,0 +1,216 @@
+"use server"
+
+import { revalidateTag } from "next/cache"
+import { sdk } from "@lib/config"
+import { getAuthHeaders, getCacheTag, getCartId } from "./cookies"
+import { getBagDelivery } from "./delivery"
+
+/*
+ * Checkout steps that change the bag (#174, #175). Each one acts on the
+ * visitor's own bag (cookie) and, where an account is involved, only on
+ * that account's data, read on the server. Returns a shopper-safe message.
+ */
+
+export type CheckoutResult = { ok: true } | { ok: false; message: string }
+
+type SavedAddress = {
+  id: string
+  first_name?: string | null
+  last_name?: string | null
+  company?: string | null
+  phone?: string | null
+  address_1?: string | null
+  address_2?: string | null
+  city?: string | null
+  province?: string | null
+  postal_code?: string | null
+}
+
+const refreshCart = async () => {
+  revalidateTag(await getCacheTag("carts"), { expire: 0 })
+  revalidateTag(await getCacheTag("fulfillment"), { expire: 0 })
+}
+
+const toCartAddress = (a: SavedAddress) => ({
+  first_name: a.first_name ?? "",
+  last_name: a.last_name ?? "",
+  phone: a.phone ?? "",
+  address_1: a.address_1 ?? "",
+  address_2: a.address_2 ?? "",
+  city: a.city ?? "",
+  province: a.province ?? "",
+  postal_code: a.postal_code ?? "",
+  country_code: "in",
+})
+
+/** "Deliver here" (#174): one of the shopper's saved addresses becomes the bag's delivery and billing address. */
+export async function deliverHere(addressId: string): Promise<CheckoutResult> {
+  const headers = await getAuthHeaders()
+  const cartId = await getCartId()
+  if (!("authorization" in headers)) return { ok: false, message: "Your session has ended. Please sign in again." }
+  if (!cartId || !/^[A-Za-z0-9_]{1,64}$/.test(String(addressId))) return { ok: false, message: "Choose an address." }
+  try {
+    // Only the signed-in shopper's own addresses (never an id from another account).
+    const { customer } = await sdk.client.fetch<{ customer: { addresses?: SavedAddress[] } }>("/store/customers/me", {
+      query: { fields: "id,*addresses" },
+      headers,
+      cache: "no-store",
+    })
+    const address = customer.addresses?.find((a) => a.id === addressId)
+    if (!address) return { ok: false, message: "That address no longer exists." }
+    const cart = toCartAddress(address)
+    await sdk.store.cart.update(cartId, { shipping_address: cart, billing_address: cart }, {}, headers)
+    await refreshCart()
+    const quote = await getBagDelivery(cartId)
+    if (!quote) return { ok: false, message: "We couldn't check delivery to this address. Please try again." }
+    if (!quote.deliverable) {
+      return {
+        ok: false,
+        message:
+          quote.reason === "too_heavy"
+            ? "One package is too heavy for us to ship. Remove an item from your bag, or choose another address."
+            : `We don't deliver to PIN code ${address.postal_code} yet. Choose another address.`,
+      }
+    }
+    return { ok: true }
+  } catch (e) {
+    const m = e instanceof Error ? e.message : ""
+    if (/PIN code|state|mobile|India/i.test(m) && m.length < 120) return { ok: false, message: m }
+    return { ok: false, message: "We couldn't use this address. Please try again." }
+  }
+}
+
+/** The signed-in shopper's saved addresses for step 2 (newest last), or [] when signed out. */
+export async function myCheckoutAddresses() {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) return []
+  try {
+    const { customer } = await sdk.client.fetch<{ customer: { addresses?: (SavedAddress & { address_name?: string | null; is_default_shipping?: boolean; created_at?: string | null })[] } }>(
+      "/store/customers/me",
+      { query: { fields: "id,*addresses" }, headers, cache: "no-store" }
+    )
+    return (customer.addresses ?? [])
+      .map((a) => ({
+        id: a.id,
+        address_name: a.address_name ?? null,
+        first_name: a.first_name ?? null,
+        last_name: a.last_name ?? null,
+        phone: a.phone ?? null,
+        address_1: a.address_1 ?? null,
+        address_2: a.address_2 ?? null,
+        city: a.city ?? null,
+        province: a.province ?? null,
+        postal_code: a.postal_code ?? null,
+        is_default_shipping: !!a.is_default_shipping,
+        created_at: a.created_at ?? null,
+      }))
+      .sort((a, b) => ((a.created_at ?? "") > (b.created_at ?? "") ? 1 : -1))
+  } catch {
+    return []
+  }
+}
+
+/**
+ * "Continue to payment" (#175): puts Standard delivery on the bag. Its price
+ * is worked out on the server from the bag's packages (ADR-006), so nothing
+ * is sent but the option.
+ */
+export async function chooseDelivery(): Promise<CheckoutResult> {
+  const headers = await getAuthHeaders()
+  const cartId = await getCartId()
+  if (!cartId) return { ok: false, message: "Your bag has expired. Please go back to your bag." }
+  try {
+    const quote = await getBagDelivery(cartId)
+    if (!quote?.deliverable) return { ok: false, message: "We can't deliver this bag to your address. Change the address or remove an item." }
+    const { shipping_options } = await sdk.client.fetch<{ shipping_options: { id: string; provider_id?: string; price_type?: string }[] }>("/store/shipping-options", {
+      query: { cart_id: cartId },
+      headers,
+      cache: "no-store",
+    })
+    const option = shipping_options.find((o) => o.provider_id?.startsWith("sbm-delivery")) ?? (shipping_options.length === 1 ? shipping_options[0] : undefined)
+    if (!option) return { ok: false, message: "Delivery isn't available for this bag right now. Please try again shortly." }
+    await sdk.store.cart.addShippingMethod(cartId, { option_id: option.id }, {}, headers)
+    await refreshCart()
+    return { ok: true }
+  } catch {
+    return { ok: false, message: "We couldn't add delivery. Please try again." }
+  }
+}
+
+export type BillingInput = {
+  same: boolean
+  name: string
+  gstin: string
+  address_1: string
+  city: string
+  postal_code: string
+  province: string
+}
+
+/**
+ * Billing for the invoice (#175): the delivery address, or a separate one
+ * with the name on the invoice and an optional GSTIN (checked again on the
+ * server, which also checks the GSTIN's state matches).
+ */
+export async function saveBilling(input: BillingInput): Promise<CheckoutResult & { field?: string }> {
+  const headers = await getAuthHeaders()
+  const cartId = await getCartId()
+  if (!cartId) return { ok: false, message: "Your bag has expired. Please go back to your bag." }
+  try {
+    const { cart } = await sdk.client.fetch<{ cart: { shipping_address?: Record<string, string | null> | null } }>(`/store/carts/${cartId}`, {
+      query: { fields: "shipping_address.*" },
+      headers,
+      cache: "no-store",
+    })
+    const ship = cart.shipping_address
+    if (!ship?.address_1) return { ok: false, message: "Add a delivery address first." }
+    const billing = input.same
+      ? {
+          first_name: ship.first_name ?? "",
+          last_name: ship.last_name ?? "",
+          phone: ship.phone ?? "",
+          address_1: ship.address_1 ?? "",
+          address_2: ship.address_2 ?? "",
+          city: ship.city ?? "",
+          province: ship.province ?? "",
+          postal_code: ship.postal_code ?? "",
+          country_code: "in",
+          company: "",
+          metadata: { gstin: null },
+        }
+      : {
+          first_name: input.name.trim().slice(0, 60),
+          last_name: "",
+          company: input.name.trim().slice(0, 120),
+          phone: ship.phone ?? "",
+          address_1: input.address_1.trim().slice(0, 200),
+          address_2: "",
+          city: input.city.trim().slice(0, 60),
+          province: input.province,
+          postal_code: input.postal_code.trim(),
+          country_code: "in",
+          metadata: { gstin: input.gstin.trim() ? input.gstin.replace(/\s/g, "").toUpperCase() : null },
+        }
+    await sdk.store.cart.update(cartId, { billing_address: billing }, {}, headers)
+    await refreshCart()
+    return { ok: true }
+  } catch (e) {
+    const m = e instanceof Error ? e.message : ""
+    if (/GSTIN/i.test(m)) return { ok: false, message: m, field: "gstin" }
+    if (/PIN code/i.test(m)) return { ok: false, message: m, field: "postal_code" }
+    if (/state/i.test(m)) return { ok: false, message: m, field: "province" }
+    return { ok: false, message: "We couldn't save the billing address. Please check it and try again." }
+  }
+}
+
+/** The GSTIN saved on the bag's billing address (Medusa's cart routes never return address metadata). */
+export async function bagBillingGstin(cartId: string): Promise<string | null> {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers) || !/^cart_[A-Za-z0-9]{1,60}$/.test(cartId)) return null
+  try {
+    const { billing } = await sdk.client.fetch<{ billing: { gstin: string | null } }>(`/store/v1/carts/${cartId}/billing`, { headers, cache: "no-store" })
+    return billing.gstin
+  } catch {
+    return null
+  }
+}

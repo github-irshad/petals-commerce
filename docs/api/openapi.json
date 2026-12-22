@@ -23,6 +23,10 @@
     {
       "name": "Seller Centre",
       "description": "Seller users (auth actor seller_user). Every response is limited to the signed-in user's seller."
+    },
+    {
+      "name": "Checkout",
+      "description": "Bag addresses and billing at checkout."
     }
   ],
   "paths": {
@@ -9444,6 +9448,67 @@
             "description": "Too many requests."
           }
         }
+      }
+    },
+    "/store/v1/carts/{id}/billing": {
+      "get": {
+        "tags": [
+          "Checkout"
+        ],
+        "summary": "The GSTIN on the bag's billing address (#175)",
+        "description": "Medusa's store cart routes never return address metadata, so checkout reads the GSTIN saved on the billing address here to show it again. Signed-in shoppers only, for their own open bag in the publishable key's sales channels; a guest bag never shows it. Setting it goes through Medusa's POST /store/carts/:id, which only takes Indian addresses and a GSTIN registered in the billing state (billing addresses are always sent whole). 60 a minute per visitor.",
+        "operationId": "storeGetCartBilling",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bag's billing GSTIN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "billing": {
+                      "type": "object",
+                      "required": [
+                        "gstin"
+                      ],
+                      "properties": {
+                        "gstin": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "15-character GSTIN, or null."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "404": {
+            "description": "No such open bag for this shopper in this store."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ]
       }
     }
   },

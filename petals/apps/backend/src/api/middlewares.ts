@@ -47,7 +47,7 @@ import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEm
 import { documentUpload, productPhotosUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
-import { changedIndianAddress, newIndianAddress } from './address-guard'
+import { cartAddresses, changedIndianAddress, hideCartAddressMetadata, newIndianAddress } from './address-guard'
 import { AddToWishlist, WishlistQuery } from '../lib/wishlist'
 import { DeliveryCheckQuery } from '../lib/delivery'
 import { cartLimits, ClaimCart } from '../lib/shopper-cart'
@@ -546,7 +546,22 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/store/carts',
-      middlewares: [cartLimits],
+      middlewares: [cartLimits, cartAddresses],
+    },
+    // Cart responses never carry address metadata (the GSTIN is owner-only, #175)
+    {
+      matcher: '/store/carts*',
+      middlewares: [hideCartAddressMetadata],
+    },
+    {
+      matcher: '/store/orders*',
+      middlewares: [hideCartAddressMetadata],
+    },
+    // Bag addresses are Indian; a GSTIN is the only extra on billing (#174)
+    {
+      method: ['POST'],
+      matcher: '/store/carts/:id',
+      middlewares: [rateLimit({ name: 'store-cart-update', windowMs: MIN, max: 60 }), cartAddresses],
     },
     {
       method: ['POST'],
@@ -563,6 +578,12 @@ export default defineMiddlewares({
       method: ['GET'],
       matcher: '/store/v1/carts/:id/delivery',
       middlewares: [authenticate('customer', ['session', 'bearer'], { allowUnauthenticated: true }), rateLimit({ name: 'store-cart-delivery', windowMs: MIN, max: 60 })],
+    },
+    // The GSTIN on the bag's billing address (#175): the signed-in owner only
+    {
+      method: ['GET'],
+      matcher: '/store/v1/carts/:id/billing',
+      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-cart-billing', windowMs: MIN, max: 60 })],
     },
     // Saved addresses (#164): Indian addresses only, capped per account.
     {

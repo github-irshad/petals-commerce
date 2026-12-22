@@ -34,7 +34,12 @@ function Check({ on, onChange, children }: { on: boolean; onChange: (v: boolean)
   )
 }
 
-export default function OtpSignIn() {
+/**
+ * `variant="checkout"`: step 1 of checkout (#173). No page heading, and the
+ * shopper stays on checkout once signed in (their bag moves to the account).
+ */
+export default function OtpSignIn({ variant = "page" }: { variant?: "page" | "checkout" } = {}) {
+  const inCheckout = variant === "checkout"
   const router = useRouter()
   const { countryCode } = useParams<{ countryCode: string }>()
   const [step, setStep] = useState<Step>("phone")
@@ -76,6 +81,11 @@ export default function OtpSignIn() {
 
   // Back to where a signed-out shopper came from (e.g. the product they saved, #165), else the account.
   const done = (redirect?: string | null) => {
+    if (inCheckout) {
+      router.replace(`/${countryCode}/checkout`)
+      router.refresh()
+      return
+    }
     router.push(redirect || `/${countryCode}/account`)
     router.refresh()
   }
@@ -121,12 +131,16 @@ export default function OtpSignIn() {
         : "Use your mobile number. No password to remember: we send a one-time code every time you sign in."
 
   return (
-    <section className="mx-auto flex w-full max-w-[440px] flex-col gap-6 px-4 py-12 sm:py-16">
-      <div className="flex flex-col gap-2">
-        <p className="text-label uppercase text-ink-muted">{kicker}</p>
-        <h1 className="font-display text-display-l-phone sm:text-display-l">{title}</h1>
-        <p className="text-body text-ink-muted">{text}</p>
-      </div>
+    <section className={inCheckout ? "flex w-full max-w-[420px] flex-col gap-4 pt-5" : "mx-auto flex w-full max-w-[440px] flex-col gap-6 px-4 py-12 sm:py-16"}>
+      {inCheckout ? (
+        step !== "phone" && <p className="m-0 text-body-s text-ink-muted">{step === "signup" ? "Your number is verified. Tell us your name to finish." : text}</p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <p className="text-label uppercase text-ink-muted">{kicker}</p>
+          <h1 className="font-display text-display-l-phone sm:text-display-l">{title}</h1>
+          <p className="text-body text-ink-muted">{text}</p>
+        </div>
+      )}
 
       {step === "phone" && (
         <form
@@ -148,6 +162,7 @@ export default function OtpSignIn() {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             error={error ?? undefined}
+            hint={inCheckout ? "We'll send a one-time code to confirm it's you, plus order updates by SMS." : undefined}
           />
           <Turnstile onToken={setToken} resetKey={reset} />
           <button type="submit" disabled={busy} className={btn}>
@@ -195,7 +210,7 @@ export default function OtpSignIn() {
             {error && <Alert id="lg-code-e">{error}</Alert>}
           </div>
           <button type="submit" disabled={busy} className={btn}>
-            {busy ? "Checking…" : "Verify and continue"}
+            {busy ? "Checking…" : inCheckout ? "Verify and continue to address" : "Verify and continue"}
           </button>
           <div className="flex flex-wrap items-center justify-between gap-3 text-body-s">
             {wait > 0 ? (
