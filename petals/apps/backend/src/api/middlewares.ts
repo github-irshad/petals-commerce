@@ -36,6 +36,7 @@ import { requireCurrentSession } from '../lib/shopper-session'
 import { ChangePhone, ConfirmEmail, EmailCode, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ListOrphanRefunds } from '../lib/payment-orphans'
+import { ListMyOrders } from '../lib/shopper-orders'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
 import { SellerProductsQuery } from '../lib/seller-product-list'
@@ -617,6 +618,18 @@ export default defineMiddlewares({
       middlewares: [authenticate('customer', ['session', 'bearer'], { allowUnauthenticated: true }), rateLimit({ name: 'store-cart-delivery', windowMs: MIN, max: 60 })],
     },
     // The "Order placed" page (#177): the signed-in owner only
+    // The shopper's own orders (#181): one per checkout, package by package
+    {
+      method: ['GET'],
+      matcher: '/store/v1/orders',
+      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-my-orders', windowMs: MIN, max: 60 }), validateAndTransformQuery(ListMyOrders, {})],
+    },
+    // One order for its owner (#182); someone else's is a 404
+    {
+      method: ['GET'],
+      matcher: '/store/v1/orders/:id',
+      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-my-order', windowMs: MIN, max: 60 })],
+    },
     {
       method: ['GET'],
       matcher: '/store/v1/orders/:id/confirmation',

@@ -10010,6 +10010,446 @@
         }
       }
     },
+    "/store/v1/orders": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Your orders (#181)",
+        "description": "The signed-in shopper's own orders, newest first: one per checkout (the order group, SBM-1001) with each seller package's status. Package status comes from Medusa's own fields until seller accept, courier events, returns and cancellation are built: cancelled, return requested/returned, delivered, shipped, packed, else placed. Tabs: in_progress (any package not yet delivered), delivered (every package that wasn't cancelled is delivered), returns (any package with a return). counts gives each tab's total. Medusa's /store/orders lists each seller order separately; the storefront uses this. 60 a minute per visitor.",
+        "operationId": "storeListMyOrders",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tab",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "in_progress",
+                "delivered",
+                "returns"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of orders.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "The order Medusa placed from the bag; use it for the order detail."
+                          },
+                          "number": {
+                            "type": "string",
+                            "example": "SBM-1001"
+                          },
+                          "placed_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "item_count": {
+                            "type": "integer"
+                          },
+                          "total": {
+                            "type": "number",
+                            "description": "Rupees, GST and delivery included."
+                          },
+                          "currency_code": {
+                            "type": "string"
+                          },
+                          "packages": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "order_id": {
+                                  "type": "string",
+                                  "description": "The seller's order (one package)."
+                                },
+                                "seller_name": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "placed",
+                                    "packed",
+                                    "shipped",
+                                    "delivered",
+                                    "return_requested",
+                                    "returned",
+                                    "cancelled"
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "description": "What the shopper sees, e.g. Order placed, Shipped, Delivered."
+                                },
+                                "arrives_to": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "nullable": true,
+                                  "description": "Latest arrival date promised at checkout (IST calendar date)."
+                                },
+                                "delivered_at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "nullable": true
+                                },
+                                "return_until": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "nullable": true,
+                                  "description": "Last day to ask for a return, once delivered."
+                                },
+                                "items": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "quantity": {
+                                        "type": "integer"
+                                      },
+                                      "thumbnail": {
+                                        "type": "string",
+                                        "nullable": true
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer",
+                      "description": "Orders in this tab."
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "all": {
+                          "type": "integer"
+                        },
+                        "in_progress": {
+                          "type": "integer"
+                        },
+                        "delivered": {
+                          "type": "integer"
+                        },
+                        "returns": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad tab or page size."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/orders/{id}": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "One of your orders (#182)",
+        "description": "One checkout for its owner, package by package: status and timeline (Ordered, Packed by seller, Shipped, Delivered; or Ordered, Cancelled), tracking number and https tracking link once Medusa has a shipment label, items with whether they can be returned (product returnable and the order's return window from its order terms), the delivery address and the payment (items, delivery, COD fee shown apart, discount, total; method cod or online). id is the order Medusa placed from the bag, as in the orders list and the confirmation. Someone else's order, or a seller order's own id, is 404. 60 a minute per visitor.",
+        "operationId": "storeGetMyOrder",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "order": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "string",
+                          "example": "SBM-1001"
+                        },
+                        "placed_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "payment": {
+                          "type": "object",
+                          "properties": {
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "cod",
+                                "online"
+                              ]
+                            },
+                            "items": {
+                              "type": "number"
+                            },
+                            "delivery": {
+                              "type": "number"
+                            },
+                            "cod_fee": {
+                              "type": "number"
+                            },
+                            "discount": {
+                              "type": "number"
+                            },
+                            "total": {
+                              "type": "number"
+                            },
+                            "currency_code": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "address": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "address_1": {
+                              "type": "string"
+                            },
+                            "address_2": {
+                              "type": "string"
+                            },
+                            "city": {
+                              "type": "string"
+                            },
+                            "province": {
+                              "type": "string"
+                            },
+                            "postal_code": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "packages": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "order_id": {
+                                "type": "string"
+                              },
+                              "seller_name": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "seller_city": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "placed",
+                                  "packed",
+                                  "shipped",
+                                  "delivered",
+                                  "return_requested",
+                                  "returned",
+                                  "cancelled"
+                                ]
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "arrives_from": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              },
+                              "arrives_to": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              },
+                              "tracking": {
+                                "type": "object",
+                                "nullable": true,
+                                "properties": {
+                                  "number": {
+                                    "type": "string"
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "https only."
+                                  }
+                                }
+                              },
+                              "steps": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string",
+                                      "enum": [
+                                        "placed",
+                                        "packed",
+                                        "shipped",
+                                        "delivered",
+                                        "cancelled"
+                                      ]
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "nullable": true
+                                    },
+                                    "done": {
+                                      "type": "boolean"
+                                    }
+                                  }
+                                }
+                              },
+                              "return_window_days": {
+                                "type": "integer"
+                              },
+                              "return_until": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              },
+                              "items": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "title": {
+                                      "type": "string"
+                                    },
+                                    "variant": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "quantity": {
+                                      "type": "integer"
+                                    },
+                                    "thumbnail": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "returnable": {
+                                      "type": "boolean"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "404": {
+            "description": "No such order for this shopper."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
     "/store/v1/orders/{id}/confirmation": {
       "get": {
         "tags": [
