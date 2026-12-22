@@ -570,6 +570,12 @@ export default defineMiddlewares({
       matcher: '/store/v1/carts/:id/delivery',
       middlewares: [authenticate('customer', ['session', 'bearer'], { allowUnauthenticated: true }), rateLimit({ name: 'store-cart-delivery', windowMs: MIN, max: 60 })],
     },
+    // The GSTIN on the bag's billing address (#175): the signed-in owner only
+    {
+      method: ['GET'],
+      matcher: '/store/v1/carts/:id/billing',
+      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-cart-billing', windowMs: MIN, max: 60 })],
+    },
     // Saved addresses (#164): Indian addresses only, capped per account.
     {
       method: ['POST'],

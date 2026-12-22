@@ -76,7 +76,8 @@ export function changedIndianAddress(req: MedusaRequest, res: MedusaResponse, ne
  * accepts any address there; ours must be Indian too. Fields are checked
  * when present (checkout fills them all), the state is stored as its
  * two-letter code, and the only extra allowed is a GSTIN on the billing
- * address (for a business invoice), registered in the billing state.
+ * address (for a business invoice), registered in the billing state. A
+ * billing address is always sent whole.
  */
 const cartFields = {
   first_name: plain(60),
@@ -96,16 +97,22 @@ const cartFields = {
   country_code: z.string().trim().toLowerCase().pipe(z.literal("in", "We deliver within India only.")),
 }
 const ShippingAddress = z.object(cartFields).partial().strict()
+// Billing goes on the invoice: always sent whole (Medusa merges partial
+// address updates, so a GSTIN could otherwise end up beside a state it was
+// never checked against). A GSTIN must be registered in the billing state.
 const BillingAddress = z
   .object({ ...cartFields, metadata: z.object({ gstin: z.union([zGstin, z.null()]).optional() }).strict().optional() })
   .partial()
+  .required({ first_name: true, address_1: true, city: true, province: true, postal_code: true, country_code: true })
   .strict()
   .superRefine((a, ctx) => {
     const gstin = a.metadata?.gstin
-    if (gstin && a.province && stateFromGstin(gstin) !== a.province) {
+    if (gstin && stateFromGstin(gstin) !== a.province) {
       ctx.addIssue({ code: "custom", path: ["metadata", "gstin"], message: "This GSTIN is registered in a different state from the billing address." })
     }
   })
+  // No GSTIN sent: clear any stored one rather than keep it unchecked.
+  .transform((a) => ({ ...a, metadata: { gstin: a.metadata?.gstin ?? null } }))
 
 export function cartAddresses(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
   const body = ((req as { validatedBody?: unknown }).validatedBody ?? req.body ?? {}) as Record<string, unknown>
