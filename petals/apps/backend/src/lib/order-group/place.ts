@@ -226,8 +226,7 @@ async function split(container: MedusaContainer, { order, items, sellerGroups, t
     createdIds[n] = o.id
   }
   if (createdIds.some((id) => !id)) throw new Error("A seller order is missing after the split.")
-  // Recorded before the archive below, so a failure after it can be undone.
-  progress.checkout_order = { id: order.id, status: order.status as string, metadata: (order.metadata ?? null) as Record<string, unknown> | null }
+
 
   // Each seller fulfils its own lines: move the stock holds to them.
   const { data: childItems } = await query.graph({ entity: "order_line_item", fields: ["id", "metadata"], filters: { id: created.flatMap((o) => (o.items ?? []).map((i: Row) => i.id)) } })
@@ -270,10 +269,15 @@ async function split(container: MedusaContainer, { order, items, sellerGroups, t
   await terms(createdIds.map((oid, n) => ({ order_id: oid, seller_id: sellerGroups[n].seller_id })))
 
   // The placed order stays as the checkout record: it keeps the payment and is never fulfilled.
-  // Cancelled while we were splitting? Undo rather than overwrite the cancellation.
-  const { data: now } = await query.graph({ entity: "order", fields: ["status", "canceled_at"], filters: { id: order.id } })
-  if ((now[0] as Row | undefined)?.status !== "pending" || (now[0] as Row | undefined)?.canceled_at) throw new Error(`Order ${order.id} changed during the split; split undone.`)
-  await orderModule.updateOrders([{ id: order.id, status: "archived", metadata: { ...(order.metadata ?? {}), sbm_checkout: true, sbm_order_group_id: group.id } } as any])
+  // Archive only if the order is still pending (one conditional write): if it was cancelled
+  // meanwhile, nothing is overwritten and the split is undone. Noted for undo only once
+  // written, so undo never touches a status this split did not set.
+  const archived = await orderModule.updateOrders(
+    { id: order.id, status: "pending", canceled_at: null } as any,
+    { status: "archived", metadata: { ...(order.metadata ?? {}), sbm_checkout: true, sbm_order_group_id: group.id } } as any
+  )
+  if (!archived?.length) throw new Error(`Order ${order.id} changed during the split; split undone.`)
+  progress.checkout_order = { id: order.id, status: order.status as string, metadata: (order.metadata ?? null) as Record<string, unknown> | null }
 
   return progress
 }
@@ -288,7 +292,15 @@ export async function undoOrderGroup(container: MedusaContainer, placed: PlacedG
   if (placed.links.length) await link.dismiss(placed.links).catch(() => undefined)
   if (placed.moved_reservations) {
     await inventory.deleteReservationItemsByLineItem(placed.moved_reservations.to).catch(() => undefined)
-    await inventory.restoreReservationItemsByLineItem(placed.moved_reservations.from)
+    // A placed order cancelled meanwhile must not get its stock holds back.
+    const placedId = placed.placed_order_id ?? placed.checkout_order?.id
+    const { data: now } = placedId
+      ? await container.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "order", fields: ["status", "canceled_at"], filters: { id: placedId } })
+      : { data: [] }
+    const current = now[0] as Row | undefined
+    if (!current || (current.status !== "canceled" && !current.canceled_at)) {
+      await inventory.restoreReservationItemsByLineItem(placed.moved_reservations.from)
+    }
   }
   if (placed.checkout_order) {
     await orderModule.updateOrders([{ id: placed.checkout_order.id, status: placed.checkout_order.status, metadata: placed.checkout_order.metadata } as any])

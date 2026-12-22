@@ -169,8 +169,7 @@ medusaIntegrationTestRunner({
       const original = orderModule.updateOrders.bind(orderModule)
       // Fail at the last stage (archiving the checkout record), after seller orders and stock moves.
       const spy = jest.spyOn(orderModule, "updateOrders").mockImplementation(async (...args: any[]) => {
-        const first = Array.isArray(args[0]) ? args[0][0] : args[0]
-        if (first?.status === "archived") throw new Error("database went away")
+        if (args[1]?.status === "archived") throw new Error("database went away")
         return original(...args)
       })
       const { cartId, orderId } = await place(["Saree", "Mundu"])
@@ -193,6 +192,31 @@ medusaIntegrationTestRunner({
       expect(await groupUngroupedOrders(getContainer(), { minAgeMinutes: 0 })).toBe(1)
       const [g] = await groups.listOrderGroups({ cart_id: cartId }, { relations: ["allocations"] })
       expect(g.allocations).toHaveLength(2)
+    })
+
+    it("leaves an order cancelled during the split cancelled, with no stock held", async () => {
+      const orderModule = getContainer().resolve(Modules.ORDER) as any
+      const original = orderModule.updateOrders.bind(orderModule)
+      let cancelledId: string | null = null
+      // Cancel the placed order just as the split tries to archive it.
+      const spy = jest.spyOn(orderModule, "updateOrders").mockImplementation(async (...args: any[]) => {
+        if (args[1]?.status === "archived" && args[0]?.id && !cancelledId) {
+          cancelledId = args[0].id
+          await original([{ id: args[0].id, status: "canceled" }])
+        }
+        return original(...args)
+      })
+      const { cartId, orderId } = await place(["Saree", "Mundu"])
+      await new Promise((r) => setTimeout(r, 2500))
+      spy.mockRestore()
+      expect(cancelledId).toBe(orderId)
+      const groups = getContainer().resolve(ORDER_GROUP_MODULE) as any
+      expect(await groups.listOrderGroups({ cart_id: cartId })).toHaveLength(0)
+      const placed = (await query().graph({ entity: "order", fields: ["status"], filters: { id: orderId } })).data[0] as Row
+      expect(placed.status).toBe("canceled")
+      expect(await getContainer().resolve(Modules.INVENTORY).listReservationItems({})).toHaveLength(0)
+      // And the safety net leaves it alone.
+      expect(await groupUngroupedOrders(getContainer(), { minAgeMinutes: 0 })).toBe(0)
     })
 
     it("never groups an order that is no longer pending", async () => {
