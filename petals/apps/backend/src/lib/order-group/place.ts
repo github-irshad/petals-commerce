@@ -20,6 +20,8 @@ type LinkDef = Record<string, Record<string, string>>
 
 export type PlacedGroup = {
   group_id: string
+  /** The order Medusa placed from the bag; never deleted by undo. */
+  placed_order_id?: string
   seller_order_ids: string[]
   links: LinkDef[]
   checkout_order: { id: string; status: string; metadata: Record<string, unknown> | null } | null
@@ -125,7 +127,7 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
     writeOrderTerms(container, { group_id: group.id, sales_channel_id: order.sales_channel_id ?? null, placed_at: new Date(order.created_at ?? Date.now()), cod, quote, orders })
   // What has been done so far, so a failure part-way is undone before it is rethrown
   // (Medusa does not run the failing step's own compensation).
-  const progress: PlacedGroup = { group_id: group.id, seller_order_ids: [], links: [], checkout_order: null, moved_reservations: null }
+  const progress: PlacedGroup = { group_id: group.id, placed_order_id: order.id, seller_order_ids: [], links: [], checkout_order: null, moved_reservations: null }
   try {
     return await split(container, { order, items, sellerGroups, total, quote, terms, group_id: group.id, cartId, progress })
   } catch (e) {
@@ -279,9 +281,12 @@ export async function undoOrderGroup(container: MedusaContainer, placed: PlacedG
   }
   if (placed.checkout_order) {
     await orderModule.updateOrders([{ id: placed.checkout_order.id, status: placed.checkout_order.status, metadata: placed.checkout_order.metadata } as any])
-    const children = placed.seller_order_ids.filter((id) => id !== placed.checkout_order!.id)
-    if (children.length) await orderModule.softDeleteOrders(children)
   }
+  // Seller orders created by this split (never the placed order itself). Hard-deleted: they are
+  // copies, not GST records, and must not keep the shopper's address around.
+  const placedId = placed.placed_order_id ?? placed.checkout_order?.id
+  const children = placed.seller_order_ids.filter((id) => id !== placedId)
+  if (children.length) await orderModule.deleteOrders(children)
   const written = await groups.listOrderTerms({ order_group_id: placed.group_id }, { select: ["id"] })
   if (written.length) await groups.deleteOrderTerms(written.map((t) => t.id))
   await groups.deleteOrderGroups([placed.group_id])

@@ -183,9 +183,11 @@ medusaIntegrationTestRunner({
       expect(placed.status).toBe("pending")
       const holds = await getContainer().resolve(Modules.INVENTORY).listReservationItems({})
       expect(holds.map((h) => h.line_item_id).sort()).toEqual(placed.items.map((i: Row) => i.id).sort())
-      // No seller orders were left behind.
+      // No seller orders were left behind, not even soft-deleted copies.
       const { data: left } = await query().graph({ entity: "order", fields: ["id"], filters: {} })
       expect((left as Row[]).map((o) => o.id)).toEqual([orderId])
+      const withDeleted = await (getContainer().resolve(Modules.ORDER) as any).listOrders({}, { select: ["id"], withDeleted: true })
+      expect(withDeleted.map((o: Row) => o.id)).toEqual([orderId])
 
       spy.mockRestore()
       expect(await groupUngroupedOrders(getContainer(), { minAgeMinutes: 0 })).toBe(1)
@@ -210,6 +212,7 @@ medusaIntegrationTestRunner({
           { [SELLER_MODULE]: { seller_id: k.seller.id }, [Modules.ORDER]: { order_id: k.id } },
           { [ORDER_GROUP_MODULE]: { order_group_id: g.id }, [Modules.ORDER]: { order_id: k.id } },
         ]),
+        placed_order_id: orderId,
         checkout_order: { id: orderId, status: "pending", metadata: null },
         moved_reservations: { from: ((await query().graph({ entity: "order", fields: ["items.id"], filters: { id: orderId } })).data[0] as Row).items.map((i: Row) => i.id), to: holds.map((h) => h.line_item_id as string) },
       })
