@@ -126,6 +126,15 @@ medusaIntegrationTestRunner({
       const childLines = [...blr.items, ...kochi.items].map((i: Row) => i.id).sort()
       expect(holds.map((h) => h.line_item_id).sort()).toEqual(childLines)
 
+      // Each seller order keeps the rules it was sold under (#202).
+      const terms = await (getContainer().resolve(ORDER_GROUP_MODULE) as any).listOrderTerms({ order_group_id: group.id })
+      const termsOf = (oid: string) => terms.find((t: Row) => t.order_id === oid)
+      expect(termsOf(blr.id)).toMatchObject({ seller_id: sellers.blr, fee_rule: "launch-2026-12", commission_percent: 12, fee_gst_percent: 18, delivery_zone: "local", weight_slab_g: 1000, return_window_days: expect.any(Number), cod: false })
+      expect(Number(termsOf(blr.id).fixed_fee)).toBe(20)
+      expect(Number(termsOf(blr.id).delivery_charge)).toBe(55)
+      expect(termsOf(kochi.id)).toMatchObject({ seller_id: sellers.kochi, delivery_zone: "national" })
+      expect(terms).toHaveLength(2)
+
       // Running it again does nothing.
       expect(await groupPlacedOrder(getContainer(), orderId)).toBe(false)
       expect(await groupUngroupedOrders(getContainer(), { minAgeMinutes: 0 })).toBe(0)
@@ -140,6 +149,48 @@ medusaIntegrationTestRunner({
       expect(order.status).toBe("pending")
       expect(order.seller?.id).toBe(sellers.kochi)
       expect(Number(group.allocations[0].amount)).toBe(Number(order.total))
+      const [t] = await (getContainer().resolve(ORDER_GROUP_MODULE) as any).listOrderTerms({ order_id: orderId })
+      expect(t).toMatchObject({ seller_id: sellers.kochi, delivery_zone: "national", cod: false })
+    })
+
+    it("doesn't let a shopper set our own sbm_ keys on a bag or its lines", async () => {
+      const { data } = await api.post("/store/carts", { region_id: regionId }, store)
+      const r1 = await api.post(`/store/carts/${data.cart.id}`, { metadata: { sbm_checkout: true } }, store).catch((e: any) => e.response)
+      expect(r1.status).toBe(400)
+      const r2 = await api.post(`/store/carts/${data.cart.id}/line-items`, { variant_id: variants.Mundu, quantity: 1, metadata: { SBM_order_group_id: "x" } }, store).catch((e: any) => e.response)
+      expect(r2.status).toBe(400)
+      const r3 = await api.post("/store/carts", { region_id: regionId, metadata: { sbm_order_group_id: "x" } }, store).catch((e: any) => e.response)
+      expect(r3.status).toBe(400)
+      expect((await api.post(`/store/carts/${data.cart.id}`, { metadata: { gift_note: "Happy birthday" } }, store)).status).toBe(200)
+    })
+
+    it("undoes a split that fails part-way and lets the safety net finish it", async () => {
+      const orderModule = getContainer().resolve(Modules.ORDER) as any
+      const original = orderModule.updateOrders.bind(orderModule)
+      // Fail at the last stage (archiving the checkout record), after seller orders and stock moves.
+      const spy = jest.spyOn(orderModule, "updateOrders").mockImplementation(async (...args: any[]) => {
+        const first = Array.isArray(args[0]) ? args[0][0] : args[0]
+        if (first?.status === "archived") throw new Error("database went away")
+        return original(...args)
+      })
+      const { cartId, orderId } = await place(["Saree", "Mundu"])
+      await new Promise((r) => setTimeout(r, 2500))
+      const groups = getContainer().resolve(ORDER_GROUP_MODULE) as any
+      expect(await groups.listOrderGroups({ cart_id: cartId })).toHaveLength(0)
+      expect(await groups.listOrderTerms({})).toHaveLength(0)
+      // Stock holds are back on the placed order, which is untouched.
+      const placed = (await query().graph({ entity: "order", fields: ["status", "items.id"], filters: { id: orderId } })).data[0] as Row
+      expect(placed.status).toBe("pending")
+      const holds = await getContainer().resolve(Modules.INVENTORY).listReservationItems({})
+      expect(holds.map((h) => h.line_item_id).sort()).toEqual(placed.items.map((i: Row) => i.id).sort())
+      // No seller orders were left behind.
+      const { data: left } = await query().graph({ entity: "order", fields: ["id"], filters: {} })
+      expect((left as Row[]).map((o) => o.id)).toEqual([orderId])
+
+      spy.mockRestore()
+      expect(await groupUngroupedOrders(getContainer(), { minAgeMinutes: 0 })).toBe(1)
+      const [g] = await groups.listOrderGroups({ cart_id: cartId }, { relations: ["allocations"] })
+      expect(g.allocations).toHaveLength(2)
     })
 
     it("groups orders the event missed, once", async () => {
@@ -148,7 +199,7 @@ medusaIntegrationTestRunner({
       // Simulate a lost event: undo the group, then let the safety net find the order.
       const groups = getContainer().resolve(ORDER_GROUP_MODULE) as any
       const [g] = await groups.listOrderGroups({ cart_id: cartId })
-      const { undoOrderGroup } = await import("../../src/lib/order-group/place")
+      const { undoOrderGroup } = require("../../src/lib/order-group/place")
       const links = (await query().graph({ entity: "order_group", fields: ["orders.id"], filters: { id: g.id } })).data[0].orders.map((o: Row) => o.id)
       const { data: kids } = await query().graph({ entity: "order", fields: ["id", "seller.id", "items.id"], filters: { id: links } })
       const holds = await getContainer().resolve(Modules.INVENTORY).listReservationItems({})
@@ -160,12 +211,12 @@ medusaIntegrationTestRunner({
           { [ORDER_GROUP_MODULE]: { order_group_id: g.id }, [Modules.ORDER]: { order_id: k.id } },
         ]),
         checkout_order: { id: orderId, status: "pending", metadata: null },
-        moved_reservations: { from: (await query().graph({ entity: "order", fields: ["items.id"], filters: { id: orderId } })).data[0].items.map((i: Row) => i.id), to: holds.map((h) => h.line_item_id as string) },
+        moved_reservations: { from: ((await query().graph({ entity: "order", fields: ["items.id"], filters: { id: orderId } })).data[0] as Row).items.map((i: Row) => i.id), to: holds.map((h) => h.line_item_id as string) },
       })
       expect(await groups.listOrderGroups({ cart_id: cartId })).toHaveLength(0)
       // Back to the placed order's own stock holds.
       const back = await getContainer().resolve(Modules.INVENTORY).listReservationItems({})
-      const placedLines = (await query().graph({ entity: "order", fields: ["items.id"], filters: { id: orderId } })).data[0].items.map((i: Row) => i.id).sort()
+      const placedLines = ((await query().graph({ entity: "order", fields: ["items.id"], filters: { id: orderId } })).data[0] as Row).items.map((i: Row) => i.id).sort()
       expect(back.map((h) => h.line_item_id).sort()).toEqual(placedLines)
 
       expect(await groupUngroupedOrders(getContainer(), { minAgeMinutes: 0 })).toBe(1)
