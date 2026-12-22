@@ -56,9 +56,10 @@ export const listOrders = async (
       next,
       cache: "force-cache",
     })
-    // One row per checkout (ADR-007): a multi-seller checkout also has one order per seller;
-    // they are listed through their checkout until the order pages show order groups.
-    .then(({ orders }) => orders.filter((o) => !(o.metadata as Record<string, unknown> | null)?.sbm_order_group_id))
+    // One row per checkout (ADR-007): a multi-seller checkout also has one order per seller
+    // (marked sbm_checkout_order_id); they are listed through their checkout until the order
+    // pages show order groups.
+    .then(({ orders }) => orders.filter((o) => !(o.metadata as Record<string, unknown> | null)?.sbm_checkout_order_id))
     .catch((err) => medusaError(err))
 }
 

@@ -9,10 +9,12 @@ import { allocate, groupLinesBySeller, sellerShippingTaxLines, shareOut } from "
 import { writeOrderTerms } from "./terms"
 
 /*
- * The seller-order split (ADR-004, ADR-007), run inside Medusa's cart
- * completion through the orderCreated hook, so Place order, the payment
- * webhook and the payment check job all end the same way. Returns what the
- * compensation needs to undo it.
+ * The seller-order split (ADR-004, ADR-007). Runs right after Medusa has
+ * placed the order from the bag (order.placed subscriber, and the
+ * split-ungrouped-orders job as a safety net), so Place order, the payment
+ * webhook and the payment check job all end the same way. Not atomic with
+ * placement: until it runs the placed order holds every item. Returns what
+ * the compensation needs to undo it.
  */
 
 type Row = Record<string, any>
@@ -255,7 +257,11 @@ async function split(container: MedusaContainer, { order, items, sellerGroups, t
   // Allocations: each seller order's own total, adding up to the payment.
   const { data: totals } = await query.graph({ entity: "order", fields: ["id", "total"], filters: { id: createdIds } })
   const totalOf = new Map((totals as Row[]).map((o) => [o.id, Number(o.total)]))
-  const amounts = allocate(total, createdIds.map((id) => totalOf.get(id) ?? 0))
+  const sellerTotals = createdIds.map((id) => totalOf.get(id) ?? 0)
+  // The seller orders must add up to what was paid (rounding only); otherwise stop and undo.
+  const gap = Math.abs(sellerTotals.reduce((a, t) => a + t, 0) - total)
+  if (gap > 1) throw new Error(`Seller orders add up to ${total - gap} or ${total + gap}, not the ${total} paid; split undone.`)
+  const amounts = allocate(total, sellerTotals)
   await groups.createPaymentAllocations(
     createdIds.map((oid, n) => ({ order_group_id: group.id, order_id: oid, seller_id: sellerGroups[n].seller_id, amount: amounts[n] }))
   )
