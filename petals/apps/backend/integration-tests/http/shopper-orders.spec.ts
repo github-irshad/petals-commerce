@@ -1,6 +1,13 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules, ProductStatus } from "@medusajs/framework/utils"
-import { cancelOrderWorkflow, createInventoryLevelsWorkflow, createProductsWorkflow } from "@medusajs/medusa/core-flows"
+import {
+  cancelOrderWorkflow,
+  createInventoryLevelsWorkflow,
+  createOrderFulfillmentWorkflow,
+  createOrderShipmentWorkflow,
+  createProductsWorkflow,
+  markOrderFulfillmentAsDeliveredWorkflow,
+} from "@medusajs/medusa/core-flows"
 import regionIndiaGst from "../../src/migration-scripts/region-india-gst"
 import salesChannelSbm from "../../src/migration-scripts/sales-channel-sbm"
 import sbmBrandConfig from "../../src/migration-scripts/sbm-brand-config"
@@ -139,6 +146,54 @@ medusaIntegrationTestRunner({
 
       expect((await api.get("/store/v1/orders?tab=lost", asha).catch(fail)).status).toBe(400)
       expect((await api.get("/store/v1/orders?limit=500", asha).catch(fail)).status).toBe(400)
+    })
+
+    it("shows one order to its owner, package by package, with address and payment (#182)", async () => {
+      const asha = await signUp("9844444444")
+      const ravi = await signUp("9855555555")
+      const { orderId, group } = await place(["Saree", "Mundu"], asha)
+      const { data } = await api.get(`/store/v1/orders/${orderId}`, asha)
+      const o = data.order
+      expect(o).toMatchObject({ id: orderId, number: expect.stringMatching(/^SBM-\d{4,}$/) })
+      expect(o.packages).toHaveLength(2)
+      expect(o.packages.map((p: Row) => p.order_id).sort()).toEqual(group.allocations.map((a: Row) => a.order_id).sort())
+      const p = o.packages[0]
+      expect(p).toMatchObject({ status: "placed", label: "Order placed", tracking: null, return_window_days: expect.any(Number) })
+      expect(p.steps.map((s: Row) => [s.key, s.done])).toEqual([["placed", true], ["packed", false], ["shipped", false], ["delivered", false]])
+      expect(p.arrives_from).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(p.items[0]).toMatchObject({ quantity: 1, returnable: true })
+      expect(o.address).toMatchObject({ name: "Asha K", address_1: "2 Church St", city: "Bengaluru", postal_code: "560034" })
+      expect(o.payment).toMatchObject({ method: "online", cod_fee: 0, total: expect.any(Number) })
+      expect(o.payment.items + o.payment.delivery - o.payment.discount).toBeCloseTo(o.payment.total, 2)
+
+      // Not yours, a seller order's own id, nonsense, or signed out: not found / 401.
+      expect((await api.get(`/store/v1/orders/${orderId}`, ravi).catch(fail)).status).toBe(404)
+      expect((await api.get(`/store/v1/orders/${group.allocations[0].order_id}`, asha).catch(fail)).status).toBe(404)
+      expect((await api.get(`/store/v1/orders/order_nope`, asha).catch(fail)).status).toBe(404)
+      expect((await api.get(`/store/v1/orders/${orderId}`, store).catch(fail)).status).toBe(401)
+    })
+
+    it("follows a package from packed to delivered, with the return window", async () => {
+      const asha = await signUp("9866666666")
+      const { orderId } = await place(["Mundu"], asha)
+      const query = getContainer().resolve(ContainerRegistrationKeys.QUERY)
+      const { data: rows } = await query.graph({ entity: "order", fields: ["id", "items.id", "items.quantity"], filters: { id: orderId } })
+      const items = (rows[0] as Row).items.map((i: Row) => ({ id: i.id, quantity: Number(i.quantity) }))
+      const { result: fulfilment } = await createOrderFulfillmentWorkflow(getContainer()).run({ input: { order_id: orderId, items } })
+      let p = (await api.get(`/store/v1/orders/${orderId}`, asha)).data.order.packages[0]
+      expect(p.status).toBe("packed")
+      await createOrderShipmentWorkflow(getContainer()).run({ input: { order_id: orderId, fulfillment_id: fulfilment.id, items, labels: [{ tracking_number: "AWB123456", tracking_url: "https://track.example.com/AWB123456", label_url: "https://track.example.com/label" }] } })
+      p = (await api.get(`/store/v1/orders/${orderId}`, asha)).data.order.packages[0]
+      expect(p).toMatchObject({ status: "shipped", label: "Shipped", tracking: { number: "AWB123456", url: "https://track.example.com/AWB123456" } })
+      expect((await api.get("/store/v1/orders?tab=in_progress", asha)).data.count).toBe(1)
+      await markOrderFulfillmentAsDeliveredWorkflow(getContainer()).run({ input: { orderId, fulfillmentId: fulfilment.id } })
+      p = (await api.get(`/store/v1/orders/${orderId}`, asha)).data.order.packages[0]
+      expect(p.status).toBe("delivered")
+      expect(p.steps.every((s: Row) => s.done)).toBe(true)
+      expect(p.return_until).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      const list = (await api.get("/store/v1/orders?tab=delivered", asha)).data
+      expect(list.count).toBe(1)
+      expect(list.orders[0].packages[0]).toMatchObject({ status: "delivered", return_until: p.return_until })
     })
   },
 })

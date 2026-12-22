@@ -1,33 +1,18 @@
-import { retrieveOrder } from "@lib/data/orders"
-import OrderDetailsTemplate from "@modules/order/templates/order-details-template"
 import { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { getMyOrder } from "@lib/data/my-orders"
+import { OrderDetailView } from "@modules/account/sbm/order-detail"
+import { ErrorState, NotFoundState, SessionExpiredState } from "@modules/ui"
 
-type Props = {
-  params: Promise<{ id: string }>
-}
+type Props = { params: Promise<{ id: string }> }
 
-export async function generateMetadata(props: Props): Promise<Metadata> {
-  const params = await props.params
-  const order = await retrieveOrder(params.id).catch(() => null)
+export const metadata: Metadata = { title: "Order details", robots: { index: false } }
 
-  if (!order) {
-    notFound()
-  }
-
-  return {
-    title: `Order #${order.display_id}`,
-    description: `View your order`,
-  }
-}
-
+/** Order detail (#182): one checkout, package by package. Someone else's order shows as not found. */
 export default async function OrderDetailPage(props: Props) {
-  const params = await props.params
-  const order = await retrieveOrder(params.id).catch(() => null)
-
-  if (!order) {
-    notFound()
-  }
-
-  return <OrderDetailsTemplate order={order} />
+  const { id } = await props.params
+  const order = await getMyOrder(id)
+  if (order === "signed_out") return <SessionExpiredState />
+  if (order === "error") return <ErrorState primary={{ label: "Try again", href: `/account/orders/details/${id}` }}>Please try again. Your order is safe.</ErrorState>
+  if (!order) return <NotFoundState primary={{ label: "All orders", href: "/account/orders" }} />
+  return <OrderDetailView order={order} />
 }

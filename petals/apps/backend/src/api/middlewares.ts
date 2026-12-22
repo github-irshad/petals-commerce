@@ -624,6 +624,12 @@ export default defineMiddlewares({
       matcher: '/store/v1/orders',
       middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-my-orders', windowMs: MIN, max: 60 }), validateAndTransformQuery(ListMyOrders, {})],
     },
+    // One order for its owner (#182); someone else's is a 404
+    {
+      method: ['GET'],
+      matcher: '/store/v1/orders/:id',
+      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-my-order', windowMs: MIN, max: 60 })],
+    },
     {
       method: ['GET'],
       matcher: '/store/v1/orders/:id/confirmation',

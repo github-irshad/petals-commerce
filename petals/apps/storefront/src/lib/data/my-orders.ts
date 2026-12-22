@@ -49,3 +49,40 @@ export async function listMyOrders(tab: OrderTab, page: number): Promise<OrdersP
     return (e as { status?: number })?.status === 401 ? "signed_out" : "error"
   }
 }
+
+export type OrderStep = { key: string; label: string; at: string | null; done: boolean }
+export type OrderDetail = {
+  id: string
+  number: string
+  placed_at: string | null
+  payment: { method: "cod" | "online"; items: number; delivery: number; cod_fee: number; discount: number; total: number; currency_code: string }
+  address: { name: string; address_1: string; address_2: string | null; city: string; province: string; postal_code: string } | null
+  packages: {
+    order_id: string
+    seller_name: string | null
+    seller_city: string | null
+    status: PackageStatus
+    label: string
+    arrives_from: string | null
+    arrives_to: string | null
+    tracking: { number: string; url: string | null } | null
+    steps: OrderStep[]
+    return_window_days: number
+    return_until: string | null
+    items: { id: string; title: string; variant: string | null; quantity: number; thumbnail: string | null; returnable: boolean }[]
+  }[]
+}
+
+/** One order for its owner (#182): null when it isn't this shopper's (or doesn't exist). */
+export async function getMyOrder(id: string): Promise<OrderDetail | null | "signed_out" | "error"> {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) return "signed_out"
+  if (!/^order_[A-Za-z0-9]{1,60}$/.test(id)) return null
+  try {
+    const { order } = await sdk.client.fetch<{ order: OrderDetail }>(`/store/v1/orders/${id}`, { headers, cache: "no-store" })
+    return order
+  } catch (e) {
+    const status = (e as { status?: number })?.status
+    return status === 401 ? "signed_out" : status === 404 ? null : "error"
+  }
+}
