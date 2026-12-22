@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation"
 import { useMemo, useState, useTransition } from "react"
 import { addToBag } from "@lib/data/cart"
 import { BAG_CHANGED } from "@modules/layout/components/bag-link"
+import { BAG_ADDED } from "@modules/layout/components/mini-bag"
 import { Icon, Price } from "@modules/ui"
 import { WishlistHeart } from "@modules/wishlist/heart"
 import { useWishlist } from "@modules/wishlist/provider"
@@ -81,6 +82,7 @@ export default function BuyBox({
           return
         }
         window.dispatchEvent(new Event(BAG_CHANGED)) // header bag count
+        window.dispatchEvent(new Event(BAG_ADDED)) // mini-cart drawer (#172)
         // "Move to bag" from the wishlist (#165): once it's in the bag, take it off the wishlist.
         if (new URLSearchParams(window.location.search).get("from") === "wishlist" && wishlist.saved.has(productId)) {
           await wishlist.toggle(productId)

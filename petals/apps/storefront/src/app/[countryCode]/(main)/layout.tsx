@@ -7,6 +7,7 @@ import { StoreCartShippingOption } from "@medusajs/types"
 import CartMismatchBanner from "@modules/layout/components/cart-mismatch-banner"
 import Footer from "@modules/layout/templates/footer"
 import Nav from "@modules/layout/templates/nav"
+import MiniBag from "@modules/layout/components/mini-bag"
 import { getWishlistIds } from "@lib/data/wishlist"
 import { WishlistProvider } from "@modules/wishlist/provider"
 import FreeShippingPriceNudge from "@modules/shipping/components/free-shipping-price-nudge"
@@ -43,6 +44,7 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
       )}
       <WishlistProvider initialIds={wishlistIds}>{props.children}</WishlistProvider>
       <Footer />
+      <MiniBag />
     </>
   )
 }
