@@ -178,6 +178,35 @@ export async function addToBag(input: { variantId: string; quantity: number; cou
   }
 }
 
+type BagResult = { ok: true } | { ok: false; message: string }
+const BAG_TRY_AGAIN = "We couldn't update your bag. Please try again."
+const LINE = /^cali_[A-Za-z0-9]{1,60}$/
+
+/** Quantity −/+ on the bag page (#171): a shopper-safe message instead of throwing. */
+export async function changeBagLine(lineId: string, quantity: number): Promise<BagResult> {
+  if (!LINE.test(String(lineId)) || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) return { ok: false, message: BAG_TRY_AGAIN }
+  try {
+    await updateLineItem({ lineId, quantity })
+    return { ok: true }
+  } catch (e) {
+    const m = e instanceof Error ? e.message : ""
+    if (BAG_LIMIT.test(m)) return { ok: false, message: m.match(BAG_LIMIT)![0] }
+    if (/inventory|stock/i.test(m)) return { ok: false, message: "No more in stock right now." }
+    return { ok: false, message: BAG_TRY_AGAIN }
+  }
+}
+
+/** Remove on the bag page (#171). */
+export async function removeBagLine(lineId: string): Promise<BagResult> {
+  if (!LINE.test(String(lineId))) return { ok: false, message: BAG_TRY_AGAIN }
+  try {
+    await deleteLineItem(lineId)
+    return { ok: true }
+  } catch {
+    return { ok: false, message: BAG_TRY_AGAIN }
+  }
+}
+
 export async function updateLineItem({
   lineId,
   quantity,
@@ -297,6 +326,26 @@ export async function applyPromotions(codes: string[]) {
       revalidateTag(fulfillmentCacheTag, { expire: 0 })
     })
     .catch(medusaError)
+}
+
+const CODE = /^[A-Za-z0-9_-]{2,40}$/
+
+/** Coupon on the bag page (#171): applies or removes one code, with a shopper-safe message. */
+export async function changeBagCoupon(code: string, apply: boolean, current: string[]): Promise<{ ok: true } | { ok: false; message: string }> {
+  const c = String(code ?? "").trim().toUpperCase()
+  if (!CODE.test(c)) return { ok: false, message: "Enter a valid coupon code." }
+  const kept = (current ?? []).map((x) => String(x).toUpperCase()).filter((x) => CODE.test(x) && x !== c).slice(0, 5)
+  try {
+    await applyPromotions(apply ? [...kept, c] : kept)
+    if (apply) {
+      const cart = await retrieveCart(undefined, "id,*promotions")
+      const applied = (cart?.promotions ?? []).some((p) => p.code?.toUpperCase() === c)
+      if (!applied) return { ok: false, message: "That code doesn't apply to this bag." }
+    }
+    return { ok: true }
+  } catch {
+    return { ok: false, message: apply ? "That code isn't valid or has expired." : "We couldn't remove the code. Please try again." }
+  }
 }
 
 export async function applyGiftCard(_code: string) {
