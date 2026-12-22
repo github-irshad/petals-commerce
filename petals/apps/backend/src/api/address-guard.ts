@@ -148,26 +148,25 @@ export function cartAddresses(req: MedusaRequest, res: MedusaResponse, next: Med
  * response (orders copy the bag's addresses) drops address metadata,
  * whichever fields were requested.
  */
-type WithAddresses = { shipping_address?: Record<string, unknown> | null; billing_address?: Record<string, unknown> | null }
+const ADDRESS_KEYS = new Set(["shipping_address", "billing_address"])
 
-function stripAddressMetadata(cart: unknown) {
-  if (!cart || typeof cart !== "object") return
-  for (const key of ["shipping_address", "billing_address"] as const) {
-    const a = (cart as WithAddresses)[key]
-    if (a && typeof a === "object") delete a.metadata
+/** Removes metadata from every shipping/billing address anywhere in a response body (e.g. a deleted line item's `parent` cart). */
+export function stripAddressMetadata(value: unknown, depth = 0): void {
+  if (!value || typeof value !== "object" || depth > 8) return
+  if (Array.isArray(value)) {
+    for (const v of value) stripAddressMetadata(v, depth + 1)
+    return
+  }
+  for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
+    if (ADDRESS_KEYS.has(key) && v && typeof v === "object" && !Array.isArray(v)) delete (v as Record<string, unknown>).metadata
+    stripAddressMetadata(v, depth + 1)
   }
 }
 
 export function hideCartAddressMetadata(_req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
   const json = res.json.bind(res)
   res.json = ((body: unknown) => {
-    if (body && typeof body === "object") {
-      const b = body as { cart?: unknown; carts?: unknown[]; order?: unknown; orders?: unknown[] }
-      stripAddressMetadata(b.cart)
-      stripAddressMetadata(b.order)
-      if (Array.isArray(b.carts)) b.carts.forEach(stripAddressMetadata)
-      if (Array.isArray(b.orders)) b.orders.forEach(stripAddressMetadata)
-    }
+    stripAddressMetadata(body)
     return json(body)
   }) as typeof res.json
   next()
