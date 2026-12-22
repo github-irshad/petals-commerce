@@ -1,5 +1,5 @@
 import type { PaymentWithoutOrderSource, ProviderPayment } from "../../lib/payment-orphans"
-import { RazorpayClient } from "./client"
+import { deploymentTag, RazorpayClient } from "./client"
 
 const PAGE = 100 // Razorpay's largest page
 const MAX_PAGES = 30
@@ -14,6 +14,7 @@ export function razorpayPaymentSource(env: NodeJS.ProcessEnv = process.env): Pay
   const keySecret = env.RAZORPAY_KEY_SECRET?.trim()
   if (!keyId || !keySecret) return null
   const client = new RazorpayClient(keyId, keySecret)
+  const shop = deploymentTag(env)
   return {
     provider: "razorpay",
     providerId: "pp_razorpay_razorpay",
@@ -32,7 +33,10 @@ export function razorpayPaymentSource(env: NodeJS.ProcessEnv = process.env): Pay
     },
     async sessionOf(orderId) {
       const order = await client.getOrder(orderId)
-      const id = !Array.isArray(order.notes) ? order.notes?.session_id : undefined
+      const notes = !Array.isArray(order.notes) ? order.notes : undefined
+      // Ours only when this deployment made it (another one may share the Razorpay account).
+      if (!notes || notes.shop !== shop) return null
+      const id = notes.session_id
       return typeof id === "string" && id.startsWith("payses_") ? id : null
     },
     paymentIdOf: (data) => (typeof data?.razorpay_payment_id === "string" ? data.razorpay_payment_id : undefined),

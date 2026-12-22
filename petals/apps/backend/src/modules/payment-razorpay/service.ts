@@ -23,7 +23,7 @@ import type {
   UpdatePaymentOutput,
   WebhookActionResult,
 } from "@medusajs/framework/types"
-import { RazorpayClient, toPaise, toRupees, validWebhookSignature, type RazorpayPayment } from "./client"
+import { deploymentTag, RazorpayClient, toPaise, toRupees, validWebhookSignature, type RazorpayPayment } from "./client"
 
 export type RazorpayOptions = { key_id?: string; key_secret?: string; webhook_secret?: string }
 
@@ -80,7 +80,7 @@ class RazorpayProviderService extends AbstractPaymentProvider<RazorpayOptions> {
     const paise = toPaise(amount)
     if (paise < 100) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "The amount to pay must be at least ₹1.")
     try {
-      const order = await this.client_.createOrder({ amount: paise, currency: "INR", receipt: sessionId.slice(0, 40), notes: { session_id: sessionId } })
+      const order = await this.client_.createOrder({ amount: paise, currency: "INR", receipt: sessionId.slice(0, 40), notes: { session_id: sessionId, shop: deploymentTag() } })
       return { razorpay_order_id: order.id, key_id: String(this.options_.key_id), amount: order.amount, currency: order.currency, session_id: sessionId }
     } catch (e) {
       this.logger_.error(`Razorpay order for ${sessionId} failed: ${(e as Error).message}`)
