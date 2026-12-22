@@ -2,7 +2,8 @@
 
 import { revalidateTag } from "next/cache"
 import { sdk } from "@lib/config"
-import { getAuthHeaders, getCacheTag, getCartId } from "./cookies"
+import { HttpTypes } from "@medusajs/types"
+import { getAuthHeaders, getCacheTag, getCartId, removeCartId } from "./cookies"
 import { getBagDelivery } from "./delivery"
 
 /*
@@ -212,5 +213,78 @@ export async function bagBillingGstin(cartId: string): Promise<string | null> {
     return billing.gstin
   } catch {
     return null
+  }
+}
+
+const RAZORPAY = "pp_razorpay_razorpay"
+const MANUAL = "pp_system_default"
+
+export type PaymentStart =
+  | { ok: true; kind: "razorpay"; razorpay_order_id: string; key_id: string; amount: number; currency: string }
+  | { ok: true; kind: "test" }
+  | { ok: false; message: string }
+
+/**
+ * "Pay" (#176): makes sure the bag has a payment session with the chosen
+ * provider for its current total and returns what Razorpay's window needs.
+ * Razorpay's order is created by our backend provider, never in the browser.
+ */
+type SessionRow = { provider_id?: string; data?: Record<string, unknown> } | null
+
+export async function startPayment(kind: "razorpay" | "test"): Promise<PaymentStart> {
+  const headers = await getAuthHeaders()
+  const cartId = await getCartId()
+  if (!cartId) return { ok: false, message: "Your bag has expired. Please go back to your bag." }
+  const provider = kind === "razorpay" ? RAZORPAY : MANUAL
+  try {
+    const { cart } = await sdk.client.fetch<{ cart: HttpTypes.StoreCart }>(`/store/carts/${cartId}`, {
+      query: { fields: "id,total,currency_code,region_id,*payment_collection,*payment_collection.payment_sessions" },
+      headers,
+      cache: "no-store",
+    })
+    if (!cart.region_id) return { ok: false, message: "Your bag has expired. Please go back to your bag." }
+    await sdk.store.payment.initiatePaymentSession(cart, { provider_id: provider }, {}, headers)
+    await refreshCart()
+    if (kind === "test") return { ok: true, kind: "test" }
+    const { cart: after } = await sdk.client.fetch<{ cart: { payment_collection?: { payment_sessions?: SessionRow[] } | null } }>(`/store/carts/${cartId}`, {
+      query: { fields: "id,*payment_collection.payment_sessions" },
+      headers,
+      cache: "no-store",
+    })
+    const session = (after.payment_collection?.payment_sessions ?? []).find((s) => s?.provider_id === RAZORPAY)
+    const d = (session?.data ?? {}) as { razorpay_order_id?: string; key_id?: string; amount?: number; currency?: string }
+    if (!d.razorpay_order_id || !d.key_id) return { ok: false, message: "Online payment isn't available right now. Please try again shortly." }
+    return { ok: true, kind: "razorpay", razorpay_order_id: String(d.razorpay_order_id), key_id: String(d.key_id), amount: Number(d.amount), currency: String(d.currency ?? "INR") }
+  } catch (e) {
+    const m = e instanceof Error ? e.message : ""
+    if (/isn't available\. Please pay online/.test(m)) return { ok: false, message: "This payment method isn't available. Please pay online." }
+    return { ok: false, message: "We couldn't start the payment. Please try again." }
+  }
+}
+
+export type PlaceResult = { ok: true; order_id: string } | { ok: false; message: string; retry: boolean }
+
+/**
+ * Places the order once the payment is confirmed (#176). The backend checks
+ * the payment with the provider itself; this never counts as proof. Safe to
+ * call again: one order per bag (#42).
+ */
+export async function placeMyOrder(): Promise<PlaceResult> {
+  const headers = await getAuthHeaders()
+  const cartId = await getCartId()
+  if (!cartId) return { ok: false, message: "Your bag has expired. If you paid, your order will appear under Account → Orders.", retry: false }
+  try {
+    const r = await sdk.store.cart.complete(cartId, {}, headers)
+    if (r.type === "order") {
+      revalidateTag(await getCacheTag("carts"), { expire: 0 })
+      revalidateTag(await getCacheTag("orders"), { expire: 0 })
+      await removeCartId()
+      return { ok: true, order_id: r.order.id }
+    }
+    const m = (r as { error?: { message?: string } }).error?.message ?? ""
+    if (/inventory|stock/i.test(m)) return { ok: false, message: "Something in your bag just sold out. If you paid, it will be refunded in full.", retry: false }
+    return { ok: false, message: "We're still confirming your payment.", retry: true }
+  } catch {
+    return { ok: false, message: "We're still confirming your payment.", retry: true }
   }
 }
