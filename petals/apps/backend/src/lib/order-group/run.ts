@@ -1,8 +1,19 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { ORDER_GROUP_MODULE } from "../../modules/order-group"
 import type OrderGroupModuleService from "../../modules/order-group/service"
 import { placeOrderGroupWorkflow } from "../../workflows/place-order-group"
+
+/** Emitted once a checkout is grouped (data: checkout_order_id); the order-placed email listens (#46). */
+export const ORDER_GROUP_PLACED = "sbm.order_group.placed"
+
+async function announce(container: MedusaContainer, checkoutOrderId: string) {
+  try {
+    await container.resolve(Modules.EVENT_BUS).emit({ name: ORDER_GROUP_PLACED, data: { checkout_order_id: checkoutOrderId } })
+  } catch (e) {
+    container.resolve(ContainerRegistrationKeys.LOGGER).warn(`Couldn't announce order group for ${checkoutOrderId}: ${(e as Error).message}`)
+  }
+}
 
 /** Groups (and splits) one placed order, if it came from a bag and isn't grouped yet. */
 export async function groupPlacedOrder(container: MedusaContainer, orderId: string) {
@@ -19,6 +30,7 @@ export async function groupPlacedOrder(container: MedusaContainer, orderId: stri
   const [existing] = await groups.listOrderGroups({ cart_id: order.cart.id }, { select: ["id"] })
   if (existing) return false
   const { result } = await placeOrderGroupWorkflow(container).run({ input: { order_id: order.id, cart_id: order.cart.id } })
+  if (result) await announce(container, order.id)
   return !!result
 }
 
@@ -49,7 +61,10 @@ export async function groupUngroupedOrders(container: MedusaContainer, { minAgeM
       for (const o of candidates.filter((c) => !grouped.has(c.cart!.id))) {
         try {
           const { result } = await placeOrderGroupWorkflow(container).run({ input: { order_id: o.id, cart_id: o.cart!.id } })
-          if (result) done++
+          if (result) {
+            done++
+            await announce(container, o.id)
+          }
         } catch (e) {
           logger.error(`Order split for ${o.id} failed: ${(e as Error).message}`)
         }

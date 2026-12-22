@@ -15,6 +15,12 @@ export const SELLER_TEMPLATES = [
   "shopper-otp-dev",
   "shopper-email-code",
   "shopper-phone-changed",
+  "shopper-order-placed",
+  "shopper-order-shipped",
+  "shopper-order-delivered",
+  "shopper-order-cancelled",
+  "shopper-return-requested",
+  "shopper-return-received",
 ] as const
 export type SellerTemplate = (typeof SELLER_TEMPLATES)[number]
 
@@ -36,7 +42,88 @@ ${lines.map((l) => `<p style="font-size:15px;line-height:24px;margin:0 0 12px">$
   return { subject, text, html, short: `${subject}. ${lines[0] ?? ""} ${url}`.slice(0, 480) }
 }
 
+/*
+ * Shopper order emails (#46). Shopper wording and the shop's link, never
+ * Seller Centre. Only our own order data goes in (numbers, seller names,
+ * item titles, dates), escaped like everything else.
+ */
+const shop = () => (process.env.STOREFRONT_URL || "http://localhost:8000/in").replace(/\/$/, "")
+const rupees = (v: unknown) => `₹${Number(v ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`
+const ymd = (v: unknown) => {
+  const s = str(v, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : ""
+}
+type PackageData = { seller?: unknown; items?: unknown; arrives_to?: unknown }
+const packagesOf = (data: Record<string, unknown>) => (Array.isArray(data.packages) ? (data.packages as PackageData[]).slice(0, 20) : [])
+const itemsText = (p: PackageData) => (Array.isArray(p.items) ? (p.items as unknown[]).slice(0, 20).map((i) => str(i, 160)) : []).join(", ")
+
+function shopperMessage(subject: string, lines: string[], orderId: unknown): Rendered {
+  const id = str(orderId, 80).replace(/[^A-Za-z0-9_]/g, "")
+  const url = `${shop()}/account/orders${id ? `/details/${id}` : ""}`
+  const label = "See your order"
+  const text = [...lines, "", `${label}: ${url}`, "", "Hand-picked by Mike · Verified sellers", "Selected by Mike"].join("\n")
+  const html = `<div style="font-family:Inter,Arial,sans-serif;color:#1a1714;max-width:560px">
+${lines.map((l) => `<p style="font-size:15px;line-height:24px;margin:0 0 12px">${esc(l)}</p>`).join("\n")}
+<p style="margin:20px 0"><a href="${esc(url)}" style="background:#1a1714;color:#f7f5f0;padding:12px 20px;text-decoration:none;font-size:12px;letter-spacing:.12em;text-transform:uppercase">${esc(label)}</a></p>
+<p style="font-size:12px;color:#5e574f">Hand-picked by Mike · Verified sellers<br>Selected by Mike</p></div>`
+  return { subject, text, html, short: `${subject}. ${url}`.slice(0, 480) }
+}
+
+function shopperOrder(template: string, data: Record<string, unknown>): Rendered | null {
+  const number = str(data.order_number, 40)
+  const hi = data.first_name ? `Hi ${str(data.first_name, 60)},` : "Hello,"
+  const pkgs = packagesOf(data)
+  const one = pkgs[0] ?? {}
+  const seller = one.seller ? str(one.seller, 120) : "The seller"
+  switch (template) {
+    case "shopper-order-placed": {
+      const lines = [
+        hi,
+        `Thank you. Order #${number} is confirmed: ${rupees(data.total)}${data.cod ? ", to pay on delivery" : ", paid"}.`,
+        ...pkgs.map((p, i) => `${pkgs.length > 1 ? `Package ${i + 1}: ` : ""}${itemsText(p)}${p.seller ? `, from ${str(p.seller, 120)}` : ""}${ymd(p.arrives_to) ? `. Arrives by ${ymd(p.arrives_to)}` : ""}.`),
+        ...(pkgs.length > 1 ? ["Each seller ships their own package, so they may arrive on different days."] : []),
+        "We'll email you again when it ships.",
+      ]
+      return shopperMessage(`Order #${number} is confirmed`, lines, data.order_id)
+    }
+    case "shopper-order-shipped":
+      return shopperMessage(
+        `Your package from order #${number} has shipped`,
+        [hi, `${seller} has shipped ${itemsText(one) || "your package"}.`, ...(ymd(one.arrives_to) ? [`It should arrive by ${ymd(one.arrives_to)}.`] : []), "You can follow it from your order page."],
+        data.order_id
+      )
+    case "shopper-order-delivered":
+      return shopperMessage(
+        `Your package from order #${number} was delivered`,
+        [hi, `${itemsText(one) || "Your package"} from ${seller === "The seller" ? "your order" : seller} was delivered.`, "If something isn't right, you can ask for a return from your order page while the return window is open."],
+        data.order_id
+      )
+    case "shopper-order-cancelled":
+      return shopperMessage(
+        `Part of order #${number} was cancelled`,
+        [hi, `${itemsText(one) || "A package"} from order #${number} was cancelled.`, data.cod ? "Nothing was charged for it." : "Any money you paid for it will be refunded to your original payment method."],
+        data.order_id
+      )
+    case "shopper-return-requested":
+      return shopperMessage(
+        `We've got your return request for order #${number}`,
+        [hi, `Your return for ${itemsText(one) || "your item"} is requested.`, "We'll tell you when the pickup is booked and when the refund is on its way."],
+        data.order_id
+      )
+    case "shopper-return-received":
+      return shopperMessage(
+        `Your return for order #${number} has arrived`,
+        [hi, `${seller} has received your return of ${itemsText(one) || "your item"}.`, "Your refund is on its way once it passes the check."],
+        data.order_id
+      )
+    default:
+      return null
+  }
+}
+
 export function renderTemplate(template: string, data: Record<string, unknown>): Rendered {
+  const order = shopperOrder(template, data)
+  if (order) return order
   const product = str(data.product_title, 120)
   switch (template as SellerTemplate) {
     case "seller-application-approved":
