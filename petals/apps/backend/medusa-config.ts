@@ -180,6 +180,9 @@ module.exports = defineConfig({
       resolve: './src/modules/order-group',
     },
     {
+      resolve: './src/modules/payment-check',
+    },
+    {
       resolve: '@medusajs/medusa/notification',
       options: { providers: notificationProviders },
     },
