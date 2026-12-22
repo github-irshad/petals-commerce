@@ -591,6 +591,12 @@ export default defineMiddlewares({
       matcher: '/store/v1/carts/:id/delivery',
       middlewares: [authenticate('customer', ['session', 'bearer'], { allowUnauthenticated: true }), rateLimit({ name: 'store-cart-delivery', windowMs: MIN, max: 60 })],
     },
+    // The "Order placed" page (#177): the signed-in owner only
+    {
+      method: ['GET'],
+      matcher: '/store/v1/orders/:id/confirmation',
+      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-order-confirmation', windowMs: MIN, max: 60 })],
+    },
     // The GSTIN on the bag's billing address (#175): the signed-in owner only
     {
       method: ['GET'],
