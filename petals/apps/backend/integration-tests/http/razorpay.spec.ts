@@ -11,6 +11,7 @@ import sbmDeliveryOption from "../../src/migration-scripts/sbm-delivery-option"
 import { ensureDemoSeller } from "../../src/lib/demo-seller"
 import { RAZORPAY_PROVIDER_ID } from "../../src/lib/payment-providers"
 import { pay, rzp, stubRazorpay } from "../helpers/razorpay-stub"
+import { deploymentTag } from "../../src/modules/payment-razorpay/client"
 
 jest.setTimeout(3 * 60 * 1000)
 
@@ -72,7 +73,7 @@ medusaIntegrationTestRunner({
       // ₹1,499.50 kurta + ₹70 delivery (Kochi → Bengaluru, national, 400 g) = ₹1,569.50 → 156950 paise.
       expect(total).toBe(1569.5)
       const order = rzp.orders.get(session.data.razorpay_order_id)!
-      expect(order).toMatchObject({ amount: 156950, currency: "INR", notes: { session_id: session.id } })
+      expect(order).toMatchObject({ amount: 156950, currency: "INR", notes: { session_id: session.id, shop: deploymentTag() } })
       expect(session.data).toEqual({ razorpay_order_id: order.id, key_id: "rzp_test_dummy", amount: 156950, currency: "INR", session_id: session.id })
     })
 

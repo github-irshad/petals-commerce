@@ -110,6 +110,19 @@ export function validWebhookSignature(rawBody: string | Buffer, signature: strin
   return a.length === b.length && crypto.timingSafeEqual(a, b)
 }
 
+/**
+ * Which deployment made a Razorpay order (#208), kept in the order's notes.
+ * Development, staging and production can share one Razorpay account (test
+ * keys), so the payment check refunds only orders carrying its own tag.
+ * PAYMENT_DEPLOYMENT_TAG if set, else derived from the database URL (one
+ * per deployment); a hash, so nothing about the database is revealed.
+ */
+export function deploymentTag(env: NodeJS.ProcessEnv = process.env): string {
+  const set = env.PAYMENT_DEPLOYMENT_TAG?.trim()
+  if (set) return set.slice(0, 40)
+  return crypto.createHash("sha256").update(`sbm-payments:${env.DATABASE_URL ?? ""}`).digest("hex").slice(0, 16)
+}
+
 /** Rupees (Medusa amounts) to paise (Razorpay amounts). */
 export const toPaise = (rupees: number) => Math.round(rupees * 100)
 export const toRupees = (paise: number) => paise / 100

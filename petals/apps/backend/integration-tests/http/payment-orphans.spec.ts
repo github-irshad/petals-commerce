@@ -126,6 +126,9 @@ medusaIntegrationTestRunner({
       // E.g. a payment link made in Razorpay's dashboard.
       rzp.orders.set("order_link", { id: "order_link", amount: 50000, currency: "INR", notes: {}, receipt: "link" })
       pay("order_link", "captured")
+      // Or a checkout on another deployment sharing the Razorpay account (e.g. staging and a laptop on test keys).
+      rzp.orders.set("order_staging", { id: "order_staging", amount: 50000, currency: "INR", notes: { session_id: "payses_01OTHERDEPLOYMENT", shop: "someone-else" }, receipt: "x" })
+      pay("order_staging", "captured")
       expect(await run()).toEqual({ refunded: 0, failed: 0, deferred: 0 })
       expect(rzp.refunds).toEqual([])
     })

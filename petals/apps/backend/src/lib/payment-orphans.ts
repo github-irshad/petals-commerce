@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { PAYMENT_CHECK_MODULE } from "../modules/payment-check"
 import type PaymentCheckModuleService from "../modules/payment-check/service"
@@ -55,7 +55,7 @@ export type PaymentWithoutOrderSource = {
   refund(paymentId: string, amount: number, notes: Record<string, string>, receipt: string): Promise<{ id: string }>
 }
 
-type Options = { quietMinutes?: number; lookbackDays?: number; now?: Date; maxAttempts?: number }
+type Options = { quietMinutes?: number; lookbackDays?: number; now?: Date; maxAttempts?: number; maxRefundsPerRun?: number }
 export type OrphanResult = { refunded: number; failed: number; deferred: number }
 
 const PAGE = 500
@@ -64,8 +64,9 @@ const IN_FLIGHT_MS = 15 * 60_000
 
 type Row = { id: string; status: "pending" | "refunded" | "failed"; attempts: number; updated_at: string | Date }
 
-export async function refundPaymentsWithoutOrder(container: MedusaContainer, source: PaymentWithoutOrderSource, { quietMinutes = 30, lookbackDays = 3, now = new Date(), maxAttempts = 5 }: Options = {}): Promise<OrphanResult> {
+export async function refundPaymentsWithoutOrder(container: MedusaContainer, source: PaymentWithoutOrderSource, { quietMinutes = 30, lookbackDays = 3, now = new Date(), maxAttempts = 5, maxRefundsPerRun = 20 }: Options = {}): Promise<OrphanResult> {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const locking = container.resolve(Modules.LOCKING)
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const checks: PaymentCheckModuleService = container.resolve(PAYMENT_CHECK_MODULE)
   const since = new Date(now.getTime() - lookbackDays * 86_400_000)
@@ -110,45 +111,52 @@ export async function refundPaymentsWithoutOrder(container: MedusaContainer, sou
       logger.error(`Payment check (${source.provider}): couldn't read order ${p.orderId}: ${(e as Error).message}`)
       continue
     }
-    if (!sessionId) continue // not made by our checkout
+    if (!sessionId) continue // not made by this shop's checkout
+    if (result.refunded + result.failed >= maxRefundsPerRun) {
+      logger.error(`Payment check (${source.provider}): more than ${maxRefundsPerRun} payments to refund in one run; stopped. Check the Payment refunds page.`)
+      break
+    }
 
-    const { data: sessions } = await query.graph({ entity: "payment_session", fields: ["id", "data", "payment_collection_id", "deleted_at"], filters: { id: sessionId }, withDeleted: true })
-    const session = sessions[0] as { data?: Record<string, unknown> | null; payment_collection_id: string; deleted_at?: unknown } | undefined
-    let cartId: string | null = null
-    let cartHasOrder = false
-    if (session) {
-      const { data: links } = await query.graph({ entity: "cart_payment_collection", fields: ["cart_id"], filters: { payment_collection_id: session.payment_collection_id } })
-      cartId = (links[0] as { cart_id?: string } | undefined)?.cart_id ?? null
+    // Which bag the session belonged to, if Medusa still has it (replaced sessions are hard-deleted).
+    const sid = sessionId
+    const first = await sessionRow(query, sid)
+    const cartId = first ? (((await query.graph({ entity: "cart_payment_collection", fields: ["cart_id"], filters: { payment_collection_id: first.payment_collection_id } })).data[0] as { cart_id?: string } | undefined)?.cart_id ?? null) : null
+
+    // Decide and refund under the bag's lock (the one Medusa's cart completion takes), from a fresh read.
+    const decideAndRefund = async (): Promise<{ outcome: "refunded" | "failed" | "skipped" | "deferred"; reason?: string }> => {
+      const session = await sessionRow(query, sid)
+      const collectionNow = collection ?? session?.payment_collection_id
+      const [pays, ordered] = collectionNow ? await Promise.all([paymentsOn(query, collectionNow, source.providerId), orderLinked(query, collectionNow)]) : [[], false]
+      const payIds = pays.map((x) => source.paymentIdOf(x.data))
+      // On an order now (placed with this very payment since the run started): nothing to do.
+      if (ordered && payIds.includes(p.id)) return { outcome: "skipped" }
+      let cartHasOrder = false
       if (cartId) {
         const [{ data: carts }, { data: orders }] = await Promise.all([
           query.graph({ entity: "cart", fields: ["id", "completed_at"], filters: { id: cartId } }),
           query.graph({ entity: "order_cart", fields: ["order_id"], filters: { cart_id: cartId } }),
         ])
         cartHasOrder = orders.length > 0 || !!(carts[0] as { completed_at?: unknown } | undefined)?.completed_at
-        const current = !session.deleted_at && source.orderIdOf(session.data) === p.orderId
-        if (current && !cartHasOrder && carts.length) {
-          result.deferred++
-          continue // still the bag's own payment: the #42 check settles it
-        }
+        const current = !!session && !session.deleted_at && source.orderIdOf(session.data) === p.orderId
+        // Still the bag's own payment: the #42 check places that order or refunds it.
+        if (current && !cartHasOrder && carts.length) return { outcome: "deferred" }
+        // The bag has an order: refund only when it is provably paid with a different payment.
+        if (current && cartHasOrder && !(ordered && payIds.some((id) => id && id !== p.id))) return { outcome: "deferred" }
       }
+      const reason = collection
+        ? "Paid, but the order couldn't be placed and the payment wasn't refunded."
+        : cartHasOrder
+          ? "Paid, but the bag's order was placed with a different payment."
+          : session && !session.deleted_at
+            ? "Paid, then the bag changed before the order was placed."
+            : "Paid, but the bag's payment was removed before an order was placed."
+      return { outcome: await refundOnce(checks, source, p, { sessionId: sid, cartId, reason, maxAttempts, now }), reason }
     }
-    // Fresh look right before refunding: the order may have been placed with this payment since the run started.
-    const collectionNow = collection ?? session?.payment_collection_id
-    if (collectionNow) {
-      const [{ data: pays }, { data: link }] = await Promise.all([
-        query.graph({ entity: "payment", fields: ["data"], filters: { payment_collection_id: collectionNow, provider_id: source.providerId } }),
-        query.graph({ entity: "order_payment_collection", fields: ["order_id"], filters: { payment_collection_id: collectionNow } }),
-      ])
-      if (link.length && (pays as { data?: Record<string, unknown> | null }[]).some((x) => source.paymentIdOf(x.data) === p.id)) continue
+    const { outcome, reason } = cartId ? await locking.execute(cartId, decideAndRefund, { timeout: 30 }) : await decideAndRefund()
+    if (outcome === "deferred") {
+      result.deferred++
+      continue
     }
-    const reason = collection
-      ? "Paid, but the order couldn't be placed and the payment wasn't refunded."
-      : cartHasOrder
-        ? "Paid, but the bag's order was placed with a different payment."
-        : session && !session.deleted_at
-          ? "Paid, then the bag changed before the order was placed."
-          : "Paid, but the bag's payment was removed before an order was placed."
-    const outcome = await refundOnce(checks, source, p, { sessionId, cartId, reason, maxAttempts, now })
     if (outcome === "refunded") result.refunded++
     if (outcome === "failed") {
       result.failed++
@@ -160,6 +168,24 @@ export async function refundPaymentsWithoutOrder(container: MedusaContainer, sou
     }
   }
   return result
+}
+
+type SessionRow = { data?: Record<string, unknown> | null; payment_collection_id: string; deleted_at?: unknown }
+
+async function sessionRow(query: unknown, id: string): Promise<SessionRow | undefined> {
+  const q = query as { graph: (i: Record<string, unknown>) => Promise<{ data: unknown[] }> }
+  const { data } = await q.graph({ entity: "payment_session", fields: ["id", "data", "payment_collection_id", "deleted_at"], filters: { id }, withDeleted: true })
+  return data[0] as SessionRow | undefined
+}
+async function paymentsOn(query: unknown, collectionId: string, providerId: string) {
+  const q = query as { graph: (i: Record<string, unknown>) => Promise<{ data: unknown[] }> }
+  const { data } = await q.graph({ entity: "payment", fields: ["data"], filters: { payment_collection_id: collectionId, provider_id: providerId } })
+  return data as { data?: Record<string, unknown> | null }[]
+}
+async function orderLinked(query: unknown, collectionId: string) {
+  const q = query as { graph: (i: Record<string, unknown>) => Promise<{ data: unknown[] }> }
+  const { data } = await q.graph({ entity: "order_payment_collection", fields: ["order_id"], filters: { payment_collection_id: collectionId } })
+  return data.length > 0
 }
 
 async function refundOnce(
