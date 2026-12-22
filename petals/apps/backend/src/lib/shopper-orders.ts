@@ -170,7 +170,6 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
         "shipping_address.city",
         "shipping_address.province",
         "shipping_address.postal_code",
-        "shipping_address.phone",
         "item_total",
         "shipping_total",
         "discount_total",
@@ -225,7 +224,7 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
       currency_code: group.currency_code,
     },
     address: a
-      ? { name: [a.first_name, a.last_name].filter(Boolean).join(" "), address_1: a.address_1 ?? "", address_2: a.address_2 ?? null, city: a.city ?? "", province: a.province ?? "", postal_code: a.postal_code ?? "", phone: a.phone ?? null }
+      ? { name: [a.first_name, a.last_name].filter(Boolean).join(" "), address_1: a.address_1 ?? "", address_2: a.address_2 ?? null, city: a.city ?? "", province: a.province ?? "", postal_code: a.postal_code ?? "" }
       : null,
     packages: ids
       .map((id) => byId.get(id))
