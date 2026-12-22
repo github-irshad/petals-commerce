@@ -50,6 +50,7 @@ const ORDER_FIELDS = [
   "shipping_methods.tax_lines.*",
   "shipping_methods.adjustments.*",
   "created_at",
+  "canceled_at",
   "payment_collections.payment_sessions.provider_id",
 ]
 
@@ -106,7 +107,8 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
 
   const { data } = await query.graph({ entity: "order", fields: ORDER_FIELDS, filters: { id: orderId } })
   const order = data[0] as Row | undefined
-  if (!order) return null
+  // Only an order still waiting to be handled; never one cancelled, completed or archived.
+  if (!order || order.status !== "pending" || order.canceled_at) return null
   const items: Row[] = order.items ?? []
   const states = await sellerStatesForProducts(container, items.map((i) => i.product_id))
   const sellerGroups = groupLinesBySeller(items as (Row & { id: string })[], (pid) => (pid ? states.get(pid) : undefined) ?? { seller_id: null, state: null })
@@ -268,6 +270,9 @@ async function split(container: MedusaContainer, { order, items, sellerGroups, t
   await terms(createdIds.map((oid, n) => ({ order_id: oid, seller_id: sellerGroups[n].seller_id })))
 
   // The placed order stays as the checkout record: it keeps the payment and is never fulfilled.
+  // Cancelled while we were splitting? Undo rather than overwrite the cancellation.
+  const { data: now } = await query.graph({ entity: "order", fields: ["status", "canceled_at"], filters: { id: order.id } })
+  if ((now[0] as Row | undefined)?.status !== "pending" || (now[0] as Row | undefined)?.canceled_at) throw new Error(`Order ${order.id} changed during the split; split undone.`)
   await orderModule.updateOrders([{ id: order.id, status: "archived", metadata: { ...(order.metadata ?? {}), sbm_checkout: true, sbm_order_group_id: group.id } } as any])
 
   return progress

@@ -195,6 +195,17 @@ medusaIntegrationTestRunner({
       expect(g.allocations).toHaveLength(2)
     })
 
+    it("never groups an order that is no longer pending", async () => {
+      const { cartId, orderId } = await place(["Mundu"])
+      const groups = getContainer().resolve(ORDER_GROUP_MODULE) as any
+      await groupFor(cartId)
+      const [g] = await groups.listOrderGroups({ cart_id: cartId })
+      await groups.deleteOrderGroups([g.id])
+      await (getContainer().resolve(Modules.ORDER) as any).updateOrders([{ id: orderId, status: "canceled" }])
+      expect(await groupPlacedOrder(getContainer(), orderId)).toBe(false)
+      expect(await groups.listOrderGroups({ cart_id: cartId })).toHaveLength(0)
+    })
+
     it("groups orders the event missed, once", async () => {
       const { cartId, orderId } = await place(["Saree", "Mundu"])
       await groupFor(cartId)
