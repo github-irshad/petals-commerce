@@ -100,10 +100,12 @@ const BrandEditPage = () => {
               Cash on delivery
             </Label>
             <Text size="small" className="text-ui-fg-subtle">
-              Brand-wide switch. Order-level COD rules (limits, pincodes) come later.
+              Offered only when every item allows it and the order is within the limit. Turn it off for one product or category with metadata cod_allowed = false, for one shopper with customer metadata cod_blocked = true, or for a seller on any of their products.
             </Text>
           </div>
         </div>
+        {field("cod_fee", "Cash on delivery fee (₹)", "Added to the delivery charge when the shopper picks cash on delivery, GST included. Shared across the order's sellers.", { inputMode: "decimal" })}
+        {field("cod_max_order_total", "Cash on delivery limit (₹)", "Largest order total, fee included, that can be paid with cash on delivery.", { inputMode: "numeric" })}
       </Container>
 
       <Container className="flex items-center justify-between gap-x-4 px-6 py-4">

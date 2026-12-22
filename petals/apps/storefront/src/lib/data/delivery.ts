@@ -44,6 +44,8 @@ export type BagDelivery = {
   deliverable: boolean
   reason?: "no_address" | "empty" | "not_serviced" | "too_heavy"
   total: number
+  /** Cash on delivery fee inside `total` while the bag is on COD (#89). */
+  cod_fee?: number
   pincode: string | null
   packages: BagPackage[]
 }

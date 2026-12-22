@@ -3,7 +3,7 @@ import { retrieveCustomer } from "@lib/data/customer"
 import { getBagDelivery } from "@lib/data/delivery"
 import { listCartPaymentMethods } from "@lib/data/payment"
 import OtpSignIn from "@modules/account/components/otp-sign-in"
-import { bagBillingGstin, myCheckoutAddresses } from "@lib/data/checkout"
+import { bagBillingGstin, getCodOption, myCheckoutAddresses } from "@lib/data/checkout"
 import { AddressStep } from "@modules/checkout/sbm/address-step"
 import { BillingSection, type BillingNow } from "@modules/checkout/sbm/billing-section"
 import { DeliveryStep } from "@modules/checkout/sbm/delivery-step"
@@ -42,7 +42,7 @@ export default async function Checkout(props: { params: Promise<{ countryCode: s
   // Billing for the invoice (#175): the delivery address unless it differs or has a GSTIN.
   const bill = cart.billing_address
   const ship = cart.shipping_address
-  const gstin = shown === "payment" ? await bagBillingGstin(cart.id) : null
+  const [gstin, cod] = shown === "payment" ? await Promise.all([bagBillingGstin(cart.id), getCodOption(cart.id)]) : [null, null]
   const sameAsDelivery = !bill?.address_1 || (bill.address_1 === ship?.address_1 && bill.postal_code === ship?.postal_code && !bill.company && !gstin)
   const billing: BillingNow = {
     same: sameAsDelivery,
@@ -70,6 +70,7 @@ export default async function Checkout(props: { params: Promise<{ countryCode: s
             <div className="pt-5">
               <PaymentStep
                 total={checkoutTotals(cart, delivery).total}
+                cod={cod}
                 onlineAvailable={providerIds.includes("pp_razorpay_razorpay")}
                 // The manual provider places orders without money: offered only in development (the backend refuses it in production too).
                 testAvailable={process.env.NODE_ENV !== "production" && providerIds.includes("pp_system_default")}

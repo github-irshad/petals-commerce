@@ -130,6 +130,10 @@
                         "total": {
                           "type": "number"
                         },
+                        "cod_fee": {
+                          "type": "number",
+                          "description": "Cash on delivery fee inside total while the bag is on COD (#89); 0 otherwise. Present when deliverable."
+                        },
                         "pincode": {
                           "type": "string",
                           "nullable": true
@@ -903,6 +907,95 @@
             "description": "Seller id (sel_\u2026)"
           }
         ]
+      }
+    },
+    "/admin/v1/sellers/{id}/cod": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Cash on delivery for all of a seller's products (#89)",
+        "operationId": "adminSetSellerCod",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "cod_allowed"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "cod_allowed": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The seller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seller": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "handle": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "cod_allowed": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "404": {
+            "description": "No such seller."
+          }
+        }
       }
     },
     "/admin/v1/sellers/{id}/users": {
@@ -8408,6 +8501,149 @@
         }
       }
     },
+    "/admin/v1/payment-checks/refunds": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List payments refunded because they had no order (#208)",
+        "operationId": "adminListOrphanPaymentRefunds",
+        "description": "Captured payments that ended up with no order (for example, the bag changed after paying), found by the payment check every 15 minutes and refunded in full, once.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "refunded",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "refunds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "provider": {
+                            "type": "string",
+                            "example": "razorpay"
+                          },
+                          "provider_payment_id": {
+                            "type": "string"
+                          },
+                          "provider_order_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "cart_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "amount": {
+                            "type": "integer",
+                            "description": "Smallest currency unit (paise) refunded."
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "refunded",
+                              "failed"
+                            ]
+                          },
+                          "provider_refund_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "error": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "attempts": {
+                            "type": "integer"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad filter."
+          },
+          "401": {
+            "description": "Not signed in."
+          }
+        }
+      }
+    },
     "/store/v1/auth/otp/send": {
       "post": {
         "tags": [
@@ -9511,6 +9747,269 @@
         ]
       }
     },
+    "/store/v1/carts/{id}/cod": {
+      "get": {
+        "tags": [
+          "Checkout"
+        ],
+        "summary": "Cash on delivery for the bag (#89)",
+        "description": "Whether the signed-in shopper's own open bag can be paid with cash on delivery, with the fee and limit; if not, the reasons (all must pass: the brand offers COD, the shopper isn't blocked from it, every item allows it by product, category and seller, the total with the fee is within the limit, delivery is chosen) and the items that block it. 60 a minute per visitor.",
+        "operationId": "storeGetCartCod",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "COD for this bag.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cod": {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "selected": {
+                          "type": "boolean",
+                          "description": "The bag is on cash on delivery now (its delivery price includes the fee)."
+                        },
+                        "fee": {
+                          "type": "number",
+                          "description": "Rupees, GST included."
+                        },
+                        "max_order_total": {
+                          "type": "number",
+                          "description": "Rupees, bag total including the fee."
+                        },
+                        "total_with_fee": {
+                          "type": "number",
+                          "description": "What the shopper pays with cash on delivery."
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "not_offered",
+                                  "signed_out",
+                                  "account",
+                                  "items",
+                                  "over_limit",
+                                  "no_delivery"
+                                ]
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Shown to the shopper as is."
+                              }
+                            }
+                          }
+                        },
+                        "blocking_items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "line_item_id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "404": {
+            "description": "No such open bag for this shopper in this store."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/carts/{id}/payment-method": {
+      "post": {
+        "tags": [
+          "Checkout"
+        ],
+        "summary": "Choose cash on delivery or online payment (#89)",
+        "description": "cod: only when the bag can use cash on delivery (see GET /store/v1/carts/{id}/cod). Puts the bag on COD, so Standard delivery is re-priced with the COD fee, and makes the bag's COD payment session (pp_cod_cod) for the new total; Medusa's own payment-session route refuses COD, and refuses other providers while the bag is on COD. online: takes the bag off COD (the fee goes). Placing a COD order (POST /store/carts/{id}/complete) checks the rules again and that delivery includes today's fee. Signed-in owner's open bag only. 30 a minute per visitor.",
+        "operationId": "storeChoosePaymentMethod",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "method"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "cod",
+                      "online"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The bag after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "method": {
+                      "type": "string",
+                      "enum": [
+                        "cod",
+                        "online"
+                      ]
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "shipping_total": {
+                      "type": "number"
+                    },
+                    "cod_fee": {
+                      "type": "number",
+                      "description": "Inside shipping_total while on COD; 0 otherwise."
+                    },
+                    "cod": {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "selected": {
+                          "type": "boolean",
+                          "description": "The bag is on cash on delivery now (its delivery price includes the fee)."
+                        },
+                        "fee": {
+                          "type": "number",
+                          "description": "Rupees, GST included."
+                        },
+                        "max_order_total": {
+                          "type": "number",
+                          "description": "Rupees, bag total including the fee."
+                        },
+                        "total_with_fee": {
+                          "type": "number",
+                          "description": "What the shopper pays with cash on delivery."
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "not_offered",
+                                  "signed_out",
+                                  "account",
+                                  "items",
+                                  "over_limit",
+                                  "no_delivery"
+                                ]
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Shown to the shopper as is."
+                              }
+                            }
+                          }
+                        },
+                        "blocking_items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "line_item_id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cash on delivery isn't available for this bag (message says why; cod has the details), or an invalid body."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "404": {
+            "description": "No such open bag for this shopper in this store."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
     "/store/v1/orders/{id}/confirmation": {
       "get": {
         "tags": [
@@ -9565,6 +10064,10 @@
                         "total": {
                           "type": "number",
                           "description": "Rupees, GST and delivery included."
+                        },
+                        "cod": {
+                          "type": "boolean",
+                          "description": "Cash on delivery (#89): nothing paid yet; each package is paid for when it arrives."
                         },
                         "currency_code": {
                           "type": "string"
@@ -9778,6 +10281,23 @@
           "cod_enabled": {
             "type": "boolean"
           },
+          "cod_rules": {
+            "type": "object",
+            "nullable": true,
+            "description": "Cash on delivery (#89): fee and order limit in rupees; null = 49 and 5000.",
+            "properties": {
+              "fee": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "max_order_total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          },
           "support_email": {
             "type": [
               "string",
@@ -9926,6 +10446,23 @@
           },
           "cod_enabled": {
             "type": "boolean"
+          },
+          "cod_rules": {
+            "type": "object",
+            "nullable": true,
+            "description": "Cash on delivery (#89): fee and order limit in rupees; null = 49 and 5000.",
+            "properties": {
+              "fee": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "max_order_total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
           },
           "support_email": {
             "type": [
