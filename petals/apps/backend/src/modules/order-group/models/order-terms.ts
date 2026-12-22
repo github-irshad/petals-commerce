@@ -1,0 +1,37 @@
+import { model } from "@medusajs/framework/utils"
+
+/**
+ * The rules a seller order was sold under (#202, PRD §5 "Rules in force at
+ * order time"): fees, delivery, return window, COD and the policy and
+ * agreement versions in force when it was placed. Written once, never
+ * updated; payouts, refunds, returns and claims read this, not today's
+ * settings. Tax follows the law at invoice date, so it isn't here.
+ */
+const OrderTerms = model
+  .define("order_terms", {
+    id: model.id({ prefix: "oterm" }).primaryKey(),
+    order_id: model.text(),
+    order_group_id: model.text(),
+    seller_id: model.text().nullable(),
+    fee_rule: model.text(),
+    commission_percent: model.number(),
+    fixed_fee: model.bigNumber(),
+    fee_gst_percent: model.number(),
+    delivery_zone: model.text().nullable(),
+    weight_slab_g: model.number().nullable(),
+    delivery_charge: model.bigNumber(),
+    return_window_days: model.number(),
+    cod: model.boolean().default(false),
+    shopper_terms_version: model.text().nullable(),
+    returns_policy_version: model.text().nullable(),
+    privacy_version: model.text().nullable(),
+    seller_agreement_version: model.text().nullable(),
+    placed_at: model.dateTime(),
+  })
+  .indexes([
+    { on: ["order_id"], unique: true, where: "deleted_at IS NULL" },
+    { on: ["order_group_id"] },
+    { on: ["seller_id"] },
+  ])
+
+export default OrderTerms

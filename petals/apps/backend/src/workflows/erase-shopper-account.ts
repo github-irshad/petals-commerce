@@ -8,6 +8,8 @@ import type ProductRequestModuleService from "../modules/product-request/service
 import { SHOPPER_AUTH_MODULE } from "../modules/shopper-auth"
 import type ShopperAuthModuleService from "../modules/shopper-auth/service"
 import { clearWishlist } from "../lib/wishlist"
+import { ORDER_GROUP_MODULE } from "../modules/order-group"
+import type OrderGroupModuleService from "../modules/order-group/service"
 
 /*
  * Delete my account (board #39, DPDP right to erasure). Decided 17 Dec 2026:
@@ -50,6 +52,10 @@ const eraseShopperOrdersStep = createStep("erase-shopper-orders", async (s: Subj
     shipping_address?: { id: string } | null
     billing_address?: { id: string } | null
   }[]
+  // Order groups (ADR-004) are unlinked from the account too.
+  const groupModule = container.resolve(ORDER_GROUP_MODULE) as OrderGroupModuleService
+  const groups = await groupModule.listOrderGroups({ customer_id: s.customer_id }, { select: ["id"] })
+  if (groups.length) await groupModule.updateOrderGroups(groups.map((g) => ({ id: g.id, customer_id: null })))
   if (!list.length) return new StepResponse({ orders: 0 })
   await orders.updateOrders(list.map((o) => ({ id: o.id, customer_id: null, email: null })) as never)
   const addressIds = list.flatMap((o) => [o.shipping_address?.id, o.billing_address?.id]).filter((id): id is string => !!id)

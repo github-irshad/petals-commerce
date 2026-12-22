@@ -3,9 +3,10 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { ORDER_GROUP_MODULE } from "../../modules/order-group"
 import type OrderGroupModuleService from "../../modules/order-group/service"
 import { SELLER_MODULE } from "../../modules/seller"
-import { cartDeliveryQuote } from "../delivery/cart"
+import { cartDeliveryQuote, type CartDeliveryQuote } from "../delivery/cart"
 import { sellerStatesForProducts } from "../gst-origin"
 import { allocate, groupLinesBySeller, sellerShippingTaxLines, shareOut } from "./split"
+import { writeOrderTerms } from "./terms"
 
 /*
  * The seller-order split (ADR-004, ADR-007), run inside Medusa's cart
@@ -44,6 +45,8 @@ const ORDER_FIELDS = [
   "shipping_methods.*",
   "shipping_methods.tax_lines.*",
   "shipping_methods.adjustments.*",
+  "created_at",
+  "payment_collections.payment_sessions.provider_id",
 ]
 
 const strip = (a: Row | null | undefined) => {
@@ -104,7 +107,13 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
   const states = await sellerStatesForProducts(container, items.map((i) => i.product_id))
   const sellerGroups = groupLinesBySeller(items as (Row & { id: string })[], (pid) => (pid ? states.get(pid) : undefined) ?? { seller_id: null, state: null })
   const total = Number(order.total)
-
+  let quote: CartDeliveryQuote | null = null
+  try {
+    quote = await cartDeliveryQuote(container, cartId)
+  } catch {
+    quote = null
+  }
+  const cod = (order.payment_collections ?? []).some((pc: Row) => (pc?.payment_sessions ?? []).some((ps: Row) => /cod/i.test(String(ps?.provider_id ?? ""))))
   const group = await groups.createOrderGroups({
     customer_id: order.customer_id ?? null,
     cart_id: cartId,
@@ -112,6 +121,36 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
     currency_code: order.currency_code,
     total,
   })
+  const terms = (orders: { order_id: string; seller_id: string | null }[]) =>
+    writeOrderTerms(container, { group_id: group.id, sales_channel_id: order.sales_channel_id ?? null, placed_at: new Date(order.created_at ?? Date.now()), cod, quote, orders })
+  // What has been done so far, so a failure part-way is undone before it is rethrown
+  // (Medusa does not run the failing step's own compensation).
+  const progress: PlacedGroup = { group_id: group.id, seller_order_ids: [], links: [], checkout_order: null, moved_reservations: null }
+  try {
+    return await split(container, { order, items, sellerGroups, total, quote, terms, group_id: group.id, cartId, progress })
+  } catch (e) {
+    await undoOrderGroup(container, progress).catch(() => undefined)
+    throw e
+  }
+}
+
+type SplitInput = {
+  order: Row
+  items: Row[]
+  sellerGroups: ReturnType<typeof groupLinesBySeller<Row & { id: string }>>
+  total: number
+  quote: CartDeliveryQuote | null
+  terms: (orders: { order_id: string; seller_id: string | null }[]) => Promise<unknown>
+  group_id: string
+  cartId: string
+  progress: PlacedGroup
+}
+
+async function split(container: MedusaContainer, { order, items, sellerGroups, total, quote, terms, group_id, progress }: SplitInput): Promise<PlacedGroup> {
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const groups = container.resolve(ORDER_GROUP_MODULE) as OrderGroupModuleService
+  const link = container.resolve(ContainerRegistrationKeys.LINK)
+  const group = { id: group_id }
   const links: LinkDef[] = []
   const linkSeller = (sellerId: string | null, oid: string) => {
     if (sellerId) links.push({ [SELLER_MODULE]: { seller_id: sellerId }, [Modules.ORDER]: { order_id: oid } })
@@ -123,21 +162,19 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
     const sellerId = sellerGroups[0]?.seller_id ?? null
     linkSeller(sellerId, order.id)
     await link.create(links)
+    progress.links = links
+    progress.seller_order_ids = [order.id]
     await groups.createPaymentAllocations({ order_group_id: group.id, order_id: order.id, seller_id: sellerId, amount: total })
-    return { group_id: group.id, seller_order_ids: [order.id], links, checkout_order: null, moved_reservations: null }
+    await terms([{ order_id: order.id, seller_id: sellerId }])
+    return progress
   }
 
   // Several sellers: one order each, delivery shared by each package's charge.
   const ship: Row | undefined = (order.shipping_methods ?? [])[0]
   const shipAmount = Number(ship?.amount ?? 0)
-  let weights = sellerGroups.map(() => 0)
-  try {
-    const quote = await cartDeliveryQuote(container, cartId)
-    const bySeller = new Map(quote.packages.map((p) => [p.seller_id ?? "none", p.deliverable ? p.amount : 0]))
-    weights = sellerGroups.map((g) => bySeller.get(g.seller_id ?? "none") ?? 0)
-  } catch {
-    // Fall back to equal shares below.
-  }
+  // Weights from each seller package's charge; equal shares if the quote is unavailable.
+  const bySeller = new Map((quote?.packages ?? []).map((p) => [p.seller_id ?? "none", p.deliverable ? p.amount : 0]))
+  const weights = sellerGroups.map((g) => bySeller.get(g.seller_id ?? "none") ?? 0)
   const shipShares = shareOut(shipAmount, weights)
   const destination = order.shipping_address?.province ?? null
 
@@ -172,7 +209,19 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
       : [],
   }))
   const created = (await orderModule.createOrders(inputs as any)) as unknown as Row[]
-  const createdIds = created.map((o) => o.id)
+  progress.seller_order_ids = created.map((o) => o.id)
+  // createOrders doesn't keep the input order: match each new order to its seller group by its lines.
+  const groupOfLine = new Map(sellerGroups.flatMap((g, n) => g.lines.map((l) => [l.id as string, n] as const)))
+  const { data: createdLines } = await query.graph({ entity: "order", fields: ["id", "items.metadata"], filters: { id: created.map((o) => o.id) } })
+  const createdIds: string[] = new Array(sellerGroups.length)
+  for (const o of createdLines as Row[]) {
+    const n = groupOfLine.get(o.items?.[0]?.metadata?.sbm_checkout_line_item_id)
+    if (n === undefined || createdIds[n]) throw new Error(`Seller order ${o.id} could not be matched to its seller.`)
+    createdIds[n] = o.id
+  }
+  if (createdIds.some((id) => !id)) throw new Error("A seller order is missing after the split.")
+  // Recorded before the archive below, so a failure after it can be undone.
+  progress.checkout_order = { id: order.id, status: order.status as string, metadata: (order.metadata ?? null) as Record<string, unknown> | null }
 
   // Each seller fulfils its own lines: move the stock holds to them.
   const { data: childItems } = await query.graph({ entity: "order_line_item", fields: ["id", "metadata"], filters: { id: created.flatMap((o) => (o.items ?? []).map((i: Row) => i.id)) } })
@@ -180,8 +229,9 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
   const inventory = container.resolve(Modules.INVENTORY)
   const fromIds = items.map((i) => i.id).filter((id) => childFor.has(id))
   const holds = fromIds.length ? await inventory.listReservationItems({ line_item_id: fromIds }) : []
-  let moved: PlacedGroup["moved_reservations"] = null
   if (holds.length) {
+    // Recorded first: undo restores the originals and deletes whatever was re-created.
+    progress.moved_reservations = { from: fromIds, to: fromIds.map((id) => childFor.get(id)!) }
     await inventory.deleteReservationItemsByLineItem(fromIds)
     await inventory.createReservationItems(
       holds.map((h) => ({
@@ -194,11 +244,11 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
         metadata: h.metadata ?? null,
       }))
     )
-    moved = { from: fromIds, to: fromIds.map((id) => childFor.get(id)!) }
   }
 
   sellerGroups.forEach((g, n) => linkSeller(g.seller_id, createdIds[n]))
   await link.create(links)
+  progress.links = links
 
   // Allocations: each seller order's own total, adding up to the payment.
   const { data: totals } = await query.graph({ entity: "order", fields: ["id", "total"], filters: { id: createdIds } })
@@ -207,12 +257,12 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
   await groups.createPaymentAllocations(
     createdIds.map((oid, n) => ({ order_group_id: group.id, order_id: oid, seller_id: sellerGroups[n].seller_id, amount: amounts[n] }))
   )
+  await terms(createdIds.map((oid, n) => ({ order_id: oid, seller_id: sellerGroups[n].seller_id })))
 
   // The placed order stays as the checkout record: it keeps the payment and is never fulfilled.
-  const before = { id: order.id, status: order.status as string, metadata: (order.metadata ?? null) as Record<string, unknown> | null }
   await orderModule.updateOrders([{ id: order.id, status: "archived", metadata: { ...(order.metadata ?? {}), sbm_checkout: true, sbm_order_group_id: group.id } } as any])
 
-  return { group_id: group.id, seller_order_ids: createdIds, links, checkout_order: before, moved_reservations: moved }
+  return progress
 }
 
 /** Compensation: puts everything back as Medusa left it, so its own rollback (and refund) can run. */
@@ -232,5 +282,7 @@ export async function undoOrderGroup(container: MedusaContainer, placed: PlacedG
     const children = placed.seller_order_ids.filter((id) => id !== placed.checkout_order!.id)
     if (children.length) await orderModule.softDeleteOrders(children)
   }
+  const written = await groups.listOrderTerms({ order_group_id: placed.group_id }, { select: ["id"] })
+  if (written.length) await groups.deleteOrderTerms(written.map((t) => t.id))
   await groups.deleteOrderGroups([placed.group_id])
 }

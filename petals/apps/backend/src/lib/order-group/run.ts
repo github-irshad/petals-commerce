@@ -8,12 +8,13 @@ import { placeOrderGroupWorkflow } from "../../workflows/place-order-group"
 export async function groupPlacedOrder(container: MedusaContainer, orderId: string) {
   const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "order",
-    fields: ["id", "metadata", "cart.id"],
+    fields: ["id", "cart.id"],
     filters: { id: orderId },
   })
-  const order = data[0] as { id: string; metadata?: Record<string, unknown> | null; cart?: { id: string } | null } | undefined
-  // Our own seller orders and checkout records carry this metadata; only bags are grouped.
-  if (!order?.cart?.id || order.metadata?.sbm_order_group_id || order.metadata?.sbm_checkout) return false
+  const order = data[0] as { id: string; cart?: { id: string } | null } | undefined
+  // Only orders placed from a bag (seller orders we create have no cart); never trust metadata,
+  // which shoppers can set on their bag.
+  if (!order?.cart?.id) return false
   const groups = container.resolve(ORDER_GROUP_MODULE) as OrderGroupModuleService
   const [existing] = await groups.listOrderGroups({ cart_id: order.cart.id }, { select: ["id"] })
   if (existing) return false
@@ -30,13 +31,11 @@ export async function groupUngroupedOrders(container: MedusaContainer, { minAgeM
   const now = Date.now()
   const { data } = await query.graph({
     entity: "order",
-    fields: ["id", "metadata", "cart.id"],
+    fields: ["id", "cart.id"],
     filters: { created_at: { $gte: new Date(now - lookbackDays * 86_400_000), $lte: new Date(now - minAgeMinutes * 60_000) } },
     pagination: { take: 200, order: { created_at: "ASC" } },
   })
-  const candidates = (data as { id: string; metadata?: Record<string, unknown> | null; cart?: { id: string } | null }[]).filter(
-    (o) => o.cart?.id && !o.metadata?.sbm_order_group_id && !o.metadata?.sbm_checkout
-  )
+  const candidates = (data as { id: string; cart?: { id: string } | null }[]).filter((o) => o.cart?.id)
   if (!candidates.length) return 0
   const groups = container.resolve(ORDER_GROUP_MODULE) as OrderGroupModuleService
   const grouped = new Set((await groups.listOrderGroups({ cart_id: candidates.map((o) => o.cart!.id) }, { select: ["cart_id"] })).map((g) => g.cart_id))
