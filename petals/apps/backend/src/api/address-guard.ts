@@ -1,7 +1,7 @@
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
-import { STATE_CODES } from "../lib/indian-ids"
+import { STATE_CODES, stateFromGstin, zGstin } from "../lib/indian-ids"
 import { IndianMobile } from "../lib/shopper-otp"
 
 /*
@@ -68,5 +68,64 @@ export function changedIndianAddress(req: MedusaRequest, res: MedusaResponse, ne
   const data = check(AddressChange, req, res)
   if (!data) return
   ;(req as { validatedBody?: unknown }).validatedBody = data.country_code ? { ...data, country_code: "in" } : data
+  next()
+}
+
+/*
+ * Addresses on a bag (#174): POST /store/carts and /store/carts/:id. Medusa
+ * accepts any address there; ours must be Indian too. Fields are checked
+ * when present (checkout fills them all), the state is stored as its
+ * two-letter code, and the only extra allowed is a GSTIN on the billing
+ * address (for a business invoice), registered in the billing state.
+ */
+const cartFields = {
+  first_name: plain(60),
+  last_name: opt(60),
+  company: opt(120),
+  phone: z.union([IndianMobile, z.literal(""), z.null()]).optional(),
+  address_1: plain(200),
+  address_2: opt(120),
+  city: plain(60),
+  province: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .transform((v) => v.replace(/^IN-/, ""))
+    .pipe(z.enum(STATE_CODES as [string, ...string[]], "Choose the state.")),
+  postal_code: z.string().trim().regex(/^[1-9]\d{5}$/, "Enter a 6-digit PIN code."),
+  country_code: z.string().trim().toLowerCase().pipe(z.literal("in", "We deliver within India only.")),
+}
+const ShippingAddress = z.object(cartFields).partial().strict()
+const BillingAddress = z
+  .object({ ...cartFields, metadata: z.object({ gstin: z.union([zGstin, z.null()]).optional() }).strict().optional() })
+  .partial()
+  .strict()
+  .superRefine((a, ctx) => {
+    const gstin = a.metadata?.gstin
+    if (gstin && a.province && stateFromGstin(gstin) !== a.province) {
+      ctx.addIssue({ code: "custom", path: ["metadata", "gstin"], message: "This GSTIN is registered in a different state from the billing address." })
+    }
+  })
+
+export function cartAddresses(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
+  const body = ((req as { validatedBody?: unknown }).validatedBody ?? req.body ?? {}) as Record<string, unknown>
+  const out: Record<string, unknown> = { ...body }
+  for (const [key, schema] of [["shipping_address", ShippingAddress], ["billing_address", BillingAddress]] as const) {
+    const raw = body[key]
+    if (raw === undefined || raw === null) continue
+    if (typeof raw !== "object") {
+      res.status(400).json({ type: "invalid_data", message: "Please check the address.", field: key })
+      return
+    }
+    const clean = Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter(([, v]) => v !== undefined))
+    const parsed = (schema as z.ZodTypeAny).safeParse(clean)
+    if (!parsed.success) {
+      const first = parsed.error.issues[0]
+      res.status(400).json({ type: "invalid_data", message: first?.message ?? "Please check the address.", field: [key, ...(first?.path ?? [])].join(".") })
+      return
+    }
+    out[key] = parsed.data
+  }
+  ;(req as { validatedBody?: unknown }).validatedBody = out
   next()
 }

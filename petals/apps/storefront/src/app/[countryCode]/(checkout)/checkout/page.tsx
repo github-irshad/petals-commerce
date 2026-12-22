@@ -4,11 +4,12 @@ import { getBagDelivery } from "@lib/data/delivery"
 import { listCartShippingMethods } from "@lib/data/fulfillment"
 import { listCartPaymentMethods } from "@lib/data/payment"
 import OtpSignIn from "@modules/account/components/otp-sign-in"
-import Addresses from "@modules/checkout/components/addresses"
 import Payment from "@modules/checkout/components/payment"
 import PaymentWrapper from "@modules/checkout/components/payment-wrapper"
 import Review from "@modules/checkout/components/review"
 import Shipping from "@modules/checkout/components/shipping"
+import { myCheckoutAddresses } from "@lib/data/checkout"
+import { AddressStep } from "@modules/checkout/sbm/address-step"
 import { CheckoutPage } from "@modules/checkout/sbm/checkout-page"
 import { currentStep, shownStep } from "@modules/checkout/sbm/steps"
 import { Metadata } from "next"
@@ -31,6 +32,11 @@ export default async function Checkout(props: { params: Promise<{ countryCode: s
   // Keep the URL on the step shown (the starter steps below read it until #174–#176 replace them).
   if (step !== shown && !(shown === "payment" && step === "review")) redirect(`/${countryCode}/checkout?step=${shown}`)
 
+  const addresses = shown === "address" ? await myCheckoutAddresses() : []
+  const onBag = cart.shipping_address
+  const selectedId =
+    addresses.find((a) => onBag && a.address_1 === onBag.address_1 && a.postal_code === onBag.postal_code && a.first_name === onBag.first_name)?.id ?? null
+
   const [shippingMethods, paymentMethods] =
     shown === "delivery" || shown === "payment" ? await Promise.all([listCartShippingMethods(cart.id), listCartPaymentMethods(cart.region?.id ?? "")]) : [null, null]
 
@@ -44,7 +50,7 @@ export default async function Checkout(props: { params: Promise<{ countryCode: s
         shown={shown}
         bodies={{
           contact: <OtpSignIn variant="checkout" />,
-          address: <Addresses cart={cart} customer={customer} />,
+          address: <AddressStep addresses={addresses} selectedId={selectedId} />,
           delivery: shippingMethods ? <Shipping cart={cart} availableShippingMethods={shippingMethods} /> : null,
           payment: paymentMethods ? (
             <div className="flex flex-col gap-8 pt-5">
