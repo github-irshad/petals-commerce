@@ -47,6 +47,7 @@ import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEm
 import { documentUpload, productPhotosUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
+import { noManualPaymentCompletion, noManualPaymentSession } from './payment-guard'
 import { cartAddresses, changedIndianAddress, hideCartAddressMetadata, newIndianAddress, noReservedMetadata } from './address-guard'
 import { AddToWishlist, WishlistQuery } from '../lib/wishlist'
 import { DeliveryCheckQuery } from '../lib/delivery'
@@ -547,6 +548,17 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/store/carts',
       middlewares: [cartLimits, cartAddresses, noReservedMetadata],
+    },
+    // No unpaid orders outside development and tests (#176)
+    {
+      method: ['POST'],
+      matcher: '/store/payment-collections/:id/payment-sessions',
+      middlewares: [noManualPaymentSession],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/carts/:id/complete',
+      middlewares: [noManualPaymentCompletion],
     },
     // Cart responses never carry address metadata (the GSTIN is owner-only, #175)
     {

@@ -25,3 +25,17 @@ export async function enableRazorpayInIndia(container: MedusaContainer): Promise
   container.resolve(ContainerRegistrationKeys.LOGGER).info("Razorpay is now offered in the India region.")
   return true
 }
+
+/** Medusa's built-in "manual" provider: completes orders without taking any money. */
+export const MANUAL_PROVIDER_ID = "pp_system_default"
+
+/**
+ * Manual payments are for development and tests only. Allowed when
+ * MANUAL_PAYMENTS=true, or when it isn't set and we are not in production.
+ */
+export function manualPaymentsAllowed(): boolean {
+  const flag = process.env.MANUAL_PAYMENTS?.trim().toLowerCase()
+  if (flag === "true") return true
+  if (flag === "false") return false
+  return process.env.NODE_ENV !== "production"
+}
