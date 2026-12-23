@@ -103,7 +103,7 @@ flowchart TB
 | `otp-auth` | Mobile + one-time-code auth provider, rate limits | 3 |
 | `cod-rules` | Built as `src/lib/cod.ts` (#89): per-product/category/seller COD flags, fee and limit; the shopper risk score comes with #45 | 4 |
 | `returns-risk` | Return-rate flags, tag codes, claims | 5, Seller S5 |
-| `support` | Tickets, grievances, escalation | 5 |
+| `support` | Built (#47, #185): tickets (grievance or problem) with due dates, private photos, grievance acknowledgement email; replies and escalation with #93 | 5 |
 | `commission` / `payout` | Fee rules, payout ledger, TCS, invoices, GSTR data | Seller S4 |
 | `seller-health` | Metrics, warnings, restrictions, appeals | Seller S5 |
 | `audit-log` | Admin actions, price changes, refunds | 6 |

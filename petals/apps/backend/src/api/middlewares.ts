@@ -36,6 +36,7 @@ import { requireCurrentSession } from '../lib/shopper-session'
 import { ChangePhone, ConfirmEmail, EmailCode, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ListOrphanRefunds } from '../lib/payment-orphans'
+import { AdminTicketsQuery, AdminUpdateTicket, CreateGrievance } from '../lib/support'
 import { ListMyOrders } from '../lib/shopper-orders'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
@@ -708,6 +709,30 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/admin/v1/product-requests/:id',
       middlewares: [validateAndTransformBody(UpdateProductRequest)],
+    },
+    // Grievance form (#47): anyone; Turnstile; per visitor and per email address (the
+    // acknowledgement goes to the email given, so it can't be used to flood someone).
+    {
+      method: ['POST'],
+      matcher: '/store/v1/grievances',
+      middlewares: [
+        authenticate('customer', ['session', 'bearer'], { allowUnauthenticated: true }),
+        rateLimit({ name: 'store-grievance', windowMs: HOUR, max: 5 }),
+        rateLimit({ name: 'store-grievance-email', windowMs: 24 * HOUR, max: 3, key: (req) => `email:${loginEmail(req)}` }),
+        humanCheck,
+        validateAndTransformBody(CreateGrievance),
+      ],
+    },
+    // Support tickets in admin (#47, #185)
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/tickets',
+      middlewares: [validateAndTransformQuery(AdminTicketsQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/tickets/:id',
+      middlewares: [validateAndTransformBody(AdminUpdateTicket)],
     },
     // Payments refunded because they had no order (board #208)
     {
