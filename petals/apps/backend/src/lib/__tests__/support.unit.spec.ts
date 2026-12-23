@@ -1,5 +1,6 @@
 import { addOneMonth, canMove, CreateGrievance, dueDates, ticketReference } from "../support"
 import { renderTemplate } from "../notifications/templates"
+import { safeErrorCode } from "../notifications/support"
 
 describe("support tickets (#47)", () => {
   it("numbers grievances GRV- and problems T-", () => {
@@ -28,6 +29,14 @@ describe("support tickets (#47)", () => {
     const ok = CreateGrievance.parse({ name: " Asha ", email: "a@b.in", phone: "+91 98111-11111", description: "  A long enough complaint text\u0007 here.  " })
     expect(ok).toMatchObject({ name: "Asha", phone: "9811111111", description: "A long enough complaint text here." })
     expect(CreateGrievance.safeParse({ name: "www.spam.in", email: "a@b.in", description: "A long enough complaint text here." }).success).toBe(false)
+  })
+
+  it("logs only an error code, never a message that may hold an email", () => {
+    const smtp = Object.assign(new Error("Recipient asha@example.com rejected"), { code: "EENVELOPE", responseCode: 550 })
+    expect(safeErrorCode(smtp)).toBe("EENVELOPE 550")
+    expect(safeErrorCode(new TypeError("bad asha@example.com"))).toBe("TypeError")
+    expect(safeErrorCode({ code: "a@b.c<x>" })).not.toContain("@")
+    expect(safeErrorCode(null)).toBe("Error")
   })
 
   it("acknowledges with our own words only, escaped", () => {

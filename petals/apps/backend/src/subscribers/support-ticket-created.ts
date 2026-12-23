@@ -1,6 +1,6 @@
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { acknowledgeGrievance } from "../lib/notifications/support"
+import { acknowledgeGrievance, safeErrorCode } from "../lib/notifications/support"
 import { SUPPORT_TICKET_CREATED } from "../workflows/support-ticket"
 
 /** Grievance acknowledgement email (#47), on the worker, right after the grievance is filed. */
@@ -10,7 +10,8 @@ export default async function supportTicketCreated({ event, container }: Subscri
   try {
     await acknowledgeGrievance(container, d.id)
   } catch (e) {
-    container.resolve(ContainerRegistrationKeys.LOGGER).error(`support-ticket-created ${d.id}: ${(e as Error).message}`)
+    // The ticket id and an error code only: messages can carry the shopper's email.
+    container.resolve(ContainerRegistrationKeys.LOGGER).error(`support-ticket-created ${d.id}: failed (${safeErrorCode(e)})`)
   }
 }
 

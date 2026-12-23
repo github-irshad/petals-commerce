@@ -5,6 +5,8 @@ import sbmBrandConfig from "../../src/migration-scripts/sbm-brand-config"
 import { ORDER_GROUP_MODULE } from "../../src/modules/order-group"
 import { SUPPORT_MODULE } from "../../src/modules/support"
 import { acknowledgeGrievance } from "../../src/lib/notifications/support"
+import { eraseShopperTickets } from "../../src/lib/support"
+import { getPrivateStorage } from "../../src/lib/private-storage"
 
 jest.setTimeout(3 * 60 * 1000)
 
@@ -130,6 +132,30 @@ medusaIntegrationTestRunner({
       // In the shopper's data download.
       const data = (await api.get("/store/v1/account/data", asha.who)).data
       expect(data.support_tickets).toEqual([expect.objectContaining({ reference: ok.data.grievance.reference, type: "grievance", order_number: t.order_number })])
+    })
+
+    it("erases a shopper's tickets safely: a photo record goes only with its file, and a failed delete can be retried", async () => {
+      const support = getContainer().resolve(SUPPORT_MODULE) as any
+      const storage = getPrivateStorage()
+      const t = await support.createTickets({ type: "problem", sales_channel_id: "sc_x", customer_id: "cus_ERASE", contact_name: "Asha", contact_phone: "9811111111", description: "Something personal about my order.", acknowledge_by: new Date(), resolve_by: new Date() })
+      const keys = [`support/${t.id}/a.webp.enc`, `support/${t.id}/b.webp.enc`]
+      for (const k of keys) await storage.put(k, Buffer.from("x"), "application/octet-stream")
+      await support.createTicketAttachments(keys.map((k) => ({ ticket_id: t.id, file_key: k, mime_type: "image/webp", size_bytes: 1, sha256: "0" })))
+
+      const flaky = { ...storage, put: storage.put.bind(storage), get: storage.get.bind(storage), delete: async (k: string) => (k === keys[1] ? Promise.reject(new Error("timeout")) : storage.delete(k)) }
+      await expect(eraseShopperTickets(getContainer(), "cus_ERASE", [], flaky)).rejects.toThrow(/couldn't be deleted/)
+      let left = await support.listTicketAttachments({ ticket_id: t.id })
+      expect(left.map((a: Row) => a.file_key)).toEqual([keys[1]])
+      let [row] = await support.listTickets({ id: t.id })
+      expect(row).toMatchObject({ customer_id: "cus_ERASE", contact_name: "Asha" })
+
+      // The retry finishes the job.
+      expect(await eraseShopperTickets(getContainer(), "cus_ERASE", [])).toBe(1)
+      left = await support.listTicketAttachments({ ticket_id: t.id })
+      expect(left).toEqual([])
+      await expect(storage.get(keys[1])).rejects.toThrow()
+      ;[row] = await support.listTickets({ id: t.id })
+      expect(row).toMatchObject({ customer_id: null, contact_name: null, contact_phone: null, description: "[Erased at the shopper's request]", type: "problem" })
     })
 
     it("lists grievances in admin with due dates and moves them new → acknowledged → resolved with a note", async () => {
