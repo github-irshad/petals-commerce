@@ -11,4 +11,19 @@ describe("help searches kept for the admin (#184)", () => {
     }
     expect(canRecordSearch("ab")).toBe(false)
   })
+
+  it("can't be tricked by other separators, scripts or invisible characters", () => {
+    const tricks = [
+      "98111–11111", // en dash
+      "98/111/111/11", // slashes
+      "9,8,1,1,1,1", // commas
+      "98​111​111​11", // zero-width spaces
+      "൯൮൧൧൧൧൧൧൧൧", // Malayalam digits
+      "９８１１１１１１１１", // full-width digits
+      "asha at gmail dot com",
+      "asha(at)gmail",
+      "asha＠example.com",
+    ]
+    for (const q of tricks) expect(canRecordSearch(q)).toBe(false)
+  })
 })
