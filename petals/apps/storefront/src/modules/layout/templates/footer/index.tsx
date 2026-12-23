@@ -28,6 +28,7 @@ export default async function Footer() {
     {
       title: "Help",
       links: [
+        { label: "Help centre", href: "/help" },
         { label: "Track order", href: "/account/orders" },
         { label: "Returns", href: "/returns" },
         { label: "Shipping", href: "/shipping" },

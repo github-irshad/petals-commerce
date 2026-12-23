@@ -11122,6 +11122,172 @@
           }
         }
       }
+    },
+    "/store/v1/help": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Help centre questions (#184)",
+        "operationId": "storeListHelp",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "description": "Published shopper questions (admin-editable in Help texts), ordered by rank; page= limits them to one topic. Seller help is never included. 120 a minute per visitor.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{2,40}$"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ml"
+              ]
+            },
+            "description": "Missing translations fall back to English"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Questions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "faqs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "question": {
+                            "type": "string"
+                          },
+                          "answer": {
+                            "type": "string",
+                            "description": "Plain text"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Help topics: common, orders, returns, payments, account, lab-reports, selling"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/help/search": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Search the help centre (#184)",
+        "operationId": "storeSearchHelp",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "description": "Shopper questions whose question or answer contain every word, best matches first, up to 20. A search that finds nothing is counted for the admin (Help texts, What shoppers look for). 30 a minute per visitor.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ml"
+              ]
+            },
+            "description": "Missing translations fall back to English"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Questions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "faqs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "question": {
+                            "type": "string"
+                          },
+                          "answer": {
+                            "type": "string",
+                            "description": "Plain text"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Help topics: common, orders, returns, payments, account, lab-reports, selling"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
     }
   },
   "components": {

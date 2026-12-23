@@ -2,14 +2,18 @@ import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { QuestionMarkCircle } from "@medusajs/icons"
 import { Badge, Button, Checkbox, Container, Drawer, Heading, Input, Label, Select, StatusBadge, Switch, Table, Tabs, Text, Textarea, toast } from "@medusajs/ui"
 import { useState } from "react"
-import { SELLER_PAGES, useDeleteHelp, useHelpEntries, useHelpInsights, useSaveHelp, type HelpEntry } from "../../lib/help"
+import { SELLER_PAGES, SHOPPER_PAGES, useDeleteHelp, useHelpEntries, useHelpInsights, useSaveHelp, type HelpEntry } from "../../lib/help"
 
-type Draft = { id?: string; kind: "tip" | "faq"; locale: "en" | "ml"; key: string; pages: string[]; title: string; body: string; rank: string; is_published: boolean }
+type Audience = "seller" | "shopper"
+type Draft = { id?: string; kind: "tip" | "faq"; audience: Audience; locale: "en" | "ml"; key: string; pages: string[]; title: string; body: string; rank: string; is_published: boolean }
 
-const blank = (kind: "tip" | "faq"): Draft => ({ kind, locale: "en", key: "", pages: [], title: "", body: "", rank: "100", is_published: true })
+const PAGES: Record<Audience, [string, string][]> = { seller: SELLER_PAGES, shopper: SHOPPER_PAGES }
+const WHO: Record<Audience, string> = { seller: "sellers", shopper: "shoppers" }
+const blank = (kind: "tip" | "faq", audience: Audience): Draft => ({ kind, audience, locale: "en", key: "", pages: [], title: "", body: "", rank: "100", is_published: true })
 const toDraft = (e: HelpEntry): Draft => ({
   id: e.id,
   kind: e.kind,
+  audience: e.audience,
   locale: e.locale,
   key: e.key ?? "",
   pages: e.pages ?? [],
@@ -30,11 +34,11 @@ function Editor({ draft, onClose }: { draft: Draft; onClose: () => void }) {
     if (d.kind === "faq" && !d.pages.length) return toast.error("Choose at least one page.")
     if (!Number.isInteger(rank) || rank < 0) return toast.error("Order must be a whole number.")
     const body = isNew
-      ? { kind: d.kind, audience: "seller" as const, locale: d.locale, ...(d.kind === "tip" ? { key: d.key.trim() } : { pages: d.pages }), title: d.title.trim(), body: d.body.trim(), rank, is_published: d.is_published }
+      ? { kind: d.kind, audience: d.audience, locale: d.locale, ...(d.kind === "tip" ? { key: d.key.trim() } : { pages: d.pages }), title: d.title.trim(), body: d.body.trim(), rank, is_published: d.is_published }
       : { id: d.id, ...(d.kind === "faq" ? { pages: d.pages } : {}), title: d.title.trim(), body: d.body.trim(), rank, is_published: d.is_published }
     save.mutate(body, {
       onSuccess: () => {
-        toast.success("Saved. Sellers see it on their next page load.")
+        toast.success(`Saved. ${d.audience === "seller" ? "Sellers" : "Shoppers"} see it on their next page load.`)
         onClose()
       },
       onError: (e) => toast.error((e as Error).message),
@@ -71,7 +75,7 @@ function Editor({ draft, onClose }: { draft: Draft; onClose: () => void }) {
           <fieldset className="flex flex-col gap-y-2">
             <Label size="small" weight="plus">Show on</Label>
             <div className="grid grid-cols-2 gap-2">
-              {SELLER_PAGES.map(([k, label]) => (
+              {PAGES[d.audience].map(([k, label]) => (
                 <label key={k} className="flex items-center gap-x-2 text-ui-fg-base">
                   <Checkbox
                     checked={d.pages.includes(k)}
@@ -99,7 +103,7 @@ function Editor({ draft, onClose }: { draft: Draft; onClose: () => void }) {
         </div>
         <div className="flex items-center gap-x-2">
           <Switch id="help-pub" checked={d.is_published} onCheckedChange={(v) => setD({ ...d, is_published: v })} />
-          <Label htmlFor="help-pub" size="small" weight="plus">Shown to sellers</Label>
+          <Label htmlFor="help-pub" size="small" weight="plus">Shown to {WHO[d.audience]}</Label>
         </div>
       </Drawer.Body>
       <Drawer.Footer>
@@ -108,7 +112,7 @@ function Editor({ draft, onClose }: { draft: Draft; onClose: () => void }) {
             variant="danger"
             isLoading={del.isPending}
             onClick={() => {
-              if (!window.confirm("Delete this help text? Sellers won't see it any more.")) return
+              if (!window.confirm(`Delete this help text? ${d.audience === "seller" ? "Sellers" : "Shoppers"} won't see it any more.`)) return
               del.mutate(d.id!, { onSuccess: () => (toast.success("Deleted."), onClose()), onError: (e) => toast.error((e as Error).message) })
             }}
           >
@@ -126,14 +130,20 @@ function Editor({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   )
 }
 
-/** /app/help: seller "?" tips and page FAQs, editable without a deploy (board #112). */
+/**
+ * /app/help: help texts, editable without a deploy. Seller Centre: "?" tips
+ * and page FAQs (board #112). Shop: help centre questions by topic (#184).
+ */
 const HelpPage = () => {
+  const [audience, setAudience] = useState<Audience>("seller")
   const [tab, setTab] = useState("tip")
   const [editing, setEditing] = useState<Draft | null>(null)
   const { data, isLoading, isError, error } = useHelpEntries()
   const insights = useHelpInsights()
-  const rows = (data?.help_entries ?? []).filter((e) => e.kind === tab && e.audience === "seller")
-  const pageLabel = (k: string) => SELLER_PAGES.find(([p]) => p === k)?.[1] ?? k
+  const rows = (data?.help_entries ?? []).filter((e) => e.kind === tab && e.audience === audience)
+  const pageLabel = (k: string) => PAGES[audience].find(([p]) => p === k)?.[1] ?? k
+  const opened = (insights.data?.most_opened ?? []).filter((o) => (o as { audience?: string }).audience === audience)
+  const missed = (insights.data?.failed_searches ?? []).filter((m) => (m as { audience?: string }).audience === audience)
 
   return (
     <Container className="divide-y p-0">
@@ -141,21 +151,29 @@ const HelpPage = () => {
         <div className="flex flex-col gap-y-1">
           <Heading level="h1">Help texts</Heading>
           <Text size="small" className="text-ui-fg-subtle">
-            The &ldquo;?&rdquo; tips and the questions shown in Seller Centre. Changes show on the seller&apos;s next page load.
+            {audience === "seller"
+              ? <>The &ldquo;?&rdquo; tips and the questions shown in Seller Centre. Changes show on the seller&apos;s next page load.</>
+              : <>The questions in the shop&apos;s help centre (/help), by topic. Changes show within a few minutes.</>}
           </Text>
         </div>
         {tab !== "insights" && (
-          <Button size="small" variant="secondary" onClick={() => setEditing(blank(tab as "tip" | "faq"))}>
+          <Button size="small" variant="secondary" onClick={() => setEditing(blank(tab as "tip" | "faq", audience))}>
             {tab === "tip" ? "Add tip" : "Add question"}
           </Button>
         )}
       </div>
-      <div className="px-6 py-4">
+      <div className="flex flex-wrap gap-4 px-6 py-4">
+        <Tabs value={audience} onValueChange={(v) => (setAudience(v as Audience), setTab(v === "shopper" ? "faq" : "tip"))}>
+          <Tabs.List>
+            <Tabs.Trigger value="seller">Seller Centre</Tabs.Trigger>
+            <Tabs.Trigger value="shopper">Shop help centre</Tabs.Trigger>
+          </Tabs.List>
+        </Tabs>
         <Tabs value={tab} onValueChange={setTab}>
           <Tabs.List>
-            <Tabs.Trigger value="tip">Tips</Tabs.Trigger>
+            {audience === "seller" && <Tabs.Trigger value="tip">Tips</Tabs.Trigger>}
             <Tabs.Trigger value="faq">Questions</Tabs.Trigger>
-            <Tabs.Trigger value="insights">What sellers look for</Tabs.Trigger>
+            <Tabs.Trigger value="insights">What {WHO[audience]} look for</Tabs.Trigger>
           </Tabs.List>
         </Tabs>
       </div>
@@ -168,8 +186,8 @@ const HelpPage = () => {
           <div className="grid gap-6 px-6 py-4 md:grid-cols-2">
             <div className="flex flex-col gap-y-2">
               <Heading level="h2">Most opened questions</Heading>
-              {insights.data!.most_opened.length ? (
-                insights.data!.most_opened.map((o) => (
+              {opened.length ? (
+                opened.map((o) => (
                   <div key={o.id} className="flex justify-between gap-4">
                     <Text size="small">{o.title}</Text>
                     <Text size="small" className="tabular-nums text-ui-fg-subtle">{o.opened_count}</Text>
@@ -182,8 +200,8 @@ const HelpPage = () => {
             <div className="flex flex-col gap-y-2">
               <Heading level="h2">Searches with no answer</Heading>
               <Text size="xsmall" className="text-ui-fg-subtle">Add a question for the common ones.</Text>
-              {insights.data!.failed_searches.length ? (
-                insights.data!.failed_searches.map((m) => (
+              {missed.length ? (
+                missed.map((m) => (
                   <div key={m.query} className="flex justify-between gap-4">
                     <Text size="small">&ldquo;{m.query}&rdquo;</Text>
                     <Text size="small" className="tabular-nums text-ui-fg-subtle">{m.count}</Text>

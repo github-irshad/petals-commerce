@@ -65,3 +65,14 @@ export const SELLER_PAGES: [string, string][] = [
   ["settings", "Settings"],
   ["help", "Help page only"],
 ]
+
+/** Help centre topics a shopper question can show under (#184); "common" also puts it in Common questions on /help. */
+export const SHOPPER_PAGES: [string, string][] = [
+  ["common", "Common questions (help home)"],
+  ["orders", "Orders and delivery"],
+  ["returns", "Returns and refunds"],
+  ["payments", "Payments and COD"],
+  ["account", "Account and sign-in"],
+  ["lab-reports", "Lab reports and safety"],
+  ["selling", "Selling on Selected by Mike"],
+]

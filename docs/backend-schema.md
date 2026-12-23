@@ -306,6 +306,8 @@ Indexes: `(variant_id, batch_number)` unique, `(expires_at, status)`, `seller_id
 
 **`help_item`** (prefix `help`): `id`, `audience` (`seller`, `shopper`), `type` (`tip`, `faq`, `announcement`), `page_key`, `locale` (default `en`), `title`, `body` (sanitised rich text), `rank`, `published_at`. Index on `(audience, page_key, locale)`.
 
+Built as `help_entry` / `help_search_miss` (module `help`, #112). Shopper side (#184): the same tables with `audience = shopper`; an FAQ's `pages` are help centre topics (`common`, `orders`, `returns`, `payments`, `account`, `lab-reports`, `selling`). Public `GET /store/v1/help[?page=]` and `GET /store/v1/help/search?q=` (misses counted per audience); admin edits them in Help texts → Shop help centre. Starter questions: `src/lib/shopper-help-content.ts`, seeded by migration script `sbm-shopper-help` (adds only missing questions, deleted ones included). Help texts are shared across brands for now; per-brand help would add a sales channel column.
+
 ---
 
 ## 5. Sprints 3–5: shopper side

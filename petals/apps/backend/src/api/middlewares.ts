@@ -769,6 +769,17 @@ export default defineMiddlewares({
       matcher: '/seller/v1/help/faqs/:id/opened',
       middlewares: [rateLimit({ name: 'seller-help-opened', windowMs: 60 * 1000, max: 60 })],
     },
+    // Shop help centre (#184): public, rate-limited
+    {
+      method: ['GET'],
+      matcher: '/store/v1/help',
+      middlewares: [rateLimit({ name: 'store-help', windowMs: MIN, max: 120 }), validateAndTransformQuery(HelpQuery, {})],
+    },
+    {
+      method: ['GET'],
+      matcher: '/store/v1/help/search',
+      middlewares: [rateLimit({ name: 'store-help-search', windowMs: MIN, max: 30 }), validateAndTransformQuery(HelpSearchQuery, {})],
+    },
     {
       method: ['POST'],
       matcher: '/admin/v1/help',
