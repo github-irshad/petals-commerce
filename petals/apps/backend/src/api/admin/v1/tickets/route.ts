@@ -28,6 +28,6 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       : status || overdue === "true"
         ? { acknowledge_by: "ASC" as const, id: "ASC" as const }
         : { created_at: "DESC" as const, id: "DESC" as const }
-  const [rows, count] = await support.listAndCountTickets(filters, { order, take: limit, skip: offset })
+  const [rows, count] = await support.listAndCountTickets(filters, { order, relations: ["attachments"], take: limit, skip: offset })
   res.json({ tickets: rows.map((t) => adminTicketView(t as never, now)), count, limit, offset })
 }

@@ -24,6 +24,27 @@ export function documentUpload(req: MedusaRequest, res: MedusaResponse, next: Me
   })
 }
 
+// Report a problem (#185): up to 3 photos ("photos") and the form's six short text fields.
+const ticketParser = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 3, fields: 6, fieldSize: 8 * 1024, parts: 9 },
+}).array("photos", 3)
+
+/** Parses a ticket: text fields into req.body, photos into req.files, in memory. */
+export function ticketUpload(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
+  ticketParser(req as never, res as never, (error?: unknown) => {
+    if (!error) return next()
+    const code = (error as { code?: string }).code
+    const message =
+      code === "LIMIT_FILE_SIZE"
+        ? "Photos can be up to 10 MB each."
+        : code === "LIMIT_FILE_COUNT" || code === "LIMIT_UNEXPECTED_FILE"
+          ? "Add up to 3 photos in the 'photos' field."
+          : "The form couldn't be read. Please try again."
+    next(new MedusaError(MedusaError.Types.INVALID_DATA, message))
+  })
+}
+
 const photosParser = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024, files: 8, fields: 2, fieldSize: 256, parts: 10 },

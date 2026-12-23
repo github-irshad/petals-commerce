@@ -36,7 +36,7 @@ import { requireCurrentSession } from '../lib/shopper-session'
 import { ChangePhone, ConfirmEmail, EmailCode, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ListOrphanRefunds } from '../lib/payment-orphans'
-import { AdminTicketsQuery, AdminUpdateTicket, CreateGrievance } from '../lib/support'
+import { AdminTicketsQuery, AdminUpdateTicket, CreateGrievance, CreateProblem } from '../lib/support'
 import { ListMyOrders } from '../lib/shopper-orders'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
@@ -47,7 +47,7 @@ import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } f
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { loginKey, rateLimit, visitorKey } from '../lib/rate-limit'
 import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
-import { documentUpload, productPhotosUpload } from './uploads'
+import { documentUpload, productPhotosUpload, ticketUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
 import { codCompletionRules, codSessionsOnlyThroughCheckout, noManualPaymentCompletion, noManualPaymentSession, noShopperCustomerMetadata } from './payment-guard'
@@ -721,6 +721,19 @@ export default defineMiddlewares({
         rateLimit({ name: 'store-grievance-email', windowMs: 24 * HOUR, max: 3, key: (req) => `email:${loginEmail(req)}` }),
         humanCheck,
         validateAndTransformBody(CreateGrievance),
+      ],
+    },
+    // Report a problem (#185): signed-in shoppers only, per account, up to 3 photos.
+    {
+      method: ['POST'],
+      matcher: '/store/v1/tickets',
+      bodyParser: false,
+      middlewares: [
+        authenticate('customer', ['session', 'bearer']),
+        rateLimit({ name: 'store-ticket', windowMs: HOUR, max: 10, key: (req) => `customer:${(req as { auth_context?: { actor_id?: string } }).auth_context?.actor_id ?? visitorKey(req)}` }),
+        humanCheck,
+        ticketUpload,
+        validateAndTransformBody(CreateProblem),
       ],
     },
     // Support tickets in admin (#47, #185)
