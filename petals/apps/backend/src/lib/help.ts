@@ -93,11 +93,13 @@ export async function helpFor(container: MedusaContainer, audience: "seller" | "
  * dots or dashes between them.
  */
 export function canRecordSearch(q: string): boolean {
-  const s = q.normalize("NFKC").trim()
+  // Fail closed: invisible format characters removed, digits counted in any script and with any separator.
+  const s = q.normalize("NFKC").replace(/\p{Cf}/gu, "").trim()
   if (s.length < 3) return false
-  if (/@/.test(s) || /\S+\s*(\[at\]|\(at\))\s*\S+/i.test(s)) return false
-  if (/\d[\d\s().+-]{4,}\d/.test(s) && s.replace(/\D/g, "").length >= 6) return false
-  if (/\+?\d[\d\s-]{8,}/.test(s)) return false
+  if ((s.match(/\p{N}/gu) ?? []).length >= 6) return false
+  if (/[@＠]/.test(s)) return false
+  // Spelled-out emails: "name at gmail dot com", "name [at] gmail", "name(at)gmail".
+  if (/\S\s*(\[at\]|\(at\)|\sat\s)\s*\S+\s*(\.|\[dot\]|\(dot\)|\sdot\s)\s*\S/i.test(s) || /\S+\s*(\[at\]|\(at\))\s*\S+/i.test(s)) return false
   return true
 }
 
