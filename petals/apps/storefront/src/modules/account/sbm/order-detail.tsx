@@ -5,6 +5,7 @@ import { arrivalText } from "@lib/util/arrival"
 import { STATES } from "@lib/seller/rules"
 import { formatInr } from "@modules/ui"
 import { BADGE, dateIn, dayIn } from "./order-status"
+import { CancelPackage, cancelNote } from "./cancel-package"
 
 /*
  * Order detail (#182, design canvas "Account" detail): each seller package
@@ -126,6 +127,13 @@ export function OrderDetailView({ order }: { order: OrderDetail }) {
                   </a>
                 )}
                 {p.status !== "cancelled" && <p className="m-0 text-[12px] leading-[18px] text-ink-muted">The GST invoice for this package appears here once it ships.</p>}
+                {/* Cancel (#44) */}
+                {cancelNote(p.cancel, order.payment.method === "cod") && (
+                  <p className="m-0 text-[13px] leading-5" data-testid="cancel-note">
+                    {cancelNote(p.cancel, order.payment.method === "cod")}
+                  </p>
+                )}
+                {p.cancel && <CancelPackage orderId={order.id} packageId={p.order_id} title={title} cancel={p.cancel} cod={order.payment.method === "cod"} share={null} />}
               </div>
             </div>
           </article>

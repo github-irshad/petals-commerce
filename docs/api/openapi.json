@@ -10034,7 +10034,7 @@
           "Store"
         ],
         "summary": "Your orders (#181)",
-        "description": "The signed-in shopper's own orders, newest first: one per checkout (the order group, SBM-1001) with each seller package's status. Package status comes from Medusa's own fields until seller accept, courier events, returns and cancellation are built: cancelled, return requested/returned, delivered, shipped, packed, else placed. Tabs: in_progress (any package not yet delivered), delivered (every package that wasn't cancelled is delivered), returns (any package with a return). counts gives each tab's total. Medusa's /store/orders lists each seller order separately; the storefront uses this. 60 a minute per visitor.",
+        "description": "The signed-in shopper's own orders, newest first: one per checkout (the order group, SBM-1001) with each seller package's status. Package status comes from Medusa's own fields until seller accept, courier events, returns and cancellation are built: cancelled, return requested/returned, delivered, shipped, packed, else placed. Tabs: in_progress (any package not yet delivered), delivered (every package that wasn't cancelled is delivered), returns (any package with a return). counts gives each tab's total. Medusa's /store/orders lists each seller order separately; the storefront uses this. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44).",
         "operationId": "storeListMyOrders",
         "security": [
           {
@@ -10097,6 +10097,15 @@
                           "number": {
                             "type": "string",
                             "example": "SBM-1001"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["placed", "in_progress", "completed", "cancelled", "partially_cancelled"],
+                            "description": "Worked out from the packages (lifecycles §1, #44)."
+                          },
+                          "status_label": {
+                            "type": "string",
+                            "example": "Some items cancelled"
                           },
                           "placed_at": {
                             "type": "string",
@@ -10232,7 +10241,7 @@
           "Store"
         ],
         "summary": "One of your orders (#182)",
-        "description": "One checkout for its owner, package by package: status and timeline (Ordered, Packed by seller, Shipped, Delivered; or Ordered, Cancelled), tracking number and https tracking link once Medusa has a shipment label, items with whether they can be returned (product returnable and the order's return window from its order terms), the delivery address and the payment (items, delivery, COD fee shown apart, discount, total; method cod or online). id is the order Medusa placed from the bag, as in the orders list and the confirmation. Someone else's order, or a seller order's own id, is 404. 60 a minute per visitor.",
+        "description": "One checkout for its owner, package by package: status and timeline (Ordered, Packed by seller, Shipped, Delivered; or Ordered, Cancelled), tracking number and https tracking link once Medusa has a shipment label, items with whether they can be returned (product returnable and the order's return window from its order terms), the delivery address and the payment (items, delivery, COD fee shown apart, discount, total; method cod or online). id is the order Medusa placed from the bag, as in the orders list and the confirmation. Someone else's order, or a seller order's own id, is 404. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44).",
         "operationId": "storeGetMyOrder",
         "security": [
           {
@@ -10267,6 +10276,15 @@
                         "number": {
                           "type": "string",
                           "example": "SBM-1001"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["placed", "in_progress", "completed", "cancelled", "partially_cancelled"],
+                          "description": "Worked out from the packages (lifecycles §1, #44)."
+                        },
+                        "status_label": {
+                          "type": "string",
+                          "example": "Some items cancelled"
                         },
                         "placed_at": {
                           "type": "string",
@@ -11303,6 +11321,912 @@
           },
           "429": {
             "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/orders/{id}/packages/{packageId}/cancel": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Cancel a package (#44)",
+        "operationId": "storeCancelPackage",
+        "description": "lifecycles §4. id is the checkout order (as in the orders list), packageId one of its packages (seller orders). Placed: cancelled at once; online payments get the package's full share of the payment back to the original method (idempotent refund on the checkout payment, capped by the package's payment allocation), COD needs no refund. Packed and not picked up: recorded as a request the team decides (cancellation = requested). Shipped or later, already cancelled, or already asked: 400 with a message for the shopper. Not the shopper's: 404. 10 a minute.",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "changed_mind",
+                      "ordered_by_mistake",
+                      "found_cheaper",
+                      "delivery_too_late",
+                      "wrong_size_or_colour",
+                      "other"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "Required when reason is other."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "package": {
+                      "type": "object",
+                      "properties": {
+                        "order_id": {
+                          "type": "string"
+                        },
+                        "cancellation": {
+                          "type": "string",
+                          "enum": [
+                            "cancelled",
+                            "requested"
+                          ]
+                        },
+                        "refund": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "refunded",
+                                "pending"
+                              ]
+                            },
+                            "amount": {
+                              "type": "number"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/packages/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "One package for the order page panel (#44)",
+        "operationId": "adminGetPackage",
+        "description": "A seller order of a grouped checkout: status, COD, its share of the payment, whether the team can cancel it now, its cancellations and refunds (UPI IDs only as last 4). An archived checkout record or ungrouped order is 404.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "package": {
+                      "type": "object",
+                      "properties": {
+                        "order_id": {
+                          "type": "string"
+                        },
+                        "group_id": {
+                          "type": "string"
+                        },
+                        "checkout_order_id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "cod": {
+                          "type": "boolean"
+                        },
+                        "allocation": {
+                          "type": "number"
+                        },
+                        "currency_code": {
+                          "type": "string"
+                        },
+                        "cancellable": {
+                          "type": "boolean"
+                        },
+                        "cancellations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "order_id": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "requested",
+                                  "cancelled",
+                                  "rejected"
+                                ]
+                              },
+                              "stage": {
+                                "type": "string",
+                                "enum": [
+                                  "placed",
+                                  "packed"
+                                ]
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "reason_label": {
+                                "type": "string"
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "requested_by": {
+                                "type": "string",
+                                "enum": [
+                                  "shopper",
+                                  "admin"
+                                ]
+                              },
+                              "decision_note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "created_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "decided_at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        },
+                        "refunds": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "order_id": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "cancellation",
+                                  "return"
+                                ]
+                              },
+                              "method": {
+                                "type": "string",
+                                "enum": [
+                                  "original",
+                                  "upi"
+                                ]
+                              },
+                              "amount": {
+                                "type": "number"
+                              },
+                              "currency_code": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "pending",
+                                  "processing",
+                                  "refunded",
+                                  "failed",
+                                  "pending_payout"
+                                ]
+                              },
+                              "attempts": {
+                                "type": "integer"
+                              },
+                              "error": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "upi_last4": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "payout_reference": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "refunded_at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "created_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/packages/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Cancel a package (team) (#44)",
+        "operationId": "adminCancelPackage",
+        "description": "Placed, or packed and not picked up (its fulfilment is cancelled first). Same refund as a shopper cancellation. Shipped or already cancelled: 400. Medusa's own POST /admin/orders/{id}/cancel and POST /admin/payments/{id}/refund are refused on grouped orders.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "seller_cannot_fulfil",
+                      "shopper_asked",
+                      "suspected_fraud",
+                      "other"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "Required when reason is other."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cancellation_id": {
+                      "type": "string"
+                    },
+                    "refund": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/package-cancellations": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List package cancellations (#44)",
+        "operationId": "adminListPackageCancellations",
+        "description": "Newest first. status=requested is the team's queue of shoppers asking to cancel packed packages.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "requested",
+                "cancelled",
+                "rejected"
+              ]
+            }
+          },
+          {
+            "name": "order_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cancellations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "order_id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "requested",
+                              "cancelled",
+                              "rejected"
+                            ]
+                          },
+                          "stage": {
+                            "type": "string",
+                            "enum": [
+                              "placed",
+                              "packed"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "reason_label": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "requested_by": {
+                            "type": "string",
+                            "enum": [
+                              "shopper",
+                              "admin"
+                            ]
+                          },
+                          "decision_note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "decided_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/package-cancellations/{id}": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Approve or refuse a cancel request (#44)",
+        "operationId": "adminDecidePackageCancellation",
+        "description": "approve cancels the package (refund as above) if it hasn't shipped; reject needs a note the shopper sees. Already decided: 400.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "Required to reject."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/package-refunds": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List package refunds (#44, #45)",
+        "operationId": "adminListPackageRefunds",
+        "description": "Newest first. Failed online refunds are retried every 15 minutes (job retry-package-refunds), up to 5 times, with the same idempotency key (the row id, sent to Razorpay as the receipt and checked before any resend).",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "processing",
+                "refunded",
+                "failed",
+                "pending_payout"
+              ]
+            }
+          },
+          {
+            "name": "order_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "refunds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "order_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "cancellation",
+                              "return"
+                            ]
+                          },
+                          "method": {
+                            "type": "string",
+                            "enum": [
+                              "original",
+                              "upi"
+                            ]
+                          },
+                          "amount": {
+                            "type": "number"
+                          },
+                          "currency_code": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "processing",
+                              "refunded",
+                              "failed",
+                              "pending_payout"
+                            ]
+                          },
+                          "attempts": {
+                            "type": "integer"
+                          },
+                          "error": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "upi_last4": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "payout_reference": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "refunded_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/package-refunds/{id}/retry": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Send a failed refund again (#44)",
+        "operationId": "adminRetryPackageRefund",
+        "description": "Failed online refunds only; same idempotency key, so a refund that actually went through is found at the provider, never sent twice. Resets the automatic attempt count.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "refund": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
