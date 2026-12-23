@@ -47,6 +47,8 @@ export type HelpEntryUpdateType = z.infer<typeof HelpEntryUpdate>
 export const HelpQuery = z
   .object({ page: PAGE.optional(), locale: z.enum(HELP_LOCALES).optional() })
   .strict()
+export const HelpInsightsQuery = z.object({ audience: z.enum(["seller", "shopper"]).default("seller") }).strict()
+
 export const HelpSearchQuery = z
   .object({ q: z.string().trim().min(2).max(80), locale: z.enum(HELP_LOCALES).optional() })
   .strict()
@@ -83,7 +85,28 @@ export async function helpFor(container: MedusaContainer, audience: "seller" | "
   return { tips, faqs }
 }
 
-/** FAQs whose question or answer contain every word of the query. Counts searches that find nothing. */
+/**
+ * Whether a search can be kept for the admin's "searches with no answer".
+ * Shopper searches come from anonymous visitors, so anything that looks like
+ * personal data is never stored: an email, a phone number, or any run of 6
+ * or more digits (order, card, PIN or account numbers), even with spaces,
+ * dots or dashes between them.
+ */
+export function canRecordSearch(q: string): boolean {
+  // Fail closed: invisible format characters removed, digits counted in any script and with any separator.
+  const s = q.normalize("NFKC").replace(/\p{Cf}/gu, "").trim()
+  if (s.length < 3) return false
+  if ((s.match(/\p{N}/gu) ?? []).length >= 6) return false
+  if (/[@＠]/.test(s)) return false
+  // Spelled-out emails: "name at gmail dot com", "name [at] gmail", "name(at)gmail".
+  if (/\S\s*(\[at\]|\(at\)|\sat\s)\s*\S+\s*(\.|\[dot\]|\(dot\)|\sdot\s)\s*\S/i.test(s) || /\S+\s*(\[at\]|\(at\))\s*\S+/i.test(s)) return false
+  return true
+}
+
+/** At most this many distinct "no answer" searches are kept per audience. */
+export const MAX_SEARCH_MISSES = 500
+
+/** FAQs whose question or answer contain every word of the query. Counts searches that find nothing (never ones that look like personal data). */
 export async function searchHelp(container: MedusaContainer, audience: "seller" | "shopper", q: string, locale = "en") {
   const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 1).slice(0, 6)
   const rows = await published(container, audience, locale)
@@ -99,6 +122,6 @@ export async function searchHelp(container: MedusaContainer, audience: "seller" 
     .sort((a, b) => b.score - a.score || a.r.rank - b.r.rank)
     .slice(0, 20)
     .map((x) => faqOut(x.r))
-  if (!results.length) await (container.resolve(HELP_MODULE) as HelpModuleService).recordMiss(audience, q)
+  if (!results.length && canRecordSearch(q)) await (container.resolve(HELP_MODULE) as HelpModuleService).recordMiss(audience, q, MAX_SEARCH_MISSES)
   return results
 }

@@ -9,8 +9,7 @@ import SignOutDialog from "../sign-out-dialog"
 /*
  * Account hub navigation (board #161, design: Account). Desktop: a 220 px
  * side nav with the shopper's name and number; phones and tablets: a row of
- * tabs that scrolls sideways. Help goes to the contact page until the
- * shopper help centre exists.
+ * tabs that scrolls sideways. Help opens the help centre (#184).
  */
 const ICONS = {
   orders: "M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",
@@ -26,7 +25,7 @@ const LINKS = [
   { key: "wishlist", label: "Wishlist", href: "/wishlist" },
   { key: "addresses", label: "Addresses", href: "/account/addresses" },
   { key: "profile", label: "Profile", href: "/account/profile" },
-  { key: "help", label: "Help", href: "/contact" },
+  { key: "help", label: "Help", href: "/help" },
 ] as const
 
 /** +919847012345 → +91 98470 12345 */

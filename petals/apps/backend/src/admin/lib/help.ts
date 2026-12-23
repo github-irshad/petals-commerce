@@ -31,7 +31,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const useHelpEntries = () => useQuery({ queryKey: ["sbm-help"], queryFn: () => call<{ help_entries: HelpEntry[] }>("/admin/v1/help") })
-export const useHelpInsights = () => useQuery({ queryKey: ["sbm-help-insights"], queryFn: () => call<HelpInsights>("/admin/v1/help/insights") })
+export const useHelpInsights = (audience: "seller" | "shopper") =>
+  useQuery({ queryKey: ["sbm-help-insights", audience], queryFn: () => call<HelpInsights>(`/admin/v1/help/insights?audience=${audience}`) })
 
 export function useSaveHelp() {
   const client = useQueryClient()
@@ -64,4 +65,15 @@ export const SELLER_PAGES: [string, string][] = [
   ["payouts", "Payouts"],
   ["settings", "Settings"],
   ["help", "Help page only"],
+]
+
+/** Help centre topics a shopper question can show under (#184); "common" also puts it in Common questions on /help. */
+export const SHOPPER_PAGES: [string, string][] = [
+  ["common", "Common questions (help home)"],
+  ["orders", "Orders and delivery"],
+  ["returns", "Returns and refunds"],
+  ["payments", "Payments and COD"],
+  ["account", "Account and sign-in"],
+  ["lab-reports", "Lab reports and safety"],
+  ["selling", "Selling on Selected by Mike"],
 ]

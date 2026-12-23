@@ -8003,8 +8003,26 @@
           },
           "401": {
             "description": "Not signed in."
+          },
+          "400": {
+            "description": "Invalid query."
           }
-        }
+        },
+        "description": "For one audience (seller by default, or shopper for the shop's help centre, #184): the most-opened questions and the searches that found nothing. Searches that look like personal data (an email, a phone number, 6+ digits) are never stored; at most 500 distinct terms are kept per audience; a daily job (help-search-miss-purge) deletes terms not searched for 180 days and one-off terms after 30 days.",
+        "parameters": [
+          {
+            "name": "audience",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "seller",
+                "shopper"
+              ],
+              "default": "seller"
+            }
+          }
+        ]
       }
     },
     "/store/v1/newsletter": {
@@ -10583,6 +10601,711 @@
           }
         ]
       }
+    },
+    "/store/v1/grievances": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Write to the grievance officer (#47)",
+        "operationId": "storeCreateGrievance",
+        "security": [
+          {
+            "publishableKey": []
+          },
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "A complaint under the Consumer Protection (E-Commerce) Rules 2020, signed in or not. order_id (the order Medusa placed from the bag, as in GET /store/v1/orders) may be given only by its signed-in owner: without a session 400, someone else's 404. Due dates are fixed on receipt: acknowledge within 48 hours, resolve within one calendar month. An acknowledgement email goes to the email given straight after (on the worker); it repeats nothing from the form. Turnstile where configured; 5 per hour per visitor and 3 per day per email address.",
+        "parameters": [
+          {
+            "name": "x-turnstile-token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "email",
+                  "description"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120,
+                    "description": "Plain name; no links or < >"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254
+                  },
+                  "phone": {
+                    "type": "string",
+                    "description": "Indian mobile, 10 digits (+91 or 0 in front allowed)"
+                  },
+                  "order_id": {
+                    "type": "string",
+                    "pattern": "^order_[A-Za-z0-9]{1,60}$"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Filed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "grievance": {
+                      "type": "object",
+                      "properties": {
+                        "reference": {
+                          "type": "string",
+                          "example": "GRV-1001"
+                        },
+                        "acknowledge_by": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "resolve_by": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, failed security check, or an order without a session."
+          },
+          "401": {
+            "description": "The shopper's session has ended."
+          },
+          "404": {
+            "description": "The order isn't the signed-in shopper's."
+          },
+          "429": {
+            "description": "Too many complaints."
+          }
+        }
+      }
+    },
+    "/admin/v1/tickets": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List support tickets (#47, #185)",
+        "operationId": "adminListTickets",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Grievances and reported problems with due dates and whether they are overdue. status=open is new or acknowledged; overdue=true is new past acknowledge_by or open past resolve_by. With a status or overdue filter the nearest acknowledgement date comes first; resolved by when they were resolved; otherwise newest first.",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "grievance",
+                "problem"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "new",
+                "acknowledged",
+                "resolved"
+              ]
+            }
+          },
+          {
+            "name": "overdue",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tickets.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tickets": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SupportTicket"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid."
+          },
+          "401": {
+            "description": "Not an admin."
+          }
+        }
+      }
+    },
+    "/admin/v1/tickets/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "One support ticket",
+        "operationId": "adminGetTicket",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket with its photo ids.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "$ref": "#/components/schemas/SupportTicket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Move a ticket's status or add notes",
+        "operationId": "adminUpdateTicket",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Moves (docs/lifecycles.md \u00a712): new \u2192 acknowledged, new or acknowledged \u2192 resolved. Resolving needs a resolution note (given now or before). A resolved ticket can't move and its resolution note can't change. admin_note is internal.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "acknowledged",
+                      "resolved"
+                    ]
+                  },
+                  "resolution_note": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 2000
+                  },
+                  "admin_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "$ref": "#/components/schemas/SupportTicket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or a move that isn't allowed."
+          },
+          "404": {
+            "description": "Not found."
+          }
+        }
+      }
+    },
+    "/store/v1/tickets": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Report a problem (#185)",
+        "operationId": "storeCreateTicket",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Signed-in shoppers only. multipart/form-data with the fields below and up to 3 photos in 'photos' (10 MB each; JPG, PNG, WebP or AVIF by their bytes, never the name; re-encoded to WebP without metadata, stored encrypted in private storage, admins only). order_id is the order Medusa placed from the bag (as in GET /store/v1/orders); package_order_id must be one of its packages and line_item_id an item in that package; anything not the shopper's own is 404. reply_via email needs a confirmed email on the account, sms and whatsapp a mobile number. Turnstile where configured; 10 an hour per account.",
+        "parameters": [
+          {
+            "name": "x-turnstile-token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "topic",
+                  "description",
+                  "reply_via"
+                ],
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "enum": [
+                      "delivery",
+                      "damaged_or_wrong",
+                      "return_or_refund",
+                      "payment",
+                      "account",
+                      "other"
+                    ]
+                  },
+                  "order_id": {
+                    "type": "string",
+                    "pattern": "^order_[A-Za-z0-9]{1,60}$"
+                  },
+                  "package_order_id": {
+                    "type": "string",
+                    "pattern": "^order_[A-Za-z0-9]{1,60}$",
+                    "description": "Needs order_id"
+                  },
+                  "line_item_id": {
+                    "type": "string",
+                    "pattern": "^ordli_[A-Za-z0-9]{1,60}$",
+                    "description": "Needs package_order_id"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 2000
+                  },
+                  "reply_via": {
+                    "type": "string",
+                    "enum": [
+                      "sms",
+                      "whatsapp",
+                      "email"
+                    ]
+                  },
+                  "photos": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Filed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "type": "object",
+                      "properties": {
+                        "reference": {
+                          "type": "string",
+                          "example": "T-1001"
+                        },
+                        "photos": {
+                          "type": "integer"
+                        },
+                        "reply_via": {
+                          "type": "string",
+                          "enum": [
+                            "sms",
+                            "whatsapp",
+                            "email"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid field or photo, failed security check, or a reply channel the account can't use."
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended."
+          },
+          "404": {
+            "description": "The order, package or item isn't the shopper's."
+          },
+          "429": {
+            "description": "Too many tickets."
+          }
+        }
+      }
+    },
+    "/admin/v1/tickets/{id}/attachments/{attachmentId}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Download a ticket photo (#185)",
+        "operationId": "adminGetTicketAttachment",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "The re-encoded WebP, decrypted from private storage. The photo must belong to the ticket in the URL. Always an attachment; Cache-Control no-store, nosniff, sandbox CSP.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The photo.",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found."
+          }
+        }
+      }
+    },
+    "/store/v1/help": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Help centre questions (#184)",
+        "operationId": "storeListHelp",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "description": "Published shopper questions (admin-editable in Help texts), ordered by rank; page= limits them to one topic. Seller help is never included. 120 a minute per visitor.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{2,40}$"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ml"
+              ]
+            },
+            "description": "Missing translations fall back to English"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Questions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "faqs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "question": {
+                            "type": "string"
+                          },
+                          "answer": {
+                            "type": "string",
+                            "description": "Plain text"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Help topics: common, orders, returns, payments, account, lab-reports, selling"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/help/search": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Search the help centre (#184)",
+        "operationId": "storeSearchHelp",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "description": "Shopper questions whose question or answer contain every word, best matches first, up to 20. A search that finds nothing is counted for the admin (Help texts, What shoppers look for), unless it looks like personal data (an email, a phone number or 6+ digits); new terms stop being added past 500 per audience and old ones are purged daily. 30 a minute per visitor.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ml"
+              ]
+            },
+            "description": "Missing translations fall back to English"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Questions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "faqs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "question": {
+                            "type": "string"
+                          },
+                          "answer": {
+                            "type": "string",
+                            "description": "Plain text"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Help topics: common, orders, returns, payments, account, lab-reports, selling"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12272,6 +12995,176 @@
                 "at": {
                   "type": "string",
                   "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SupportTicket": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string",
+            "description": "GRV-1001 (grievance) or T-1001 (problem)"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "grievance",
+              "problem"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "acknowledged",
+              "resolved"
+            ]
+          },
+          "topic": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "topic_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customer_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact_phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply_via": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "sms",
+              "whatsapp",
+              "email",
+              null
+            ]
+          },
+          "order_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "order_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "package_order_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line_item_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acknowledge_by": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolve_by": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ack_sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "acknowledged_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "resolved_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "resolution_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "admin_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acknowledge_overdue": {
+            "type": "boolean"
+          },
+          "resolve_overdue": {
+            "type": "boolean"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "mime_type": {
+                  "type": "string"
+                },
+                "size_bytes": {
+                  "type": "integer"
                 }
               }
             }

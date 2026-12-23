@@ -28,7 +28,7 @@ import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policie
 import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
 import { LabReportFields } from '../lib/lab-report'
-import { HelpEntryInput, HelpEntryUpdate, HelpQuery, HelpSearchQuery } from '../lib/help'
+import { HelpEntryInput, HelpEntryUpdate, HelpInsightsQuery, HelpQuery, HelpSearchQuery } from '../lib/help'
 import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
 import { CompleteSignup, SendOtp, VerifyOtp } from '../lib/shopper-otp'
 import { DeleteAccount } from '../lib/shopper-account'
@@ -36,6 +36,7 @@ import { requireCurrentSession } from '../lib/shopper-session'
 import { ChangePhone, ConfirmEmail, EmailCode, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ListOrphanRefunds } from '../lib/payment-orphans'
+import { AdminTicketsQuery, AdminUpdateTicket, CreateGrievance, CreateProblem } from '../lib/support'
 import { ListMyOrders } from '../lib/shopper-orders'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
@@ -46,7 +47,7 @@ import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } f
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { loginKey, rateLimit, visitorKey } from '../lib/rate-limit'
 import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
-import { documentUpload, productPhotosUpload } from './uploads'
+import { documentUpload, productPhotosUpload, ticketUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
 import { codCompletionRules, codSessionsOnlyThroughCheckout, noManualPaymentCompletion, noManualPaymentSession, noShopperCustomerMetadata } from './payment-guard'
@@ -709,6 +710,43 @@ export default defineMiddlewares({
       matcher: '/admin/v1/product-requests/:id',
       middlewares: [validateAndTransformBody(UpdateProductRequest)],
     },
+    // Grievance form (#47): anyone; Turnstile; per visitor and per email address (the
+    // acknowledgement goes to the email given, so it can't be used to flood someone).
+    {
+      method: ['POST'],
+      matcher: '/store/v1/grievances',
+      middlewares: [
+        authenticate('customer', ['session', 'bearer'], { allowUnauthenticated: true }),
+        rateLimit({ name: 'store-grievance', windowMs: HOUR, max: 5 }),
+        rateLimit({ name: 'store-grievance-email', windowMs: 24 * HOUR, max: 3, key: (req) => `email:${loginEmail(req)}` }),
+        humanCheck,
+        validateAndTransformBody(CreateGrievance),
+      ],
+    },
+    // Report a problem (#185): signed-in shoppers only, per account, up to 3 photos.
+    {
+      method: ['POST'],
+      matcher: '/store/v1/tickets',
+      bodyParser: false,
+      middlewares: [
+        authenticate('customer', ['session', 'bearer']),
+        rateLimit({ name: 'store-ticket', windowMs: HOUR, max: 10, key: (req) => `customer:${(req as { auth_context?: { actor_id?: string } }).auth_context?.actor_id ?? visitorKey(req)}` }),
+        humanCheck,
+        ticketUpload,
+        validateAndTransformBody(CreateProblem),
+      ],
+    },
+    // Support tickets in admin (#47, #185)
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/tickets',
+      middlewares: [validateAndTransformQuery(AdminTicketsQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/tickets/:id',
+      middlewares: [validateAndTransformBody(AdminUpdateTicket)],
+    },
     // Payments refunded because they had no order (board #208)
     {
       method: ['GET'],
@@ -730,6 +768,22 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/seller/v1/help/faqs/:id/opened',
       middlewares: [rateLimit({ name: 'seller-help-opened', windowMs: 60 * 1000, max: 60 })],
+    },
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/help/insights',
+      middlewares: [validateAndTransformQuery(HelpInsightsQuery, {})],
+    },
+    // Shop help centre (#184): public, rate-limited
+    {
+      method: ['GET'],
+      matcher: '/store/v1/help',
+      middlewares: [rateLimit({ name: 'store-help', windowMs: MIN, max: 120 }), validateAndTransformQuery(HelpQuery, {})],
+    },
+    {
+      method: ['GET'],
+      matcher: '/store/v1/help/search',
+      middlewares: [rateLimit({ name: 'store-help-search', windowMs: MIN, max: 30 }), validateAndTransformQuery(HelpSearchQuery, {})],
     },
     {
       method: ['POST'],

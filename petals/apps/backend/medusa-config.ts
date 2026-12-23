@@ -186,6 +186,9 @@ module.exports = defineConfig({
       resolve: './src/modules/payment-check',
     },
     {
+      resolve: './src/modules/support',
+    },
+    {
       resolve: '@medusajs/medusa/notification',
       options: { providers: notificationProviders },
     },
