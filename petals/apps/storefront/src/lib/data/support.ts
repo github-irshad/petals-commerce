@@ -2,6 +2,7 @@
 
 import { forwardedClient } from "@lib/forwarded-client"
 import { getAuthHeaders } from "./cookies"
+import { getMyOrder } from "./my-orders"
 
 /*
  * Grievances (#47; API POST /store/v1/grievances). Signed in or not; an
@@ -21,6 +22,26 @@ const FIELD_OF: [RegExp, keyof GrievanceInput][] = [
   [/order/i, "order_id"],
   [/characters/i, "description"],
 ]
+
+export type OrderParts = { packages: { order_id: string; label: string; items: { id: string; title: string }[] }[] }
+
+/**
+ * Report a problem (#185): the packages and items of one of the signed-in
+ * shopper's orders, for the "which item?" picker. Someone else's order is
+ * null (the backend's order detail is owner-only).
+ */
+export async function orderParts(id: string): Promise<OrderParts | null | "signed_out" | "error"> {
+  const order = await getMyOrder(id)
+  if (!order || typeof order === "string") return order
+  const n = order.packages.length
+  return {
+    packages: order.packages.map((p, i) => ({
+      order_id: p.order_id,
+      label: `${n > 1 ? `Package ${i + 1} · ` : ""}${p.seller_name ?? "Verified seller"}`,
+      items: p.items.map((it) => ({ id: it.id, title: [it.title, it.variant].filter(Boolean).join(", ") })),
+    })),
+  }
+}
 
 export async function sendGrievance(input: GrievanceInput, turnstileToken: string): Promise<GrievanceResult> {
   const body = {

@@ -53,8 +53,8 @@ export function OrderDetailView({ order }: { order: OrderDetail }) {
             {n > 1 ? ` in ${n} packages` : ""} · {formatInr(order.payment.total)} {paidBy}
           </p>
         </div>
-        <LocalizedClientLink href="/contact" className="border-b border-ink pb-1 text-[12px] font-semibold uppercase leading-4 tracking-[0.12em] text-ink">
-          Need help?
+        <LocalizedClientLink href={`/help/new?order=${order.id}`} className="border-b border-ink pb-1 text-[12px] font-semibold uppercase leading-4 tracking-[0.12em] text-ink">
+          Report a problem
         </LocalizedClientLink>
       </div>
 

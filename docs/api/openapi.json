@@ -10935,6 +10935,193 @@
           }
         }
       }
+    },
+    "/store/v1/tickets": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Report a problem (#185)",
+        "operationId": "storeCreateTicket",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Signed-in shoppers only. multipart/form-data with the fields below and up to 3 photos in 'photos' (10 MB each; JPG, PNG, WebP or AVIF by their bytes, never the name; re-encoded to WebP without metadata, stored encrypted in private storage, admins only). order_id is the order Medusa placed from the bag (as in GET /store/v1/orders); package_order_id must be one of its packages and line_item_id an item in that package; anything not the shopper's own is 404. reply_via email needs a confirmed email on the account, sms and whatsapp a mobile number. Turnstile where configured; 10 an hour per account.",
+        "parameters": [
+          {
+            "name": "x-turnstile-token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "topic",
+                  "description",
+                  "reply_via"
+                ],
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "enum": [
+                      "delivery",
+                      "damaged_or_wrong",
+                      "return_or_refund",
+                      "payment",
+                      "account",
+                      "other"
+                    ]
+                  },
+                  "order_id": {
+                    "type": "string",
+                    "pattern": "^order_[A-Za-z0-9]{1,60}$"
+                  },
+                  "package_order_id": {
+                    "type": "string",
+                    "pattern": "^order_[A-Za-z0-9]{1,60}$",
+                    "description": "Needs order_id"
+                  },
+                  "line_item_id": {
+                    "type": "string",
+                    "pattern": "^ordli_[A-Za-z0-9]{1,60}$",
+                    "description": "Needs package_order_id"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 2000
+                  },
+                  "reply_via": {
+                    "type": "string",
+                    "enum": [
+                      "sms",
+                      "whatsapp",
+                      "email"
+                    ]
+                  },
+                  "photos": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Filed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "type": "object",
+                      "properties": {
+                        "reference": {
+                          "type": "string",
+                          "example": "T-1001"
+                        },
+                        "photos": {
+                          "type": "integer"
+                        },
+                        "reply_via": {
+                          "type": "string",
+                          "enum": [
+                            "sms",
+                            "whatsapp",
+                            "email"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid field or photo, failed security check, or a reply channel the account can't use."
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended."
+          },
+          "404": {
+            "description": "The order, package or item isn't the shopper's."
+          },
+          "429": {
+            "description": "Too many tickets."
+          }
+        }
+      }
+    },
+    "/admin/v1/tickets/{id}/attachments/{attachmentId}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Download a ticket photo (#185)",
+        "operationId": "adminGetTicketAttachment",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "The re-encoded WebP, decrypted from private storage. The photo must belong to the ticket in the URL. Always an attachment; Cache-Control no-store, nosniff, sandbox CSP.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The photo.",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found."
+          }
+        }
+      }
     }
   },
   "components": {
