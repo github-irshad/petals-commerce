@@ -15,8 +15,20 @@ const ORDER_PAGE_SIZE = 20
 
 export type PackageStatus = "placed" | "packed" | "shipped" | "delivered" | "return_requested" | "returned" | "cancelled"
 
+/** Cancellation and refund state of a package (#44). */
+export type PackageCancel = {
+  option: "instant" | "request" | "requested" | "none"
+  status: "requested" | "cancelled" | "rejected" | null
+  reason: string | null
+  note: string | null
+  refund: { status: "pending" | "processing" | "refunded" | "failed" | "pending_payout"; label: string; amount: number; method: "original" | "upi"; upi_last4: string | null } | null
+}
+export type GroupStatus = "placed" | "in_progress" | "completed" | "cancelled" | "partially_cancelled"
+
 export type OrderCard = {
   id: string
+  status?: GroupStatus
+  status_label?: string
   number: string
   placed_at: string | null
   item_count: number
@@ -30,6 +42,7 @@ export type OrderCard = {
     arrives_to: string | null
     delivered_at: string | null
     return_until: string | null
+    cancel?: PackageCancel | null
     items: { title: string; quantity: number; thumbnail: string | null }[]
   }[]
 }
@@ -53,6 +66,8 @@ export async function listMyOrders(tab: OrderTab, page: number): Promise<OrdersP
 export type OrderStep = { key: string; label: string; at: string | null; done: boolean }
 export type OrderDetail = {
   id: string
+  status?: GroupStatus
+  status_label?: string
   number: string
   placed_at: string | null
   payment: { method: "cod" | "online"; items: number; delivery: number; cod_fee: number; discount: number; total: number; currency_code: string }
@@ -69,6 +84,7 @@ export type OrderDetail = {
     steps: OrderStep[]
     return_window_days: number
     return_until: string | null
+    cancel?: PackageCancel | null
     items: { id: string; title: string; variant: string | null; quantity: number; thumbnail: string | null; returnable: boolean }[]
   }[]
 }

@@ -9,6 +9,7 @@ import { SHOPPER_AUTH_MODULE } from "../modules/shopper-auth"
 import type ShopperAuthModuleService from "../modules/shopper-auth/service"
 import { clearWishlist } from "../lib/wishlist"
 import { eraseShopperTickets } from "../lib/support"
+import { careInProgress, eraseShopperCare } from "../lib/order-care/privacy"
 import { ORDER_GROUP_MODULE } from "../modules/order-group"
 import type OrderGroupModuleService from "../modules/order-group/service"
 
@@ -36,6 +37,10 @@ const eraseShopperCheckStep = createStep("erase-shopper-check", async (input: { 
   const open = await orders.listOrders({ customer_id: input.customer_id, status: IN_PROGRESS } as never, { select: ["id"], take: 1 })
   if (open.length) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "You have orders in progress. You can delete your account once they're complete.")
+  }
+  // A cancellation waiting for the team or a refund not yet settled (#44) counts as in progress.
+  if (await careInProgress(container, input.customer_id)) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "You have a cancellation or refund in progress. You can delete your account once it's done.")
   }
   const customer = (await container.resolve(Modules.CUSTOMER).retrieveCustomer(input.customer_id, {
     select: ["id", "phone", "email", "metadata"],
@@ -85,6 +90,9 @@ const eraseShopperRecordsStep = createStep("erase-shopper-records", async (s: Su
 
   // Grievances and reported problems (#47, #185): personal details, text and photos go; the record stays.
   await eraseShopperTickets(container, s.customer_id, s.emails)
+
+  // Cancellations and refunds (#44): the money record stays, the shopper's details and text go.
+  await eraseShopperCare(container, s.customer_id)
 
   // Email confirmation codes (#34): they hold the addresses the shopper tried.
   const shopperAuth: ShopperAuthModuleService = container.resolve(SHOPPER_AUTH_MODULE)

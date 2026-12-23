@@ -1,0 +1,139 @@
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
+import { z } from "@medusajs/framework/zod"
+import { ORDER_CARE_MODULE } from "../../modules/order-care"
+import type OrderCareModuleService from "../../modules/order-care/service"
+import { refundablePayment, type PackageInfo } from "./package"
+
+/*
+ * Package refunds (#44, #45; lifecycles §7). A row is written first (one per
+ * cancellation or return), then the refund is asked for through Medusa's
+ * payment module on the checkout order's payment with the row id as the
+ * idempotency key: a retry (the job below, or a person) never moves money
+ * twice, and Medusa itself refuses more than was captured. Each package is
+ * capped by its payment allocation (ADR-004) less what was already refunded
+ * for it. A failed refund never undoes the cancellation or return: it is
+ * marked failed, retried up to 5 times, then listed for a person.
+ */
+
+export type PackageRefundRow = {
+  id: string
+  order_id: string
+  order_group_id: string
+  kind: "cancellation" | "return"
+  source_id: string
+  method: "original" | "upi"
+  amount: number
+  currency_code: string
+  payment_id: string | null
+  status: "pending" | "processing" | "refunded" | "failed" | "pending_payout"
+  medusa_refund_id: string | null
+  attempts: number
+  error: string | null
+  updated_at: string | Date
+}
+
+export const MAX_REFUND_ATTEMPTS = 5
+/** A row left "processing" longer than this belongs to a run that died. */
+const IN_FLIGHT_MS = 15 * 60_000
+
+const round2 = (n: number) => Math.round(n * 100) / 100
+
+/**
+ * What can still be refunded for this package: its allocation less every
+ * refund already recorded for it, and never more than is left on the
+ * checkout payment. A refund on the payment that no package refund accounts
+ * for (made another way) stops all package refunds on the order until the
+ * team has checked it, so a package can never be refunded past what was paid.
+ */
+export async function refundableLeft(container: MedusaContainer, pkg: Pick<PackageInfo, "order_id" | "group_id" | "allocation" | "payments" | "cod">, exceptId?: string) {
+  const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
+  const rows = (await care.listPackageRefunds({ order_group_id: pkg.group_id }, { select: ["id", "order_id", "amount", "status", "method"] })) as unknown as { id: string; order_id: string; amount: unknown; status: string; method: string }[]
+  const used = rows.filter((r) => r.order_id === pkg.order_id && r.id !== exceptId).reduce((a, r) => a + Number(r.amount), 0)
+  const online = pkg.payments.filter((p) => !/cod/i.test(p.provider_id))
+  const refundedAtProvider = online.reduce((a, p) => a + p.refunded, 0)
+  const attributed = rows.filter((r) => r.method === "original" && (r.status === "refunded" || r.status === "processing")).reduce((a, r) => a + Number(r.amount), 0)
+  if (refundedAtProvider > attributed + 0.01) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This order has a refund we can't match to a package. Our team needs to check it before anything else is refunded.")
+  }
+  const onPayment = online.reduce((a, p) => a + Math.max(0, p.captured - p.refunded), 0)
+  return Math.max(0, round2(Math.min(pkg.allocation - used, pkg.cod ? Infinity : onPayment)))
+}
+
+/** The online refund for a package, or null when nothing was paid online. Throws if the amount is over the cap. */
+export function planOnlineRefund(pkg: PackageInfo, amount: number, left: number) {
+  if (pkg.cod || amount <= 0) return null
+  // Nothing taken online (e.g. only authorised, never captured): nothing to give back.
+  if (!pkg.payments.some((p) => !/cod/i.test(p.provider_id) && p.captured > 0)) return null
+  if (amount > left + 0.005) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This refund is more than what is left to refund for the package.")
+  const payment = refundablePayment(pkg.payments, amount)
+  return { payment_id: payment?.id ?? null, amount: round2(amount), currency_code: pkg.currency_code }
+}
+
+/**
+ * Sends one package refund to the payment provider (idempotent). Returns the
+ * row as it ends. Never throws for a provider failure: the row is marked
+ * failed for the retry job and the admin list.
+ */
+export async function issuePackageRefund(container: MedusaContainer, refundId: string, { now = new Date(), createdBy }: { now?: Date; createdBy?: string } = {}): Promise<PackageRefundRow | null> {
+  const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+  const [row] = (await care.listPackageRefunds({ id: refundId }, { take: 1 })) as unknown as PackageRefundRow[]
+  if (!row || row.method !== "original") return row ?? null
+  if (row.status === "refunded" || row.status === "pending_payout") return row
+  if (row.status === "processing" && now.getTime() - new Date(row.updated_at).getTime() < IN_FLIGHT_MS) return row
+  if (row.attempts >= MAX_REFUND_ATTEMPTS && row.status === "failed") return row
+  const attempts = row.attempts + 1
+  if (!row.payment_id) {
+    await care.updatePackageRefunds({ id: row.id, status: "failed", attempts, error: "No online payment with enough left to refund on this order." })
+    return { ...row, status: "failed", attempts }
+  }
+  await care.updatePackageRefunds({ id: row.id, status: "processing", attempts })
+  try {
+    const payments = container.resolve(Modules.PAYMENT)
+    const amount = Number(row.amount)
+    const payment = await payments.refundPayment({ payment_id: row.payment_id, amount, idempotency_key: row.id, note: `${row.kind} ${row.source_id}`, created_by: createdBy })
+    const refund = ((payment as unknown as { refunds?: { id: string; idempotency_key?: string | null }[] }).refunds ?? []).find((r) => r.idempotency_key === row.id)
+    // Shown on the package (seller order) in Medusa, once: a retry reuses the same refund.
+    if (refund) {
+      const orders = container.resolve(Modules.ORDER)
+      const existing = await orders.listOrderTransactions({ order_id: row.order_id, reference: "refund", reference_id: refund.id } as never)
+      if (!existing.length) await orders.addOrderTransactions({ order_id: row.order_id, amount: -amount, currency_code: row.currency_code, reference: "refund", reference_id: refund.id })
+    }
+    await care.updatePackageRefunds({ id: row.id, status: "refunded", medusa_refund_id: refund?.id ?? null, refunded_at: new Date(), error: null })
+    return { ...row, status: "refunded", attempts, medusa_refund_id: refund?.id ?? null }
+  } catch (e) {
+    const error = String((e as Error).message ?? e).slice(0, 500)
+    await care.updatePackageRefunds({ id: row.id, status: "failed", error })
+    logger.error(`Package refund ${row.id} (${row.kind} on ${row.order_id}) failed, attempt ${attempts}: ${error}`)
+    return { ...row, status: "failed", attempts, error }
+  }
+}
+
+/** Job: failed refunds (fewer than 5 attempts) and ones whose run died are sent again. */
+export async function retryPackageRefunds(container: MedusaContainer, { now = new Date(), max = 50 } = {}) {
+  const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
+  const stale = new Date(now.getTime() - IN_FLIGHT_MS)
+  const rows = (await care.listPackageRefunds(
+    { method: "original", $or: [{ status: ["failed", "pending"], attempts: { $lt: MAX_REFUND_ATTEMPTS } }, { status: "processing", updated_at: { $lt: stale } }] } as never,
+    { select: ["id"], order: { updated_at: "ASC" }, take: max }
+  )) as unknown as { id: string }[]
+  let refunded = 0
+  let failed = 0
+  for (const r of rows) {
+    const out = await issuePackageRefund(container, r.id, { now })
+    if (out?.status === "refunded") refunded++
+    else if (out?.status === "failed") failed++
+  }
+  return { refunded, failed }
+}
+
+/** GET /admin/v1/package-refunds query. */
+export const ListPackageRefunds = z
+  .object({
+    status: z.enum(["pending", "processing", "refunded", "failed", "pending_payout"]).optional(),
+    order_id: z.string().regex(/^order_[A-Za-z0-9]{1,60}$/).optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .strict()

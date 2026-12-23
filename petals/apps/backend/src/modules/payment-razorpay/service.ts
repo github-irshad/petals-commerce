@@ -148,7 +148,16 @@ class RazorpayProviderService extends AbstractPaymentProvider<RazorpayOptions> {
   async refundPayment(input: RefundPaymentInput): Promise<RefundPaymentOutput> {
     const data = input.data as SessionData | undefined
     if (!data?.razorpay_payment_id) throw new MedusaError(MedusaError.Types.INVALID_DATA, "No Razorpay payment to refund.")
-    const refund = await this.client_.refundPayment(data.razorpay_payment_id, toPaise(num(input.amount)), { session_id: data.session_id })
+    // Razorpay has no idempotency header for refunds: Medusa's idempotency key (our package_refund id
+    // for package refunds) goes in as the receipt, and a refund already made with that receipt (a retry
+    // after a timeout or a lost answer) is treated as done instead of being sent again (#44).
+    const receipt = String(input.context?.idempotency_key ?? "").slice(0, 40) || undefined
+    if (receipt) {
+      const { items } = await this.client_.listRefunds(data.razorpay_payment_id)
+      const done = (items ?? []).find((r) => r.receipt === receipt && r.status !== "failed")
+      if (done) return { data: { ...data, last_refund_id: done.id } }
+    }
+    const refund = await this.client_.refundPayment(data.razorpay_payment_id, toPaise(num(input.amount)), { session_id: String(data.session_id ?? ""), ...(receipt ? { refund_key: receipt } : {}) }, receipt)
     return { data: { ...data, last_refund_id: refund.id } }
   }
 
