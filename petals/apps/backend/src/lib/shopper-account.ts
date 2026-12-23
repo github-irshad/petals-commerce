@@ -8,6 +8,7 @@ import type ProductRequestModuleService from "../modules/product-request/service
 import { confirmCode, sendCode } from "./shopper-otp"
 import { eraseShopperAccountWorkflow } from "../workflows/erase-shopper-account"
 import { wishlistIds } from "./wishlist"
+import { exportShopperTickets } from "./support"
 
 /*
  * Download my data and delete my account (board #39, DPDP). Both only for
@@ -95,6 +96,8 @@ export async function exportShopperData(container: MedusaContainer, customerId: 
     wishlist: await wishlistIds(container, customerId),
     newsletter: subs,
     product_requests: reqs,
+    // Grievances and reported problems (#47, #185)
+    support_tickets: await exportShopperTickets(container, customerId, emails),
   }
 }
 

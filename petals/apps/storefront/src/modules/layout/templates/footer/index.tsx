@@ -32,6 +32,7 @@ export default async function Footer() {
         { label: "Returns", href: "/returns" },
         { label: "Shipping", href: "/shipping" },
         { label: "Contact", href: "/contact" },
+        { label: "Grievances", href: "/help/grievance" },
       ],
     },
     {

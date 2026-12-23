@@ -10583,6 +10583,358 @@
           }
         ]
       }
+    },
+    "/store/v1/grievances": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Write to the grievance officer (#47)",
+        "operationId": "storeCreateGrievance",
+        "security": [
+          {
+            "publishableKey": []
+          },
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "A complaint under the Consumer Protection (E-Commerce) Rules 2020, signed in or not. order_id (the order Medusa placed from the bag, as in GET /store/v1/orders) may be given only by its signed-in owner: without a session 400, someone else's 404. Due dates are fixed on receipt: acknowledge within 48 hours, resolve within one calendar month. An acknowledgement email goes to the email given straight after (on the worker); it repeats nothing from the form. Turnstile where configured; 5 per hour per visitor and 3 per day per email address.",
+        "parameters": [
+          {
+            "name": "x-turnstile-token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "email",
+                  "description"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120,
+                    "description": "Plain name; no links or < >"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254
+                  },
+                  "phone": {
+                    "type": "string",
+                    "description": "Indian mobile, 10 digits (+91 or 0 in front allowed)"
+                  },
+                  "order_id": {
+                    "type": "string",
+                    "pattern": "^order_[A-Za-z0-9]{1,60}$"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Filed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "grievance": {
+                      "type": "object",
+                      "properties": {
+                        "reference": {
+                          "type": "string",
+                          "example": "GRV-1001"
+                        },
+                        "acknowledge_by": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "resolve_by": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, failed security check, or an order without a session."
+          },
+          "401": {
+            "description": "The shopper's session has ended."
+          },
+          "404": {
+            "description": "The order isn't the signed-in shopper's."
+          },
+          "429": {
+            "description": "Too many complaints."
+          }
+        }
+      }
+    },
+    "/admin/v1/tickets": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List support tickets (#47, #185)",
+        "operationId": "adminListTickets",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Grievances and reported problems with due dates and whether they are overdue. status=open is new or acknowledged; overdue=true is new past acknowledge_by or open past resolve_by. With a status or overdue filter the nearest acknowledgement date comes first; resolved by when they were resolved; otherwise newest first.",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "grievance",
+                "problem"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "new",
+                "acknowledged",
+                "resolved"
+              ]
+            }
+          },
+          {
+            "name": "overdue",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tickets.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tickets": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SupportTicket"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid."
+          },
+          "401": {
+            "description": "Not an admin."
+          }
+        }
+      }
+    },
+    "/admin/v1/tickets/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "One support ticket",
+        "operationId": "adminGetTicket",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket with its photo ids.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "$ref": "#/components/schemas/SupportTicket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Move a ticket's status or add notes",
+        "operationId": "adminUpdateTicket",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Moves (docs/lifecycles.md \u00a712): new \u2192 acknowledged, new or acknowledged \u2192 resolved. Resolving needs a resolution note (given now or before). A resolved ticket can't move and its resolution note can't change. admin_note is internal.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "acknowledged",
+                      "resolved"
+                    ]
+                  },
+                  "resolution_note": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 2000
+                  },
+                  "admin_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "$ref": "#/components/schemas/SupportTicket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or a move that isn't allowed."
+          },
+          "404": {
+            "description": "Not found."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12272,6 +12624,176 @@
                 "at": {
                   "type": "string",
                   "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SupportTicket": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string",
+            "description": "GRV-1001 (grievance) or T-1001 (problem)"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "grievance",
+              "problem"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "acknowledged",
+              "resolved"
+            ]
+          },
+          "topic": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "topic_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customer_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact_phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply_via": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "sms",
+              "whatsapp",
+              "email",
+              null
+            ]
+          },
+          "order_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "order_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "package_order_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line_item_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acknowledge_by": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolve_by": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ack_sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "acknowledged_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "resolved_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "resolution_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "admin_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acknowledge_overdue": {
+            "type": "boolean"
+          },
+          "resolve_overdue": {
+            "type": "boolean"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "mime_type": {
+                  "type": "string"
+                },
+                "size_bytes": {
+                  "type": "integer"
                 }
               }
             }

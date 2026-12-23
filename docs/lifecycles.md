@@ -274,7 +274,7 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 | Seller | draft, submitted, in_review, needs_changes, approved, restricted, paused, suspended | backend-schema §3.3 (built) |
 | Seller user | invited, active, disabled | backend-schema §3.3 (built) |
 | Listing (product approval) | draft, pending, live, sent_back, inactive | backend-schema §4.1 |
-| Support ticket | open, waiting, escalated, resolved | backend-schema §5.3 |
+| Support ticket | new, acknowledged, resolved (built, §12); waiting and escalated come with replies (#93) | backend-schema §5.3 |
 | Payout | scheduled, processing, paid, failed | backend-schema §6 (fee amounts from D3) |
 
 ---
@@ -313,3 +313,15 @@ Every check and decision is an append-only `seller_check` row (who, when, notes)
 | `live` | `pending` | Seller | Changed the name, subtitle, description or category (move `edited`, #28) |
 
 Only `live` products are published (visible in the Store API). Every move is a `listing_review` row (who, when, why).
+
+## 12. Support ticket (board #47, #185)
+
+One model for grievances and reported problems (`support_ticket`, backend-schema §5.3). Due dates are fixed when the ticket is filed: **acknowledge by** filed + 48 hours, **resolve by** filed + one calendar month (Consumer Protection (E-Commerce) Rules 2020).
+
+| From | To | Who | Rule |
+|---|---|---|---|
+| `new` | `acknowledged` | System | Grievance: the acknowledgement email to the address given was sent (`ack_sent_at`) |
+| `new` | `acknowledged` | Admin | By hand (e.g. the email failed, or a reported problem was picked up) |
+| `new`, `acknowledged` | `resolved` | Admin | Resolution note for the shopper required |
+
+`resolved` is final for now: the resolution note can't change afterwards. Reopening ("No, reopen"), `waiting` (on the shopper) and escalation to the grievance officer come with ticket replies (#93). Admin sees open tickets past either due date as overdue.

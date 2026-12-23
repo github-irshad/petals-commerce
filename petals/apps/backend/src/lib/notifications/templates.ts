@@ -21,6 +21,7 @@ export const SELLER_TEMPLATES = [
   "shopper-order-cancelled",
   "shopper-return-requested",
   "shopper-return-received",
+  "shopper-grievance-received",
 ] as const
 export type SellerTemplate = (typeof SELLER_TEMPLATES)[number]
 
@@ -121,7 +122,41 @@ function shopperOrder(template: string, data: Record<string, unknown>): Rendered
   }
 }
 
+/*
+ * Grievance acknowledgement (#47). Only our own words, the reference and
+ * dates, and the grievance officer from brand settings: nothing the person
+ * typed on the form, so it can't carry someone else's message.
+ */
+const whenIn = (v: unknown, withTime: boolean) => {
+  const d = new Date(str(v, 40))
+  if (Number.isNaN(d.getTime())) return ""
+  const day = { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" } as const
+  return withTime ? d.toLocaleString("en-IN", { ...day, hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString("en-IN", day)
+}
+
+function grievanceReceived(data: Record<string, unknown>): Rendered {
+  const ref = str(data.reference, 20).replace(/[^A-Z0-9-]/g, "")
+  const brand = str(data.brand_name, 80) || "Selected by Mike"
+  const officer = data.officer_name ? str(data.officer_name, 120) : null
+  const officerEmail = data.officer_email ? str(data.officer_email, 254) : null
+  const resolveBy = whenIn(data.resolve_by, false)
+  const subject = `We've received your complaint ${ref}`
+  const lines = [
+    "Hello,",
+    `This confirms we received your complaint on ${whenIn(data.filed_at, true)}. Your reference is ${ref}.`,
+    `Our grievance officer${officer ? `, ${officer},` : ""} will look into it and reply to you. We will resolve it by ${resolveBy}, within one month, as the Consumer Protection (E-Commerce) Rules, 2020 require.`,
+    officerEmail ? `To add anything, write to ${officerEmail} and quote ${ref}.` : `To add anything, quote ${ref} when you contact us.`,
+    "If you didn't send this complaint, you can ignore this email.",
+  ]
+  const text = [...lines, "", brand].join("\n")
+  const html = `<div style="font-family:Inter,Arial,sans-serif;color:#1a1714;max-width:560px">
+${lines.map((l) => `<p style="font-size:15px;line-height:24px;margin:0 0 12px">${esc(l)}</p>`).join("\n")}
+<p style="font-size:12px;color:#5e574f">${esc(brand)}</p></div>`
+  return { subject, text, html, short: `${subject}. We will resolve it by ${resolveBy}.` }
+}
+
 export function renderTemplate(template: string, data: Record<string, unknown>): Rendered {
+  if (template === "shopper-grievance-received") return grievanceReceived(data)
   const order = shopperOrder(template, data)
   if (order) return order
   const product = str(data.product_title, 120)
