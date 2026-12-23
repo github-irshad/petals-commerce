@@ -8003,8 +8003,26 @@
           },
           "401": {
             "description": "Not signed in."
+          },
+          "400": {
+            "description": "Invalid query."
           }
-        }
+        },
+        "description": "For one audience (seller by default, or shopper for the shop's help centre, #184): the most-opened questions and the searches that found nothing. Searches that look like personal data (an email, a phone number, 6+ digits) are never stored; at most 500 distinct terms are kept per audience; a daily job (help-search-miss-purge) deletes terms not searched for 180 days and one-off terms after 30 days.",
+        "parameters": [
+          {
+            "name": "audience",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "seller",
+                "shopper"
+              ],
+              "default": "seller"
+            }
+          }
+        ]
       }
     },
     "/store/v1/newsletter": {
@@ -11217,7 +11235,7 @@
             "publishableKey": []
           }
         ],
-        "description": "Shopper questions whose question or answer contain every word, best matches first, up to 20. A search that finds nothing is counted for the admin (Help texts, What shoppers look for). 30 a minute per visitor.",
+        "description": "Shopper questions whose question or answer contain every word, best matches first, up to 20. A search that finds nothing is counted for the admin (Help texts, What shoppers look for), unless it looks like personal data (an email, a phone number or 6+ digits); new terms stop being added past 500 per audience and old ones are purged daily. 30 a minute per visitor.",
         "parameters": [
           {
             "name": "q",

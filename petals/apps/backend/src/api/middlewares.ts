@@ -28,7 +28,7 @@ import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policie
 import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
 import { LabReportFields } from '../lib/lab-report'
-import { HelpEntryInput, HelpEntryUpdate, HelpQuery, HelpSearchQuery } from '../lib/help'
+import { HelpEntryInput, HelpEntryUpdate, HelpInsightsQuery, HelpQuery, HelpSearchQuery } from '../lib/help'
 import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
 import { CompleteSignup, SendOtp, VerifyOtp } from '../lib/shopper-otp'
 import { DeleteAccount } from '../lib/shopper-account'
@@ -768,6 +768,11 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/seller/v1/help/faqs/:id/opened',
       middlewares: [rateLimit({ name: 'seller-help-opened', windowMs: 60 * 1000, max: 60 })],
+    },
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/help/insights',
+      middlewares: [validateAndTransformQuery(HelpInsightsQuery, {})],
     },
     // Shop help centre (#184): public, rate-limited
     {

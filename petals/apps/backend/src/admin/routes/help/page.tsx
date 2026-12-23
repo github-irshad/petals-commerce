@@ -139,11 +139,11 @@ const HelpPage = () => {
   const [tab, setTab] = useState("tip")
   const [editing, setEditing] = useState<Draft | null>(null)
   const { data, isLoading, isError, error } = useHelpEntries()
-  const insights = useHelpInsights()
+  const insights = useHelpInsights(audience)
   const rows = (data?.help_entries ?? []).filter((e) => e.kind === tab && e.audience === audience)
   const pageLabel = (k: string) => PAGES[audience].find(([p]) => p === k)?.[1] ?? k
-  const opened = (insights.data?.most_opened ?? []).filter((o) => (o as { audience?: string }).audience === audience)
-  const missed = (insights.data?.failed_searches ?? []).filter((m) => (m as { audience?: string }).audience === audience)
+  const opened = insights.data?.most_opened ?? []
+  const missed = insights.data?.failed_searches ?? []
 
   return (
     <Container className="divide-y p-0">

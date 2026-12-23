@@ -1,5 +1,6 @@
 import "server-only"
 import { sdk } from "@lib/config"
+import { forwardedClient } from "@lib/forwarded-client"
 
 /*
  * The shop's help centre questions (#184; API GET /store/v1/help and
@@ -25,7 +26,10 @@ export async function searchHelpFaqs(q: string): Promise<HelpFaq[] | null> {
   const query = q.trim().replace(/\s+/g, " ").slice(0, 80)
   if (query.length < 2) return []
   try {
-    const { faqs } = await sdk.client.fetch<{ faqs: HelpFaq[] }>("/store/v1/help/search", { query: { q: query }, cache: "no-store" })
+    // The visitor's IP goes along (with the shared secret), so the backend's rate limit counts
+    // per shopper, not per storefront server. Only on this uncached call: the FAQ list is cached
+    // for everyone and must not vary by visitor.
+    const { faqs } = await sdk.client.fetch<{ faqs: HelpFaq[] }>("/store/v1/help/search", { query: { q: query }, headers: { ...(await forwardedClient()) }, cache: "no-store" })
     return faqs
   } catch {
     return null
