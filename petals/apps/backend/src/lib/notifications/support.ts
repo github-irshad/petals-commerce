@@ -18,6 +18,18 @@ import { ticketReference } from "../support"
  *   acknowledged. If it fails, the ticket stays "new" and shows as due in
  *   admin, which must acknowledge it by hand within 48 hours.
  */
+/**
+ * What can be logged about a failure without personal data: the error's
+ * code (e.g. SMTP "EENVELOPE", response code 550) or its class name, never
+ * its message, which can carry an email address.
+ */
+export function safeErrorCode(e: unknown): string {
+  const err = (e ?? {}) as { code?: unknown; responseCode?: unknown; name?: unknown }
+  const parts = [err.code, err.responseCode].filter((v) => typeof v === "string" || typeof v === "number").map((v) => String(v).replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 40))
+  if (parts.length) return parts.join(" ")
+  return typeof err.name === "string" ? err.name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 40) || "Error" : "Error"
+}
+
 export async function acknowledgeGrievance(container: MedusaContainer, ticketId: string) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const support: SupportModuleService = container.resolve(SUPPORT_MODULE)
@@ -49,8 +61,8 @@ export async function acknowledgeGrievance(container: MedusaContainer, ticketId:
       idempotency_key: `grievance-ack:${t.id}`,
     })
   } catch (e) {
-    // No email address in the log (PII); the ticket id is enough to find it.
-    logger.warn(`Grievance acknowledgement for ${t.id} failed: ${(e as Error).message}`)
+    // Never the provider's message: it can contain the recipient's email (PII). The ticket id is enough to find it.
+    logger.warn(`Grievance acknowledgement for ${t.id} failed (${safeErrorCode(e)})`)
     return { sent: false as const, reason: "failed" as const }
   }
   const now = new Date()

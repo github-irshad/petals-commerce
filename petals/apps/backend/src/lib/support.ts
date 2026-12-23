@@ -197,13 +197,26 @@ export async function exportShopperTickets(container: MedusaContainer, customerI
  * stays for the grievance register (type, dates, status, resolution), but
  * everything about the person goes: the account link, contact details, the
  * text they wrote and their photos (files deleted from private storage).
+ *
+ * Safe to run again: a photo's record is deleted only once its file is
+ * gone, and if any file can't be deleted this throws before the tickets
+ * are unlinked, so the erasure fails and a retry finds the rest.
  */
-export async function eraseShopperTickets(container: MedusaContainer, customerId: string, emails: string[]) {
+export async function eraseShopperTickets(container: MedusaContainer, customerId: string, emails: string[], storage = getPrivateStorage()) {
   const support = container.resolve(SUPPORT_MODULE) as SupportModuleService
   const tickets = await ticketsOf(container, customerId, emails)
   const files = tickets.flatMap((t) => (t.attachments ?? []).filter(Boolean).map((a) => ({ id: a!.id, key: a!.file_key })))
-  for (const f of files) await getPrivateStorage().delete(f.key).catch(() => undefined)
-  if (files.length) await support.deleteTicketAttachments(files.map((f) => f.id))
+  let failed = 0
+  for (const f of files) {
+    try {
+      await storage.delete(f.key)
+    } catch {
+      failed++
+      continue
+    }
+    await support.deleteTicketAttachments([f.id])
+  }
+  if (failed) throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, `${failed} ticket photo(s) couldn't be deleted yet. Please try again.`)
   if (tickets.length)
     await support.updateTickets(
       tickets.map((t) => ({ id: t.id, customer_id: null, contact_name: null, contact_email: null, contact_phone: null, description: "[Erased at the shopper's request]", line_item_id: null })) as never
