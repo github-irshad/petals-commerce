@@ -1,5 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, generateJwtToken, Modules } from "@medusajs/framework/utils"
 import salesChannelSbm from "../../src/migration-scripts/sales-channel-sbm"
 import sbmBrandConfig from "../../src/migration-scripts/sbm-brand-config"
 import sbmSellerHelp from "../../src/migration-scripts/sbm-seller-help"
@@ -50,6 +50,47 @@ medusaIntegrationTestRunner({
       const misses = await help.listHelpSearchMisses({ audience: "shopper" })
       expect(misses.map((m: Row) => m.query)).toEqual(["hsn"])
       expect((await api.get("/store/v1/help/search?q=a", store).catch(fail)).status).toBe(400)
+    })
+
+    it("never keeps searches that look like personal data, caps new terms and purges old ones", async () => {
+      const help = getContainer().resolve(HELP_MODULE) as any
+      for (const q of ["asha@example.com", "9811111111", "+91 98111 11111", "order 123456", "card 4111-1111-1111"]) {
+        expect((await api.get(`/store/v1/help/search?q=${encodeURIComponent(q)}`, store)).data.faqs).toEqual([])
+      }
+      expect(await help.listHelpSearchMisses({ audience: "shopper" })).toEqual([])
+
+      // Past the cap, new terms aren't added but existing ones keep counting.
+      await help.recordMiss("shopper", "silk saree", 2)
+      await help.recordMiss("shopper", "kasavu", 2)
+      await help.recordMiss("shopper", "gift wrap", 2)
+      await help.recordMiss("shopper", "kasavu", 2)
+      const rows = await help.listHelpSearchMisses({ audience: "shopper" })
+      expect(rows.map((r: Row) => [r.query, r.count]).sort()).toEqual([["kasavu", 2], ["silk saree", 1]])
+
+      // Purge: one-off terms after 30 days, everything after 180.
+      const kasavu = rows.find((r: Row) => r.query === "kasavu")
+      const silk = rows.find((r: Row) => r.query === "silk saree")
+      await help.updateHelpSearchMisses([{ id: silk.id, last_at: new Date(Date.now() - 40 * 86_400_000) }, { id: kasavu.id, last_at: new Date(Date.now() - 40 * 86_400_000), count: 5 }])
+      expect(await help.purgeMisses()).toBe(1)
+      expect((await help.listHelpSearchMisses({ audience: "shopper" })).map((r: Row) => r.query)).toEqual(["kasavu"])
+      await help.updateHelpSearchMisses({ id: kasavu.id, last_at: new Date(Date.now() - 200 * 86_400_000) })
+      expect(await help.purgeMisses()).toBe(1)
+    })
+
+    it("shows the admin each audience's insights apart", async () => {
+      const container = getContainer()
+      const user = await container.resolve(Modules.USER).createUsers({ email: "ops@test.local" })
+      const identity = await container.resolve(Modules.AUTH).createAuthIdentities({ provider_identities: [{ provider: "emailpass", entity_id: "ops@test.local" }] })
+      const { projectConfig } = container.resolve(ContainerRegistrationKeys.CONFIG_MODULE)
+      const admin = { headers: { authorization: `Bearer ${generateJwtToken({ actor_id: user.id, actor_type: "user", auth_identity_id: identity.id, app_metadata: {} }, { secret: projectConfig.http.jwtSecret, expiresIn: "1h" })}` } }
+      const help = container.resolve(HELP_MODULE) as any
+      await help.recordMiss("shopper", "gift wrap")
+      await help.recordMiss("seller", "payout date")
+      const shop = (await api.get("/admin/v1/help/insights?audience=shopper", admin)).data
+      expect(shop.failed_searches.map((m: Row) => m.query)).toEqual(["gift wrap"])
+      const seller = (await api.get("/admin/v1/help/insights", admin)).data
+      expect(seller.failed_searches.map((m: Row) => m.query)).toEqual(["payout date"])
+      expect((await api.get("/admin/v1/help/insights?audience=all", admin).catch(fail)).status).toBe(400)
     })
 
     it("seeds once and never brings back what the admin changed or deleted", async () => {

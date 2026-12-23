@@ -31,7 +31,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const useHelpEntries = () => useQuery({ queryKey: ["sbm-help"], queryFn: () => call<{ help_entries: HelpEntry[] }>("/admin/v1/help") })
-export const useHelpInsights = () => useQuery({ queryKey: ["sbm-help-insights"], queryFn: () => call<HelpInsights>("/admin/v1/help/insights") })
+export const useHelpInsights = (audience: "seller" | "shopper") =>
+  useQuery({ queryKey: ["sbm-help-insights", audience], queryFn: () => call<HelpInsights>(`/admin/v1/help/insights?audience=${audience}`) })
 
 export function useSaveHelp() {
   const client = useQueryClient()
