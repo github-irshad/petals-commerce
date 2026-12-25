@@ -3,6 +3,8 @@ import { authenticate, validateAndTransformBody, validateAndTransformQuery } fro
 import { ContainerRegistrationKeys, MedusaError } from '@medusajs/framework/utils'
 import { AdminCancelPackage, DecideCancellation, ListCancellations, ShopperCancelPackage } from '../lib/order-care/cancel'
 import { ListPackageRefunds } from '../lib/order-care/refunds'
+import { CreateReturn, ListReturns, MarkPayoutPaid, MoveReturn } from '../lib/order-care/returns'
+import { documentUpload } from './uploads'
 import { rateLimit } from '../lib/rate-limit'
 import { ORDER_GROUP_MODULE } from '../modules/order-group'
 import type OrderGroupModuleService from '../modules/order-group/service'
@@ -57,6 +59,11 @@ export async function noMedusaRefundOnGroupedOrders(req: MedusaRequest, _res: Me
   }
 }
 
+/** Medusa's own store return (POST /store/returns) skips the window, hygiene and photo rules: returns go through /store/v1 only (#45). */
+export function noMedusaStoreReturns(_req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
+  next(new MedusaError(MedusaError.Types.NOT_ALLOWED, 'Start a return from your order page.'))
+}
+
 /** Cancellations and refunds (#44). Spread into src/api/middlewares.ts. */
 export const orderCareRoutes: MiddlewareRoute[] = [
   {
@@ -93,5 +100,52 @@ export const orderCareRoutes: MiddlewareRoute[] = [
     method: ['GET'],
     matcher: '/admin/v1/package-refunds',
     middlewares: [validateAndTransformQuery(ListPackageRefunds, {})],
+  },
+  // Returns (#183, #45)
+  {
+    method: ['POST'],
+    matcher: '/store/returns',
+    middlewares: [noMedusaStoreReturns],
+  },
+  {
+    method: ['GET'],
+    matcher: '/store/v1/orders/:id/packages/:packageId/return-options',
+    middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-return-options', windowMs: MIN, max: 60 })],
+  },
+  {
+    method: ['POST'],
+    matcher: '/store/v1/orders/:id/packages/:packageId/returns',
+    middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-return-create', windowMs: 60 * MIN, max: 10 }), validateAndTransformBody(CreateReturn)],
+  },
+  {
+    method: ['POST'],
+    matcher: '/store/v1/returns/:id/cancel',
+    middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-return-cancel', windowMs: MIN, max: 10 })],
+  },
+  {
+    method: ['POST'],
+    matcher: '/store/v1/return-photos',
+    bodyParser: false,
+    middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-return-photo', windowMs: 60 * MIN, max: 40 }), documentUpload],
+  },
+  {
+    method: ['GET'],
+    matcher: '/store/v1/return-photos/:id',
+    middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-return-photo-view', windowMs: MIN, max: 120 })],
+  },
+  {
+    method: ['GET'],
+    matcher: '/admin/v1/returns',
+    middlewares: [validateAndTransformQuery(ListReturns, {})],
+  },
+  {
+    method: ['POST'],
+    matcher: '/admin/v1/returns/:id/status',
+    middlewares: [validateAndTransformBody(MoveReturn)],
+  },
+  {
+    method: ['POST'],
+    matcher: '/admin/v1/package-refunds/:id/paid',
+    middlewares: [validateAndTransformBody(MarkPayoutPaid)],
   },
 ]

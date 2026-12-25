@@ -65,3 +65,53 @@ export const useCancellations = (status: string, offset: number) =>
   useQuery({ queryKey: ["sbm-cancellations", status, offset], queryFn: () => call<{ cancellations: CancellationRow[]; count: number }>(`/admin/v1/package-cancellations?limit=${PAGE}&offset=${offset}${status === "all" ? "" : `&status=${status}`}`) })
 export const useRefunds = (status: string, offset: number) =>
   useQuery({ queryKey: ["sbm-package-refunds", status, offset], queryFn: () => call<{ refunds: RefundRow[]; count: number }>(`/admin/v1/package-refunds?limit=${PAGE}&offset=${offset}${status === "all" ? "" : `&status=${status}`}`) })
+
+/* Returns (#45) through /admin/v1/returns and the customer's return risk. */
+export type RiskLevel = "low" | "medium" | "high"
+export const RISK_COLOR: Record<RiskLevel, "green" | "orange" | "red"> = { low: "green", medium: "orange", high: "red" }
+export const RISK_LABEL: Record<RiskLevel, string> = { low: "Low risk", medium: "Medium risk", high: "High risk" }
+export type ReturnListRow = { id: string; order_id: string; status: string; label: string; refund_method: "original" | "upi"; risk_level: RiskLevel; risk_reasons: string[] | null; item_count: number; created_at: string }
+export type ReturnDetail = ReturnListRow & {
+  moves: string[]
+  decision_note: string | null
+  upi_last4: string | null
+  pickup_address: Record<string, string | null> | null
+  history: { status: string; at: string; by: string }[] | null
+  items: { id: string; title: string; quantity: number; reason_label: string; note: string | null; amount: number; photo_ids: string[] }[]
+  refund: RefundRow | null
+}
+export const MOVE_LABEL: Record<string, string> = {
+  approved: "Approve",
+  team_review: "Send to team review",
+  rejected: "Reject",
+  pickup_scheduled: "Pickup scheduled",
+  picked_up: "Picked up",
+  received: "Received by the seller",
+  accepted: "Accept and refund",
+  claim_raised: "Raise a claim and refund",
+  cancelled: "Cancel return",
+  closed: "Close",
+}
+export const NOTE_MOVES = ["rejected", "claim_raised", "closed", "cancelled"]
+
+export const useReturns = (status: string, risk: string, offset: number) =>
+  useQuery({ queryKey: ["sbm-returns", status, risk, offset], queryFn: () => call<{ returns: ReturnListRow[]; count: number }>(`/admin/v1/returns?limit=${PAGE}&offset=${offset}${status === "all" ? "" : `&status=${status}`}${risk === "all" ? "" : `&risk=${risk}`}`) })
+export const useReturn = (id: string | null) =>
+  useQuery({ queryKey: ["sbm-return", id], enabled: !!id, queryFn: () => call<{ return: ReturnDetail }>(`/admin/v1/returns/${id}`).then((b) => b.return) })
+export const useMoveReturn = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...b }: { id: string; to: string; note?: string }) => call<{ return: { status: string } }>(`/admin/v1/returns/${id}/status`, { method: "POST", body: JSON.stringify(b) }),
+    onSuccess: () => qc.invalidateQueries(),
+  })
+}
+export const useMarkPaid = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, reference }: { id: string; reference: string }) => call(`/admin/v1/package-refunds/${id}/paid`, { method: "POST", body: JSON.stringify({ reference }) }),
+    onSuccess: () => qc.invalidateQueries(),
+  })
+}
+export const revealUpi = (refundId: string) => call<{ upi_id: string }>(`/admin/v1/package-refunds/${refundId}/upi`).then((b) => b.upi_id)
+export const useReturnRisk = (customerId: string) =>
+  useQuery({ queryKey: ["sbm-return-risk", customerId], queryFn: () => call<{ risk: { level: RiskLevel; score: number; reasons: string[]; signals: Record<string, number> } }>(`/admin/v1/customers/${customerId}/return-risk`).then((b) => b.risk) })

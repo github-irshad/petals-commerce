@@ -23,6 +23,19 @@ export type PackageCancel = {
   note: string | null
   refund: { status: "pending" | "processing" | "refunded" | "failed" | "pending_payout"; label: string; amount: number; method: "original" | "upi"; upi_last4: string | null } | null
 }
+/** A package's return (#45) and whether one can start. */
+export type PackageReturn = {
+  id: string
+  status: string
+  label: string
+  note: string | null
+  can_cancel: boolean
+  refund_method: "original" | "upi"
+  upi_last4: string | null
+  items: { line_item_id: string; quantity: number; reason: string }[]
+  refund: { status: string; amount: number; method: string; refunded_at: string | null } | null
+}
+export type ReturnOption = { can_return: boolean; return_until: string | null }
 export type GroupStatus = "placed" | "in_progress" | "completed" | "cancelled" | "partially_cancelled"
 
 export type OrderCard = {
@@ -43,6 +56,8 @@ export type OrderCard = {
     delivered_at: string | null
     return_until: string | null
     cancel?: PackageCancel | null
+    return?: PackageReturn | null
+    return_option?: ReturnOption
     items: { title: string; quantity: number; thumbnail: string | null }[]
   }[]
 }
@@ -85,7 +100,9 @@ export type OrderDetail = {
     return_window_days: number
     return_until: string | null
     cancel?: PackageCancel | null
-    items: { id: string; title: string; variant: string | null; quantity: number; thumbnail: string | null; returnable: boolean }[]
+    return?: PackageReturn | null
+    return_option?: ReturnOption
+    items: { id: string; title: string; variant: string | null; quantity: number; thumbnail: string | null; returnable: boolean; not_returnable_reason?: "hygiene" | "not_returnable" | null }[]
   }[]
 }
 

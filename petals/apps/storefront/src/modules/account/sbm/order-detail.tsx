@@ -6,6 +6,7 @@ import { STATES } from "@lib/seller/rules"
 import { formatInr } from "@modules/ui"
 import { BADGE, dateIn, dayIn } from "./order-status"
 import { CancelPackage, cancelNote } from "./cancel-package"
+import { PackageReturnBlock } from "./package-return"
 
 /*
  * Order detail (#182, design canvas "Account" detail): each seller package
@@ -18,8 +19,8 @@ import { CancelPackage, cancelNote } from "./cancel-package"
 const STATE_NAMES: Record<string, string> = Object.fromEntries(STATES)
 const timeIn = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })
 
-function returnNote(p: OrderDetail["packages"][number], returnable: boolean) {
-  if (!returnable) return "Not returnable"
+function returnNote(p: OrderDetail["packages"][number], returnable: boolean, why?: string | null) {
+  if (!returnable) return why === "hygiene" ? "Not returnable once delivered (hygiene)" : "Not returnable"
   if (p.status === "cancelled") return null
   if (p.return_until) return `Return until ${dayIn(p.return_until)}`
   return `Returnable within ${p.return_window_days} ${p.return_window_days === 1 ? "day" : "days"} of delivery`
@@ -101,7 +102,7 @@ export function OrderDetailView({ order }: { order: OrderDetail }) {
               <div className="flex flex-1 flex-col gap-3.5">
                 <ul className="m-0 flex list-none flex-col gap-3.5 p-0">
                   {p.items.map((it) => {
-                    const note = returnNote(p, it.returnable)
+                    const note = returnNote(p, it.returnable, it.not_returnable_reason)
                     return (
                       <li key={it.id} className="flex items-start gap-3.5" data-testid="detail-item">
                         <span className="relative aspect-[4/5] w-14 shrink-0 overflow-hidden bg-photo-bg">
@@ -133,6 +134,8 @@ export function OrderDetailView({ order }: { order: OrderDetail }) {
                     {cancelNote(p.cancel, order.payment.method === "cod")}
                   </p>
                 )}
+                {/* Return (#183, #45) */}
+                <PackageReturnBlock orderId={order.id} packageId={p.order_id} ret={p.return} option={p.return_option} title={title} />
                 {p.cancel && <CancelPackage orderId={order.id} packageId={p.order_id} title={title} cancel={p.cancel} cod={order.payment.method === "cod"} share={null} />}
               </div>
             </div>
