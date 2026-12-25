@@ -12,6 +12,7 @@ export type BrandConfig = {
   cod_rules?: { fee: number; max_order_total: number } | null
   support_email: string | null
   support_phone: string | null
+  support_whatsapp: string | null
   announcement: string | null
   homepage: Partial<Record<HomeKey, string>> | null
   grievance_officer: { name: string; email: string; address: string } | null
@@ -21,7 +22,7 @@ export type BrandConfig = {
 }
 
 export type BrandConfigUpdate = Partial<
-  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "cod_rules" | "announcement" | "homepage" | "support_email" | "support_phone" | "grievance_officer" | "shipping_rules">
+  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "cod_rules" | "announcement" | "homepage" | "support_email" | "support_phone" | "support_whatsapp" | "grievance_officer" | "shipping_rules">
 >
 
 /** Delivery charges and areas (#87, PRD §5 Delivery); the server checks them in full (lib/delivery/rules.ts). */
@@ -103,6 +104,7 @@ export type BrandForm = {
   announcement: string
   support_email: string
   support_phone: string
+  support_whatsapp: string
   officer_name: string
   officer_email: string
   officer_address: string
@@ -119,6 +121,7 @@ export const toForm = (b: BrandConfig): BrandForm => ({
   announcement: b.announcement ?? "",
   support_email: b.support_email ?? "",
   support_phone: b.support_phone ?? "",
+  support_whatsapp: b.support_whatsapp ?? "",
   officer_name: b.grievance_officer?.name ?? "",
   officer_email: b.grievance_officer?.email ?? "",
   officer_address: b.grievance_officer?.address ?? "",
@@ -141,6 +144,8 @@ export function validate(f: BrandForm): Record<string, string> {
   if (/[<>]/.test(f.announcement)) e.announcement = "Use plain text."
   if (f.support_email.trim() && !EMAIL.test(f.support_email.trim())) e.support_email = "Enter an email like care@selectedbymike.in."
   if (f.support_phone.trim() && !PHONE.test(f.support_phone.trim())) e.support_phone = "Enter a phone number, e.g. +91 98470 12345."
+  // Same rule as the backend: an Indian mobile, with or without +91. Empty hides the WhatsApp link (#93).
+  if (f.support_whatsapp.trim() && !/^(\+91|91|0)?[6-9]\d{9}$/.test(f.support_whatsapp.replace(/[\s()-]/g, ""))) e.support_whatsapp = "Enter an Indian mobile number for WhatsApp, e.g. +91 98470 12345, or leave it empty."
   const anyOfficer = f.officer_name.trim() || f.officer_email.trim() || f.officer_address.trim()
   if (anyOfficer) {
     if (!f.officer_name.trim()) e.officer_name = "Enter the grievance officer's name."
@@ -174,6 +179,7 @@ export function toUpdate(f: BrandForm): BrandConfigUpdate {
     })(),
     support_email: f.support_email.trim() || null,
     support_phone: f.support_phone.trim() || null,
+    support_whatsapp: f.support_whatsapp.trim() || null,
     grievance_officer: anyOfficer
       ? { name: f.officer_name.trim(), email: f.officer_email.trim(), address: f.officer_address.trim() }
       : null,

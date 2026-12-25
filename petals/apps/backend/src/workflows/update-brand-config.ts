@@ -20,6 +20,7 @@ export type UpdateBrandConfigInput = {
     cod_rules?: Record<string, unknown> | null
     support_email?: string | null
     support_phone?: string | null
+    support_whatsapp?: string | null
     grievance_officer?: Record<string, unknown> | null
     notification_templates?: Record<string, unknown> | null
   }

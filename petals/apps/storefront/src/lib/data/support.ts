@@ -12,7 +12,7 @@ const BASE = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:900
 
 export type GrievanceInput = { name: string; email: string; phone: string; order_id: string; description: string }
 export type GrievanceResult =
-  | { ok: true; reference: string; acknowledge_by: string; resolve_by: string }
+  | { ok: true; id?: string; reference: string; acknowledge_by: string; resolve_by: string }
   | { ok: false; message: string; field?: keyof GrievanceInput; sessionExpired?: boolean }
 
 const FIELD_OF: [RegExp, keyof GrievanceInput][] = [
@@ -65,7 +65,7 @@ export async function sendGrievance(input: GrievanceInput, turnstileToken: strin
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     })
-    const data = (await res.json().catch(() => null)) as { grievance?: { reference: string; acknowledge_by: string; resolve_by: string }; message?: string } | null
+    const data = (await res.json().catch(() => null)) as { grievance?: { id?: string; reference: string; acknowledge_by: string; resolve_by: string }; message?: string } | null
     if (res.status === 201 && data?.grievance) return { ok: true, ...data.grievance }
     if (res.status === 401) return { ok: false, sessionExpired: true, message: "You've been signed out. Sign in again to link an order, or send it without one." }
     if (res.status === 429) return { ok: false, message: "Too many complaints from here today. Please wait a while, or email our grievance officer." }

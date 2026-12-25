@@ -27,6 +27,13 @@ export const AdminUpdateBrandConfig = z
     announcement: z.string().trim().max(120).regex(/^[^<>]*$/, "Use plain text.").nullable(),
     support_email: z.email().nullable(),
     support_phone: z.string().trim().max(20).nullable(),
+    // WhatsApp chat for shoppers (#93): an Indian mobile, stored as +91 and 10 digits; null hides the link.
+    support_whatsapp: z
+      .string()
+      .transform((v) => v.replace(/[\s()-]/g, "").replace(/^(\+91|91|0)(?=\d{10}$)/, ""))
+      .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter an Indian mobile number for WhatsApp, e.g. +91 98470 12345."))
+      .transform((v) => `+91${v}`)
+      .nullable(),
     grievance_officer: z
       .object({
         name: z.string().trim().max(120),

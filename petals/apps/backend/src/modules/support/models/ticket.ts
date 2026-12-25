@@ -53,6 +53,12 @@ const Ticket = model
     // A problem escalated to the grievance officer points to its grievance; the grievance points back
     escalated_to_id: model.text().nullable(),
     escalated_from_id: model.text().nullable(),
+    // The seller brought in when the issue is with the item (#93): which seller, when we asked,
+    // and their answer as our team recorded it (Seller Centre's own screen comes later)
+    seller_id: model.text().nullable(),
+    seller_asked_at: model.dateTime().nullable(),
+    seller_answer: model.text().nullable(),
+    seller_answered_at: model.dateTime().nullable(),
     // Last message from either side, for the shopper's list
     last_message_at: model.dateTime().nullable(),
     attachments: model.hasMany(() => TicketAttachment, { mappedBy: "ticket" }),
@@ -64,6 +70,7 @@ const Ticket = model
     { on: ["customer_id", "status"] },
     { on: ["contact_email"] },
     { on: ["sales_channel_id"] },
+    { on: ["seller_id"] },
   ])
 
 export default Ticket

@@ -32,5 +32,6 @@ export async function POST(req: MedusaStoreRequest<CreateGrievanceType>, res: Me
       description: b.description,
     },
   })
-  res.status(201).json({ grievance: { reference: result.reference, acknowledge_by: result.acknowledge_by, resolve_by: result.resolve_by } })
+  // The id opens it in My tickets (#93) for a signed-in shopper; lookups always check the owner.
+  res.status(201).json({ grievance: { id: customerId ? result.id : undefined, reference: result.reference, acknowledge_by: result.acknowledge_by, resolve_by: result.resolve_by } })
 }

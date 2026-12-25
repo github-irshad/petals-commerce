@@ -14,6 +14,8 @@ export type BrandConfig = {
   homepage: Partial<Record<"hero_label" | "hero_heading" | "hero_text" | "hero_cta_label" | "hero_cta_href" | "hero_image_url" | "picks_title" | "newest_title" | "meet_mike_heading" | "meet_mike_text" | "meet_mike_image_url", string>> | null
   support_email: string | null
   support_phone: string | null
+  // WhatsApp chat (#93), +91 and 10 digits; null hides the link
+  support_whatsapp?: string | null
   grievance_officer: { name: string; email: string; address: string } | null
 }
 

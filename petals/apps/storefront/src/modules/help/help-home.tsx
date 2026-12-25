@@ -157,10 +157,19 @@ export function RecentOrders({ orders }: { orders: OrderCard[] }) {
   )
 }
 
-export function StillNeedHelp({ brand }: { brand: BrandConfig | null }) {
+/** "+919847012345" → wa.me link and "+91 98470 12345"; anything else is not shown. */
+export function whatsappOf(n: string | null | undefined) {
+  const m = /^\+91([6-9]\d{9})$/.exec(n ?? "")
+  return m ? { href: `https://wa.me/91${m[1]}`, label: `+91 ${m[1].slice(0, 5)} ${m[1].slice(5)}` } : null
+}
+
+export function StillNeedHelp({ brand, signedIn = false }: { brand: BrandConfig | null; signedIn?: boolean }) {
   const cards: { title: string; text: string; cta: string; href: string; icon: string; primary?: boolean; external?: boolean }[] = [
     { title: "Raise a ticket", text: "Best for order problems. A person reads every ticket and keeps it all in one place.", cta: "Report a problem", href: "/help/new", icon: "M4 5h16v11H8l-4 4zM8 9h8M8 12h5", primary: true },
   ]
+  // WhatsApp only when brand settings have a number for it (#93).
+  const wa = whatsappOf(brand?.support_whatsapp)
+  if (wa) cards.push({ title: "WhatsApp", text: `${wa.label}. Quick questions and order status.`, cta: "Chat on WhatsApp", href: wa.href, icon: "M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z", external: true })
   if (brand?.support_email) cards.push({ title: "Email", text: brand.support_email, cta: "Send an email", href: `mailto:${brand.support_email}`, icon: "M3 6h18v12H3zM3 7l9 6 9-6", external: true })
   if (brand?.support_phone) cards.push({ title: "Call us", text: brand.support_phone, cta: "Call", href: `tel:${brand.support_phone.replace(/[^\d+]/g, "")}`, icon: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2", external: true })
   return (
@@ -168,7 +177,7 @@ export function StillNeedHelp({ brand }: { brand: BrandConfig | null }) {
       <h2 id="ct-h" className="m-0 font-display text-[30px] font-semibold leading-[1.1] sm:text-[38px]">
         Still need help?
       </h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className={`grid grid-cols-1 gap-3 ${cards.length > 3 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
         {cards.map((c) => {
           const cls = `${btn} min-h-11 self-start px-[18px] ${c.primary ? "bg-ink text-surface-100" : "bg-transparent text-ink"}`
           return (
@@ -177,7 +186,7 @@ export function StillNeedHelp({ brand }: { brand: BrandConfig | null }) {
               <p className="m-0 text-[15px] font-semibold leading-[22px]">{c.title}</p>
               <p className="m-0 flex-1 break-words text-[13px] leading-5 text-ink-muted">{c.text}</p>
               {c.external ? (
-                <a href={c.href} className={cls}>
+                <a href={c.href} className={cls} {...(c.href.startsWith("https:") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                   {c.cta}
                 </a>
               ) : (
@@ -189,7 +198,12 @@ export function StillNeedHelp({ brand }: { brand: BrandConfig | null }) {
           )
         })}
       </div>
-      <p className="m-0 text-[13px] leading-5 text-ink-muted">
+      <p className="m-0 flex flex-wrap gap-x-5 gap-y-1 text-[13px] leading-5 text-ink-muted">
+        {signedIn && (
+          <LocalizedClientLink href="/help/tickets" className="text-ink underline underline-offset-2">
+            View my tickets
+          </LocalizedClientLink>
+        )}
         <LocalizedClientLink href="/contact" className="text-ink underline underline-offset-2">
           All the ways to contact us
         </LocalizedClientLink>

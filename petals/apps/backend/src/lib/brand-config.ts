@@ -14,6 +14,7 @@ export const PUBLIC_BRAND_CONFIG_FIELDS = [
   "homepage",
   "support_email",
   "support_phone",
+  "support_whatsapp",
   "grievance_officer",
 ] as const
 
@@ -31,6 +32,7 @@ export type BrandConfigRecord = {
   announcement: string | null
   support_email: string | null
   support_phone: string | null
+  support_whatsapp?: string | null
   grievance_officer: Record<string, unknown> | null
   notification_templates: Record<string, unknown> | null
   homepage: Record<string, string> | null

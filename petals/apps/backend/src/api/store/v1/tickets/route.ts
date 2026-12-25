@@ -50,13 +50,13 @@ export async function POST(req: AuthenticatedMedusaRequest<CreateProblemType>, r
  * first. Always filtered by their id.
  */
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
-  const { limit, offset } = req.validatedQuery as MyTicketsQueryType
+  const { limit, offset, order_id } = req.validatedQuery as MyTicketsQueryType
   const customerId = req.auth_context.actor_id
   // Never list without an owner (an empty filter would match everyone's tickets).
   if (!customerId) return res.json({ tickets: [], count: 0, limit, offset })
   const support: SupportModuleService = req.scope.resolve(SUPPORT_MODULE)
   const [rows, count] = await support.listAndCountTickets(
-    { customer_id: customerId },
+    { customer_id: customerId, ...(order_id ? { order_id } : {}) },
     { select: ["id", "type", "display_id", "status", "topic", "description", "order_number", "created_at", "updated_at", "last_message_at"], order: { updated_at: "DESC", id: "DESC" }, take: limit, skip: offset }
   )
   res.json({ tickets: rows.map((t) => shopperTicketCard(t as never)), count, limit, offset })

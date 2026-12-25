@@ -1,5 +1,6 @@
 import Image from "next/image"
 import type { OrderDetail } from "@lib/data/my-orders"
+import type { TicketCard } from "@lib/data/tickets"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { arrivalText } from "@lib/util/arrival"
 import { STATES } from "@lib/seller/rules"
@@ -32,7 +33,7 @@ function stepWhen(p: OrderDetail["packages"][number], s: OrderDetail["packages"]
   return ""
 }
 
-export function OrderDetailView({ order }: { order: OrderDetail }) {
+export function OrderDetailView({ order, tickets = [] }: { order: OrderDetail; tickets?: TicketCard[] }) {
   const items = order.packages.reduce((a, p) => a + p.items.reduce((b, i) => b + i.quantity, 0), 0)
   const n = order.packages.length
   const paidBy = order.payment.method === "cod" ? "to pay on delivery" : "paid online"
@@ -59,6 +60,18 @@ export function OrderDetailView({ order }: { order: OrderDetail }) {
           Report a problem
         </LocalizedClientLink>
       </div>
+
+      {/* The shopper's tickets about this order (#93) */}
+      {tickets.length > 0 && (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border border-line bg-surface-0 px-4 py-3 text-[14px] leading-5" data-testid="order-tickets">
+          <span className="text-label uppercase text-ink-muted">{tickets.length === 1 ? "Your ticket" : "Your tickets"}</span>
+          {tickets.map((t) => (
+            <LocalizedClientLink key={t.id} href={`/help/tickets/${t.id}`} className="text-ink underline underline-offset-2">
+              #{t.reference} · {t.status_label}
+            </LocalizedClientLink>
+          ))}
+        </div>
+      )}
 
       {n > 1 && <p className="m-0 text-[14px] leading-[22px] text-ink-muted">Your order comes in {n} packages, because each seller ships their own items.</p>}
 

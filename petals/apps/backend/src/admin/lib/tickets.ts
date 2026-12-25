@@ -36,6 +36,7 @@ export type Ticket = {
   reopened_count: number
   escalated_to_id: string | null
   escalated_from_id: string | null
+  seller: { id: string; name: string | null; asked_at: string | null; answer: string | null; answered_at: string | null } | null
 }
 export const TICKET_STATUS: Record<TicketStatus, string> = { new: "New", acknowledged: "Acknowledged", waiting: "Waiting for shopper", resolved: "Resolved", escalated: "Escalated to grievance" }
 export const TICKET_PAGE_SIZE = 20
@@ -74,6 +75,24 @@ export function useReplyTicket() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: string }) => call<{ ticket: Ticket }>(`/admin/v1/tickets/${id}/messages`, { method: "POST", body: JSON.stringify({ body }) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["sbm-tickets"] }),
+  })
+}
+
+/** Bring the seller in (#93), and record their answer (optionally passed to the shopper). */
+export function useAskSeller() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, package_order_id }: { id: string; package_order_id?: string }) =>
+      call<{ ticket: Ticket }>(`/admin/v1/tickets/${id}/seller`, { method: "POST", body: JSON.stringify(package_order_id ? { package_order_id } : {}) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["sbm-tickets"] }),
+  })
+}
+export function useSellerAnswer() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, answer, share_with_shopper }: { id: string; answer: string; share_with_shopper: boolean }) =>
+      call<{ ticket: Ticket }>(`/admin/v1/tickets/${id}/seller/answer`, { method: "POST", body: JSON.stringify({ answer, share_with_shopper }) }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["sbm-tickets"] }),
   })
 }
