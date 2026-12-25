@@ -136,3 +136,13 @@ export async function deliver(container: MedusaContainer, orderId: string) {
   await markOrderFulfillmentAsDeliveredWorkflow(container).run({ input: { orderId, fulfillmentId: f } })
   return f
 }
+
+/**
+ * True once the whole split is written: the group's packages (allocations, from the
+ * same fetch) and an order terms row for each (terms are written last).
+ */
+export async function groupReady(groups: any, g: { id: string; allocations?: unknown[] } | undefined): Promise<boolean> {
+  if (!g?.allocations?.length) return false
+  const terms = await groups.listOrderTerms({ order_group_id: g.id }, { select: ["id"] })
+  return terms.length >= g.allocations.length
+}

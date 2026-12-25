@@ -10,6 +10,8 @@ import { SELLER_MODULE } from "../../src/modules/seller"
 import { ORDER_GROUP_MODULE } from "../../src/modules/order-group"
 import { groupPlacedOrder, groupUngroupedOrders } from "../../src/lib/order-group/run"
 
+import { groupReady } from "../helpers/shop"
+
 jest.setTimeout(3 * 60 * 1000)
 
 type Row = Record<string, any>
@@ -96,9 +98,9 @@ medusaIntegrationTestRunner({
     // The split runs on order.placed; wait for it.
     async function groupFor(cartId: string) {
       const groups = getContainer().resolve(ORDER_GROUP_MODULE) as any
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 80; i++) {
         const [g] = await groups.listOrderGroups({ cart_id: cartId }, { relations: ["allocations"] })
-        if (g) return g
+        if (await groupReady(groups, g)) return g
         await new Promise((r) => setTimeout(r, 250))
       }
       throw new Error("no order group")

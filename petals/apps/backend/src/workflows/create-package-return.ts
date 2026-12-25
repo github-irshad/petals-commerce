@@ -8,6 +8,7 @@ import {
   cancelReturnRequestWorkflow,
   cancelReturnWorkflow,
   confirmReturnRequestWorkflow,
+  emitEventStep,
   releaseLockStep,
   requestItemReturnWorkflow,
 } from "@medusajs/medusa/core-flows"
@@ -16,6 +17,7 @@ import type OrderCareModuleService from "../modules/order-care/service"
 import { loadPackage } from "../lib/order-care/package"
 import { checkReturnRequest, historyEntry, pickupAddress, returnOptions, type CreateReturnInput, type ReturnStatus } from "../lib/order-care/returns"
 import { returnRisk } from "../lib/order-care/risk"
+import { RETURN_STATUS_CHANGED } from "../lib/order-care/return-moves"
 
 /*
  * A shopper's return request (#45, lifecycles §6), under the bag's lock:
@@ -146,6 +148,9 @@ export const createPackageReturnWorkflow = createWorkflow("create-package-return
   const medusa = transform({ plan, returnRequestId }, ({ plan, returnRequestId }) => ({ plan, return_request_id: returnRequestId }))
   returnMedusaStep(medusa)
   releaseLockStep({ key: cartId })
+  // The shopper's "return requested" message listens (#92).
+  const event = transform({ plan, returnRequestId }, ({ plan, returnRequestId }) => ({ eventName: RETURN_STATUS_CHANGED, data: { return_id: returnRequestId, order_id: plan.order_id, status: plan.status } }))
+  emitEventStep(event)
   const out = transform({ plan, returnRequestId }, ({ plan, returnRequestId }) => ({ id: returnRequestId, status: plan.status }))
   return new WorkflowResponse(out)
 })

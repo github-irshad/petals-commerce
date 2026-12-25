@@ -287,6 +287,7 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 | Seller user | invited, active, disabled | backend-schema §3.3 (built) |
 | Listing (product approval) | draft, pending, live, sent_back, inactive | backend-schema §4.1 |
 | Support ticket | new, acknowledged, waiting, resolved, escalated (built, §12) | backend-schema §5.3 |
+| Shopper message (#92) | sending → sent, failed or skipped; a failed (or stuck "sending", after 10 minutes) message is retried when the same event comes again, a sent one never is | backend-schema §5.1 |
 | Payout | scheduled, processing, paid, failed | backend-schema §6 (fee amounts from D3) |
 
 ---
