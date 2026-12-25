@@ -36,7 +36,7 @@ import { requireCurrentSession } from '../lib/shopper-session'
 import { ChangePhone, ConfirmEmail, EmailCode, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ListOrphanRefunds } from '../lib/payment-orphans'
-import { AdminTicketsQuery, AdminUpdateTicket, CreateGrievance, CreateProblem } from '../lib/support'
+import { AdminAskSeller, AdminReply, AdminSellerAnswer, AdminTicketsQuery, AdminUpdateTicket, CreateGrievance, CreateProblem, EscalateTicket, MyTicketsQuery, ShopperReply } from '../lib/support'
 import { ListMyOrders } from '../lib/shopper-orders'
 import { orderCareRoutes } from './order-care-routes'
 import { shippingRoutes } from './shipping-routes'
@@ -87,6 +87,11 @@ const noShopperProfileUpdate = (_req: unknown, res: { status: (n: number) => { j
 }
 const MIN = 60 * 1000
 const HOUR = 60 * MIN
+// Counts per signed-in shopper (the visitor when there is none).
+const customerKey = (req: Parameters<typeof visitorKey>[0]) => {
+  const id = (req as { auth_context?: { actor_id?: string } }).auth_context?.actor_id
+  return id ? `customer:${id}` : visitorKey(req)
+}
 
 // The product index declares filterable `status` and `sales_channel_ids`, so
 // the route narrows it to published products in the key's sales channels.
@@ -738,6 +743,58 @@ export default defineMiddlewares({
         ticketUpload,
         validateAndTransformBody(CreateProblem),
       ],
+    },
+    // My tickets (#186): the signed-in shopper's own tickets only, per-account limits.
+    {
+      method: ['GET'],
+      matcher: '/store/v1/tickets',
+      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-my-tickets', windowMs: MIN, max: 60 }), validateAndTransformQuery(MyTicketsQuery, {})],
+    },
+    {
+      matcher: '/store/v1/tickets/*',
+      middlewares: [authenticate('customer', ['session', 'bearer'])],
+    },
+    {
+      method: ['GET'],
+      matcher: '/store/v1/tickets/:id',
+      middlewares: [rateLimit({ name: 'store-my-ticket', windowMs: MIN, max: 60 })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/tickets/:id/messages',
+      bodyParser: false,
+      middlewares: [rateLimit({ name: 'store-ticket-reply', windowMs: HOUR, max: 30, key: customerKey }), ticketUpload, validateAndTransformBody(ShopperReply)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/tickets/:id/solve',
+      middlewares: [rateLimit({ name: 'store-ticket-move', windowMs: HOUR, max: 30, key: customerKey })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/tickets/:id/reopen',
+      middlewares: [rateLimit({ name: 'store-ticket-move', windowMs: HOUR, max: 30, key: customerKey })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/v1/tickets/:id/escalate',
+      middlewares: [rateLimit({ name: 'store-ticket-escalate', windowMs: 24 * HOUR, max: 5, key: customerKey }), validateAndTransformBody(EscalateTicket)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/tickets/:id/messages',
+      middlewares: [validateAndTransformBody(AdminReply)],
+    },
+    // Bring the seller in (#93)
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/tickets/:id/seller',
+      middlewares: [validateAndTransformBody(AdminAskSeller)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/tickets/:id/seller/answer',
+      middlewares: [validateAndTransformBody(AdminSellerAnswer)],
     },
     // Support tickets in admin (#47, #185)
     {

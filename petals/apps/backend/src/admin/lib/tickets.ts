@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 /** Grievances (#47) and reported problems (#185), via /admin/v1/tickets. */
 export type TicketType = "grievance" | "problem"
-export type TicketStatus = "new" | "acknowledged" | "resolved"
+export type TicketStatus = "new" | "acknowledged" | "waiting" | "resolved" | "escalated"
 export type Ticket = {
   id: string
   reference: string
@@ -30,9 +30,15 @@ export type Ticket = {
   admin_note: string | null
   acknowledge_overdue: boolean
   resolve_overdue: boolean
-  attachments: { id: string; mime_type: string; size_bytes: number }[]
+  attachments: { id: string; message_id: string | null; mime_type: string; size_bytes: number }[]
+  messages: { id: string; author_type: "shopper" | "team"; author_id: string | null; body: string; created_at: string }[]
+  resolved_by: "team" | "shopper" | null
+  reopened_count: number
+  escalated_to_id: string | null
+  escalated_from_id: string | null
+  seller: { id: string; name: string | null; asked_at: string | null; answer: string | null; answered_at: string | null } | null
 }
-export const TICKET_STATUS: Record<TicketStatus, string> = { new: "New", acknowledged: "Acknowledged", resolved: "Resolved" }
+export const TICKET_STATUS: Record<TicketStatus, string> = { new: "New", acknowledged: "Acknowledged", waiting: "Waiting for shopper", resolved: "Resolved", escalated: "Escalated to grievance" }
 export const TICKET_PAGE_SIZE = 20
 export type TicketView = "open" | "overdue" | TicketStatus | "all"
 
@@ -60,6 +66,33 @@ export function useUpdateTicket() {
   return useMutation({
     mutationFn: ({ id, ...body }: { id: string; status?: TicketStatus; resolution_note?: string; admin_note?: string | null }) =>
       call<{ ticket: Ticket }>(`/admin/v1/tickets/${id}`, { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["sbm-tickets"] }),
+  })
+}
+
+/** Our team's reply on a ticket (#186); the shopper gets a "you have a reply" email. */
+export function useReplyTicket() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: string }) => call<{ ticket: Ticket }>(`/admin/v1/tickets/${id}/messages`, { method: "POST", body: JSON.stringify({ body }) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["sbm-tickets"] }),
+  })
+}
+
+/** Bring the seller in (#93), and record their answer (optionally passed to the shopper). */
+export function useAskSeller() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, package_order_id }: { id: string; package_order_id?: string }) =>
+      call<{ ticket: Ticket }>(`/admin/v1/tickets/${id}/seller`, { method: "POST", body: JSON.stringify(package_order_id ? { package_order_id } : {}) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["sbm-tickets"] }),
+  })
+}
+export function useSellerAnswer() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, answer, share_with_shopper }: { id: string; answer: string; share_with_shopper: boolean }) =>
+      call<{ ticket: Ticket }>(`/admin/v1/tickets/${id}/seller/answer`, { method: "POST", body: JSON.stringify({ answer, share_with_shopper }) }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["sbm-tickets"] }),
   })
 }

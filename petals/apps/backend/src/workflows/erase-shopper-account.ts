@@ -9,6 +9,7 @@ import { SHOPPER_AUTH_MODULE } from "../modules/shopper-auth"
 import type ShopperAuthModuleService from "../modules/shopper-auth/service"
 import { clearWishlist } from "../lib/wishlist"
 import { eraseShopperTickets } from "../lib/support"
+import { deleteCartsWithAddresses } from "../lib/cart-retention"
 import { careInProgress, eraseShopperCare } from "../lib/order-care/privacy"
 import { ORDER_GROUP_MODULE } from "../modules/order-group"
 import type OrderGroupModuleService from "../modules/order-group/service"
@@ -30,7 +31,7 @@ import type OrderGroupModuleService from "../modules/order-group/service"
 
 const IN_PROGRESS = ["pending", "requires_action", "draft"]
 
-type Subject = { customer_id: string; phone: string | null; emails: string[]; identity_ids: string[] }
+type Subject = { customer_id: string; phone: string | null; emails: string[]; identity_ids: string[]; cart_address_ids?: string[] }
 
 const eraseShopperCheckStep = createStep("erase-shopper-check", async (input: { customer_id: string }, { container }) => {
   const orders = container.resolve(Modules.ORDER)
@@ -48,7 +49,10 @@ const eraseShopperCheckStep = createStep("erase-shopper-check", async (input: { 
   // Only a confirmed email: metadata.email_unconfirmed was never proved and could be someone else's.
   const emails = customer.email ? [customer.email.toLowerCase()] : []
   const identities = await container.resolve(Modules.AUTH).listAuthIdentities({ app_metadata: { customer_id: input.customer_id } } as never, { select: ["id"] })
-  return new StepResponse<Subject>({ customer_id: customer.id, phone: customer.phone, emails: [...new Set(emails)], identity_ids: identities.map((i) => i.id) })
+  // The bags' address rows (#80), collected up front so the delete step always knows them.
+  const bags = (await container.resolve(Modules.CART).listCarts({ customer_id: input.customer_id }, { select: ["id", "shipping_address_id", "billing_address_id"] })) as unknown as { shipping_address_id?: string | null; billing_address_id?: string | null }[]
+  const cart_address_ids = bags.flatMap((c) => [c.shipping_address_id, c.billing_address_id]).filter((a): a is string => !!a)
+  return new StepResponse<Subject>({ customer_id: customer.id, phone: customer.phone, emails: [...new Set(emails)], identity_ids: identities.map((i) => i.id), cart_address_ids })
 })
 
 const eraseShopperOrdersStep = createStep("erase-shopper-orders", async (s: Subject, { container }) => {
@@ -71,9 +75,14 @@ const eraseShopperOrdersStep = createStep("erase-shopper-orders", async (s: Subj
 
 const eraseShopperRecordsStep = createStep("erase-shopper-records", async (s: Subject, { container }) => {
   // Carts (they hold email and addresses).
+  // Deleting a bag leaves its address rows behind (#80), so they are deleted FIRST (the bag's
+  // references are ON DELETE SET NULL): if the step then fails, a retry still finds the bags.
+  // The ids collected by the check step are included too, so nothing is lost between attempts.
   const carts = container.resolve(Modules.CART)
-  const cartIds = (await carts.listCarts({ customer_id: s.customer_id }, { select: ["id"] })).map((c) => c.id)
-  if (cartIds.length) await carts.deleteCarts(cartIds)
+  const owned = (await carts.listCarts({ customer_id: s.customer_id }, { select: ["id", "shipping_address_id", "billing_address_id"] })) as unknown as { id: string; shipping_address_id?: string | null; billing_address_id?: string | null }[]
+  const addressIds = [...(s.cart_address_ids ?? []), ...owned.flatMap((c) => [c.shipping_address_id, c.billing_address_id])].filter((a): a is string => !!a)
+  const cartIds = owned.map((c) => c.id)
+  await deleteCartsWithAddresses(carts, cartIds, addressIds)
 
   // Newsletter sign-ups and the email on product requests (the request itself stays).
   if (s.emails.length) {

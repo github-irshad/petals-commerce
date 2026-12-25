@@ -56,8 +56,8 @@ export async function POST(req: NextRequest) {
       cache: "no-store",
       signal: AbortSignal.timeout(30_000),
     })
-    const data = (await res.json().catch(() => null)) as { ticket?: { reference: string; reply_via: string }; message?: string } | null
-    if (res.status === 201 && data?.ticket) return NextResponse.json({ ok: true, reference: data.ticket.reference, reply_via: data.ticket.reply_via })
+    const data = (await res.json().catch(() => null)) as { ticket?: { id?: string; reference: string; reply_via: string }; message?: string } | null
+    if (res.status === 201 && data?.ticket) return NextResponse.json({ ok: true, id: data.ticket.id, reference: data.ticket.reference, reply_via: data.ticket.reply_via })
     if (res.status === 401) return NextResponse.json({ ok: false, sessionExpired: true, message: "You've been signed out. Sign in again to send this." }, { status: 401 })
     if (res.status === 429) return NextResponse.json({ ok: false, message: "You've sent a lot of tickets in the last hour. Please wait a while and try again." }, { status: 429 })
     if (res.status === 404) return NextResponse.json({ ok: false, field: "order_id", message: "We couldn't find that order in your account." }, { status: 404 })

@@ -9,6 +9,8 @@ import Ticket from "./ticket"
 const TicketAttachment = model.define("support_ticket_attachment", {
   id: model.id({ prefix: "tkat" }).primaryKey(),
   ticket: model.belongsTo(() => Ticket, { mappedBy: "attachments" }),
+  // The reply it came with (#186); null for photos sent with the ticket itself
+  message_id: model.text().nullable(),
   file_key: model.text(),
   mime_type: model.text(),
   size_bytes: model.number(),

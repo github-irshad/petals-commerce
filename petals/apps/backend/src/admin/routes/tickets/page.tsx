@@ -1,10 +1,10 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { ChatBubbleLeftRight } from "@medusajs/icons"
-import { Badge, Button, Container, Heading, StatusBadge, Table, Tabs, Text, Textarea, toast } from "@medusajs/ui"
+import { Badge, Button, Checkbox, Container, Heading, Input, StatusBadge, Table, Tabs, Text, Textarea, toast } from "@medusajs/ui"
 import { useState } from "react"
-import { TICKET_PAGE_SIZE, TICKET_STATUS, useTickets, useUpdateTicket, whenIn, type Ticket, type TicketStatus, type TicketType, type TicketView } from "../../lib/tickets"
+import { TICKET_PAGE_SIZE, TICKET_STATUS, useAskSeller, useReplyTicket, useSellerAnswer, useTickets, useUpdateTicket, whenIn, type Ticket, type TicketStatus, type TicketType, type TicketView } from "../../lib/tickets"
 
-const COLOR: Record<TicketStatus, "blue" | "orange" | "green"> = { new: "blue", acknowledged: "orange", resolved: "green" }
+const COLOR: Record<TicketStatus, "blue" | "orange" | "green" | "purple" | "grey"> = { new: "blue", acknowledged: "orange", waiting: "purple", resolved: "green", escalated: "grey" }
 
 function Due({ t }: { t: Ticket }) {
   if (t.status === "resolved") return <Text size="small" className="text-ui-fg-subtle">Resolved {whenIn(t.resolved_at)}</Text>
@@ -20,6 +20,109 @@ function Due({ t }: { t: Ticket }) {
         Resolve by {whenIn(t.resolve_by)}
         {t.resolve_overdue ? " · overdue" : ""}
       </Text>
+    </div>
+  )
+}
+
+function Photos({ t, messageId }: { t: Ticket; messageId: string | null }) {
+  const photos = t.attachments.filter((a) => (a.message_id ?? null) === messageId)
+  if (!photos.length) return null
+  return (
+    <div className="flex flex-wrap gap-2">
+      {photos.map((a, i) => (
+        <a key={a.id} href={`/admin/v1/tickets/${t.id}/attachments/${a.id}`} className="text-ui-fg-interactive txt-small underline">
+          Photo {i + 1} ({Math.ceil(a.size_bytes / 1024)} KB)
+        </a>
+      ))}
+    </div>
+  )
+}
+
+/** Reply to the shopper (#186). They get a "you have a reply" email at their confirmed email, never the text. */
+function Reply({ t }: { t: Ticket }) {
+  const [body, setBody] = useState("")
+  const reply = useReplyTicket()
+  return (
+    <div className="flex flex-col gap-2">
+      <Textarea placeholder="Reply to the shopper (shown in their account)" maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} />
+      <Button
+        size="small"
+        className="self-start"
+        isLoading={reply.isPending}
+        onClick={() =>
+          body.trim().length < 2
+            ? toast.error("Write the reply first.")
+            : reply.mutate({ id: t.id, body: body.trim() }, { onSuccess: () => (setBody(""), toast.success("Reply sent. The ticket now waits for the shopper.")), onError: (e) => toast.error((e as Error).message) })
+        }
+      >
+        Send reply
+      </Button>
+    </div>
+  )
+}
+
+/**
+ * The issue is with the item (#93): bring in the seller of the ticket's
+ * package and record what they said. Sellers don't see tickets yet; our
+ * team contacts them (Seller Centre's screen comes later).
+ */
+function Seller({ t }: { t: Ticket }) {
+  const ask = useAskSeller()
+  const answer = useSellerAnswer()
+  const [pkg, setPkg] = useState("")
+  const [text, setText] = useState("")
+  const [share, setShare] = useState(true)
+  const open = ["new", "acknowledged", "waiting"].includes(t.status)
+  if (!t.order_id) return null
+  if (!t.seller) {
+    if (!open) return null
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {!t.package_order_id && <Input size="small" className="w-[240px]" placeholder="Package (order_…) if several" value={pkg} onChange={(e) => setPkg(e.target.value.trim())} />}
+        <Button
+          size="small"
+          variant="secondary"
+          isLoading={ask.isPending}
+          onClick={() => ask.mutate({ id: t.id, package_order_id: pkg || undefined }, { onSuccess: () => toast.success("Seller brought in. Contact them and record their answer here."), onError: (e) => toast.error((e as Error).message) })}
+        >
+          Bring the seller in
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-ui-border-base p-3">
+      <Text size="small">
+        <strong>Seller:</strong> {t.seller.name ?? t.seller.id} · asked {whenIn(t.seller.asked_at)}
+        {t.seller.answered_at ? ` · answered ${whenIn(t.seller.answered_at)}` : " · waiting for their answer"}
+      </Text>
+      {t.seller.answer && (
+        <Text size="small" className="whitespace-pre-line text-ui-fg-subtle">
+          {t.seller.answer}
+        </Text>
+      )}
+      {open && (
+        <>
+          <Textarea placeholder="What the seller said" maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />
+          <label className="flex items-center gap-2">
+            <Checkbox checked={share} onCheckedChange={(v) => setShare(v === true)} />
+            <Text size="small">Also send it to the shopper as our reply</Text>
+          </label>
+          <Button
+            size="small"
+            variant="secondary"
+            className="self-start"
+            isLoading={answer.isPending}
+            onClick={() =>
+              text.trim().length < 2
+                ? toast.error("Write the seller's answer first.")
+                : answer.mutate({ id: t.id, answer: text.trim(), share_with_shopper: share }, { onSuccess: () => (setText(""), toast.success("Saved.")), onError: (e) => toast.error((e as Error).message) })
+            }
+          >
+            Save seller&apos;s answer
+          </Button>
+        </>
+      )}
     </div>
   )
 }
@@ -48,23 +151,37 @@ function Detail({ t }: { t: Ticket }) {
       <Text size="small" className="whitespace-pre-line">
         {t.description}
       </Text>
-      {t.attachments.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {t.attachments.map((a, i) => (
-            <a key={a.id} href={`/admin/v1/tickets/${t.id}/attachments/${a.id}`} className="text-ui-fg-interactive txt-small underline">
-              Photo {i + 1} ({Math.ceil(a.size_bytes / 1024)} KB)
-            </a>
-          ))}
-        </div>
+      <Photos t={t} messageId={null} />
+      {(t.escalated_to_id || t.escalated_from_id) && (
+        <Text size="small" className="text-ui-fg-subtle">
+          {t.escalated_to_id ? `Escalated by the shopper to grievance ticket ${t.escalated_to_id}; handle it there.` : `Escalated from problem ticket ${t.escalated_from_id}.`}
+        </Text>
       )}
+      {t.messages.length > 0 && (
+        <ol className="flex flex-col gap-2">
+          {t.messages.map((m) => (
+            <li key={m.id} className={`rounded-md border p-3 ${m.author_type === "team" ? "border-ui-border-strong bg-ui-bg-base" : "border-ui-border-base bg-ui-bg-subtle"}`}>
+              <Text size="xsmall" className="text-ui-fg-subtle">
+                {m.author_type === "team" ? "Our team" : "Shopper"} · {whenIn(m.created_at)}
+              </Text>
+              <Text size="small" className="whitespace-pre-line">
+                {m.body}
+              </Text>
+              <Photos t={t} messageId={m.id} />
+            </li>
+          ))}
+        </ol>
+      )}
+      <Seller t={t} />
+      {["new", "acknowledged", "waiting"].includes(t.status) && t.customer_id && <Reply t={t} />}
       {t.status === "new" && (
         <Button size="small" variant="secondary" className="self-start" isLoading={update.isPending} onClick={() => save({ status: "acknowledged" }, "Marked as acknowledged.")}>
           Mark as acknowledged
         </Button>
       )}
-      {t.status === "resolved" ? (
+      {t.status === "escalated" ? null : t.status === "resolved" ? (
         <Text size="small">
-          <strong>Resolution:</strong> {t.resolution_note}
+          <strong>Resolution:</strong> {t.resolution_note ?? (t.resolved_by === "shopper" ? "Marked as solved by the shopper." : "—")}
         </Text>
       ) : (
         <>
@@ -118,6 +235,7 @@ function Row({ t }: { t: Ticket }) {
 const VIEWS: { key: TicketView; label: string }[] = [
   { key: "open", label: "Open" },
   { key: "overdue", label: "Overdue" },
+  { key: "waiting", label: "Waiting for shopper" },
   { key: "resolved", label: "Resolved" },
   { key: "all", label: "All" },
 ]
