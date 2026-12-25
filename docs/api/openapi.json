@@ -10490,6 +10490,23 @@
                                     }
                                   }
                                 }
+                              },
+                              "invoice": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "description": "The package's GST invoice once issued (#90); download it from /store/v1/orders/{id}/packages/{packageId}/invoice.",
+                                "properties": {
+                                  "number": {
+                                    "type": "string",
+                                    "example": "KL01/2627/00001"
+                                  },
+                                  "date": {
+                                    "type": "string",
+                                    "format": "date"
+                                  }
+                                }
                               }
                             }
                           }
@@ -13641,7 +13658,7 @@
         ],
         "summary": "Mark a package shipped (manual provider) (#91)",
         "operationId": "adminShipPackage",
-        "description": "Our team enters the courier name, AWB and https tracking link once the courier has picked it up. Creates the Medusa fulfilment (unless packed already) and its shipment with the label, so the shopper's shipped email goes out (#46). Until sellers accept and pack (#113, #114) a placed package can be shipped directly. Already shipped, cancelled or with a return: 400. Runs under the bag's lock, so two clicks ship once.",
+        "description": "Our team enters the courier name, AWB and https tracking link once the courier has picked it up. Creates the Medusa fulfilment (unless packed already) and its shipment with the label, so the shopper's shipped email goes out (#46); the GST invoice is then issued in the seller's name (#90). Until sellers accept and pack (#113, #114) a placed package can be shipped directly. Already shipped, cancelled or with a return: 400. Runs under the bag's lock, so two clicks ship once.",
         "security": [
           {
             "adminBearer": []
@@ -14195,6 +14212,343 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/store/v1/orders/{id}/packages/{packageId}/invoice": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Download a package's GST invoice (#90)",
+        "operationId": "storeGetPackageInvoice",
+        "description": "The package's GST tax invoice (issued in the seller's name when it shipped) as a PDF attachment, decrypted from private storage. Only the shopper who placed the order: someone else's order or package, the checkout record, or no invoice yet is 404. 20 a minute per visitor.",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The order Medusa placed from the bag (as in GET /store/v1/orders/{id})."
+          },
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/packages/{id}/invoice": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "A package's GST invoice and credit notes (#90)",
+        "operationId": "adminGetPackageInvoice",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The package (seller order) id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The package's invoice and credit notes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "invoice": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "string",
+                          "example": "KL01/2627/00001"
+                        },
+                        "invoice_date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "issued_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "taxable_value": {
+                          "type": "number"
+                        },
+                        "tax_total": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        },
+                        "place_of_supply": {
+                          "type": "string",
+                          "example": "29-Karnataka"
+                        },
+                        "buyer_gstin": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "credit_notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string",
+                            "example": "KL01C/2627/00001"
+                          },
+                          "note_date": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "can_issue": {
+                      "type": "boolean",
+                      "description": "Shipped, not cancelled and no invoice yet."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Issue a package's GST invoice now (#90)",
+        "operationId": "adminIssuePackageInvoice",
+        "description": "Normally issued automatically when the package ships. Use when that failed (e.g. the seller had no GSTIN on file). Idempotent: a second call returns the same invoice; issued invoices never change. Not shipped, cancelled or no seller GSTIN: 400.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The package (seller order) id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The package's invoice and credit notes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "invoice": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "string",
+                          "example": "KL01/2627/00001"
+                        },
+                        "invoice_date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "issued_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "taxable_value": {
+                          "type": "number"
+                        },
+                        "tax_total": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        },
+                        "place_of_supply": {
+                          "type": "string",
+                          "example": "29-Karnataka"
+                        },
+                        "buyer_gstin": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "credit_notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string",
+                            "example": "KL01C/2627/00001"
+                          },
+                          "note_date": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "can_issue": {
+                      "type": "boolean",
+                      "description": "Shipped, not cancelled and no invoice yet."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/packages/{id}/invoice/file": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Download a package's GST invoice PDF (#90)",
+        "operationId": "adminGetPackageInvoiceFile",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The package (seller order) id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
