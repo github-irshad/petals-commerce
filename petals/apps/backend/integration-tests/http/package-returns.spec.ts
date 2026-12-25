@@ -309,5 +309,38 @@ medusaIntegrationTestRunner({
       expect(await cleanReturnPhotos(container, { now: later, storage: flaky })).toEqual({ deleted: 1, failed: 0 })
       expect(await care.listReturnPhotos({ id: [a, b] })).toEqual([])
     })
+
+    it("completes a return with nothing due, and keeps one with money due but nothing left as accepted with a failed refund", async () => {
+      const container = getContainer()
+      const asha = await signUp("9899999999")
+      const care = container.resolve(ORDER_CARE_MODULE) as any
+      const { orderId, group } = await placeOrder(api, container, shop, ["Saree", "Dupatta"], asha)
+      const pkg = group.allocations[0].order_id
+      await deliver(container, pkg)
+      const take = async (title: string) => {
+        const line = await lineOf(pkg, title)
+        const r = (await request(orderId, pkg, { items: [{ line_item_id: line.id, quantity: 1, reason: "too_small" }], pickup: { type: "delivery" } }, asha)).data.return
+        for (const to of ["pickup_scheduled", "picked_up", "received"]) await move(r.id, to)
+        return r.id as string
+      }
+      // Nothing due (a fully discounted item): refunded with no money moved.
+      const free = await take("Saree")
+      const [item] = await care.listReturnItems({ return_request_id: free })
+      await care.updateReturnItems({ id: item.id, amount: 0 })
+      expect((await move(free, "accepted")).data.return).toMatchObject({ status: "refunded", refund: null })
+      expect(rzp.refunds).toEqual([])
+
+      // Money due, but the package's share is already used up: stays accepted, failed refund for the team, never "Refunded".
+      await care.createPackageRefunds({ order_id: pkg, order_group_id: group.id, kind: "cancellation", source_id: "pcan_test", method: "original", amount: Number(group.allocations[0].amount), currency_code: "inr", status: "refunded" })
+      const due = await take("Dupatta")
+      const accepted = (await move(due, "accepted")).data.return
+      expect(accepted).toMatchObject({ status: "accepted", refund: { status: "failed", error: expect.stringMatching(/nothing is left to refund/) } })
+      expect(rzp.refunds).toEqual([])
+      const view = (await api.get(`/store/v1/orders/${orderId}`, asha)).data.order.packages[0]
+      expect(view.return).toMatchObject({ status: "accepted", label: "Refund on the way" })
+      // The job doesn't keep retrying it; it waits for a person.
+      expect(await retryPackageRefunds(container)).toEqual({ refunded: 0, failed: 0 })
+      expect((await api.get(`/admin/v1/returns/${due}`, admin)).data.return.status).toBe("accepted")
+    })
   },
 })

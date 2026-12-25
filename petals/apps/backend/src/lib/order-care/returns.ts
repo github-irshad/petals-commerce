@@ -134,6 +134,13 @@ export function returnLineValue(line: { total: number; quantity: number }, quant
   return round2(Math.min(total, (total / line.quantity) * Math.min(quantity, line.quantity)))
 }
 
+/** The money due on a return: the sum of its item values, and whether every one is a finite number. */
+export function returnDue(amounts: unknown[]) {
+  const nums = amounts.map((a) => (a === null || a === undefined || a === "" ? Number.NaN : Number(a)))
+  const finite = nums.every((n) => Number.isFinite(n) && n >= 0)
+  return { finite, value: finite ? round2(nums.reduce((a, n) => a + n, 0)) : 0 }
+}
+
 /** An item is returnable when its product allows it and it isn't skin or hair care. */
 export function itemReturnable(item: PackageInfo["items"][number]): { ok: boolean; why: "hygiene" | "not_returnable" | null } {
   if (item.categories.some((c) => RETURN_RULES.not_returnable_categories.includes(c))) return { ok: false, why: "hygiene" }

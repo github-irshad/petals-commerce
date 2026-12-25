@@ -1,4 +1,4 @@
-import { returnLineValue } from "../returns"
+import { returnDue, returnLineValue } from "../returns"
 
 describe("return refund value (#45)", () => {
   it("is the share of the discounted line total", () => {
@@ -19,5 +19,14 @@ describe("return refund value (#45)", () => {
     expect(returnLineValue({ total: 0, quantity: 2 }, 2)).toBe(0)
     // 3 × ₹500 with ₹150 off: ₹450 a unit.
     expect(returnLineValue({ total: 1350, quantity: 3 }, 1)).toBe(450)
+  })
+
+  it("says when nothing is due, and refuses values that aren't numbers", () => {
+    expect(returnDue([0, "0"])).toEqual({ finite: true, value: 0 })
+    expect(returnDue([850, "450.5"])).toEqual({ finite: true, value: 1300.5 })
+    expect(returnDue([850, Number.NaN]).finite).toBe(false)
+    expect(returnDue([Infinity]).finite).toBe(false)
+    expect(returnDue([undefined]).finite).toBe(false)
+    expect(returnDue([-5]).finite).toBe(false)
   })
 })
