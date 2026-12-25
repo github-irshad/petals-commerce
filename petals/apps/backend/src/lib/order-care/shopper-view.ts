@@ -1,7 +1,9 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ORDER_CARE_MODULE } from "../../modules/order-care"
 import type OrderCareModuleService from "../../modules/order-care/service"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { CANCEL_REASON_LABEL, shopperCancelOption, type CancelOption } from "./cancel"
+import { OPEN_RETURN, RETURN_LABEL, RETURN_RULES, shopperReturnView, type ReturnRow } from "./returns"
 
 /*
  * What the shopper sees about cancellations and refunds on the orders list
@@ -21,7 +23,7 @@ export const GROUP_LABEL: Record<GroupStatus, string> = {
 /** Today as an IST calendar date. */
 export const todayIst = (now = new Date()) => new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10)
 
-const FINISHED = ["delivered", "returned", "refunded", "return_closed"]
+const FINISHED = ["delivered", "returned"]
 
 export function groupStatus(packages: { status: string; return_until: string | null }[], today = todayIst()): GroupStatus {
   if (!packages.length) return "placed"
@@ -76,22 +78,79 @@ export async function cancelViews(container: MedusaContainer, packages: { order_
 
 type PackageLike = { order_id: string; status: string; return_until: string | null }
 
-/** Adds the group status and each package's cancel state to GET /store/v1/orders. */
+type ReturnView = ReturnType<typeof shopperReturnView>
+
+/** Each package's latest return (not counting cancelled ones once a newer exists) and whether a new one can start (#45). */
+export async function returnViews(container: MedusaContainer, packages: PackageLike[], today = todayIst()) {
+  const ids = packages.map((p) => p.order_id)
+  const out = new Map<string, { return: ReturnView | null; return_option: { can_return: boolean; return_until: string | null } }>()
+  if (!ids.length) return out
+  const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
+  const [rows, refunds] = await Promise.all([
+    care.listReturnRequests({ order_id: ids }, { relations: ["items"], order: { created_at: "DESC" } }) as unknown as Promise<ReturnRow[]>,
+    care.listPackageRefunds({ order_id: ids, kind: "return" }, { select: ["source_id", "status", "amount", "method", "upi_last4", "refunded_at"] }) as unknown as Promise<{ source_id: string; status: string; amount: unknown; method: string; upi_last4: string | null; refunded_at: unknown }[]>,
+  ])
+  for (const p of packages) {
+    const mine = rows.filter((r) => r.order_id === p.order_id)
+    const latest = mine[0]
+    const open = mine.some((r) => OPEN_RETURN.includes(r.status))
+    const done = mine.some((r) => r.status === "refunded")
+    out.set(p.order_id, {
+      return: latest ? shopperReturnView(latest, refunds.find((f) => f.source_id === latest.id) ?? null) : null,
+      return_option: { can_return: p.status === "delivered" && !open && !done && !!p.return_until && p.return_until >= today, return_until: p.return_until },
+    })
+  }
+  return out
+}
+
+const withReturn = <P extends PackageLike & { label?: string }>(p: P, r: { return: ReturnView | null; return_option: { can_return: boolean; return_until: string | null } } | undefined) => ({
+  ...p,
+  // The return's own step replaces Medusa's "Return requested" / "Returned" label (lifecycles §6).
+  ...(r?.return && r.return.status !== "cancelled" ? { label: RETURN_LABEL[r.return.status] } : {}),
+  return: r?.return ?? null,
+  return_option: r?.return_option ?? { can_return: false, return_until: p.return_until },
+})
+
+/** Adds the group status and each package's cancel and return state to GET /store/v1/orders. */
 export async function withCareList<T extends { orders: { packages: PackageLike[] }[] }>(container: MedusaContainer, page: T) {
-  const views = await cancelViews(container, page.orders.flatMap((o) => o.packages))
+  const all = page.orders.flatMap((o) => o.packages)
+  const [views, returns] = await Promise.all([cancelViews(container, all), returnViews(container, all)])
   const today = todayIst()
   return {
     ...page,
     orders: page.orders.map((o) => {
       const status = groupStatus(o.packages, today)
-      return { ...o, status, status_label: GROUP_LABEL[status], packages: o.packages.map((p) => ({ ...p, cancel: views.get(p.order_id) ?? null })) }
+      return { ...o, status, status_label: GROUP_LABEL[status], packages: o.packages.map((p) => withReturn({ ...p, cancel: views.get(p.order_id) ?? null }, returns.get(p.order_id))) }
     }),
   }
 }
 
-/** Adds the group status and each package's cancel state to GET /store/v1/orders/:id. */
-export async function withCareDetail<T extends { packages: PackageLike[] }>(container: MedusaContainer, order: T) {
-  const views = await cancelViews(container, order.packages)
+type DetailPackage = PackageLike & { items: { id: string; returnable: boolean }[] }
+
+/** Adds the group status, each package's cancel and return state, and the hygiene rule on items, to GET /store/v1/orders/:id. */
+export async function withCareDetail<T extends { packages: DetailPackage[] }>(container: MedusaContainer, order: T) {
+  const [views, returns, hygiene] = await Promise.all([cancelViews(container, order.packages), returnViews(container, order.packages), hygieneItems(container, order.packages.map((p) => p.order_id))])
   const status = groupStatus(order.packages)
-  return { ...order, status, status_label: GROUP_LABEL[status], packages: order.packages.map((p) => ({ ...p, cancel: views.get(p.order_id) ?? null })) }
+  return {
+    ...order,
+    status,
+    status_label: GROUP_LABEL[status],
+    packages: order.packages.map((p) =>
+      withReturn({ ...p, cancel: views.get(p.order_id) ?? null, items: p.items.map((i) => (hygiene.has(i.id) ? { ...i, returnable: false, not_returnable_reason: "hygiene" as const } : { ...i, not_returnable_reason: i.returnable ? null : ("not_returnable" as const) })) }, returns.get(p.order_id))
+    ),
+  }
+}
+
+/** Line items that are skin or hair care (not returnable once delivered, #45). One query for every package. */
+async function hygieneItems(container: MedusaContainer, orderIds: string[]) {
+  if (!orderIds.length) return new Set<string>()
+  const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "order", fields: ["id", "items.id", "items.product.categories.handle", "items.product.categories.parent_category.handle"], filters: { id: orderIds } })
+  const out = new Set<string>()
+  for (const o of data as Record<string, any>[]) {
+    for (const i of (o.items ?? []) as Record<string, any>[]) {
+      const handles = ((i?.product?.categories ?? []) as Record<string, any>[]).flatMap((c) => [c?.handle, c?.parent_category?.handle])
+      if (handles.some((h) => RETURN_RULES.not_returnable_categories.includes(h))) out.add(i.id)
+    }
+  }
+  return out
 }
