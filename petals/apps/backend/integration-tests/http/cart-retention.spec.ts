@@ -1,7 +1,8 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
-import { CART_RETENTION, deleteAbandonedCarts } from "../../src/lib/cart-retention"
+import { CART_RETENTION, deleteAbandonedCarts, deleteCartsWithAddresses } from "../../src/lib/cart-retention"
 import { ORDER_GROUP_MODULE } from "../../src/modules/order-group"
+import { eraseShopperAccountWorkflow } from "../../src/workflows/erase-shopper-account"
 
 jest.setTimeout(3 * 60 * 1000)
 
@@ -124,11 +125,29 @@ medusaIntegrationTestRunner({
     it("cleans up addresses left behind by bags deleted before, but never one a bag still uses", async () => {
       const live = await bag(1)
       const [orphan] = await carts().createAddresses([{ first_name: "Old", address_1: "9 Lane", city: "Kochi", country_code: "in" }] as never)
-      await sql().raw("update cart_address set created_at = ? where id = any(?)", [ago(40), [orphan.id, ...live.addresses]])
-      const r = await deleteAbandonedCarts(getContainer(), { now })
+      // The live bag's addresses are older, so they come first: they must not use up the limit.
+      await sql().raw("update cart_address set created_at = ? where id = any(?)", [ago(50), live.addresses])
+      await sql().raw("update cart_address set created_at = ? where id = ?", [ago(40), orphan.id])
+      const r = await deleteAbandonedCarts(getContainer(), { now, rules: { ...CART_RETENTION, orphan_addresses_per_run: 1 } })
       expect(r.orphan_addresses_deleted).toBe(1)
       expect(await addressesLeft([orphan.id])).toBe(0)
       expect(await addressesLeft(live.addresses)).toBe(2)
+    })
+
+    it("erasing an account deletes its bags' addresses even when a first attempt fails part-way", async () => {
+      const container = getContainer()
+      const [c] = await container.resolve(Modules.CUSTOMER).createCustomers([{ email: "erase@example.com", has_account: true }])
+      const mine = await bag(1, { customer_id: c.id })
+      // A first attempt fails between the two deletes (the shared helper erasure and retention use).
+      const failing = { deleteAddresses: (ids: string[]) => carts().deleteAddresses(ids), deleteCarts: async () => Promise.reject(new Error("database went away")) }
+      await expect(deleteCartsWithAddresses(failing, [mine.id], mine.addresses)).rejects.toThrow()
+      // Addresses go first; the bag is still there for the retry.
+      expect(await addressesLeft(mine.addresses)).toBe(0)
+      expect(await exists(mine.id)).toBe(true)
+      // The retry (erasure run again) finishes the job.
+      await eraseShopperAccountWorkflow(container).run({ input: { customer_id: c.id } })
+      expect(await exists(mine.id)).toBe(false)
+      expect(await addressesLeft(mine.addresses)).toBe(0)
     })
   },
 })
