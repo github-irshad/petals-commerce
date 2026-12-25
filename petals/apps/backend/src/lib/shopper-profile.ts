@@ -4,6 +4,7 @@ import { z } from "@medusajs/framework/zod"
 import { confirmCode, customerIdFor, IndianMobile, PHONE_PROVIDER, sendCode } from "./shopper-otp"
 import { customerToken } from "./shopper-session"
 import { changeShopperPhoneWorkflow } from "../workflows/change-shopper-phone"
+import { setMessagePrefs } from "./messages/preferences"
 
 /*
  * Shopper profile (board #162, design: Account › Profile). Only these fields
@@ -70,11 +71,9 @@ export async function updateProfile(container: MedusaContainer, customerId: stri
     if (Object.keys(sizes).length) meta.sizes = sizes
     else meta.sizes = ""
   }
-  if (input.message_prefs !== undefined) {
-    const prev = (meta.message_prefs ?? {}) as Record<string, unknown>
-    meta.message_prefs = { ...prev, ...input.message_prefs }
-  }
   await container.resolve(Modules.CUSTOMER).updateCustomers(customerId, { ...update, metadata: meta } as never)
+  // Message choices live in their own model with consent times (#92), never in metadata.
+  if (input.message_prefs !== undefined && Object.keys(input.message_prefs).length) await setMessagePrefs(container, customerId, input.message_prefs)
 }
 
 /** Texts a code to the new number. Whether it's free is checked only once the code proves the shopper holds it. */

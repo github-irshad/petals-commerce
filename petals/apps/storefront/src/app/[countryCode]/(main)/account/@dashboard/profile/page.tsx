@@ -1,6 +1,7 @@
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { retrieveCustomer } from "@lib/data/customer"
+import { getMessagePrefs } from "@lib/data/account-profile"
 import ProfileView from "@modules/account/components/profile-view"
 import YourData from "@modules/account/components/your-data"
 
@@ -12,12 +13,11 @@ export const metadata: Metadata = {
 const str = (v: unknown) => (typeof v === "string" ? v : "")
 
 export default async function Profile() {
-  const customer = await retrieveCustomer()
+  const [customer, messagePrefs] = await Promise.all([retrieveCustomer(), getMessagePrefs()])
   if (!customer) notFound()
 
   const meta = (customer.metadata ?? {}) as Record<string, unknown>
   const sizes = (meta.sizes && typeof meta.sizes === "object" ? meta.sizes : {}) as Record<string, unknown>
-  const prefs = (meta.message_prefs && typeof meta.message_prefs === "object" ? meta.message_prefs : {}) as Record<string, unknown>
 
   return (
     <ProfileView
@@ -29,7 +29,8 @@ export default async function Profile() {
         confirmedEmail: customer.email ?? null,
         birthday: str(meta.birthday),
         sizes: { top: str(sizes.top), bottom: str(sizes.bottom), shoe: str(sizes.shoe) },
-        prefs: { picks: prefs.picks === true, offers: prefs.offers === true },
+        // Kept server-side with consent times (#92); null when they couldn't be loaded.
+        prefs: messagePrefs,
       }}
     >
       <YourData phone={customer.phone ?? null} />

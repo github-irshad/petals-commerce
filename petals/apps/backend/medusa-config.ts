@@ -189,6 +189,9 @@ module.exports = defineConfig({
       resolve: './src/modules/support',
     },
     {
+      resolve: './src/modules/shopper-messages',
+    },
+    {
       resolve: './src/modules/order-care',
     },
     // Package shipping and tracking (#91): courier, AWB, package status and its event log.

@@ -9,6 +9,7 @@ import { confirmCode, sendCode } from "./shopper-otp"
 import { eraseShopperAccountWorkflow } from "../workflows/erase-shopper-account"
 import { wishlistIds } from "./wishlist"
 import { exportShopperTickets } from "./support"
+import { exportShopperMessages } from "./messages/privacy"
 import { exportShopperCare } from "./order-care/privacy"
 
 /*
@@ -99,6 +100,8 @@ export async function exportShopperData(container: MedusaContainer, customerId: 
     product_requests: reqs,
     // Grievances and reported problems (#47, #185)
     support_tickets: await exportShopperTickets(container, customerId, emails),
+    // SMS / WhatsApp choices and the messages we sent (#92)
+    messages: await exportShopperMessages(container, customerId),
     // Package cancellations and refunds (#44); UPI IDs only as their last 4 characters
     ...(await exportShopperCare(container, customerId)),
   }
