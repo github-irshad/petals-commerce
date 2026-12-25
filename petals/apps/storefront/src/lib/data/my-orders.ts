@@ -109,6 +109,8 @@ export type OrderDetail = {
     arrives_from: string | null
     arrives_to: string | null
     tracking: { number: string; url: string | null; courier?: string | null } | null
+    /** The package's GST invoice once it ships (#90). */
+    invoice?: { number: string; date: string } | null
     steps: OrderStep[]
     return_window_days: number
     return_until: string | null

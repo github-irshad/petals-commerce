@@ -228,6 +228,9 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
         "fulfillments.labels.tracking_number",
         "fulfillments.labels.tracking_url",
         ...SHIPMENT_DETAIL_FIELDS,
+        // The package's GST invoice once issued (#90): number and date only.
+        "invoice.number",
+        "invoice.invoice_date",
         "items.id",
         "items.title",
         "items.product_title",
@@ -299,6 +302,7 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
           arrives_to: (t?.arrives_to as string | undefined) ?? null,
           tracking: shipmentTracking(o.package_shipment) ?? (label ? { number: String(label.tracking_number), url: typeof label.tracking_url === "string" && /^https:\/\//.test(label.tracking_url) ? label.tracking_url : null } : null),
           steps: shipmentSteps,
+          invoice: o.invoice?.number ? { number: String(o.invoice.number), date: String(o.invoice.invoice_date) } : null,
           return_window_days: window,
           return_until: s.delivered_at && window > 0 ? addDays(s.delivered_at, window) : null,
           items: ((o.items ?? []) as Row[]).map((i) => ({

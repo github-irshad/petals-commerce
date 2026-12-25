@@ -40,6 +40,7 @@ import { AdminTicketsQuery, AdminUpdateTicket, CreateGrievance, CreateProblem } 
 import { ListMyOrders } from '../lib/shopper-orders'
 import { orderCareRoutes } from './order-care-routes'
 import { shippingRoutes } from './shipping-routes'
+import { invoiceRoutes } from './invoice-routes'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { StoreListingQuery } from '../lib/store-listing'
 import { SellerProductsQuery } from '../lib/seller-product-list'
@@ -840,5 +841,7 @@ export default defineMiddlewares({
     ...orderCareRoutes,
     // Package shipping and tracking (#91)
     ...shippingRoutes,
+    // GST invoices per package (#90)
+    ...invoiceRoutes,
   ],
 })
