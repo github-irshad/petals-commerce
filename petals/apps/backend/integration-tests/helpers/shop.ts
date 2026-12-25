@@ -105,12 +105,16 @@ export async function placeOrder(api: Api, container: MedusaContainer, shop: { r
   const { data: done } = await api.post(`/store/carts/${cartId}/complete`, {}, who)
   if (done.type !== "order") throw new Error(`not placed: ${JSON.stringify(done).slice(0, 300)}`)
   const groups = container.resolve(ORDER_GROUP_MODULE) as any
-  for (let i = 0; i < 40; i++) {
+  // Wait for the whole split, not just the group row: order terms are written last, after the seller links.
+  for (let i = 0; i < 80; i++) {
     const [g] = await groups.listOrderGroups({ cart_id: cartId }, { relations: ["allocations"] })
-    if (g) return { orderId: done.order.id as string, group: g as { id: string; allocations: { order_id: string; amount: unknown; seller_id: string | null }[] }, cartId }
+    if (g && g.allocations.length) {
+      const terms = await groups.listOrderTerms({ order_group_id: g.id }, { select: ["id"] })
+      if (terms.length >= g.allocations.length) return { orderId: done.order.id as string, group: g as { id: string; allocations: { order_id: string; amount: unknown; seller_id: string | null }[] }, cartId }
+    }
     await new Promise((r) => setTimeout(r, 250))
   }
-  throw new Error("no order group")
+  throw new Error("order group not fully placed")
 }
 
 const itemsOf = async (container: MedusaContainer, orderId: string) => {
