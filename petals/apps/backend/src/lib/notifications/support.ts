@@ -30,6 +30,42 @@ export function safeErrorCode(e: unknown): string {
   return typeof err.name === "string" ? err.name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 40) || "Error" : "Error"
 }
 
+/**
+ * "You have a reply" (#186), after our team replies on a ticket. Only to
+ * the account's CONFIRMED email (customer.email, set by email verification;
+ * never the address typed on a form), and never the reply itself, which
+ * can hold personal details: just the reference and a link to sign in and
+ * read it. Once per reply (idempotency key). No confirmed email: nothing
+ * is sent (SMS and WhatsApp come with #92).
+ */
+export async function notifyTicketReply(container: MedusaContainer, ticketId: string, messageId: string) {
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+  const support: SupportModuleService = container.resolve(SUPPORT_MODULE)
+  const [t] = await support.listTickets({ id: ticketId }, { take: 1 })
+  if (!t?.customer_id) return { sent: false as const, reason: "no_account" as const }
+  const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "customer", fields: ["id", "email", "has_account"], filters: { id: t.customer_id } })
+  const c = data[0] as { email?: string | null; has_account?: boolean } | undefined
+  const email = c?.has_account === true && typeof c.email === "string" && c.email.includes("@") ? c.email : null
+  if (!email) return { sent: false as const, reason: "no_confirmed_email" as const }
+  try {
+    await container.resolve(Modules.NOTIFICATION).createNotifications({
+      to: email,
+      channel: "email",
+      template: "shopper-ticket-reply",
+      data: { reference: ticketReference(t.type as "grievance" | "problem", t.display_id), ticket_id: t.id },
+      resource_id: t.id,
+      resource_type: "support_ticket",
+      receiver_id: t.customer_id,
+      trigger_type: "shopper-ticket-reply",
+      idempotency_key: `ticket-reply:${messageId}`,
+    })
+    return { sent: true as const }
+  } catch (e) {
+    logger.warn(`Ticket reply email for ${t.id} failed (${safeErrorCode(e)})`)
+    return { sent: false as const, reason: "failed" as const }
+  }
+}
+
 export async function acknowledgeGrievance(container: MedusaContainer, ticketId: string) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const support: SupportModuleService = container.resolve(SUPPORT_MODULE)

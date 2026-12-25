@@ -30,7 +30,7 @@ export type CreateTicketInput = {
   photos_base64?: string[]
 }
 
-const checkTicketPhotosStep = createStep("check-ticket-photos", async (input: { photos_base64?: string[] }) => {
+export const checkTicketPhotosStep = createStep("check-ticket-photos", async (input: { photos_base64?: string[] }) => {
   const photos = input.photos_base64 ?? []
   if (photos.length > MAX_TICKET_PHOTOS) throw new MedusaError(MedusaError.Types.INVALID_DATA, `Add up to ${MAX_TICKET_PHOTOS} photos.`)
   const out: string[] = []
@@ -38,7 +38,7 @@ const checkTicketPhotosStep = createStep("check-ticket-photos", async (input: { 
   return new StepResponse(out)
 })
 
-const createTicketStep = createStep(
+export const createTicketStep = createStep(
   "create-ticket",
   async (input: CreateTicketInput, { container }) => {
     const support: SupportModuleService = container.resolve(SUPPORT_MODULE)
@@ -56,9 +56,9 @@ const createTicketStep = createStep(
   }
 )
 
-const storeTicketPhotosStep = createStep(
+export const storeTicketPhotosStep = createStep(
   "store-ticket-photos",
-  async (input: { ticket_id: string; photos: string[] }, { container }) => {
+  async (input: { ticket_id: string; message_id?: string | null; photos: string[] }, { container }) => {
     const support: SupportModuleService = container.resolve(SUPPORT_MODULE)
     const keys: string[] = []
     try {
@@ -69,7 +69,7 @@ const storeTicketPhotosStep = createStep(
         const key = `support/${input.ticket_id}/${randomUUID()}.webp.enc`
         await getPrivateStorage().put(key, encryptFile(file, key), "application/octet-stream")
         keys.push(key)
-        rows.push({ ticket_id: input.ticket_id, file_key: key, mime_type: "image/webp", size_bytes: file.length, sha256: createHash("sha256").update(file).digest("hex") })
+        rows.push({ ticket_id: input.ticket_id, message_id: input.message_id ?? null, file_key: key, mime_type: "image/webp", size_bytes: file.length, sha256: createHash("sha256").update(file).digest("hex") })
       }
       if (rows.length) await support.createTicketAttachments(rows as never)
     } catch (e) {
@@ -116,10 +116,10 @@ const updateTicketStep = createStep(
     if (to !== from) {
       update.status = to
       if (to === "acknowledged" || (to === "resolved" && !before.acknowledged_at)) update.acknowledged_at = now
-      if (to === "resolved") update.resolved_at = now
+      if (to === "resolved") Object.assign(update, { resolved_at: now, resolved_by: "team" })
     }
     const after = await support.updateTickets(update as never)
-    const restore = { id: before.id, status: before.status, admin_note: before.admin_note, resolution_note: before.resolution_note, acknowledged_at: before.acknowledged_at, resolved_at: before.resolved_at }
+    const restore = { id: before.id, status: before.status, admin_note: before.admin_note, resolution_note: before.resolution_note, acknowledged_at: before.acknowledged_at, resolved_at: before.resolved_at, resolved_by: before.resolved_by }
     return new StepResponse(after, restore)
   },
   async (restore, { container }) => {

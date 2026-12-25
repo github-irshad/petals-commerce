@@ -7,7 +7,7 @@ import { updateSupportTicketWorkflow } from "../../../../../workflows/support-ti
 
 async function one(req: AuthenticatedMedusaRequest) {
   const support: SupportModuleService = req.scope.resolve(SUPPORT_MODULE)
-  const [row] = /^tkt_[A-Za-z0-9]{1,60}$/.test(req.params.id) ? await support.listTickets({ id: req.params.id }, { relations: ["attachments"], take: 1 }) : []
+  const [row] = /^tkt_[A-Za-z0-9]{1,60}$/.test(req.params.id) ? await support.listTickets({ id: req.params.id }, { relations: ["attachments", "messages"], take: 1 }) : []
   if (!row) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Ticket not found.")
   return adminTicketView(row as never)
 }

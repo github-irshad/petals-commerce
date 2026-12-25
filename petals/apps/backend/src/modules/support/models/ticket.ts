@@ -1,5 +1,6 @@
 import { model } from "@medusajs/framework/utils"
 import TicketAttachment from "./ticket-attachment"
+import TicketMessage from "./ticket-message"
 
 /**
  * One support ticket (Sprint 5): a grievance (#47, Consumer Protection
@@ -18,7 +19,8 @@ const Ticket = model
     id: model.id({ prefix: "tkt" }).primaryKey(),
     display_id: model.autoincrement(),
     type: model.enum(["grievance", "problem"]),
-    status: model.enum(["new", "acknowledged", "resolved"]).default("new"),
+    // waiting: our team replied and waits for the shopper; escalated: a problem passed to the grievance officer (#186)
+    status: model.enum(["new", "acknowledged", "waiting", "resolved", "escalated"]).default("new"),
     // The brand's sales channel the ticket came through (its grievance officer and emails)
     sales_channel_id: model.text(),
     // Signed-in shopper; null for a guest grievance (or after account erasure)
@@ -45,9 +47,18 @@ const Ticket = model
     resolution_note: model.text().nullable(),
     // Internal note, never shown to the shopper
     admin_note: model.text().nullable(),
+    // Who marked it resolved: the team (with a note) or the shopper ("Mark as solved")
+    resolved_by: model.enum(["team", "shopper"]).nullable(),
+    reopened_count: model.number().default(0),
+    // A problem escalated to the grievance officer points to its grievance; the grievance points back
+    escalated_to_id: model.text().nullable(),
+    escalated_from_id: model.text().nullable(),
+    // Last message from either side, for the shopper's list
+    last_message_at: model.dateTime().nullable(),
     attachments: model.hasMany(() => TicketAttachment, { mappedBy: "ticket" }),
+    messages: model.hasMany(() => TicketMessage, { mappedBy: "ticket" }),
   })
-  .cascades({ delete: ["attachments"] })
+  .cascades({ delete: ["attachments", "messages"] })
   .indexes([
     { on: ["type", "status", "created_at"] },
     { on: ["customer_id", "status"] },

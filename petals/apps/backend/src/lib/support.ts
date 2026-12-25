@@ -23,7 +23,7 @@ import { getPrivateStorage } from "./private-storage"
  */
 
 export type TicketType = "grievance" | "problem"
-export type TicketStatus = "new" | "acknowledged" | "resolved"
+export type TicketStatus = "new" | "acknowledged" | "waiting" | "resolved" | "escalated"
 
 export const PROBLEM_TOPICS = ["delivery", "damaged_or_wrong", "return_or_refund", "payment", "account", "other"] as const
 export type ProblemTopic = (typeof PROBLEM_TOPICS)[number]
@@ -59,16 +59,41 @@ export function dueDates(filedAt: Date) {
   return { acknowledge_by: new Date(filedAt.getTime() + ACKNOWLEDGE_HOURS * 3_600_000), resolve_by: addOneMonth(filedAt) }
 }
 
+/** Ticket rules in one place (#186). */
+export const SUPPORT_RULES = {
+  // A shopper can reopen a resolved ticket for this many days after it was resolved
+  reopen_days: 7,
+  // Photos on one reply
+  max_reply_photos: 3,
+} as const
+
+export type TicketActor = "system" | "team" | "shopper"
+
 /**
- * Allowed status moves (docs/lifecycles.md §12). Resolving needs a note for
- * the shopper. Reopening and escalation come with ticket replies (#93).
+ * Allowed status moves (docs/lifecycles.md §12), by who makes them.
+ * Anything not listed is refused. Escalation is for problems only, and
+ * reopening only within SUPPORT_RULES.reopen_days of being resolved (both
+ * checked where they happen).
  */
-const MOVES: Record<TicketStatus, TicketStatus[]> = {
-  new: ["acknowledged", "resolved"],
-  acknowledged: ["resolved"],
-  resolved: [],
-}
-export const canMove = (from: TicketStatus, to: TicketStatus) => from === to || MOVES[from].includes(to)
+const MOVES: { from: TicketStatus[]; to: TicketStatus; who: TicketActor[] }[] = [
+  { from: ["new"], to: "acknowledged", who: ["system", "team"] },
+  // Our team replied: waiting for the shopper
+  { from: ["new", "acknowledged"], to: "waiting", who: ["team"] },
+  // The shopper replied
+  { from: ["waiting"], to: "acknowledged", who: ["shopper"] },
+  // Resolved by the team (note required) or "Mark as solved" by the shopper
+  { from: ["new", "acknowledged", "waiting"], to: "resolved", who: ["team", "shopper"] },
+  // "No, reopen" by the shopper
+  { from: ["resolved"], to: "acknowledged", who: ["shopper"] },
+  // A problem passed to the grievance officer
+  { from: ["new", "acknowledged", "waiting"], to: "escalated", who: ["shopper"] },
+]
+export const canMove = (from: TicketStatus, to: TicketStatus, who: TicketActor = "team") =>
+  from === to || MOVES.some((m) => m.to === to && m.from.includes(from) && m.who.includes(who))
+
+/** Whether a resolved ticket can still be reopened by the shopper. */
+export const canReopen = (t: { status: string; resolved_at?: Date | string | null }, now = new Date()) =>
+  t.status === "resolved" && !!t.resolved_at && now.getTime() - new Date(t.resolved_at).getTime() <= SUPPORT_RULES.reopen_days * 86_400_000
 
 // Free text: trimmed, control characters removed. It is always shown as text
 // (React escapes it; emails never repeat it), never as HTML.
@@ -117,8 +142,8 @@ export type CreateProblemType = z.infer<typeof CreateProblem>
 export const AdminTicketsQuery = z
   .object({
     type: z.enum(["grievance", "problem"]).optional(),
-    // "open" is new or acknowledged
-    status: z.enum(["open", "new", "acknowledged", "resolved"]).optional(),
+    // "open" is new, acknowledged or waiting
+    status: z.enum(["open", "new", "acknowledged", "waiting", "resolved", "escalated"]).optional(),
     // Open tickets past a due date
     overdue: z.enum(["true", "false"]).optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -136,6 +161,27 @@ export const AdminUpdateTicket = z
   .strict()
   .refine((b) => Object.keys(b).length > 0, "Nothing to change.")
 export type AdminUpdateTicketType = z.infer<typeof AdminUpdateTicket>
+
+/** My tickets (#186): the shopper's own, newest activity first. */
+export const MyTicketsQuery = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .strict()
+export type MyTicketsQueryType = z.infer<typeof MyTicketsQuery>
+
+/** A shopper's reply (#186); photos arrive as multipart files. */
+export const ShopperReply = z.object({ body: text(2, 2000) }).strict()
+export type ShopperReplyType = z.infer<typeof ShopperReply>
+
+/** Escalate a problem to the grievance officer (#186): why it isn't sorted. */
+export const EscalateTicket = z.object({ reason: text(20, 2000) }).strict()
+export type EscalateTicketType = z.infer<typeof EscalateTicket>
+
+/** Our team's reply (#186). */
+export const AdminReply = z.object({ body: text(2, 4000) }).strict()
+export type AdminReplyType = z.infer<typeof AdminReply>
 
 export type OrderLink = { order_id: string; order_number: string; package_order_id: string | null; line_item_id: string | null }
 
@@ -168,8 +214,8 @@ export async function ownOrderLink(
 /** The shopper's tickets: their account's, plus guest grievances sent from their confirmed email. */
 async function ticketsOf(container: MedusaContainer, customerId: string, emails: string[]) {
   const support = container.resolve(SUPPORT_MODULE) as SupportModuleService
-  const mine = await support.listTickets({ customer_id: customerId }, { relations: ["attachments"], take: 1000 })
-  const byEmail = emails.length ? await support.listTickets({ contact_email: emails, customer_id: null }, { relations: ["attachments"], take: 1000 }) : []
+  const mine = await support.listTickets({ customer_id: customerId }, { relations: ["attachments", "messages"], take: 1000 })
+  const byEmail = emails.length ? await support.listTickets({ contact_email: emails, customer_id: null }, { relations: ["attachments", "messages"], take: 1000 }) : []
   return [...mine, ...byEmail.filter((t) => !mine.some((m) => m.id === t.id))]
 }
 
@@ -189,6 +235,8 @@ export async function exportShopperTickets(container: MedusaContainer, customerI
     resolved_at: t.resolved_at,
     resolution_note: t.resolution_note,
     photos: (t.attachments ?? []).length,
+    // The thread (#186): the shopper's and our team's messages
+    messages: [...(t.messages ?? [])].filter(Boolean).sort((a, b) => new Date(a!.created_at).getTime() - new Date(b!.created_at).getTime()).map((m) => ({ from: m!.author_type === "shopper" ? "you" : "our team", body: m!.body, at: m!.created_at })),
   }))
 }
 
@@ -217,6 +265,9 @@ export async function eraseShopperTickets(container: MedusaContainer, customerId
     await support.deleteTicketAttachments([f.id])
   }
   if (failed) throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, `${failed} ticket photo(s) couldn't be deleted yet. Please try again.`)
+  // The thread (#186) goes too: their replies, and ours, which can quote them. The messages stay as blank rows for the record.
+  const messages = tickets.flatMap((t) => (t.messages ?? []).filter(Boolean).map((m) => m!.id))
+  if (messages.length) await support.updateTicketMessages(messages.map((id) => ({ id, body: "[Erased at the shopper's request]", author_id: null })) as never)
   if (tickets.length)
     await support.updateTickets(
       tickets.map((t) => ({ id: t.id, customer_id: null, contact_name: null, contact_email: null, contact_phone: null, description: "[Erased at the shopper's request]", line_item_id: null })) as never
@@ -227,8 +278,77 @@ export async function eraseShopperTickets(container: MedusaContainer, customerId
 type TicketRow = Record<string, any>
 
 /** Admin view of a ticket, with whether it is past a due date. */
+const messagesOf = (t: TicketRow) =>
+  ((t.messages ?? []) as TicketRow[])
+    .filter(Boolean)
+    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || String(a.id).localeCompare(String(b.id)))
+const photosOf = (t: TicketRow, messageId: string | null) => ((t.attachments ?? []) as TicketRow[]).filter((a) => a && (a.message_id ?? null) === messageId)
+
+/** What the shopper sees as the ticket's status. */
+export const SHOPPER_STATUS: Record<TicketStatus, string> = {
+  new: "Received",
+  acknowledged: "With our team",
+  waiting: "Waiting for you",
+  resolved: "Resolved",
+  escalated: "With the grievance officer",
+}
+
+/**
+ * The shopper's view of their own ticket (#186): never the internal note,
+ * the contact details or who in our team replied. `linked` is the other
+ * end of an escalation (the grievance, or the problem it came from).
+ */
+export function shopperTicketView(t: TicketRow, linked: TicketRow | null = null, now = new Date()) {
+  const status = t.status as TicketStatus
+  const open = ["new", "acknowledged", "waiting"].includes(status)
+  return {
+    id: t.id as string,
+    reference: ticketReference(t.type, t.display_id),
+    type: t.type as TicketType,
+    status,
+    status_label: SHOPPER_STATUS[status],
+    subject: t.type === "grievance" ? "Complaint to the grievance officer" : t.topic && t.topic in TOPIC_LABEL ? TOPIC_LABEL[t.topic as ProblemTopic] : "Problem",
+    order_id: t.order_id ?? null,
+    order_number: t.order_number ?? null,
+    reply_via: t.reply_via ?? null,
+    description: t.description as string,
+    photos: photosOf(t, null).length,
+    created_at: t.created_at,
+    acknowledged_at: t.acknowledged_at ?? null,
+    resolve_by: t.type === "grievance" ? t.resolve_by : null,
+    resolved_at: t.resolved_at ?? null,
+    resolved_by: t.resolved_by ?? null,
+    resolution_note: t.resolution_note ?? null,
+    updated_at: t.last_message_at ?? t.updated_at ?? t.created_at,
+    escalated_to: t.escalated_to_id && linked ? { id: linked.id as string, reference: ticketReference(linked.type, linked.display_id) } : null,
+    escalated_from: t.escalated_from_id && linked ? { id: linked.id as string, reference: ticketReference(linked.type, linked.display_id) } : null,
+    can_reply: open,
+    can_solve: open,
+    can_reopen: canReopen(t as never, now),
+    reopen_until: status === "resolved" && t.resolved_at ? new Date(new Date(t.resolved_at).getTime() + SUPPORT_RULES.reopen_days * 86_400_000).toISOString() : null,
+    can_escalate: t.type === "problem" && open,
+    messages: messagesOf(t).map((m) => ({ id: m.id as string, from: m.author_type === "shopper" ? ("you" as const) : ("team" as const), body: m.body as string, at: m.created_at, photos: photosOf(t, m.id).length })),
+  }
+}
+
+/** One line per ticket for "My tickets". */
+export function shopperTicketCard(t: TicketRow) {
+  const status = t.status as TicketStatus
+  return {
+    id: t.id as string,
+    reference: ticketReference(t.type, t.display_id),
+    type: t.type as TicketType,
+    status,
+    status_label: SHOPPER_STATUS[status],
+    subject: t.type === "grievance" ? "Complaint to the grievance officer" : t.topic && t.topic in TOPIC_LABEL ? TOPIC_LABEL[t.topic as ProblemTopic] : "Problem",
+    preview: String(t.description ?? "").slice(0, 120),
+    order_number: t.order_number ?? null,
+    updated_at: t.last_message_at ?? t.updated_at ?? t.created_at,
+  }
+}
+
 export function adminTicketView(t: TicketRow, now = new Date()) {
-  const open = t.status !== "resolved"
+  const open = !["resolved", "escalated"].includes(t.status)
   const ackBy = new Date(t.acknowledge_by)
   const resolveBy = new Date(t.resolve_by)
   return {
@@ -258,6 +378,12 @@ export function adminTicketView(t: TicketRow, now = new Date()) {
     admin_note: t.admin_note ?? null,
     acknowledge_overdue: t.status === "new" && ackBy.getTime() < now.getTime(),
     resolve_overdue: open && resolveBy.getTime() < now.getTime(),
-    attachments: ((t.attachments ?? []) as TicketRow[]).filter(Boolean).map((a) => ({ id: a.id as string, mime_type: a.mime_type as string, size_bytes: Number(a.size_bytes) })),
+    resolved_by: t.resolved_by ?? null,
+    reopened_count: Number(t.reopened_count ?? 0),
+    escalated_to_id: t.escalated_to_id ?? null,
+    escalated_from_id: t.escalated_from_id ?? null,
+    last_message_at: t.last_message_at ?? null,
+    attachments: ((t.attachments ?? []) as TicketRow[]).filter(Boolean).map((a) => ({ id: a.id as string, message_id: (a.message_id as string | null) ?? null, mime_type: a.mime_type as string, size_bytes: Number(a.size_bytes) })),
+    messages: messagesOf(t).map((m) => ({ id: m.id as string, author_type: m.author_type as "shopper" | "team", author_id: (m.author_id as string | null) ?? null, body: m.body as string, created_at: m.created_at })),
   }
 }
