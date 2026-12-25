@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { ORDER_GROUP_MODULE } from "../../modules/order-group"
 import type OrderGroupModuleService from "../../modules/order-group/service"
 import { packageState, type PackageStatus } from "../shopper-orders"
+import { SHIPMENT_STATUS_FIELDS } from "../shipping/shopper-view"
 
 /*
  * One package (seller order) with everything cancellations (#44) and
@@ -102,6 +103,8 @@ export async function loadPackage(container: MedusaContainer, orderId: string): 
         "items.product.categories.handle",
         "items.product.categories.parent_category.handle",
         "seller.id",
+        // The courier step once it ships (#91), so cancel and return rules see it.
+        ...SHIPMENT_STATUS_FIELDS,
         ...(single ? PAYMENT_FIELDS : []),
       ],
       filters: { id: orderId },

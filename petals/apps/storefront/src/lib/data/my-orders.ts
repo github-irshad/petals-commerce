@@ -13,7 +13,20 @@ export type OrderTab = "all" | "in_progress" | "delivered" | "returns"
 // Keep in step with PAGE in the orders page.
 const ORDER_PAGE_SIZE = 20
 
-export type PackageStatus = "placed" | "packed" | "shipped" | "delivered" | "return_requested" | "returned" | "cancelled"
+export type PackageStatus =
+  | "placed"
+  | "packed"
+  | "shipped"
+  | "delivered"
+  | "return_requested"
+  | "returned"
+  | "cancelled"
+  // Courier steps (#91)
+  | "out_for_delivery"
+  | "delivery_failed"
+  | "rto"
+  | "rto_delivered"
+  | "lost_or_damaged"
 
 /** Cancellation and refund state of a package (#44). */
 export type PackageCancel = {
@@ -95,7 +108,9 @@ export type OrderDetail = {
     label: string
     arrives_from: string | null
     arrives_to: string | null
-    tracking: { number: string; url: string | null } | null
+    tracking: { number: string; url: string | null; courier?: string | null } | null
+    /** The package's GST invoice once it ships (#90). */
+    invoice?: { number: string; date: string } | null
     steps: OrderStep[]
     return_window_days: number
     return_until: string | null

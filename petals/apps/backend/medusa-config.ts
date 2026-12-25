@@ -191,6 +191,14 @@ module.exports = defineConfig({
     {
       resolve: './src/modules/order-care',
     },
+    // Package shipping and tracking (#91): courier, AWB, package status and its event log.
+    {
+      resolve: './src/modules/package-tracking',
+    },
+    // GST invoices and credit notes per package, in the seller's name (#90).
+    {
+      resolve: './src/modules/invoicing',
+    },
     {
       resolve: '@medusajs/medusa/notification',
       options: { providers: notificationProviders },

@@ -4,6 +4,7 @@ import { z } from "@medusajs/framework/zod"
 import { ORDER_GROUP_MODULE } from "../modules/order-group"
 import type OrderGroupModuleService from "../modules/order-group/service"
 import { groupNumber } from "./order-group/number"
+import { SHIPMENT_DETAIL_FIELDS, SHIPMENT_STATUS_FIELDS, shipmentTimeline, shipmentTracking } from "./shipping/shopper-view"
 
 /*
  * The shopper's orders (#181 list, #182 detail; lifecycles §1–2, design
@@ -28,7 +29,20 @@ export const ListMyOrders = z
   })
   .strict()
 
-export type PackageStatus = "placed" | "packed" | "shipped" | "delivered" | "return_requested" | "returned" | "cancelled"
+export type PackageStatus =
+  | "placed"
+  | "packed"
+  | "shipped"
+  | "delivered"
+  | "return_requested"
+  | "returned"
+  | "cancelled"
+  // Courier steps (#91), from the package's shipment (lifecycles §2).
+  | "out_for_delivery"
+  | "delivery_failed"
+  | "rto"
+  | "rto_delivered"
+  | "lost_or_damaged"
 
 export const PACKAGE_LABEL: Record<PackageStatus, string> = {
   placed: "Order placed",
@@ -38,28 +52,54 @@ export const PACKAGE_LABEL: Record<PackageStatus, string> = {
   return_requested: "Return requested",
   returned: "Returned",
   cancelled: "Cancelled",
+  out_for_delivery: "Out for delivery",
+  delivery_failed: "Delivery attempt failed",
+  rto: "Returning to seller",
+  rto_delivered: "Returned to seller",
+  lost_or_damaged: "We're sorting this out",
 }
 
-const IN_PROGRESS: PackageStatus[] = ["placed", "packed", "shipped"]
+const IN_PROGRESS: PackageStatus[] = ["placed", "packed", "shipped", "out_for_delivery", "delivery_failed", "rto"]
 
 type Row = Record<string, any>
 const at = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
 
 type Fulfilment = { packed_at?: unknown; shipped_at?: unknown; delivered_at?: unknown; canceled_at?: unknown; labels?: ({ tracking_number?: string | null; tracking_url?: string | null } | null)[] | null }
 
-/** The package's status and its timestamps, from Medusa's own fields. */
+/** The package's status and its timestamps, from Medusa's own fields and, once it ships, its shipment (#91). */
 export function packageState(order: Row): { status: PackageStatus; packed_at: string | null; shipped_at: string | null; delivered_at: string | null; canceled_at: string | null } {
   const live = ((order.fulfillments ?? []) as (Fulfilment | null)[]).filter((f): f is Fulfilment => !!f && !f.canceled_at)
   const first = (k: keyof Fulfilment) => live.map((f) => at(f[k])).filter((v): v is string => !!v).sort()[0] ?? null
-  const times = { packed_at: first("packed_at"), shipped_at: first("shipped_at"), delivered_at: first("delivered_at"), canceled_at: at(order.canceled_at) }
+  const ship = order.package_shipment as Row | null | undefined
+  const times = { packed_at: first("packed_at"), shipped_at: first("shipped_at") ?? at(ship?.shipped_at), delivered_at: first("delivered_at") ?? at(ship?.delivered_at), canceled_at: at(order.canceled_at) }
   if (order.status === "canceled" || order.canceled_at) return { status: "cancelled", ...times }
   const returns = ((order.returns ?? []) as ({ status?: string } | null)[]).filter((r) => r && r.status !== "canceled")
   if (returns.some((r) => r!.status === "received" || r!.status === "partially_received")) return { status: "returned", ...times }
   if (returns.length) return { status: "return_requested", ...times }
+  const tracked = shipmentStatus(ship?.package_status)
+  if (tracked) return { status: tracked, ...times }
   if (times.delivered_at) return { status: "delivered", ...times }
   if (times.shipped_at) return { status: "shipped", ...times }
   if (times.packed_at) return { status: "packed", ...times }
   return { status: "placed", ...times }
+}
+
+/** The courier step from the package's shipment row (#91); placed and packed still come from Medusa. */
+function shipmentStatus(s: unknown): PackageStatus | null {
+  switch (s) {
+    case "shipped":
+    case "out_for_delivery":
+    case "delivered":
+    case "delivery_failed":
+    case "rto":
+    case "rto_delivered":
+    case "lost_or_damaged":
+      return s
+    case "cancelled":
+      return "cancelled"
+    default:
+      return null
+  }
 }
 
 /** Which tabs an order (its packages) shows under. */
@@ -72,7 +112,7 @@ export function tabsOf(statuses: PackageStatus[]): OrderTab[] {
   return tabs
 }
 
-const STATUS_FIELDS = ["id", "status", "canceled_at", "fulfillments.packed_at", "fulfillments.shipped_at", "fulfillments.delivered_at", "fulfillments.canceled_at", "returns.status"]
+const STATUS_FIELDS = ["id", "status", "canceled_at", "fulfillments.packed_at", "fulfillments.shipped_at", "fulfillments.delivered_at", "fulfillments.canceled_at", "returns.status", ...SHIPMENT_STATUS_FIELDS]
 
 /** Up to this many orders are considered for the tabs (newest first); pages are 20–50. */
 const MAX_GROUPS = 1000
@@ -187,6 +227,10 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
         "seller.city",
         "fulfillments.labels.tracking_number",
         "fulfillments.labels.tracking_url",
+        ...SHIPMENT_DETAIL_FIELDS,
+        // The package's GST invoice once issued (#90): number and date only.
+        "invoice.number",
+        "invoice.invoice_date",
         "items.id",
         "items.title",
         "items.product_title",
@@ -246,6 +290,8 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
                 { key: "shipped", label: "Shipped", at: s.shipped_at, done: !!s.shipped_at || !!s.delivered_at },
                 { key: "delivered", label: "Delivered", at: s.delivered_at, done: !!s.delivered_at },
               ]
+        // Courier steps (#91): out for delivery, failed attempts, RTO, lost.
+        const shipmentSteps = shipmentTimeline(s.status, steps, o.package_shipment)
         return {
           order_id: o.id as string,
           seller_name: (o.seller?.display_name as string | undefined) ?? null,
@@ -254,8 +300,9 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
           label: PACKAGE_LABEL[s.status],
           arrives_from: (t?.arrives_from as string | undefined) ?? null,
           arrives_to: (t?.arrives_to as string | undefined) ?? null,
-          tracking: label ? { number: String(label.tracking_number), url: typeof label.tracking_url === "string" && /^https:\/\//.test(label.tracking_url) ? label.tracking_url : null } : null,
-          steps,
+          tracking: shipmentTracking(o.package_shipment) ?? (label ? { number: String(label.tracking_number), url: typeof label.tracking_url === "string" && /^https:\/\//.test(label.tracking_url) ? label.tracking_url : null } : null),
+          steps: shipmentSteps,
+          invoice: o.invoice?.number ? { number: String(o.invoice.number), date: String(o.invoice.invoice_date) } : null,
           return_window_days: window,
           return_until: s.delivered_at && window > 0 ? addDays(s.delivered_at, window) : null,
           items: ((o.items ?? []) as Row[]).map((i) => ({

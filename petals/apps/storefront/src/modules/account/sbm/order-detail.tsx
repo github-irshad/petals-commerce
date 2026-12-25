@@ -69,7 +69,7 @@ export function OrderDetailView({ order }: { order: OrderDetail }) {
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 bg-surface-200 px-5 py-3.5">
               <p className="m-0 text-[11px] font-semibold uppercase leading-4 tracking-[0.16em]">{title}</p>
               <p className="m-0 text-[13px] leading-[18px] text-ink-muted">
-                {p.tracking ? `Tracking number ${p.tracking.number}` : p.status === "cancelled" ? "Cancelled" : "Tracking details appear when it ships"}
+                {p.tracking ? `${p.tracking.courier ? `${p.tracking.courier} · ` : ""}Tracking number ${p.tracking.number}` : p.status === "cancelled" ? "Cancelled" : "Tracking details appear when it ships"}
               </p>
             </div>
             <div className="flex flex-col gap-6 p-5 md:flex-row">
@@ -127,7 +127,19 @@ export function OrderDetailView({ order }: { order: OrderDetail }) {
                     Track on courier site<span className="sr-only"> (opens in a new tab)</span>
                   </a>
                 )}
-                {p.status !== "cancelled" && <p className="m-0 text-[12px] leading-[18px] text-ink-muted">The GST invoice for this package appears here once it ships.</p>}
+                {/* GST invoice (#90): a plain link to our own download route (the session cookie stays HTTP-only) */}
+                {p.invoice ? (
+                  <a
+                    href={`/api/orders/${order.id}/packages/${p.order_id}/invoice`}
+                    download
+                    className="inline-flex min-h-11 items-center justify-center self-start border border-ink px-5 text-[11px] font-semibold uppercase leading-4 tracking-[0.12em] text-ink"
+                    data-testid="invoice-download"
+                  >
+                    Download GST invoice<span className="sr-only"> {p.invoice.number} (PDF)</span>
+                  </a>
+                ) : (
+                  p.status !== "cancelled" && <p className="m-0 text-[12px] leading-[18px] text-ink-muted">The GST invoice for this package appears here once it ships.</p>
+                )}
                 {/* Cancel (#44) */}
                 {cancelNote(p.cancel, order.payment.method === "cod") && (
                   <p className="m-0 text-[13px] leading-5" data-testid="cancel-note">

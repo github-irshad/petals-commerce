@@ -101,6 +101,15 @@ Every shipping provider (aggregator, courier or self-ship) is mapped to this one
 
 Events can arrive late or twice: each is applied once (idempotency on provider + AWB + event + time) and never moves a package backwards.
 
+### 3.1 How it is built (#91, 25 Dec 2026)
+
+- **Stored:** module `package_tracking`: `package_shipment` (one per seller order: provider, courier, AWB, https tracking link, `package_status`, step times, failed attempts and the latest NDR reason) and the append-only `shipment_event` log (normalised event, raw provider code, status before and after, who recorded it, unique idempotency key). Rules in `src/lib/shipping/status.ts`; every move goes through the `record-shipment-event` workflow under the bag's lock (the same lock cancellations take), with a compare-and-set on the status, so two clicks or a cancel at the same moment can't both win.
+- **Provider:** `manual` only for now (`src/lib/shipping/provider.ts`): our team enters the courier, AWB and https tracking link on the order page in admin (**Shipping** panel) and moves the steps by hand: Shipped, Out for delivery, Delivered, Delivery failed (reason required), Send back to seller (RTO), Back with the seller, Lost or Damaged. Only the next allowed steps are offered and the server checks them again. Seller entry comes with #115; aggregators plug in behind the same interface (ADR-003).
+- **Interim move:** until sellers accept (#113) and pack (#114), the team's Shipped step also covers those: a `placed` package can be marked shipped directly (`INTERIM_MOVES`, to remove then).
+- **Medusa kept in step:** Shipped creates the Medusa fulfilment (unless packed already) and its shipment with the courier label (shipped email, #46); Delivered marks it delivered (delivered email, return window starts). Medusa can't cancel a shipped fulfilment, so for `rto_delivered` and `lost_or_damaged` the Medusa fulfilment stays `shipped` and our `package_status` is the truth (table above says `canceled`; refunds for these come with the RTO and lost-package refund work). Medusa's own admin "mark shipped / delivered" is refused on grouped orders.
+- **GST invoice (#90):** issued in the seller's name when a package moves to `shipped` (architecture §3.4).
+- **What shoppers see:** status badge and timeline follow `package_status` once shipped (Out for delivery, Delivery attempt failed · reason in their words, Returning to seller, Returned to seller, We're sorting this out); the team's notes are never shown. Once shipped the shopper can't cancel (§4). A COD parcel refused at the door and sent back counts in the return risk (`refused_cod`, #45).
+
 ---
 
 ## 4. Cancellation rules by stage
