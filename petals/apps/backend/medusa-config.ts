@@ -189,6 +189,9 @@ module.exports = defineConfig({
       resolve: './src/modules/support',
     },
     {
+      resolve: './src/modules/order-care',
+    },
+    {
       resolve: '@medusajs/medusa/notification',
       options: { providers: notificationProviders },
     },

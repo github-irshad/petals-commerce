@@ -76,6 +76,8 @@ export function OrderCards({ orders }: { orders: OrderCard[] }) {
                 <span className="text-ink-muted">
                   {dateIn(o.placed_at)} · {o.item_count} {o.item_count === 1 ? "item" : "items"}
                 </span>
+                {/* The order's status from its packages (#44) */}
+                {(o.status === "cancelled" || o.status === "partially_cancelled") && o.status_label && <span className="text-ink-muted">{o.status_label}</span>}
                 <span className="font-medium tabular-nums">{formatInr(o.total)}</span>
                 <LocalizedClientLink href={href} className="font-medium text-ink underline underline-offset-2">
                   Order details<span className="sr-only"> for #{o.number}</span>

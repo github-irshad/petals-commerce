@@ -5,7 +5,7 @@
  * Orders and their payments live in `rzp`; the test decides what was paid.
  */
 export type RzpPayment = { id: string; amount: number; currency: string; status: string; order_id: string; amount_refunded: number; created_at: number }
-export const rzp = { orders: new Map<string, { id: string; amount: number; currency: string; notes: Record<string, string>; receipt: string }>(), payments: new Map<string, RzpPayment[]>(), calls: [] as string[], refunds: [] as number[], failRefunds: 0 }
+export const rzp = { orders: new Map<string, { id: string; amount: number; currency: string; notes: Record<string, string>; receipt: string }>(), payments: new Map<string, RzpPayment[]>(), calls: [] as string[], refunds: [] as number[], failRefunds: 0, timeoutAfterRefund: 0, refundRows: new Map<string, { id: string; amount: number; receipt: string | null; status: string }[]>() }
 let seq = 0
 const realFetch = global.fetch
 export function stubRazorpay() {
@@ -14,6 +14,8 @@ export function stubRazorpay() {
   rzp.calls = []
   rzp.refunds = []
   rzp.failRefunds = 0
+  rzp.timeoutAfterRefund = 0
+  rzp.refundRows.clear()
   jest.spyOn(global, "fetch").mockImplementation(async (input: any, init?: any) => {
     const url = String(input?.url ?? input)
     if (!url.startsWith("https://api.razorpay.com/v1")) return realFetch(input, init)
@@ -45,6 +47,8 @@ export function stubRazorpay() {
       const p = [...rzp.payments.values()].flat().find((x) => x.id === m![1])
       return p ? json(200, p) : json(400, { error: { description: "not found" } })
     }
+    m = path.match(/^\/payments\/([^/]+)\/refunds(\?.*)?$/)
+    if (m && method === "GET") return json(200, { entity: "collection", items: [...(rzp.refundRows.get(m[1]) ?? [])].reverse() })
     m = path.match(/^\/payments\/([^/]+)\/refund$/)
     if (m && method === "POST") {
       const body = JSON.parse(init.body)
@@ -59,7 +63,14 @@ export function stubRazorpay() {
       p.amount_refunded += body.amount
       if (p.amount_refunded === p.amount) p.status = "refunded"
       rzp.refunds.push(body.amount)
-      return json(200, { id: `rfnd_T${++seq}`, entity: "refund", amount: JSON.parse(init.body).amount, payment_id: m[1], status: "processed" })
+      const refund = { id: `rfnd_T${++seq}`, entity: "refund", amount: body.amount, payment_id: m[1], status: "processed", receipt: body.receipt ?? null, notes: body.notes ?? {} }
+      rzp.refundRows.set(m[1], [...(rzp.refundRows.get(m[1]) ?? []), refund])
+      // The refund went through, but the answer never arrives (our 10 s timeout).
+      if (rzp.timeoutAfterRefund > 0) {
+        rzp.timeoutAfterRefund--
+        throw new DOMException("The operation was aborted due to timeout", "TimeoutError")
+      }
+      return json(200, refund)
     }
     return json(400, { error: { description: `unexpected ${method} ${path}` } })
   })
