@@ -2,6 +2,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { getBrandConfigForSalesChannels } from "./brand-config"
+import { returnRisk } from "./order-care/risk"
 
 /*
  * Cash on delivery (#89, PRD §5 "Cash on delivery", lifecycles §5).
@@ -10,7 +11,8 @@ import { getBrandConfigForSalesChannels } from "./brand-config"
  * shows "Not available for this order" with the reasons:
  * - the brand offers it (brand_config.cod_enabled);
  * - the shopper is signed in and not blocked from COD (customer metadata
- *   `cod_blocked`, set in admin; the risk score comes with #45);
+ *   `cod_blocked`, set in admin) and whose return-abuse risk isn't high
+ *   (#45, src/lib/order-care/risk.ts);
  * - every item allows it: product metadata `cod_allowed`, each of its
  *   categories' metadata `cod_allowed`, and its seller's `cod_allowed`
  *   (all allowed unless set to false in admin);
@@ -127,6 +129,9 @@ export async function codEligibility(container: MedusaContainer, cartId: string,
   } else {
     const { data: customers } = await query.graph({ entity: "customer", fields: ["id", "metadata"], filters: { id: cart.customer_id } })
     if (isTrue((customers[0] as { metadata?: Record<string, unknown> | null } | undefined)?.metadata?.cod_blocked)) {
+      reasons.push({ code: "account", message: "Cash on delivery isn't available on your account. Please pay online." })
+    } else if ((await returnRisk(container, cart.customer_id)).level === "high") {
+      // High return-abuse risk (#45): no cash on delivery.
       reasons.push({ code: "account", message: "Cash on delivery isn't available on your account. Please pay online." })
     }
   }
