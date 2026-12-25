@@ -22,6 +22,7 @@ export const SELLER_TEMPLATES = [
   "shopper-return-requested",
   "shopper-return-received",
   "shopper-grievance-received",
+  "shopper-ticket-reply",
 ] as const
 export type SellerTemplate = (typeof SELLER_TEMPLATES)[number]
 
@@ -155,8 +156,28 @@ ${lines.map((l) => `<p style="font-size:15px;line-height:24px;margin:0 0 12px">$
   return { subject, text, html, short: `${subject}. We will resolve it by ${resolveBy}.` }
 }
 
+/*
+ * "You have a reply" (#186). Never the reply itself (it can hold personal
+ * details): the reference and a link; the shopper signs in to read it.
+ */
+function ticketReply(data: Record<string, unknown>): Rendered {
+  const ref = str(data.reference, 20).replace(/[^A-Z0-9-]/g, "")
+  const id = str(data.ticket_id, 80).replace(/[^A-Za-z0-9_]/g, "")
+  const url = `${shop()}/help/tickets${id ? `/${id}` : ""}`
+  const subject = `There's a reply on your ticket ${ref}`
+  const lines = ["Hello,", `Our team has replied on your ticket ${ref}.`, "Sign in to read it and reply. For your privacy, we don't put the message in this email."]
+  const label = "Read the reply"
+  const text = [...lines, "", `${label}: ${url}`, "", "Hand-picked by Mike · Verified sellers", "Selected by Mike"].join("\n")
+  const html = `<div style="font-family:Inter,Arial,sans-serif;color:#1a1714;max-width:560px">
+${lines.map((l) => `<p style="font-size:15px;line-height:24px;margin:0 0 12px">${esc(l)}</p>`).join("\n")}
+<p style="margin:20px 0"><a href="${esc(url)}" style="background:#1a1714;color:#f7f5f0;padding:12px 20px;text-decoration:none;font-size:12px;letter-spacing:.12em;text-transform:uppercase">${esc(label)}</a></p>
+<p style="font-size:12px;color:#5e574f">Hand-picked by Mike · Verified sellers<br>Selected by Mike</p></div>`
+  return { subject, text, html, short: `${subject}. ${url}`.slice(0, 480) }
+}
+
 export function renderTemplate(template: string, data: Record<string, unknown>): Rendered {
   if (template === "shopper-grievance-received") return grievanceReceived(data)
+  if (template === "shopper-ticket-reply") return ticketReply(data)
   const order = shopperOrder(template, data)
   if (order) return order
   const product = str(data.product_title, 120)

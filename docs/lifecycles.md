@@ -286,7 +286,7 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 | Seller | draft, submitted, in_review, needs_changes, approved, restricted, paused, suspended | backend-schema §3.3 (built) |
 | Seller user | invited, active, disabled | backend-schema §3.3 (built) |
 | Listing (product approval) | draft, pending, live, sent_back, inactive | backend-schema §4.1 |
-| Support ticket | new, acknowledged, resolved (built, §12); waiting and escalated come with replies (#93) | backend-schema §5.3 |
+| Support ticket | new, acknowledged, waiting, resolved, escalated (built, §12) | backend-schema §5.3 |
 | Payout | scheduled, processing, paid, failed | backend-schema §6 (fee amounts from D3) |
 
 ---
@@ -326,14 +326,19 @@ Every check and decision is an append-only `seller_check` row (who, when, notes)
 
 Only `live` products are published (visible in the Store API). Every move is a `listing_review` row (who, when, why).
 
-## 12. Support ticket (board #47, #185)
+## 12. Support ticket (board #47, #185, #186)
 
-One model for grievances and reported problems (`support_ticket`, backend-schema §5.3). Due dates are fixed when the ticket is filed: **acknowledge by** filed + 48 hours, **resolve by** filed + one calendar month (Consumer Protection (E-Commerce) Rules 2020).
+One model for grievances and reported problems (`support_ticket`, backend-schema §5.3). Due dates are fixed when the ticket is filed: **acknowledge by** filed + 48 hours, **resolve by** filed + one calendar month (Consumer Protection (E-Commerce) Rules 2020). The moves below are an allowlist in `src/lib/support.ts` (`canMove`); anything else is refused.
 
 | From | To | Who | Rule |
 |---|---|---|---|
 | `new` | `acknowledged` | System | Grievance: the acknowledgement email to the address given was sent (`ack_sent_at`) |
 | `new` | `acknowledged` | Admin | By hand (e.g. the email failed, or a reported problem was picked up) |
-| `new`, `acknowledged` | `resolved` | Admin | Resolution note for the shopper required |
+| `new`, `acknowledged` | `waiting` | Admin | Our team replied (#186); acknowledges it too if it wasn't |
+| `waiting` | `acknowledged` | Shopper | The shopper replied |
+| `new`, `acknowledged`, `waiting` | `resolved` | Admin | Resolution note for the shopper required (`resolved_by` team) |
+| `new`, `acknowledged`, `waiting` | `resolved` | Shopper | "Mark as solved" (`resolved_by` shopper) |
+| `resolved` | `acknowledged` | Shopper | "No, reopen", within `SUPPORT_RULES.reopen_days` (7) of `resolved_at`; counts `reopened_count` |
+| `new`, `acknowledged`, `waiting` | `escalated` | Shopper | Problems only: opens a linked grievance (`escalated_to_id` / `escalated_from_id`) with its own 48-hour and one-month dates and the acknowledgement email |
 
-`resolved` is final for now: the resolution note can't change afterwards. Reopening ("No, reopen"), `waiting` (on the shopper) and escalation to the grievance officer come with ticket replies (#93). Admin sees open tickets past either due date as overdue.
+Replies are refused on `resolved` (reopen first) and `escalated` tickets (the grievance carries on). A resolved ticket's resolution note can't change. A shopper reply on a `new` or `acknowledged` ticket leaves the status as it is. Admin sees open tickets (`new`, `acknowledged`, `waiting`) past either due date as overdue.

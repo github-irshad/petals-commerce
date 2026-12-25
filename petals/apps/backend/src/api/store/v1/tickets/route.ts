@@ -1,6 +1,8 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
-import { ownOrderLink, type CreateProblemType } from "../../../../lib/support"
+import { ownOrderLink, shopperTicketCard, type CreateProblemType, type MyTicketsQueryType } from "../../../../lib/support"
+import { SUPPORT_MODULE } from "../../../../modules/support"
+import type SupportModuleService from "../../../../modules/support/service"
 import { createSupportTicketWorkflow } from "../../../../workflows/support-ticket"
 
 /**
@@ -39,5 +41,23 @@ export async function POST(req: AuthenticatedMedusaRequest<CreateProblemType>, r
       photos_base64: files.map((f) => f.buffer.toString("base64")),
     },
   })
-  res.status(201).json({ ticket: { reference: result.reference, photos: files.length, reply_via: b.reply_via } })
+  res.status(201).json({ ticket: { id: result.id, reference: result.reference, photos: files.length, reply_via: b.reply_via } })
+}
+
+/**
+ * GET /store/v1/tickets?limit=&offset= (#186): the signed-in shopper's own
+ * tickets (problems, and grievances sent while signed in), latest activity
+ * first. Always filtered by their id.
+ */
+export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
+  const { limit, offset } = req.validatedQuery as MyTicketsQueryType
+  const customerId = req.auth_context.actor_id
+  // Never list without an owner (an empty filter would match everyone's tickets).
+  if (!customerId) return res.json({ tickets: [], count: 0, limit, offset })
+  const support: SupportModuleService = req.scope.resolve(SUPPORT_MODULE)
+  const [rows, count] = await support.listAndCountTickets(
+    { customer_id: customerId },
+    { select: ["id", "type", "display_id", "status", "topic", "description", "order_number", "created_at", "updated_at", "last_message_at"], order: { updated_at: "DESC", id: "DESC" }, take: limit, skip: offset }
+  )
+  res.json({ tickets: rows.map((t) => shopperTicketCard(t as never)), count, limit, offset })
 }

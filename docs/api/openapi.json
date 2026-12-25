@@ -10814,9 +10814,12 @@
                 "open",
                 "new",
                 "acknowledged",
-                "resolved"
+                "waiting",
+                "resolved",
+                "escalated"
               ]
-            }
+            },
+            "description": "open is new, acknowledged or waiting"
           },
           {
             "name": "overdue",
@@ -11128,6 +11131,9 @@
                             "whatsapp",
                             "email"
                           ]
+                        },
+                        "id": {
+                          "type": "string"
                         }
                       }
                     }
@@ -11147,6 +11153,116 @@
           },
           "429": {
             "description": "Too many tickets."
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "My tickets (#186)",
+        "operationId": "storeListMyTickets",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "The signed-in shopper's own tickets (problems, and grievances sent while signed in), latest activity first. 60 a minute.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tickets.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tickets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "reference": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "new",
+                              "acknowledged",
+                              "waiting",
+                              "resolved",
+                              "escalated"
+                            ]
+                          },
+                          "status_label": {
+                            "type": "string"
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "preview": {
+                            "type": "string"
+                          },
+                          "order_number": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query."
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended."
           }
         }
       }
@@ -14558,6 +14674,424 @@
           }
         }
       }
+    },
+    "/store/v1/tickets/{id}": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "One of my tickets with its thread (#186)",
+        "operationId": "storeGetMyTicket",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Looked up by id and the signed-in customer; references are sequential and never used for lookups. Someone else's ticket is 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^tkt_[A-Za-z0-9]{1,60}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "$ref": "#/components/schemas/ShopperTicket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended."
+          },
+          "404": {
+            "description": "Not one of the shopper's tickets."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/tickets/{id}/messages": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Reply on my ticket (#186)",
+        "operationId": "storeReplyMyTicket",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "multipart/form-data: body (2-2000 characters) and up to 3 photos in 'photos' (checked by bytes, re-encoded to WebP, encrypted in private storage). A ticket waiting for the shopper goes back to our team (waiting -> acknowledged). Refused on a resolved ticket (reopen first) or an escalated one. 30 an hour per account.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^tkt_[A-Za-z0-9]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "body"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 2000
+                  },
+                  "photos": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sent; the updated ticket.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "$ref": "#/components/schemas/ShopperTicket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, or a ticket that can't take replies."
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended."
+          },
+          "404": {
+            "description": "Not one of the shopper's tickets."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/tickets/{id}/solve": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Mark my ticket as solved (#186)",
+        "operationId": "storeSolveMyTicket",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "new, acknowledged or waiting -> resolved (resolved_by shopper). Safe to repeat. 30 an hour per account.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^tkt_[A-Za-z0-9]{1,60}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "$ref": "#/components/schemas/ShopperTicket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "This ticket can't be marked as solved."
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended."
+          },
+          "404": {
+            "description": "Not one of the shopper's tickets."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/tickets/{id}/reopen": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Reopen my resolved ticket (#186)",
+        "operationId": "storeReopenMyTicket",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "resolved -> acknowledged, within 7 days of being resolved (SUPPORT_RULES.reopen_days). 30 an hour per account.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^tkt_[A-Za-z0-9]{1,60}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "$ref": "#/components/schemas/ShopperTicket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not resolved, or past the reopen window."
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended."
+          },
+          "404": {
+            "description": "Not one of the shopper's tickets."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/store/v1/tickets/{id}/escalate": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Escalate my problem to the grievance officer (#186)",
+        "operationId": "storeEscalateMyTicket",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Open problems only. Opens a linked grievance (reference GRV-, acknowledge within 48 hours, resolve within one month) with the reason as its text and the problem's order; the problem moves to escalated. The acknowledgement email (#47) goes to the account's confirmed email only. 5 a day per account.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^tkt_[A-Za-z0-9]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Escalated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "grievance": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "reference": {
+                          "type": "string"
+                        },
+                        "acknowledge_by": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "resolve_by": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    "ticket": {
+                      "$ref": "#/components/schemas/ShopperTicket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, a grievance, or already escalated or closed."
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended."
+          },
+          "404": {
+            "description": "Not one of the shopper's tickets."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/admin/v1/tickets/{id}/messages": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Reply to the shopper (#186)",
+        "operationId": "adminReplyTicket",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Moves the ticket to waiting (acknowledging it if it wasn't). The shopper gets a 'you have a reply' email at their confirmed email only, with a link and never the reply text. Refused on resolved or escalated tickets.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "body"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 4000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "$ref": "#/components/schemas/SupportTicket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, or a ticket that can't take replies."
+          },
+          "404": {
+            "description": "Not found."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -16275,7 +16809,9 @@
             "enum": [
               "new",
               "acknowledged",
-              "resolved"
+              "waiting",
+              "resolved",
+              "escalated"
             ]
           },
           "topic": {
@@ -16416,6 +16952,252 @@
                   "type": "string"
                 },
                 "size_bytes": {
+                  "type": "integer"
+                },
+                "message_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "resolved_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "team",
+              "shopper",
+              null
+            ]
+          },
+          "reopened_count": {
+            "type": "integer"
+          },
+          "escalated_to_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "escalated_from_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_message_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "author_type": {
+                  "type": "string",
+                  "enum": [
+                    "shopper",
+                    "team"
+                  ]
+                },
+                "author_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "body": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ShopperTicket": {
+        "type": "object",
+        "description": "The shopper's view of their own ticket: never the internal note, contact details or who in our team replied.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "grievance",
+              "problem"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "acknowledged",
+              "waiting",
+              "resolved",
+              "escalated"
+            ]
+          },
+          "status_label": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "order_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "order_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply_via": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "photos": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acknowledged_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "resolve_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Grievances only"
+          },
+          "resolved_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "resolved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolution_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "escalated_to": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "reference": {
+                "type": "string"
+              }
+            }
+          },
+          "escalated_from": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "reference": {
+                "type": "string"
+              }
+            }
+          },
+          "can_reply": {
+            "type": "boolean"
+          },
+          "can_solve": {
+            "type": "boolean"
+          },
+          "can_reopen": {
+            "type": "boolean"
+          },
+          "reopen_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "can_escalate": {
+            "type": "boolean"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "you",
+                    "team"
+                  ]
+                },
+                "body": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "photos": {
                   "type": "integer"
                 }
               }
