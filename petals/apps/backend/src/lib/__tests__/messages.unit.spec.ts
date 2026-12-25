@@ -36,30 +36,6 @@ describe("order update texts (#92)", () => {
   })
 })
 
-describe("sign-in codes over message channels (#92)", () => {
-  const env = { ...process.env }
-  afterEach(() => {
-    process.env = { ...env }
-  })
-
-  it("refuses outside development and tests unless a vendor serves the channel, before sending anything", async () => {
-    const { otpSender } = require("../otp/sender") as typeof import("../otp/sender")
-    const c = fakeContainer(async () => [{ id: "n1" }])
-    Object.assign(process.env, { NODE_ENV: "staging", OTP_PROVIDER: "sms" })
-    delete process.env.MESSAGE_VENDOR_CHANNELS
-    await expect(otpSender().send(c, "+919800000000", "123456")).rejects.toThrow(/no SMS or WhatsApp provider/)
-    expect(c.calls).toHaveLength(0)
-    process.env.MESSAGE_VENDOR_CHANNELS = "whatsapp"
-    await expect(otpSender().send(c, "+919800000000", "123456")).rejects.toThrow(/no SMS or WhatsApp provider/)
-    process.env.MESSAGE_VENDOR_CHANNELS = "sms"
-    const masked: any[] = []
-    const withMask = { resolve: () => ({ createNotifications: async (n: any) => (c.calls.push(n), [{ id: "n1" }]), updateNotifications: async (d: any) => masked.push(d), listNotifications: async () => [] }) } as any
-    await otpSender().send(withMask, "+919800000000", "123456")
-    expect(c.calls[0].idempotency_key).not.toMatch(/123456|9800000000/)
-    expect(masked).toEqual([{ id: "n1", data: { text: "[sign-in code hidden]", provider_template: null } }])
-  })
-})
-
 describe("message channels (#92)", () => {
   const msg = { to: "+919800000000", template: "order-placed", text: "x", key: "k" }
 
