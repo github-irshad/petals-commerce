@@ -28,6 +28,8 @@ const BrandConfig = model.define("brand_config", {
   homepage: model.json().nullable(),
   support_email: model.text().nullable(),
   support_phone: model.text().nullable(),
+  // WhatsApp chat number for shoppers (#93), +91 and 10 digits; null hides the WhatsApp link
+  support_whatsapp: model.text().nullable(),
   // { name, email, address }: legally required, shown on the grievance page
   grievance_officer: model.json().nullable(),
   // Template ids per event and channel

@@ -2,6 +2,7 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import { SUPPORT_MODULE } from "../../../../modules/support"
 import type SupportModuleService from "../../../../modules/support/service"
 import { adminTicketView, type AdminTicketsQueryType } from "../../../../lib/support"
+import { sellerNames } from "../../../../lib/support-admin"
 
 /**
  * GET /admin/v1/tickets?type=&status=&overdue=&limit=&offset= (#47, #185):
@@ -29,5 +30,6 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
         ? { acknowledge_by: "ASC" as const, id: "ASC" as const }
         : { created_at: "DESC" as const, id: "DESC" as const }
   const [rows, count] = await support.listAndCountTickets(filters, { order, relations: ["attachments", "messages"], take: limit, skip: offset })
-  res.json({ tickets: rows.map((t) => adminTicketView(t as never, now)), count, limit, offset })
+  const names = await sellerNames(req.scope, rows.map((t) => t.seller_id))
+  res.json({ tickets: rows.map((t) => adminTicketView(t as never, now, names)), count, limit, offset })
 }

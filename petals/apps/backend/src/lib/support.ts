@@ -165,6 +165,8 @@ export type AdminUpdateTicketType = z.infer<typeof AdminUpdateTicket>
 /** My tickets (#186): the shopper's own, newest activity first. */
 export const MyTicketsQuery = z
   .object({
+    // Only tickets about this order of theirs (the order page, #93)
+    order_id: ORDER_ID.optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
     offset: z.coerce.number().int().min(0).default(0),
   })
@@ -182,6 +184,14 @@ export type EscalateTicketType = z.infer<typeof EscalateTicket>
 /** Our team's reply (#186). */
 export const AdminReply = z.object({ body: text(2, 4000) }).strict()
 export type AdminReplyType = z.infer<typeof AdminReply>
+
+/** Bring the seller in (#93); the package only when the ticket has none and its order has several. */
+export const AdminAskSeller = z.object({ package_order_id: ORDER_ID.optional() }).strict()
+export type AdminAskSellerType = z.infer<typeof AdminAskSeller>
+
+/** The seller's answer as our team recorded it (#93); optionally passed on to the shopper as our reply. */
+export const AdminSellerAnswer = z.object({ answer: text(2, 4000), share_with_shopper: z.boolean().default(false) }).strict()
+export type AdminSellerAnswerType = z.infer<typeof AdminSellerAnswer>
 
 export type OrderLink = { order_id: string; order_number: string; package_order_id: string | null; line_item_id: string | null }
 
@@ -298,7 +308,7 @@ export const SHOPPER_STATUS: Record<TicketStatus, string> = {
  * the contact details or who in our team replied. `linked` is the other
  * end of an escalation (the grievance, or the problem it came from).
  */
-export function shopperTicketView(t: TicketRow, linked: TicketRow | null = null, now = new Date()) {
+export function shopperTicketView(t: TicketRow, linked: TicketRow | null = null, now = new Date(), sellerName: string | null = null) {
   const status = t.status as TicketStatus
   const open = ["new", "acknowledged", "waiting"].includes(status)
   return {
@@ -327,6 +337,8 @@ export function shopperTicketView(t: TicketRow, linked: TicketRow | null = null,
     can_reopen: canReopen(t as never, now),
     reopen_until: status === "resolved" && t.resolved_at ? new Date(new Date(t.resolved_at).getTime() + SUPPORT_RULES.reopen_days * 86_400_000).toISOString() : null,
     can_escalate: t.type === "problem" && open,
+    // The seller brought in (#93): their name, and whether they have answered (the answer reaches the shopper as our reply)
+    seller: t.seller_id && t.seller_asked_at ? { name: sellerName ?? "The seller", answered: !!t.seller_answered_at } : null,
     messages: messagesOf(t).map((m) => ({ id: m.id as string, from: m.author_type === "shopper" ? ("you" as const) : ("team" as const), body: m.body as string, at: m.created_at, photos: photosOf(t, m.id).length })),
   }
 }
@@ -347,7 +359,7 @@ export function shopperTicketCard(t: TicketRow) {
   }
 }
 
-export function adminTicketView(t: TicketRow, now = new Date()) {
+export function adminTicketView(t: TicketRow, now = new Date(), sellerNames: Map<string, string> = new Map()) {
   const open = !["resolved", "escalated"].includes(t.status)
   const ackBy = new Date(t.acknowledge_by)
   const resolveBy = new Date(t.resolve_by)
@@ -383,6 +395,7 @@ export function adminTicketView(t: TicketRow, now = new Date()) {
     escalated_to_id: t.escalated_to_id ?? null,
     escalated_from_id: t.escalated_from_id ?? null,
     last_message_at: t.last_message_at ?? null,
+    seller: t.seller_id ? { id: t.seller_id as string, name: sellerNames.get(t.seller_id) ?? null, asked_at: t.seller_asked_at ?? null, answer: t.seller_answer ?? null, answered_at: t.seller_answered_at ?? null } : null,
     attachments: ((t.attachments ?? []) as TicketRow[]).filter(Boolean).map((a) => ({ id: a.id as string, message_id: (a.message_id as string | null) ?? null, mime_type: a.mime_type as string, size_bytes: Number(a.size_bytes) })),
     messages: messagesOf(t).map((m) => ({ id: m.id as string, author_type: m.author_type as "shopper" | "team", author_id: (m.author_id as string | null) ?? null, body: m.body as string, created_at: m.created_at })),
   }

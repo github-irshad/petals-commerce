@@ -1,8 +1,8 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { ChatBubbleLeftRight } from "@medusajs/icons"
-import { Badge, Button, Container, Heading, StatusBadge, Table, Tabs, Text, Textarea, toast } from "@medusajs/ui"
+import { Badge, Button, Checkbox, Container, Heading, Input, StatusBadge, Table, Tabs, Text, Textarea, toast } from "@medusajs/ui"
 import { useState } from "react"
-import { TICKET_PAGE_SIZE, TICKET_STATUS, useReplyTicket, useTickets, useUpdateTicket, whenIn, type Ticket, type TicketStatus, type TicketType, type TicketView } from "../../lib/tickets"
+import { TICKET_PAGE_SIZE, TICKET_STATUS, useAskSeller, useReplyTicket, useSellerAnswer, useTickets, useUpdateTicket, whenIn, type Ticket, type TicketStatus, type TicketType, type TicketView } from "../../lib/tickets"
 
 const COLOR: Record<TicketStatus, "blue" | "orange" | "green" | "purple" | "grey"> = { new: "blue", acknowledged: "orange", waiting: "purple", resolved: "green", escalated: "grey" }
 
@@ -61,6 +61,72 @@ function Reply({ t }: { t: Ticket }) {
   )
 }
 
+/**
+ * The issue is with the item (#93): bring in the seller of the ticket's
+ * package and record what they said. Sellers don't see tickets yet; our
+ * team contacts them (Seller Centre's screen comes later).
+ */
+function Seller({ t }: { t: Ticket }) {
+  const ask = useAskSeller()
+  const answer = useSellerAnswer()
+  const [pkg, setPkg] = useState("")
+  const [text, setText] = useState("")
+  const [share, setShare] = useState(true)
+  const open = ["new", "acknowledged", "waiting"].includes(t.status)
+  if (!t.order_id) return null
+  if (!t.seller) {
+    if (!open) return null
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {!t.package_order_id && <Input size="small" className="w-[240px]" placeholder="Package (order_…) if several" value={pkg} onChange={(e) => setPkg(e.target.value.trim())} />}
+        <Button
+          size="small"
+          variant="secondary"
+          isLoading={ask.isPending}
+          onClick={() => ask.mutate({ id: t.id, package_order_id: pkg || undefined }, { onSuccess: () => toast.success("Seller brought in. Contact them and record their answer here."), onError: (e) => toast.error((e as Error).message) })}
+        >
+          Bring the seller in
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-ui-border-base p-3">
+      <Text size="small">
+        <strong>Seller:</strong> {t.seller.name ?? t.seller.id} · asked {whenIn(t.seller.asked_at)}
+        {t.seller.answered_at ? ` · answered ${whenIn(t.seller.answered_at)}` : " · waiting for their answer"}
+      </Text>
+      {t.seller.answer && (
+        <Text size="small" className="whitespace-pre-line text-ui-fg-subtle">
+          {t.seller.answer}
+        </Text>
+      )}
+      {open && (
+        <>
+          <Textarea placeholder="What the seller said" maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />
+          <label className="flex items-center gap-2">
+            <Checkbox checked={share} onCheckedChange={(v) => setShare(v === true)} />
+            <Text size="small">Also send it to the shopper as our reply</Text>
+          </label>
+          <Button
+            size="small"
+            variant="secondary"
+            className="self-start"
+            isLoading={answer.isPending}
+            onClick={() =>
+              text.trim().length < 2
+                ? toast.error("Write the seller's answer first.")
+                : answer.mutate({ id: t.id, answer: text.trim(), share_with_shopper: share }, { onSuccess: () => (setText(""), toast.success("Saved.")), onError: (e) => toast.error((e as Error).message) })
+            }
+          >
+            Save seller&apos;s answer
+          </Button>
+        </>
+      )}
+    </div>
+  )
+}
+
 function Detail({ t }: { t: Ticket }) {
   const [note, setNote] = useState(t.admin_note ?? "")
   const [resolution, setResolution] = useState(t.resolution_note ?? "")
@@ -106,6 +172,7 @@ function Detail({ t }: { t: Ticket }) {
           ))}
         </ol>
       )}
+      <Seller t={t} />
       {["new", "acknowledged", "waiting"].includes(t.status) && t.customer_id && <Reply t={t} />}
       {t.status === "new" && (
         <Button size="small" variant="secondary" className="self-start" isLoading={update.isPending} onClick={() => save({ status: "acknowledged" }, "Marked as acknowledged.")}>

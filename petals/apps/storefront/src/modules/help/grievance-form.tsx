@@ -45,7 +45,7 @@ export function GrievanceForm({ initial, orders, signedIn }: { initial: { name: 
   const [reset, setReset] = useState(0)
   const [state, setState] = useState<"idle" | "sending">("idle")
   const [formError, setFormError] = useState<{ message: string; sessionExpired?: boolean } | null>(null)
-  const [done, setDone] = useState<{ reference: string; acknowledge_by: string; resolve_by: string } | null>(null)
+  const [done, setDone] = useState<{ id?: string; reference: string; acknowledge_by: string; resolve_by: string } | null>(null)
   const online = useOnline()
 
   const set = (k: keyof GrievanceInput, value: string) => {
@@ -66,9 +66,17 @@ export function GrievanceForm({ initial, orders, signedIn }: { initial: { name: 
           We&apos;ve emailed an acknowledgement to {v.email.trim()}. Our grievance officer will reply by {dateTimeIn(done.acknowledge_by)} at the latest and resolve it by {dateIn(done.resolve_by)}.
         </p>
         <p className="m-0 text-body text-ink-muted">Quote {done.reference} if you write to us about it.</p>
-        <LocalizedClientLink href="/help" className={`${buttonClasses("primary")} self-start`}>
-          Back to help
-        </LocalizedClientLink>
+        <div className="flex flex-wrap gap-3">
+          {/* Signed-in shoppers can follow it in My tickets (#93); guests get our replies by email. */}
+          {done.id && (
+            <LocalizedClientLink href={`/help/tickets/${done.id}`} className={buttonClasses("primary")}>
+              View my tickets
+            </LocalizedClientLink>
+          )}
+          <LocalizedClientLink href="/help" className={buttonClasses(done.id ? "outline" : "primary")}>
+            Back to help
+          </LocalizedClientLink>
+        </div>
       </div>
     )
   }

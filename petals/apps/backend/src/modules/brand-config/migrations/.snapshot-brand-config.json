@@ -230,6 +230,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "support_whatsapp": {
+          "name": "support_whatsapp",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "grievance_officer": {
           "name": "grievance_officer",
           "type": "jsonb",

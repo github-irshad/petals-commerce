@@ -3,6 +3,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import { SUPPORT_MODULE } from "../modules/support"
 import type SupportModuleService from "../modules/support/service"
 import { shopperTicketView } from "./support"
+import { sellerNames } from "./support-admin"
 
 /*
  * The shopper's own ticket (#186). Looked up by its id AND the signed-in
@@ -19,5 +20,6 @@ export async function myTicket(container: MedusaContainer, customerId: string | 
   // The other end of an escalation is shown only if it is theirs too.
   const linkedId = t.escalated_to_id ?? t.escalated_from_id
   const [linked] = linkedId ? await support.listTickets({ id: linkedId, customer_id: customerId }, { select: ["id", "type", "display_id"], take: 1 }) : []
-  return shopperTicketView(t as never, (linked as never) ?? null)
+  const names = await sellerNames(container, [t.seller_id])
+  return shopperTicketView(t as never, (linked as never) ?? null, new Date(), t.seller_id ? names.get(t.seller_id) ?? null : null)
 }

@@ -42,6 +42,8 @@ export type TicketThread = {
   can_reopen: boolean
   reopen_until: string | null
   can_escalate: boolean
+  // The seller brought in when the issue is with the item (#93)
+  seller: { name: string; answered: boolean } | null
   messages: { id: string; from: "you" | "team"; body: string; at: string; photos: number }[]
 }
 export type ActionResult = { ok: true; ticket: TicketThread; grievance?: { id: string; reference: string } } | { ok: false; message: string; sessionExpired?: boolean }
@@ -75,6 +77,13 @@ export async function listMyTickets(page: number): Promise<{ tickets: TicketCard
   const r = await call<{ tickets: TicketCard[]; count: number }>("/store/v1/tickets", { query: { limit: String(TICKETS_PAGE_SIZE), offset: String(offset) } })
   if (r.status === 401) return "signed_out"
   return r.status === 200 && r.data ? r.data : "error"
+}
+
+/** The shopper's tickets about one of their orders (#93), for the order page; [] when there are none or they can't load. */
+export async function listTicketsForOrder(orderId: string): Promise<TicketCard[]> {
+  if (!/^order_[A-Za-z0-9]{1,60}$/.test(orderId)) return []
+  const r = await call<{ tickets: TicketCard[] }>("/store/v1/tickets", { query: { order_id: orderId, limit: "10" } })
+  return r.status === 200 && r.data ? r.data.tickets : []
 }
 
 export async function getMyTicket(id: string): Promise<TicketThread | null | "signed_out" | "error"> {

@@ -36,7 +36,7 @@ import { requireCurrentSession } from '../lib/shopper-session'
 import { ChangePhone, ConfirmEmail, EmailCode, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ListOrphanRefunds } from '../lib/payment-orphans'
-import { AdminReply, AdminTicketsQuery, AdminUpdateTicket, CreateGrievance, CreateProblem, EscalateTicket, MyTicketsQuery, ShopperReply } from '../lib/support'
+import { AdminAskSeller, AdminReply, AdminSellerAnswer, AdminTicketsQuery, AdminUpdateTicket, CreateGrievance, CreateProblem, EscalateTicket, MyTicketsQuery, ShopperReply } from '../lib/support'
 import { ListMyOrders } from '../lib/shopper-orders'
 import { orderCareRoutes } from './order-care-routes'
 import { shippingRoutes } from './shipping-routes'
@@ -784,6 +784,17 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/admin/v1/tickets/:id/messages',
       middlewares: [validateAndTransformBody(AdminReply)],
+    },
+    // Bring the seller in (#93)
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/tickets/:id/seller',
+      middlewares: [validateAndTransformBody(AdminAskSeller)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/tickets/:id/seller/answer',
+      middlewares: [validateAndTransformBody(AdminSellerAnswer)],
     },
     // Support tickets in admin (#47, #185)
     {

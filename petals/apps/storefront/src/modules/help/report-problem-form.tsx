@@ -55,7 +55,7 @@ export function ReportProblemForm({ orders, initialOrder, hasEmail, hasPhone }: 
   const [reset, setReset] = useState(0)
   const [sending, setSending] = useState(false)
   const [formError, setFormError] = useState<{ message: string; sessionExpired?: boolean } | null>(null)
-  const [done, setDone] = useState<{ reference: string; reply_via: Via } | null>(null)
+  const [done, setDone] = useState<{ id: string | null; reference: string; reply_via: Via } | null>(null)
   const online = useOnline()
   const needsOrder = topic !== "account"
   const previews = useMemo(() => photos.map((f) => URL.createObjectURL(f)), [photos])
@@ -103,14 +103,14 @@ export function ReportProblemForm({ orders, initialOrder, hasEmail, hasPhone }: 
         <Icon name="check" size={40} className="text-success" />
         <h1 className="m-0 font-display text-[30px] font-semibold leading-[1.1] sm:text-[38px]">We&apos;ve got it. Ticket #{done.reference}</h1>
         <p className="m-0 text-body text-ink-muted">
-          A person from our team will read it and reply by {by}. If it&apos;s about an item, we&apos;ll check with the seller and keep you updated. Quote #{done.reference} if you contact us about it.
+          A person from our team will read it and reply by {by} and in My tickets. If it&apos;s about an item, we&apos;ll bring the seller in and keep you updated there. Quote #{done.reference} if you contact us about it.
         </p>
         <div className="flex flex-wrap gap-3 pt-2">
-          <LocalizedClientLink href="/account/orders" className={buttonClasses("primary")}>
-            Your orders
+          <LocalizedClientLink href={done.id ? `/help/tickets/${done.id}` : "/help/tickets"} className={buttonClasses("primary")}>
+            View my tickets
           </LocalizedClientLink>
-          <LocalizedClientLink href="/help" className={buttonClasses("outline")}>
-            Help centre
+          <LocalizedClientLink href="/account/orders" className={buttonClasses("outline")}>
+            Your orders
           </LocalizedClientLink>
         </div>
       </div>
@@ -148,8 +148,8 @@ export function ReportProblemForm({ orders, initialOrder, hasEmail, hasPhone }: 
     setSending(true)
     try {
       const res = await fetch("/api/help/tickets", { method: "POST", body: f })
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; reference?: string; reply_via?: Via; message?: string; field?: Key; sessionExpired?: boolean } | null
-      if (data?.ok && data.reference) return setDone({ reference: data.reference, reply_via: data.reply_via ?? via })
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; id?: string; reference?: string; reply_via?: Via; message?: string; field?: Key; sessionExpired?: boolean } | null
+      if (data?.ok && data.reference) return setDone({ id: data.id ?? null, reference: data.reference, reply_via: data.reply_via ?? via })
       const message = data?.message ?? "We couldn't send your ticket. Please try again."
       if (data?.field && data.field in IDS) setErrors((x) => ({ ...x, [data.field!]: message }))
       else setFormError({ message, sessionExpired: !!data?.sessionExpired })

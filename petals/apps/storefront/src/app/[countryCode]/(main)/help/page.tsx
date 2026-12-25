@@ -88,7 +88,7 @@ export default async function HelpPage(props: { searchParams: Promise<{ q?: stri
         !topic && common.length > 0 && <Questions id="fq-h" title="Common questions" faqs={common} />
       )}
 
-      <StillNeedHelp brand={brand} />
+      <StillNeedHelp brand={brand} signedIn={signedIn} />
       <GrievanceOfficer brand={brand} />
     </div>
   )

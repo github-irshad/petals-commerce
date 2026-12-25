@@ -155,6 +155,7 @@ const BrandEditPage = () => {
         <Heading level="h2">Customer support</Heading>
         {field("support_email", "Support email", undefined, { type: "email" })}
         {field("support_phone", "Support phone", undefined, { inputMode: "tel" })}
+        {field("support_whatsapp", "Support WhatsApp (optional)", "An Indian mobile number on WhatsApp. Leave empty to hide the WhatsApp link in the help centre.", { inputMode: "tel" })}
       </Container>
 
       <Container className="flex flex-col gap-y-4 px-6 py-4">

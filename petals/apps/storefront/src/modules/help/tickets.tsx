@@ -78,6 +78,11 @@ export function TicketThreadView({ ticket }: { ticket: TicketThread }) {
           {ticket.order_number ? ` · Order #${ticket.order_number}` : ""}
         </h2>
         <p className="m-0 text-[13px] leading-5 text-ink-muted">{sla(ticket)}</p>
+        {ticket.seller && (
+          <p className="m-0 text-[13px] leading-5">
+            {ticket.seller.answered ? `${ticket.seller.name} has answered; we'll keep you updated here.` : `We've asked ${ticket.seller.name} to look into it and will keep you updated here.`}
+          </p>
+        )}
         {ticket.escalated_to && (
           <p className="m-0 text-[13px] leading-5">
             Now with the grievance officer as{" "}

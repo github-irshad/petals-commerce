@@ -10754,6 +10754,10 @@
                         "resolve_by": {
                           "type": "string",
                           "format": "date-time"
+                        },
+                        "id": {
+                          "type": "string",
+                          "description": "Only for a signed-in shopper: opens it in My tickets (#93)"
                         }
                       }
                     }
@@ -11170,6 +11174,15 @@
         ],
         "description": "The signed-in shopper's own tickets (problems, and grievances sent while signed in), latest activity first. 60 a minute.",
         "parameters": [
+          {
+            "name": "order_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^order_[A-Za-z0-9]{1,60}$"
+            },
+            "description": "Only tickets about this order of theirs (#93)"
+          },
           {
             "name": "limit",
             "in": "query",
@@ -15092,6 +15105,150 @@
           }
         }
       }
+    },
+    "/admin/v1/tickets/{id}/seller": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Bring the seller in (#93)",
+        "operationId": "adminTicketAskSeller",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "The issue is with the item: records the seller of the ticket's package (package_order_id only when the ticket has none and its order has several; it must belong to the ticket's order) and when they were asked. Open tickets about an order only. Sellers don't see tickets yet; our team contacts them (Seller Centre's screen comes later).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "package_order_id": {
+                    "type": "string",
+                    "pattern": "^order_[A-Za-z0-9]{1,60}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "$ref": "#/components/schemas/SupportTicket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "400": {
+            "description": "Not about an order, closed, or the package is needed."
+          }
+        }
+      }
+    },
+    "/admin/v1/tickets/{id}/seller/answer": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Record the seller's answer (#93)",
+        "operationId": "adminTicketSellerAnswer",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "With share_with_shopper it also goes to the shopper as our reply ('Update from <seller>: ...'), moving the ticket to waiting and sending the 'you have a reply' email.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "answer"
+                ],
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 4000
+                  },
+                  "share_with_shopper": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "$ref": "#/components/schemas/SupportTicket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "400": {
+            "description": "Invalid, no seller asked yet, or closed."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -15308,6 +15465,14 @@
                 "type": "string"
               }
             }
+          },
+          "support_whatsapp": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "WhatsApp chat for shoppers (#93): +91 and 10 digits; null hides the WhatsApp link",
+            "example": "+919847012345"
           }
         }
       },
@@ -15482,6 +15647,13 @@
                 "type": "string"
               }
             }
+          },
+          "support_whatsapp": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An Indian mobile, with or without +91, spaces or dashes; stored as +91 and 10 digits. null hides the link."
           }
         }
       },
@@ -17026,6 +17198,44 @@
                 }
               }
             }
+          },
+          "seller": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The seller brought in (#93)",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "asked_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "answer": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "answered_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
           }
         }
       },
@@ -17200,6 +17410,21 @@
                 "photos": {
                   "type": "integer"
                 }
+              }
+            }
+          },
+          "seller": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The seller brought in (#93); their answer reaches the shopper as our reply",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "answered": {
+                "type": "boolean"
               }
             }
           }
