@@ -20,3 +20,6 @@ npm-debug.log*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Turborepo cache when turbo runs from the repo root
+.turbo/

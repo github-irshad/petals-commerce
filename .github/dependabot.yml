@@ -13,6 +13,12 @@ updates:
         update-types: ["version-update:semver-major"]
       # Medusa packages move together and are upgraded by hand.
       - dependency-name: "@medusajs/*"
+      # Pinned to Node's own types for the Node version we run; newer 17.x
+      # typings break Buffer typing across the codebase (PR 116). By hand.
+      - dependency-name: "@types/node"
+      # PDFKit 0.18+ ships ESM-only dependencies that Jest can't load (#90).
+      - dependency-name: "pdfkit"
+        versions: [">=0.18.0"]
     groups:
       medusa:
         patterns: ["@medusajs/*"]
