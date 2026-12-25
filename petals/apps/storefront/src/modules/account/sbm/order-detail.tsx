@@ -69,7 +69,7 @@ export function OrderDetailView({ order }: { order: OrderDetail }) {
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 bg-surface-200 px-5 py-3.5">
               <p className="m-0 text-[11px] font-semibold uppercase leading-4 tracking-[0.16em]">{title}</p>
               <p className="m-0 text-[13px] leading-[18px] text-ink-muted">
-                {p.tracking ? `Tracking number ${p.tracking.number}` : p.status === "cancelled" ? "Cancelled" : "Tracking details appear when it ships"}
+                {p.tracking ? `${p.tracking.courier ? `${p.tracking.courier} · ` : ""}Tracking number ${p.tracking.number}` : p.status === "cancelled" ? "Cancelled" : "Tracking details appear when it ships"}
               </p>
             </div>
             <div className="flex flex-col gap-6 p-5 md:flex-row">

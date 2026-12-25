@@ -10034,7 +10034,7 @@
           "Store"
         ],
         "summary": "Your orders (#181)",
-        "description": "The signed-in shopper's own orders, newest first: one per checkout (the order group, SBM-1001) with each seller package's status. Package status comes from Medusa's own fields until seller accept, courier events, returns and cancellation are built: cancelled, return requested/returned, delivered, shipped, packed, else placed. Tabs: in_progress (any package not yet delivered), delivered (every package that wasn't cancelled is delivered), returns (any package with a return). counts gives each tab's total. Medusa's /store/orders lists each seller order separately; the storefront uses this. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles §6, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable).",
+        "description": "The signed-in shopper's own orders, newest first: one per checkout (the order group, SBM-1001) with each seller package's status. Package status comes from Medusa's own fields until seller accept, courier events, returns and cancellation are built: cancelled, return requested/returned, delivered, shipped, packed, else placed. Tabs: in_progress (any package not yet delivered), delivered (every package that wasn't cancelled is delivered), returns (any package with a return). counts gives each tab's total. Medusa's /store/orders lists each seller order separately; the storefront uses this. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles \u00a71); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles \u00a76, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable).",
         "operationId": "storeListMyOrders",
         "security": [
           {
@@ -10100,8 +10100,14 @@
                           },
                           "status": {
                             "type": "string",
-                            "enum": ["placed", "in_progress", "completed", "cancelled", "partially_cancelled"],
-                            "description": "Worked out from the packages (lifecycles §1, #44)."
+                            "enum": [
+                              "placed",
+                              "in_progress",
+                              "completed",
+                              "cancelled",
+                              "partially_cancelled"
+                            ],
+                            "description": "Worked out from the packages (lifecycles \u00a71, #44)."
                           },
                           "status_label": {
                             "type": "string",
@@ -10143,7 +10149,12 @@
                                     "delivered",
                                     "return_requested",
                                     "returned",
-                                    "cancelled"
+                                    "cancelled",
+                                    "out_for_delivery",
+                                    "delivery_failed",
+                                    "rto",
+                                    "rto_delivered",
+                                    "lost_or_damaged"
                                   ]
                                 },
                                 "label": {
@@ -10241,7 +10252,7 @@
           "Store"
         ],
         "summary": "One of your orders (#182)",
-        "description": "One checkout for its owner, package by package: status and timeline (Ordered, Packed by seller, Shipped, Delivered; or Ordered, Cancelled), tracking number and https tracking link once Medusa has a shipment label, items with whether they can be returned (product returnable and the order's return window from its order terms), the delivery address and the payment (items, delivery, COD fee shown apart, discount, total; method cod or online). id is the order Medusa placed from the bag, as in the orders list and the confirmation. Someone else's order, or a seller order's own id, is 404. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles §6, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable).",
+        "description": "One checkout for its owner, package by package: status and timeline (Ordered, Packed by seller, Shipped, Delivered; or Ordered, Cancelled), tracking number and https tracking link once Medusa has a shipment label, items with whether they can be returned (product returnable and the order's return window from its order terms), the delivery address and the payment (items, delivery, COD fee shown apart, discount, total; method cod or online). id is the order Medusa placed from the bag, as in the orders list and the confirmation. Someone else's order, or a seller order's own id, is 404. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles \u00a71); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles \u00a76, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable). Courier steps (#91): once our team marks a package shipped, status and timeline follow its shipment (out_for_delivery, delivery_failed with the reason in the shopper's words, rto, rto_delivered, lost_or_damaged), and tracking carries the courier name, AWB and https link.",
         "operationId": "storeGetMyOrder",
         "security": [
           {
@@ -10279,8 +10290,14 @@
                         },
                         "status": {
                           "type": "string",
-                          "enum": ["placed", "in_progress", "completed", "cancelled", "partially_cancelled"],
-                          "description": "Worked out from the packages (lifecycles §1, #44)."
+                          "enum": [
+                            "placed",
+                            "in_progress",
+                            "completed",
+                            "cancelled",
+                            "partially_cancelled"
+                          ],
+                          "description": "Worked out from the packages (lifecycles \u00a71, #44)."
                         },
                         "status_label": {
                           "type": "string",
@@ -10369,7 +10386,12 @@
                                   "delivered",
                                   "return_requested",
                                   "returned",
-                                  "cancelled"
+                                  "cancelled",
+                                  "out_for_delivery",
+                                  "delivery_failed",
+                                  "rto",
+                                  "rto_delivered",
+                                  "lost_or_damaged"
                                 ]
                               },
                               "label": {
@@ -10396,6 +10418,11 @@
                                     "type": "string",
                                     "nullable": true,
                                     "description": "https only."
+                                  },
+                                  "courier": {
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "Courier name once shipped (#91)."
                                   }
                                 }
                               },
@@ -11332,7 +11359,7 @@
         ],
         "summary": "Cancel a package (#44)",
         "operationId": "storeCancelPackage",
-        "description": "lifecycles §4. id is the checkout order (as in the orders list), packageId one of its packages (seller orders). Placed: cancelled at once; online payments get the package's full share of the payment back to the original method (idempotent refund on the checkout payment, capped by the package's payment allocation), COD needs no refund. Packed and not picked up: recorded as a request the team decides (cancellation = requested). Shipped or later, already cancelled, or already asked: 400 with a message for the shopper. Not the shopper's: 404. 10 a minute.",
+        "description": "lifecycles \u00a74. id is the checkout order (as in the orders list), packageId one of its packages (seller orders). Placed: cancelled at once; online payments get the package's full share of the payment back to the original method (idempotent refund on the checkout payment, capped by the package's payment allocation), COD needs no refund. Packed and not picked up: recorded as a request the team decides (cancellation = requested). Shipped or later, already cancelled, or already asked: 400 with a message for the shopper. Not the shopper's: 404. 10 a minute.",
         "security": [
           {
             "publishableKey": [],
@@ -13014,7 +13041,7 @@
         ],
         "summary": "Move a return one step (#45)",
         "operationId": "adminMoveReturn",
-        "description": "lifecycles §6, our team until courier events (#91) and seller review (#127): requested → approved / team_review / rejected; team_review → approved / rejected; approved → pickup_scheduled / cancelled; pickup_scheduled → picked_up / cancelled; picked_up → received (Medusa receives the items); received → accepted / claim_raised (refund: online at once on the checkout payment, idempotent, capped by the package's share; COD as pending_payout); rejected → closed. Rejected, claim_raised, closed and cancelled need a note. Other moves: 400.",
+        "description": "lifecycles \u00a76, our team until courier events (#91) and seller review (#127): requested \u2192 approved / team_review / rejected; team_review \u2192 approved / rejected; approved \u2192 pickup_scheduled / cancelled; pickup_scheduled \u2192 picked_up / cancelled; picked_up \u2192 received (Medusa receives the items); received \u2192 accepted / claim_raised (refund: online at once on the checkout payment, idempotent, capped by the package's share; COD as pending_payout); rejected \u2192 closed. Rejected, claim_raised, closed and cancelled need a note. Other moves: 400.",
         "security": [
           {
             "adminBearer": []
@@ -13356,6 +13383,810 @@
                   "properties": {
                     "upi_id": {
                       "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/packages/{id}/shipment": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "A package's shipment and delivery events (#91)",
+        "operationId": "adminGetPackageShipment",
+        "description": "Courier, AWB, tracking link and package status, its normalised delivery events (newest first, raw provider code kept) and the steps our team can take now (docs/lifecycles.md \u00a72). An ungrouped order or a multi-seller checkout record is 404.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The package (seller order) id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The package's shipment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shipment": {
+                      "type": "object",
+                      "properties": {
+                        "order_id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "placed",
+                            "accepted",
+                            "ready_to_ship",
+                            "shipped",
+                            "out_for_delivery",
+                            "delivered",
+                            "delivery_failed",
+                            "rto",
+                            "rto_delivered",
+                            "lost_or_damaged",
+                            "cancelled"
+                          ],
+                          "nullable": true
+                        },
+                        "shipment": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "type": "string",
+                              "example": "manual"
+                            },
+                            "courier_name": {
+                              "type": "string"
+                            },
+                            "awb": {
+                              "type": "string"
+                            },
+                            "tracking_url": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "package_status": {
+                              "type": "string",
+                              "enum": [
+                                "placed",
+                                "accepted",
+                                "ready_to_ship",
+                                "shipped",
+                                "out_for_delivery",
+                                "delivered",
+                                "delivery_failed",
+                                "rto",
+                                "rto_delivered",
+                                "lost_or_damaged",
+                                "cancelled"
+                              ]
+                            },
+                            "attempts": {
+                              "type": "integer"
+                            },
+                            "ndr_reason": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "shipped_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "delivered_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "event": {
+                                "type": "string",
+                                "enum": [
+                                  "pickup_scheduled",
+                                  "picked_up",
+                                  "in_transit",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_attempted",
+                                  "rto_initiated",
+                                  "rto_in_transit",
+                                  "rto_delivered",
+                                  "lost",
+                                  "damaged",
+                                  "cancelled_by_courier"
+                                ]
+                              },
+                              "raw_code": {
+                                "type": "string"
+                              },
+                              "status_before": {
+                                "type": "string",
+                                "enum": [
+                                  "placed",
+                                  "accepted",
+                                  "ready_to_ship",
+                                  "shipped",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_failed",
+                                  "rto",
+                                  "rto_delivered",
+                                  "lost_or_damaged",
+                                  "cancelled"
+                                ]
+                              },
+                              "status_after": {
+                                "type": "string",
+                                "enum": [
+                                  "placed",
+                                  "accepted",
+                                  "ready_to_ship",
+                                  "shipped",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_failed",
+                                  "rto",
+                                  "rto_delivered",
+                                  "lost_or_damaged",
+                                  "cancelled"
+                                ]
+                              },
+                              "ndr_reason": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "note": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "occurred_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "actor_type": {
+                                "type": "string",
+                                "enum": [
+                                  "admin",
+                                  "provider",
+                                  "seller"
+                                ]
+                              },
+                              "actor_id": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "next_steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "picked_up",
+                              "out_for_delivery",
+                              "delivered",
+                              "delivery_attempted",
+                              "rto_initiated",
+                              "rto_delivered",
+                              "lost",
+                              "damaged"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Mark a package shipped (manual provider) (#91)",
+        "operationId": "adminShipPackage",
+        "description": "Our team enters the courier name, AWB and https tracking link once the courier has picked it up. Creates the Medusa fulfilment (unless packed already) and its shipment with the label, so the shopper's shipped email goes out (#46). Until sellers accept and pack (#113, #114) a placed package can be shipped directly. Already shipped, cancelled or with a return: 400. Runs under the bag's lock, so two clicks ship once.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The package (seller order) id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "courier_name",
+                  "awb",
+                  "tracking_url"
+                ],
+                "properties": {
+                  "courier_name": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "description": "Plain text."
+                  },
+                  "awb": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9-]{4,40}$",
+                    "description": "Stored upper case."
+                  },
+                  "tracking_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 500,
+                    "description": "Must start with https://"
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When it happened (default now); not in the future."
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "For the team only; never shown to the shopper."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The package's shipment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shipment": {
+                      "type": "object",
+                      "properties": {
+                        "order_id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "placed",
+                            "accepted",
+                            "ready_to_ship",
+                            "shipped",
+                            "out_for_delivery",
+                            "delivered",
+                            "delivery_failed",
+                            "rto",
+                            "rto_delivered",
+                            "lost_or_damaged",
+                            "cancelled"
+                          ],
+                          "nullable": true
+                        },
+                        "shipment": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "type": "string",
+                              "example": "manual"
+                            },
+                            "courier_name": {
+                              "type": "string"
+                            },
+                            "awb": {
+                              "type": "string"
+                            },
+                            "tracking_url": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "package_status": {
+                              "type": "string",
+                              "enum": [
+                                "placed",
+                                "accepted",
+                                "ready_to_ship",
+                                "shipped",
+                                "out_for_delivery",
+                                "delivered",
+                                "delivery_failed",
+                                "rto",
+                                "rto_delivered",
+                                "lost_or_damaged",
+                                "cancelled"
+                              ]
+                            },
+                            "attempts": {
+                              "type": "integer"
+                            },
+                            "ndr_reason": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "shipped_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "delivered_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "event": {
+                                "type": "string",
+                                "enum": [
+                                  "pickup_scheduled",
+                                  "picked_up",
+                                  "in_transit",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_attempted",
+                                  "rto_initiated",
+                                  "rto_in_transit",
+                                  "rto_delivered",
+                                  "lost",
+                                  "damaged",
+                                  "cancelled_by_courier"
+                                ]
+                              },
+                              "raw_code": {
+                                "type": "string"
+                              },
+                              "status_before": {
+                                "type": "string",
+                                "enum": [
+                                  "placed",
+                                  "accepted",
+                                  "ready_to_ship",
+                                  "shipped",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_failed",
+                                  "rto",
+                                  "rto_delivered",
+                                  "lost_or_damaged",
+                                  "cancelled"
+                                ]
+                              },
+                              "status_after": {
+                                "type": "string",
+                                "enum": [
+                                  "placed",
+                                  "accepted",
+                                  "ready_to_ship",
+                                  "shipped",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_failed",
+                                  "rto",
+                                  "rto_delivered",
+                                  "lost_or_damaged",
+                                  "cancelled"
+                                ]
+                              },
+                              "ndr_reason": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "note": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "occurred_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "actor_type": {
+                                "type": "string",
+                                "enum": [
+                                  "admin",
+                                  "provider",
+                                  "seller"
+                                ]
+                              },
+                              "actor_id": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "next_steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "picked_up",
+                              "out_for_delivery",
+                              "delivered",
+                              "delivery_attempted",
+                              "rto_initiated",
+                              "rto_delivered",
+                              "lost",
+                              "damaged"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/packages/{id}/shipment/events": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Record the next delivery step by hand (#91)",
+        "operationId": "adminRecordShipmentStep",
+        "description": "Out for delivery, delivered (marks the Medusa fulfilment delivered: delivered email), a failed attempt (NDR, reason required), RTO, back with the seller, lost or damaged. Only the moves in docs/lifecycles.md \u00a72 are allowed; anything else, or a package not shipped yet, is 400. Medusa's own mark-shipped and mark-delivered admin routes are refused on grouped orders.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The package (seller order) id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "step"
+                ],
+                "properties": {
+                  "step": {
+                    "type": "string",
+                    "enum": [
+                      "out_for_delivery",
+                      "delivered",
+                      "delivery_attempted",
+                      "rto_initiated",
+                      "rto_delivered",
+                      "lost",
+                      "damaged"
+                    ]
+                  },
+                  "ndr_reason": {
+                    "type": "string",
+                    "enum": [
+                      "not_home",
+                      "refused",
+                      "wrong_address",
+                      "unreachable",
+                      "rescheduled",
+                      "cod_not_ready",
+                      "other"
+                    ],
+                    "description": "Required for delivery_attempted, refused otherwise."
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When it happened (default now); not in the future."
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "For the team only; never shown to the shopper."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The package's shipment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shipment": {
+                      "type": "object",
+                      "properties": {
+                        "order_id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "placed",
+                            "accepted",
+                            "ready_to_ship",
+                            "shipped",
+                            "out_for_delivery",
+                            "delivered",
+                            "delivery_failed",
+                            "rto",
+                            "rto_delivered",
+                            "lost_or_damaged",
+                            "cancelled"
+                          ],
+                          "nullable": true
+                        },
+                        "shipment": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "type": "string",
+                              "example": "manual"
+                            },
+                            "courier_name": {
+                              "type": "string"
+                            },
+                            "awb": {
+                              "type": "string"
+                            },
+                            "tracking_url": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "package_status": {
+                              "type": "string",
+                              "enum": [
+                                "placed",
+                                "accepted",
+                                "ready_to_ship",
+                                "shipped",
+                                "out_for_delivery",
+                                "delivered",
+                                "delivery_failed",
+                                "rto",
+                                "rto_delivered",
+                                "lost_or_damaged",
+                                "cancelled"
+                              ]
+                            },
+                            "attempts": {
+                              "type": "integer"
+                            },
+                            "ndr_reason": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "shipped_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "delivered_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "event": {
+                                "type": "string",
+                                "enum": [
+                                  "pickup_scheduled",
+                                  "picked_up",
+                                  "in_transit",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_attempted",
+                                  "rto_initiated",
+                                  "rto_in_transit",
+                                  "rto_delivered",
+                                  "lost",
+                                  "damaged",
+                                  "cancelled_by_courier"
+                                ]
+                              },
+                              "raw_code": {
+                                "type": "string"
+                              },
+                              "status_before": {
+                                "type": "string",
+                                "enum": [
+                                  "placed",
+                                  "accepted",
+                                  "ready_to_ship",
+                                  "shipped",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_failed",
+                                  "rto",
+                                  "rto_delivered",
+                                  "lost_or_damaged",
+                                  "cancelled"
+                                ]
+                              },
+                              "status_after": {
+                                "type": "string",
+                                "enum": [
+                                  "placed",
+                                  "accepted",
+                                  "ready_to_ship",
+                                  "shipped",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_failed",
+                                  "rto",
+                                  "rto_delivered",
+                                  "lost_or_damaged",
+                                  "cancelled"
+                                ]
+                              },
+                              "ndr_reason": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "note": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "occurred_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "actor_type": {
+                                "type": "string",
+                                "enum": [
+                                  "admin",
+                                  "provider",
+                                  "seller"
+                                ]
+                              },
+                              "actor_id": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "next_steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "picked_up",
+                              "out_for_delivery",
+                              "delivered",
+                              "delivery_attempted",
+                              "rto_initiated",
+                              "rto_delivered",
+                              "lost",
+                              "damaged"
+                            ]
+                          }
+                        }
+                      }
                     }
                   }
                 }

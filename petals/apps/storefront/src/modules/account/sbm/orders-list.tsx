@@ -36,7 +36,7 @@ function meta(p: OrderCard["packages"][number]) {
   }
 }
 
-const action = (p: OrderCard["packages"][number]) => (p.status === "shipped" ? "Track" : p.status === "delivered" && (p.return_option ? p.return_option.can_return : !!p.return_until) ? "Return" : "Details")
+const action = (p: OrderCard["packages"][number]) => (p.status === "shipped" || p.status === "out_for_delivery" || p.status === "delivery_failed" ? "Track" : p.status === "delivered" && (p.return_option ? p.return_option.can_return : !!p.return_until) ? "Return" : "Details")
 
 export function OrdersTabs({ tab, counts }: { tab: OrderTab; counts: Record<OrderTab, number> }) {
   return (

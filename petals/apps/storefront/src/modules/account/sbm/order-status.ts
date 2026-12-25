@@ -9,6 +9,12 @@ export const BADGE: Record<PackageStatus, string> = {
   return_requested: "bg-surface-200 text-ink",
   returned: "bg-surface-200 text-ink",
   cancelled: "bg-[#f4e3e0] text-[#a33a2e]",
+  // Courier steps (#91)
+  out_for_delivery: "bg-ink text-surface-100",
+  delivery_failed: "bg-surface-200 text-cognac",
+  rto: "bg-surface-200 text-cognac",
+  rto_delivered: "bg-surface-200 text-ink",
+  lost_or_damaged: "bg-[#f4e3e0] text-[#a33a2e]",
 }
 
 /** "23 Dec 2026" from an ISO time, in India time. */
