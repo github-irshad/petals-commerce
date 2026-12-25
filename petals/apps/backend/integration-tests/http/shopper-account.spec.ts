@@ -92,6 +92,11 @@ medusaIntegrationTestRunner({
           shipping_address: { first_name: "Meera", address_1: "4 Beach Road", city: "Kochi", province: "KL", postal_code: "682001", country_code: "in", phone: "9847022222" },
         },
       ] as never)
+      // A bag with both addresses (#80: the address rows must go with it).
+      const cartModule = container.resolve(Modules.CART)
+      const [bag] = await cartModule.createCarts([{ currency_code: "inr", customer_id: customerId, email: "meera@example.com", shipping_address: { first_name: "Meera", address_1: "4 Beach Road", city: "Kochi", postal_code: "682001", country_code: "in", phone: "9847022222" }, billing_address: { first_name: "Meera", address_1: "4 Beach Road", city: "Kochi", postal_code: "682001", country_code: "in" } }] as never)
+      const bagAddresses = [(bag as any).shipping_address_id, (bag as any).billing_address_id].filter(Boolean)
+      expect(bagAddresses).toHaveLength(2)
 
       // Needs a code, and the order in progress blocks it.
       await skipTimer(e164)
@@ -124,6 +129,8 @@ medusaIntegrationTestRunner({
       const customers = container.resolve(Modules.CUSTOMER)
       expect(await customers.listCustomers({ id: customerId }, { withDeleted: true })).toHaveLength(0)
       expect(await customers.listCustomerAddresses({ customer_id: customerId }, { withDeleted: true })).toHaveLength(0)
+      expect(await cartModule.listCarts({ id: bag.id }, { withDeleted: true })).toHaveLength(0)
+      expect(await cartModule.listAddresses({ id: bagAddresses } as never, { withDeleted: true } as never)).toHaveLength(0)
       expect(await container.resolve(Modules.AUTH).listProviderIdentities({ entity_id: e164 })).toHaveLength(0)
       expect(await (container.resolve(SHOPPER_AUTH_MODULE) as any).listPhoneOtps({ phone: e164 })).toHaveLength(0)
       expect(await (container.resolve(NEWSLETTER_MODULE) as any).listNewsletterSubscribers({ email: "meera@example.com" })).toHaveLength(0)

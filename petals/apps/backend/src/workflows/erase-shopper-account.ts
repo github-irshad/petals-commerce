@@ -72,8 +72,12 @@ const eraseShopperOrdersStep = createStep("erase-shopper-orders", async (s: Subj
 const eraseShopperRecordsStep = createStep("erase-shopper-records", async (s: Subject, { container }) => {
   // Carts (they hold email and addresses).
   const carts = container.resolve(Modules.CART)
-  const cartIds = (await carts.listCarts({ customer_id: s.customer_id }, { select: ["id"] })).map((c) => c.id)
+  const owned = (await carts.listCarts({ customer_id: s.customer_id }, { select: ["id", "shipping_address_id", "billing_address_id"] })) as unknown as { id: string; shipping_address_id?: string | null; billing_address_id?: string | null }[]
+  const cartIds = owned.map((c) => c.id)
   if (cartIds.length) await carts.deleteCarts(cartIds)
+  // Deleting a bag leaves its address rows behind (#80): delete them too.
+  const addressIds = owned.flatMap((c) => [c.shipping_address_id, c.billing_address_id]).filter((a): a is string => !!a)
+  if (addressIds.length) await carts.deleteAddresses(addressIds)
 
   // Newsletter sign-ups and the email on product requests (the request itself stays).
   if (s.emails.length) {
