@@ -28,7 +28,7 @@ jobs:
   # Weekly (and by hand): report everything already in the tree, without failing.
   scan-full:
     if: github.event_name != 'pull_request'
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.8.1
     with:
       upload-sarif: false
       fail-on-vuln: false
