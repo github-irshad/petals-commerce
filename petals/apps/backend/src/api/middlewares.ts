@@ -20,6 +20,7 @@ import {
   SellerCreateProduct,
   SellerEmailVerify,
   SellerListQuery,
+  SellerDispatchSettings,
   SellerNotificationSettings,
   SellerUpdateProduct,
   SellerUpdateVariant,
@@ -385,6 +386,11 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/seller/v1/settings/notifications',
       middlewares: [validateAndTransformBody(SellerNotificationSettings)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/settings/dispatch',
+      middlewares: [validateAndTransformBody(SellerDispatchSettings)],
     },
     // Sales (price lists) never above MRP (board #31)
     { method: ['POST'], matcher: '/admin/price-lists', middlewares: [saleWithinMrp] },

@@ -1,5 +1,6 @@
 import { z } from "@medusajs/framework/zod"
 import { ShippingRules } from "../../../../lib/delivery/rules"
+import { DispatchRules } from "../../../../lib/dispatch"
 import { CodRules } from "../../../../lib/cod"
 
 const jsonObject = z.record(z.string(), z.unknown())
@@ -21,6 +22,8 @@ export const AdminUpdateBrandConfig = z
     return_rules: jsonObject.nullable(),
     // Delivery zones, slabs and blocked PIN codes (#87, PRD §5 Delivery); checked in full so the cart can always read them.
     shipping_rules: ShippingRules.nullable(),
+    // Platform holidays (#116): no dispatch deadlines run on these days.
+    dispatch_rules: DispatchRules.nullable(),
     cod_enabled: z.boolean(),
     // Cash on delivery fee and order limit in ₹ (#89)
     cod_rules: CodRules.nullable(),

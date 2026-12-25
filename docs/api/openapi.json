@@ -76,7 +76,7 @@
           "Delivery"
         ],
         "summary": "The bag's delivery per seller package (#40, #88)",
-        "description": "One package per seller: zone, weight, charge and arrival dates, and the total that the calculated 'Standard delivery' shipping option charges (Medusa's /store/shipping-options and /store/carts/:id/shipping-methods use the same server-side quote, so nothing the shopper sends changes the price). Packages are listed even before there is an address (seller name and city, the lines in each, brand and whether each line is returnable), with reason no_address and no price. Query pincode prices a bag that has no address yet (e.g. the PIN code checked on a product page); the cart's own address always wins. Not deliverable: reason no_address (no Indian delivery address or PIN code yet), empty, not_serviced (a PIN code we don't deliver to) or too_heavy; total is 0 and the shipping method is dropped from the cart. Anyone holding the cart id, like Medusa's cart routes, except a cart that belongs to a shopper is shown only to that shopper. Requires a publishable key; the cart must be in its sales channel. 60 a minute per visitor.",
+        "description": "One package per seller: zone, weight, charge and arrival dates, and the total that the calculated 'Standard delivery' shipping option charges (Medusa's /store/shipping-options and /store/carts/:id/shipping-methods use the same server-side quote, so nothing the shopper sends changes the price). Packages are listed even before there is an address (seller name and city, the lines in each, brand and whether each line is returnable), with reason no_address and no price. Query pincode prices a bag that has no address yet (e.g. the PIN code checked on a product page); the cart's own address always wins. Not deliverable: reason no_address (no Indian delivery address or PIN code yet), empty, not_serviced (a PIN code we don't deliver to) or too_heavy or seller_away (a seller is on vacation; back_on is their first day back, #116); total is 0 and the shipping method is dropped from the cart. Anyone holding the cart id, like Medusa's cart routes, except a cart that belongs to a shopper is shown only to that shopper. Requires a publishable key; the cart must be in its sales channel. 60 a minute per visitor.",
         "operationId": "storeGetCartDelivery",
         "parameters": [
           {
@@ -124,7 +124,8 @@
                             "no_address",
                             "empty",
                             "not_serviced",
-                            "too_heavy"
+                            "too_heavy",
+                            "seller_away"
                           ]
                         },
                         "total": {
@@ -219,8 +220,18 @@
                                 "enum": [
                                   "no_address",
                                   "not_serviced",
-                                  "too_heavy"
+                                  "too_heavy",
+                                  "seller_away"
                                 ]
+                              },
+                              "back_on": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "dispatch_by": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "When the seller must dispatch by if ordered now (#116)."
                               }
                             }
                           }
@@ -4758,8 +4769,9 @@
                         },
                         "ships_in_days": {
                           "type": "integer",
-                          "minimum": 1,
-                          "maximum": 15
+                          "minimum": 0,
+                          "maximum": 15,
+                          "description": "The slower of the product's days and the seller's packing time (#116); 0 is the same day."
                         }
                       }
                     },
@@ -4773,6 +4785,14 @@
                         "city": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "away_until": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date",
+                          "description": "First day back while the seller is on vacation."
                         }
                       }
                     },
@@ -5009,7 +5029,7 @@
           "Delivery"
         ],
         "summary": "Check delivery to a PIN code (#87)",
-        "description": "The product page's 'Check delivery'. Whether one of this product (its heaviest variant) can reach the PIN code, and the earliest and latest arrival dates: the seller's ships-in days, then the zone's transit days (working days Monday to Saturday, India time). Zone comes from the seller's pickup PIN code and the delivery PIN code (local, regional, national, special areas); rules are the brand's delivery charges in admin. Published products in the key's sales channels only. Requires a publishable key. 30 a minute per visitor.",
+        "description": "The product page's 'Check delivery'. Whether one of this product (its heaviest variant) can reach the PIN code, and the earliest and latest arrival dates: the seller's dispatch day (working days, cut-off, packing time and holidays, #116), then the zone's transit days (working days Monday to Saturday, India time). Zone comes from the seller's pickup PIN code and the delivery PIN code (local, regional, national, special areas); rules are the brand's delivery charges in admin. Published products in the key's sales channels only. Requires a publishable key. 30 a minute per visitor.",
         "operationId": "storeCheckProductDelivery",
         "parameters": [
           {
@@ -5087,8 +5107,13 @@
                           "type": "string",
                           "enum": [
                             "not_serviced",
-                            "too_heavy"
+                            "too_heavy",
+                            "seller_away"
                           ]
+                        },
+                        "back_on": {
+                          "type": "string",
+                          "format": "date"
                         }
                       }
                     }
@@ -15498,6 +15523,313 @@
           }
         }
       }
+    },
+    "/seller/v1/settings/dispatch": {
+      "get": {
+        "summary": "When the seller works, packs and is away (#116)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "The signed-in seller's own settings, or the defaults (saved false, packing_days null) until they save. platform_holidays are set by the admin.",
+        "responses": {
+          "200": {
+            "description": "Dispatch settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dispatch": {
+                      "type": "object",
+                      "properties": {
+                        "saved": {
+                          "type": "boolean"
+                        },
+                        "working_days": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 7,
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          },
+                          "description": "0 is Sunday."
+                        },
+                        "cut_off": {
+                          "type": "string",
+                          "enum": [
+                            "12:00",
+                            "14:00",
+                            "16:00"
+                          ],
+                          "description": "India time. Orders after this count as the next working day's."
+                        },
+                        "packing_days": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "holidays": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Holiday"
+                          }
+                        },
+                        "vacation": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "from",
+                            "until"
+                          ],
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "until": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "First day back."
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "platform_holidays": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Holiday"
+                      }
+                    },
+                    "default_days": {
+                      "type": "integer"
+                    },
+                    "cut_offs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "can_edit": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "post": {
+        "summary": "Save dispatch settings (owner only)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Saves everything together. Orders already placed keep their deadline. While on vacation the seller's products are hidden and can't be ordered; they return by themselves on the `until` date.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "working_days",
+                  "cut_off",
+                  "packing_days",
+                  "holidays",
+                  "vacation"
+                ],
+                "properties": {
+                  "working_days": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6
+                    },
+                    "description": "0 is Sunday."
+                  },
+                  "cut_off": {
+                    "type": "string",
+                    "enum": [
+                      "12:00",
+                      "14:00",
+                      "16:00"
+                    ],
+                    "description": "India time. Orders after this count as the next working day's."
+                  },
+                  "packing_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "holidays": {
+                    "type": "array",
+                    "maxItems": 40,
+                    "items": {
+                      "$ref": "#/components/schemas/Holiday"
+                    }
+                  },
+                  "vacation": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": false,
+                    "required": [
+                      "from",
+                      "until"
+                    ],
+                    "properties": {
+                      "from": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "until": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "First day back."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dispatch": {
+                      "type": "object",
+                      "properties": {
+                        "saved": {
+                          "type": "boolean"
+                        },
+                        "working_days": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 7,
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          },
+                          "description": "0 is Sunday."
+                        },
+                        "cut_off": {
+                          "type": "string",
+                          "enum": [
+                            "12:00",
+                            "14:00",
+                            "16:00"
+                          ],
+                          "description": "India time. Orders after this count as the next working day's."
+                        },
+                        "packing_days": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "holidays": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Holiday"
+                          }
+                        },
+                        "vacation": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "from",
+                            "until"
+                          ],
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "until": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "First day back."
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "platform_holidays": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Holiday"
+                      }
+                    },
+                    "default_days": {
+                      "type": "integer"
+                    },
+                    "cut_offs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "can_edit": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -15764,6 +16096,26 @@
                     "type": "string"
                   }
                 }
+              },
+              "dispatch_rules": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "required": [
+                  "holidays"
+                ],
+                "description": "Platform holidays (#116): no dispatch deadlines run and couriers don't move on these days.",
+                "properties": {
+                  "holidays": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "items": {
+                      "$ref": "#/components/schemas/Holiday"
+                    }
+                  }
+                }
               }
             }
           }
@@ -15903,6 +16255,26 @@
               "null"
             ],
             "description": "An Indian mobile, with or without +91, spaces or dashes; stored as +91 and 10 digits. null hides the link."
+          },
+          "dispatch_rules": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "holidays"
+            ],
+            "description": "Platform holidays (#116): no dispatch deadlines run and couriers don't move on these days.",
+            "properties": {
+              "holidays": {
+                "type": "array",
+                "maxItems": 60,
+                "items": {
+                  "$ref": "#/components/schemas/Holiday"
+                }
+              }
+            }
           }
         }
       },
@@ -17727,6 +18099,24 @@
                 "format": "date-time"
               }
             }
+          }
+        }
+      },
+      "Holiday": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "name"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
           }
         }
       }

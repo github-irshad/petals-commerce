@@ -85,6 +85,7 @@ export default function ProductView({
             options={options}
             variants={variants}
             title={product.title}
+            awayUntil={extras?.seller?.away_until ?? null}
             hasSizeGuide={!!(extras?.curation.size_guide || extras?.curation.size_fit_note)}
             unitPrice={beauty && variants.length === 1 ? unitPrice(variants[0].price, extras?.declaration?.net_quantity) : null}
           />

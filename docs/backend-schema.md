@@ -46,6 +46,7 @@ erDiagram
     int return_window_days "default 3 for SBM"
     jsonb return_rules
     jsonb shipping_rules
+    jsonb dispatch_rules
     bool cod_enabled
     text support_email
     text support_phone
@@ -155,6 +156,7 @@ One record per brand. A brand = sales channel + publishable key + this record + 
 | `return_window_days` | number | Default window; products can be stricter |
 | `announcement` | text, nullable | One service fact on the shop's announcement bar (#142); empty = "Hand-picked by Mike · N-day returns" |
 | `return_rules` | json | Non-returnable categories, tag-code rule, batch match for beauty |
+| `dispatch_rules` | json, nullable | Platform holidays (#116, schema `DispatchRules`): `holidays` as `date` and `name` |
 | `shipping_rules` | json | Delivery rules (#87, schema `ShippingRules` in `src/lib/delivery/rules.ts`): `provider` (`manual`), `slab_g`, `default_item_weight_g`, `volumetric_divisor`, `max_package_g`, `fallback_origin_pincode`, `zones` (local, regional, national, special: `first_slab`, `extra_slab`, `transit_days_min`, `transit_days_max`), `blocked_pincodes`, `blocked_prefixes` |
 | `cod_enabled` | boolean | Brand-level switch; `src/lib/cod.ts` decides per order (#89) |
 | `cod_rules` | json | Cash on delivery (#89, schema `CodRules`): `fee` (₹, GST included, charged inside delivery), `max_order_total` (₹, fee included); null = ₹49 and ₹5,000 (seeded by `sbm-cod-rules`) |
@@ -215,8 +217,8 @@ Built in #96: `seller` (handle, display name, legal name, city, state, status; `
 | `gstin`, `pan` | text, encrypted | Unique (on a hash) to catch repeat accounts |
 | `gstin_verified_at`, `pan_verified_at` | dateTime, nullable | |
 | `onboarding_step` | number | 1–5, for save and resume |
-| `vacation_until` | dateTime, nullable | |
-| `dispatch_settings` | json | Working days, cut-off time, packing days |
+| `vacation_from`, `vacation_until` | text, nullable | India dates: first day away and first day back (#116) |
+| `dispatch_settings` | json, nullable | Working days, cut-off time, packing days, own holidays (#116, schema `DispatchSettings`); null = defaults |
 | `approved_at` | dateTime, nullable | |
 
 **`seller_user`** (prefix `selu`): `id`, `seller` (belongsTo), `name`, `phone`, `email`, `role` (`owner`, `staff`). Linked to a Medusa auth identity with actor type `seller`. Indexed on `seller_id`, unique on `phone`.

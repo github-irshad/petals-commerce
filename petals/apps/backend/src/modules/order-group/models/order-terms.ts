@@ -23,6 +23,8 @@ const OrderTerms = model
     // The delivery promise shown at checkout (#177), as IST calendar dates.
     arrives_from: model.text().nullable(),
     arrives_to: model.text().nullable(),
+    // When the seller must have dispatched it (#116); null for orders placed before deadlines existed.
+    dispatch_by: model.dateTime().nullable(),
     return_window_days: model.number(),
     cod: model.boolean().default(false),
     // This seller order's share of the cash on delivery fee (#89), inside its delivery charge on the order.

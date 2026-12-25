@@ -3,6 +3,9 @@
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })
 const weekday = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
 
+/** "This seller is away until 2 Jan." with the first day back. */
+export const awayText = (backOn: string) => `This seller is away. You can order again from ${day(backOn)}.`
+
 export function arrivalText(from: string, to: string) {
   if (from === to) return `Arrives by ${weekday(to)}`
   const [fy, fm] = from.split("-")

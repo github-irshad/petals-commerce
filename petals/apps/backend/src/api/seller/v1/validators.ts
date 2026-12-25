@@ -17,6 +17,9 @@ export const SellerNotificationSettings = z
 
 export type SellerNotificationSettingsType = z.infer<typeof SellerNotificationSettings>
 
+// Working days, cut-off, packing time, holidays and vacation (board #116)
+export { SaveDispatchSettings as SellerDispatchSettings, type SaveDispatchSettingsType as SellerDispatchSettingsType } from "../../../lib/dispatch"
+
 // Email confirmation code (board #201)
 export const SellerEmailVerify = z.object({ code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code.") }).strict()
 

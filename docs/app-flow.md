@@ -158,7 +158,7 @@ flowchart LR
 | **Return claim** | Seller-claim | For a refunded return that came back wrong: reason, evidence, **tag code sent vs tag code returned** (batch for beauty), description. Must be filed within 7 days; decided within 5 working days. |
 | **Payouts and tax** | Seller-payouts | Next payout (7 days after delivery), on hold, past payouts with statements, monthly **tax documents** (fee invoice, TCS, GSTR-1 data) by month. |
 | **Performance** | Seller-performance | Account health and each metric against its target, what happens if a number slips (warning → restricted → paused), appeals. |
-| **Settings** | Seller-settings | Working days, order cut-off, time to pack, holidays (own plus platform-wide), **vacation mode**, default shipping and pickup address. Also profile, bank, GST and notification settings. |
+| **Settings** | Seller-settings | Working days, order cut-off, time to pack, holidays (own plus platform-wide), **vacation mode**, default shipping and pickup address. Also profile, bank, GST and notification settings. Built (#116): `/seller/settings` has working days, cut-off, time to pack, holidays and vacation; the rest follows. |
 
 ### 2.3 Order lifecycle (seller and shopper view)
 
@@ -196,7 +196,7 @@ No canvas frames yet. These are built on the Medusa admin, with custom routes an
 | **GST invoice** (order page side panel, #90) | The package's invoice (number, date, total and GST, place of supply, buyer GSTIN, Download PDF) and its credit notes; **Issue invoice now** when it couldn't be issued at shipping (e.g. the seller's GSTIN was missing). Issued invoices never change. | Sprint 5 (built) |
 | **Shipping** (order page panel, #91) | On each seller order: **Mark shipped** with courier, AWB and https tracking link (the shopper gets the shipped email); then only the next allowed steps: Out for delivery, Delivered, Delivery failed (reason from a list), Send back to seller (RTO), Back with the seller, Lost or Damaged in transit, each with an optional team note; the delivery event log below. Medusa's own mark shipped / delivered is refused on grouped orders. | Sprint 5 (built) |
 | **Returns** | Return-abuse flags, rejected returns for a second look, seller claims. | Sprint 5, Seller S5 |
-| **Shipping rules** | Rate card, courier exclusions by pincode, COD blocklist, RTO rate per pincode, platform holidays. | Seller S3 |
+| **Shipping rules** | Rate card, courier exclusions by pincode, COD blocklist, RTO rate per pincode, platform holidays (built in #116: Settings → Brands → Holidays). | Seller S3 |
 | **Fees and payouts** | Commission rules, payout runs, fee invoices, TCS and GSTR reports. | Seller S4 |
 | **Seller health** | Metrics, warnings, restrictions, appeals, repeat-account flags. | Seller S5 |
 | **Help content** | Help tips, per-page FAQs, announcements. Stored centrally so Malayalam can be added later. | Seller S2 |

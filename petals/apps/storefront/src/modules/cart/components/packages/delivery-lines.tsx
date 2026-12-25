@@ -18,11 +18,11 @@ export function DeliveryLines({ delivery }: { delivery: BagDelivery | null }) {
       </div>
     )
   }
-  if (delivery.reason === "not_serviced" || delivery.reason === "too_heavy") {
+  if (delivery.reason === "not_serviced" || delivery.reason === "too_heavy" || delivery.reason === "seller_away") {
     return (
       <div className="flex justify-between gap-3 text-error" role="status">
         <span>Delivery</span>
-        <span>{delivery.reason === "too_heavy" ? "Too heavy to ship" : "Not available here"}</span>
+        <span>{delivery.reason === "too_heavy" ? "Too heavy to ship" : delivery.reason === "seller_away" ? "Seller away" : "Not available here"}</span>
       </div>
     )
   }

@@ -5,7 +5,7 @@ import { getAuthHeaders } from "./cookies"
 
 export type DeliveryCheck =
   | { ok: true; deliverable: true; arrives_from: string; arrives_to: string }
-  | { ok: true; deliverable: false }
+  | { ok: true; deliverable: false; back_on?: string }
   | { ok: false; message: string }
 
 const PIN = /^[1-8]\d{5}$/
@@ -17,11 +17,11 @@ export async function checkDelivery(productId: string, pincode: string): Promise
   if (!PIN.test(pin)) return { ok: false, message: "Enter a 6-digit PIN code." }
   if (!ID.test(productId)) return { ok: false, message: "We couldn't check delivery right now. Please try again." }
   try {
-    const r = await sdk.client.fetch<{ deliverable: boolean; arrives_from?: string; arrives_to?: string }>(`/store/v1/products/${productId}/delivery`, {
+    const r = await sdk.client.fetch<{ deliverable: boolean; arrives_from?: string; arrives_to?: string; back_on?: string }>(`/store/v1/products/${productId}/delivery`, {
       query: { pincode: pin },
       cache: "no-store",
     })
-    return r.deliverable && r.arrives_from && r.arrives_to ? { ok: true, deliverable: true, arrives_from: r.arrives_from, arrives_to: r.arrives_to } : { ok: true, deliverable: false }
+    return r.deliverable && r.arrives_from && r.arrives_to ? { ok: true, deliverable: true, arrives_from: r.arrives_from, arrives_to: r.arrives_to } : { ok: true, deliverable: false, back_on: r.back_on }
   } catch (e) {
     const status = (e as { status?: number }).status
     if (status === 429) return { ok: false, message: "Too many checks. Please wait a minute and try again." }
@@ -39,10 +39,12 @@ export type BagPackage = {
 } & (
   | { deliverable: true; amount: number; arrives_from: string; arrives_to: string; zone: string }
   | { deliverable: false; reason: "no_address" | "not_serviced" | "too_heavy" }
+  // The seller is on vacation; back_on is their first day back (#116)
+  | { deliverable: false; reason: "seller_away"; back_on: string }
 )
 export type BagDelivery = {
   deliverable: boolean
-  reason?: "no_address" | "empty" | "not_serviced" | "too_heavy"
+  reason?: "no_address" | "empty" | "not_serviced" | "too_heavy" | "seller_away"
   total: number
   /** Cash on delivery fee inside `total` while the bag is on COD (#89). */
   cod_fee?: number

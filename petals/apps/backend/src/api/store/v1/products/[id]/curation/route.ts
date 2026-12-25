@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, getVariantAvailability, MedusaError } from "
 import { CURATION_DEFAULTS, LOW_STOCK_AT } from "../../../../../../lib/curation"
 import { BASE_PRICE_FIELDS, isBasePrice } from "../../../../../../lib/listing"
 import { loadLabReportState, publicLabReport } from "../../../../../../lib/lab-report"
+import { awayUntil, parseDispatchSettings, readyDays, type Vacation } from "../../../../../../lib/dispatch"
 import { nextBestBefore } from "../../../../../../lib/batches"
 
 
@@ -44,6 +45,9 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
       "product_brand.handle",
       "seller.display_name",
       "seller.city",
+      "seller.dispatch_settings",
+      "seller.vacation_from",
+      "seller.vacation_until",
       "variants.id",
       "variants.manage_inventory",
       // Legal Metrology: what an e-commerce product page must show (#29, #149)
@@ -70,7 +74,7 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
       ? query
           .graph({
             entity: "product",
-            fields: ["id", "handle", "title", "thumbnail", "sales_channels.id", "product_brand.name", "categories.name", "categories.is_active", "categories.is_internal", "product_curation.why_picked", "variants.id", ...BASE_PRICE_FIELDS],
+            fields: ["id", "handle", "title", "thumbnail", "sales_channels.id", "product_brand.name", "categories.name", "categories.is_active", "categories.is_internal", "product_curation.why_picked", "seller.vacation_from", "seller.vacation_until", "variants.id", ...BASE_PRICE_FIELDS],
             filters: { id: pairIds, status: "published" },
           })
           .then((r) => r.data)
@@ -81,15 +85,16 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
   for (const [variantId, a] of Object.entries(availability as Record<string, { availability: number | null }>)) {
     if (a.availability !== null && a.availability > 0 && a.availability <= LOW_STOCK_AT) low_stock[variantId] = a.availability
   }
-  const seller = (product as { seller?: { display_name: string; city: string | null } | null }).seller
+  const seller = (product as { seller?: { display_name: string; city: string | null; dispatch_settings?: unknown; vacation_from?: string | null; vacation_until?: string | null } | null }).seller
   const brand = (product as { product_brand?: { name: string; handle: string } | null }).product_brand
   res.json({
-    curation: shown,
+    // "Ships in" is the slower of the product and the seller's packing time, as at checkout (#116).
+    curation: { ...shown, ships_in_days: readyDays(c.ships_in_days as number | undefined, parseDispatchSettings(seller?.dispatch_settings)) },
     brand: brand ? { name: brand.name, handle: brand.handle } : null,
-    seller: seller ? { name: seller.display_name, city: seller.city } : null,
+    seller: seller ? { name: seller.display_name, city: seller.city, away_until: awayUntil(seller) } : null,
     low_stock,
     pairs_with: pairIds
-      .map((id) => pairs.find((p) => p.id === id && p.sales_channels?.some((sc) => sc?.id === channel)))
+      .map((id) => pairs.find((p) => p.id === id && p.sales_channels?.some((sc) => sc?.id === channel) && !awayUntil((p as { seller?: Vacation | null }).seller)))
       .filter(Boolean)
       .map((p) => {
         const x = p as any

@@ -89,10 +89,10 @@ export function ProductStory({
           <Icon name="clock" size={20} className="shrink-0" />
           {returnText}
         </li>
-        {c?.ships_in_days ? (
+        {c && !extras?.seller?.away_until ? (
           <li className="flex items-start gap-2.5">
             <Icon name="bag" size={20} className="shrink-0" />
-            Ships in {c.ships_in_days} {c.ships_in_days === 1 ? "day" : "days"}
+            {c.ships_in_days === 0 ? "Ships the same working day" : `Ships in ${c.ships_in_days} working ${c.ships_in_days === 1 ? "day" : "days"}`}
           </li>
         ) : null}
       </ul>

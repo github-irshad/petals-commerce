@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation"
 import { useMemo, useState, useTransition } from "react"
 import { addToBag } from "@lib/data/cart"
+import { awayText } from "@lib/util/arrival"
 import { BAG_CHANGED } from "@modules/layout/components/bag-link"
 import { BAG_ADDED } from "@modules/layout/components/mini-bag"
 import { Icon, Price } from "@modules/ui"
@@ -32,6 +33,7 @@ export default function BuyBox({
   title,
   hasSizeGuide = false,
   unitPrice = null,
+  awayUntil = null,
 }: {
   productId: string
   options: BuyOption[]
@@ -39,6 +41,8 @@ export default function BuyBox({
   title: string
   hasSizeGuide?: boolean
   unitPrice?: string | null
+  /** The seller's first day back while they are on vacation (#116): nothing can be added until then. */
+  awayUntil?: string | null
 }) {
   const router = useRouter()
   const { countryCode } = useParams<{ countryCode: string }>()
@@ -94,7 +98,7 @@ export default function BuyBox({
       }
     })
   }
-  const label = !chosen ? "Add to bag" : !chosen.in_stock ? "Out of stock" : state === "added" ? "Added to bag" : "Add to bag"
+  const label = awayUntil ? "Seller away" : !chosen ? "Add to bag" : !chosen.in_stock ? "Out of stock" : state === "added" ? "Added to bag" : "Add to bag"
   const firstMissing = options.find((o) => !picked[o.title])?.title.toLowerCase() ?? "size"
 
   const price = shown?.price ?? null
@@ -166,13 +170,18 @@ export default function BuyBox({
           <Icon name="alert" size={16} /> Pick a {firstMissing} first.
         </p>
       )}
+      {awayUntil && (
+        <p role="status" className="flex items-start gap-1.5 text-body-s">
+          <Icon name="clock" size={16} className="mt-0.5 shrink-0" /> {awayText(awayUntil)}
+        </p>
+      )}
       {chosen?.in_stock && chosen.low_stock !== null && <p className="text-body-s text-ink">Only {chosen.low_stock} left</p>}
 
       <div className="hidden gap-3 lg:flex">
         <button
           type="button"
           onClick={add}
-          disabled={pending || (chosen ? !chosen.in_stock : false)}
+          disabled={pending || !!awayUntil || (chosen ? !chosen.in_stock : false)}
           className="min-h-12 flex-1 bg-ink px-8 text-button uppercase text-surface-100 disabled:bg-surface-200 disabled:text-ink-muted"
         >
           {label}
@@ -205,7 +214,7 @@ export default function BuyBox({
         <button
           type="button"
           onClick={add}
-          disabled={pending || (chosen ? !chosen.in_stock : false)}
+          disabled={pending || !!awayUntil || (chosen ? !chosen.in_stock : false)}
           className="min-h-12 shrink-0 bg-ink px-6 text-button uppercase text-surface-100 disabled:bg-surface-200 disabled:text-ink-muted"
         >
           {label}

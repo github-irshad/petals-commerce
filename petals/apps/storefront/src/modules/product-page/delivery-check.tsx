@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState, useTransition } from "react"
 import { checkDelivery, type DeliveryCheck as Result } from "@lib/data/delivery"
 import { Button, Icon, useOnline } from "@modules/ui"
-import { arrivalText } from "@lib/util/arrival"
+import { arrivalText, awayText } from "@lib/util/arrival"
 
 /*
  * "Check delivery" on the product page (#150, design canvas "Product"):
@@ -115,6 +115,8 @@ export function DeliveryCheck({ productId }: { productId: string }) {
                 <>
                   {arrivalText(result.arrives_from, result.arrives_to)} to {checked}.
                 </>
+              ) : result.back_on ? (
+                awayText(result.back_on)
               ) : (
                 <>We don&apos;t deliver to {checked} yet.</>
               )}

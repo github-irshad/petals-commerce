@@ -175,7 +175,7 @@ const DeliveryRulesPage = () => {
             ))}
           </Table.Body>
         </Table>
-        <Text size="small" className="text-ui-fg-subtle">Transit days are working days (Monday to Saturday), added to the seller&apos;s &quot;ships in&quot; days.</Text>
+        <Text size="small" className="text-ui-fg-subtle">Transit days are Monday to Saturday, except platform holidays, added to the seller&apos;s dispatch day.</Text>
       </Container>
 
       <Container className="flex flex-col gap-y-4 px-6 py-4">

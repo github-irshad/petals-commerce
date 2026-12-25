@@ -68,7 +68,9 @@ export async function deliverHere(addressId: string): Promise<CheckoutResult> {
       return {
         ok: false,
         message:
-          quote.reason === "too_heavy"
+          quote.reason === "seller_away"
+            ? "A seller in your bag is away. Remove their items to check out the rest."
+            : quote.reason === "too_heavy"
             ? "One package is too heavy for us to ship. Remove an item from your bag, or choose another address."
             : `We don't deliver to PIN code ${address.postal_code} yet. Choose another address.`,
       }
