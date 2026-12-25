@@ -4,6 +4,8 @@ import { z } from "@medusajs/framework/zod"
 import { ORDER_CARE_MODULE } from "../../modules/order-care"
 import type OrderCareModuleService from "../../modules/order-care/service"
 import { refundablePayment, type PackageInfo } from "./package"
+// Circular with return-moves (it refunds through here); only used at call time.
+import { markReturnRefunded } from "./return-moves"
 
 /*
  * Package refunds (#44, #45; lifecycles §7). A row is written first (one per
@@ -101,6 +103,8 @@ export async function issuePackageRefund(container: MedusaContainer, refundId: s
       if (!existing.length) await orders.addOrderTransactions({ order_id: row.order_id, amount: -amount, currency_code: row.currency_code, reference: "refund", reference_id: refund.id })
     }
     await care.updatePackageRefunds({ id: row.id, status: "refunded", medusa_refund_id: refund?.id ?? null, refunded_at: new Date(), error: null })
+    // A return's refund that went through (now or on a retry) completes the return (#45).
+    if (row.kind === "return") await markReturnRefunded(container, row.source_id)
     return { ...row, status: "refunded", attempts, medusa_refund_id: refund?.id ?? null }
   } catch (e) {
     const error = String((e as Error).message ?? e).slice(0, 500)
@@ -126,6 +130,17 @@ export async function retryPackageRefunds(container: MedusaContainer, { now = ne
     else if (out?.status === "failed") failed++
   }
   return { refunded, failed }
+}
+
+/** Ops paid a COD return's refund to the shopper's UPI ID (#45): recorded with their payout reference. */
+export async function markPayoutPaid(container: MedusaContainer, refundId: string, reference: string) {
+  const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
+  const [row] = (await care.listPackageRefunds({ id: refundId }, { take: 1 })) as unknown as PackageRefundRow[]
+  if (!row) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Refund not found.")
+  if (row.status !== "pending_payout") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Only a refund waiting for a UPI payout can be marked paid.")
+  await care.updatePackageRefunds({ id: row.id, status: "refunded", payout_reference: reference, refunded_at: new Date() })
+  if (row.kind === "return") await markReturnRefunded(container, row.source_id)
+  return { id: row.id, status: "refunded" as const }
 }
 
 /** GET /admin/v1/package-refunds query. */

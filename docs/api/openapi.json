@@ -10034,7 +10034,7 @@
           "Store"
         ],
         "summary": "Your orders (#181)",
-        "description": "The signed-in shopper's own orders, newest first: one per checkout (the order group, SBM-1001) with each seller package's status. Package status comes from Medusa's own fields until seller accept, courier events, returns and cancellation are built: cancelled, return requested/returned, delivered, shipped, packed, else placed. Tabs: in_progress (any package not yet delivered), delivered (every package that wasn't cancelled is delivered), returns (any package with a return). counts gives each tab's total. Medusa's /store/orders lists each seller order separately; the storefront uses this. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44).",
+        "description": "The signed-in shopper's own orders, newest first: one per checkout (the order group, SBM-1001) with each seller package's status. Package status comes from Medusa's own fields until seller accept, courier events, returns and cancellation are built: cancelled, return requested/returned, delivered, shipped, packed, else placed. Tabs: in_progress (any package not yet delivered), delivered (every package that wasn't cancelled is delivered), returns (any package with a return). counts gives each tab's total. Medusa's /store/orders lists each seller order separately; the storefront uses this. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles §6, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable).",
         "operationId": "storeListMyOrders",
         "security": [
           {
@@ -10241,7 +10241,7 @@
           "Store"
         ],
         "summary": "One of your orders (#182)",
-        "description": "One checkout for its owner, package by package: status and timeline (Ordered, Packed by seller, Shipped, Delivered; or Ordered, Cancelled), tracking number and https tracking link once Medusa has a shipment label, items with whether they can be returned (product returnable and the order's return window from its order terms), the delivery address and the payment (items, delivery, COD fee shown apart, discount, total; method cod or online). id is the order Medusa placed from the bag, as in the orders list and the confirmation. Someone else's order, or a seller order's own id, is 404. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44).",
+        "description": "One checkout for its owner, package by package: status and timeline (Ordered, Packed by seller, Shipped, Delivered; or Ordered, Cancelled), tracking number and https tracking link once Medusa has a shipment label, items with whether they can be returned (product returnable and the order's return window from its order terms), the delivery address and the payment (items, delivery, COD fee shown apart, discount, total; method cod or online). id is the order Medusa placed from the bag, as in the orders list and the confirmation. Someone else's order, or a seller order's own id, is 404. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles §6, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable).",
         "operationId": "storeGetMyOrder",
         "security": [
           {
@@ -12213,6 +12213,1149 @@
                           ]
                         }
                       }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/store/v1/orders/{id}/packages/{packageId}/return-options": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "What can be returned from a package (#183)",
+        "operationId": "storeReturnOptions",
+        "description": "Owner only (404 otherwise). eligible is false with why_not before delivery, after the return window (order terms return_window_days from delivered_at, IST), while a return is open, or when nothing is returnable. Items: returnable_quantity and why (hygiene for skin and hair care, not_returnable from curation, already_returned). photos_required is true for accounts whose return-abuse risk is medium or high (the level itself is not shown). refund_method upi for cash on delivery orders. Pickup: the delivery address and the shopper's saved addresses. 60 a minute.",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "return_options": {
+                      "type": "object",
+                      "properties": {
+                        "eligible": {
+                          "type": "boolean"
+                        },
+                        "why_not": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "return_until": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date"
+                        },
+                        "photos_required": {
+                          "type": "boolean"
+                        },
+                        "refund_method": {
+                          "type": "string",
+                          "enum": [
+                            "original",
+                            "upi"
+                          ]
+                        },
+                        "seller_name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "variant": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "thumbnail": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "quantity": {
+                                "type": "integer"
+                              },
+                              "returnable_quantity": {
+                                "type": "integer"
+                              },
+                              "returnable": {
+                                "type": "boolean"
+                              },
+                              "why": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "hygiene",
+                                  "not_returnable",
+                                  "already_returned",
+                                  null
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "too_small",
+                                  "too_big",
+                                  "doesnt_fit",
+                                  "uncomfortable",
+                                  "damaged",
+                                  "different_from_photos",
+                                  "not_as_expected",
+                                  "wrong_item"
+                                ]
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "photos_required": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "min_photos": {
+                          "type": "integer"
+                        },
+                        "max_photos": {
+                          "type": "integer"
+                        },
+                        "pickup": {
+                          "type": "object",
+                          "properties": {
+                            "delivery": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "address_1": {
+                                  "type": "string"
+                                },
+                                "address_2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "province": {
+                                  "type": "string"
+                                },
+                                "postal_code": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "saved": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "address_1": {
+                                    "type": "string"
+                                  },
+                                  "address_2": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "city": {
+                                    "type": "string"
+                                  },
+                                  "province": {
+                                    "type": "string"
+                                  },
+                                  "postal_code": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/store/v1/orders/{id}/packages/{packageId}/returns": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Ask to return items (#45)",
+        "operationId": "storeCreateReturn",
+        "description": "Owner only. Checked again under the bag lock: delivered, inside the window, each item returnable and not already returned, quantity, photos (own, unused; at least 2 for damaged, different_from_photos and wrong_item, or for every item on medium/high-risk accounts; up to 3), pickup address (delivery or one of the shopper's saved addresses), UPI ID (cash on delivery orders; handle@provider, stored encrypted). Creates Medusa's return for the seller order (order.return_requested). Low risk: approved; medium or high: team_review. Refund value per item = what was paid for those units. 10 an hour.",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items",
+                  "pickup"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "line_item_id",
+                        "quantity",
+                        "reason"
+                      ],
+                      "properties": {
+                        "line_item_id": {
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "too_small",
+                            "too_big",
+                            "doesnt_fit",
+                            "uncomfortable",
+                            "damaged",
+                            "different_from_photos",
+                            "not_as_expected",
+                            "wrong_item"
+                          ]
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "photo_ids": {
+                          "type": "array",
+                          "maxItems": 3,
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "pickup": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "const": "delivery"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "const": "saved"
+                          },
+                          "address_id": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "upi_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "return": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "approved",
+                            "team_review"
+                          ]
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/store/v1/returns/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Cancel a return before pickup (#45)",
+        "operationId": "storeCancelReturn",
+        "description": "Owner only (404 otherwise). Allowed while requested, approved, team_review or pickup_scheduled; Medusa's return is cancelled too. 10 a minute.",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "return": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "cancelled"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/store/v1/return-photos": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Upload a return photo (#183)",
+        "operationId": "storeUploadReturnPhoto",
+        "description": "Multipart, field file, up to 10 MB: JPG, PNG, WebP or AVIF checked by its bytes, re-encoded to WebP (metadata dropped), stored encrypted in private storage. At most 30 unsent photos a day; unsent ones are deleted after a day. 40 an hour.",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "photo": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/store/v1/return-photos/{id}": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "One of your return photos (#183)",
+        "operationId": "storeGetReturnPhoto",
+        "description": "Owner only (404 otherwise); never cached.",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The photo.",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/returns": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List returns with their risk flag (#45)",
+        "operationId": "adminListReturns",
+        "description": "Newest first, with risk_level and risk_reasons. No address or UPI ID.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "requested",
+                "approved",
+                "team_review",
+                "rejected",
+                "pickup_scheduled",
+                "picked_up",
+                "received",
+                "accepted",
+                "claim_raised",
+                "refunded",
+                "cancelled",
+                "closed"
+              ]
+            }
+          },
+          {
+            "name": "risk",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ]
+            }
+          },
+          {
+            "name": "order_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "returns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "order_id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "requested",
+                              "approved",
+                              "team_review",
+                              "rejected",
+                              "pickup_scheduled",
+                              "picked_up",
+                              "received",
+                              "accepted",
+                              "claim_raised",
+                              "refunded",
+                              "cancelled",
+                              "closed"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "refund_method": {
+                            "type": "string"
+                          },
+                          "risk_level": {
+                            "type": "string"
+                          },
+                          "risk_reasons": {
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "item_count": {
+                            "type": "integer"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/returns/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "One return (#45)",
+        "operationId": "adminGetReturn",
+        "description": "Items with titles, reasons, notes, amounts and photo ids; pickup address; risk; refund; history; moves allowed now. UPI only as last 4.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "return": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/returns/{id}/status": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Move a return one step (#45)",
+        "operationId": "adminMoveReturn",
+        "description": "lifecycles §6, our team until courier events (#91) and seller review (#127): requested → approved / team_review / rejected; team_review → approved / rejected; approved → pickup_scheduled / cancelled; pickup_scheduled → picked_up / cancelled; picked_up → received (Medusa receives the items); received → accepted / claim_raised (refund: online at once on the checkout payment, idempotent, capped by the package's share; COD as pending_payout); rejected → closed. Rejected, claim_raised, closed and cancelled need a note. Other moves: 400.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "to"
+                ],
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "approved",
+                      "team_review",
+                      "rejected",
+                      "pickup_scheduled",
+                      "picked_up",
+                      "received",
+                      "accepted",
+                      "claim_raised",
+                      "cancelled",
+                      "closed"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "return": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string"
+                        },
+                        "refund": {
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/returns/{id}/photos/{photoId}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "A return photo (#45)",
+        "operationId": "adminGetReturnPhoto",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The photo.",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/customers/{id}/return-risk": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "A shopper's return-abuse risk (#45)",
+        "operationId": "adminCustomerReturnRisk",
+        "description": "From order history only: account age, returns in the last 90 days, return rate, refused COD parcels (0 until courier events, #91). Medium: photos and team review; high: also no COD.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "risk": {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "low",
+                            "medium",
+                            "high"
+                          ]
+                        },
+                        "score": {
+                          "type": "integer"
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "signals": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "rules": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/package-refunds/{id}/paid": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Mark a UPI payout paid (#45)",
+        "operationId": "adminMarkPayoutPaid",
+        "description": "Only pending_payout refunds (COD returns); records the payout reference and completes the return.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reference"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "refund": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/package-refunds/{id}/upi": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Show the UPI ID for a payout (#45)",
+        "operationId": "adminRevealPayoutUpi",
+        "description": "Only while the payout is pending; each view is logged (who, which refund).",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "upi_id": {
+                      "type": "string"
                     }
                   }
                 }
