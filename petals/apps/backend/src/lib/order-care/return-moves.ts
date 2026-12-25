@@ -58,7 +58,9 @@ async function refundReturn(container: MedusaContainer, row: ReturnRow, by: stri
   if (!refundId) {
     const pkg = await loadPackage(container, row.order_id)
     if (!pkg) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Package not found.")
-    const value = (row.items ?? []).reduce((a, i) => a + Number(i.amount), 0)
+    // Each item's value was capped at its line's discounted total when the return was made
+    // (returnLineValue); Medusa's line totals drop returned units once received, so they aren't re-read here.
+    const value = (row.items ?? []).reduce((a, i) => a + Math.max(0, Number(i.amount) || 0), 0)
     const left = await refundableLeft(container, pkg)
     const amount = Math.round(Math.min(value, left) * 100) / 100
     if (amount <= 0) return null
@@ -93,8 +95,9 @@ export async function teamMoveReturn(container: MedusaContainer, id: string, to:
     await setStatus(container, row, to, userId, note)
     if (to === "accepted" || to === "claim_raised") {
       const refund = await refundReturn(container, { ...row, status: to }, userId)
-      if (refund?.status === "refunded") await setStatus(container, { ...row, status: to, history: [...(row.history ?? []), historyEntry(to, userId)] }, "refunded", "system")
-      return { status: refund?.status === "refunded" ? "refunded" : to, refund: refund ? { id: refund.id, status: refund.status } : null }
+      // Nothing to refund (a fully discounted item): done as it stands.
+      if (!refund || refund.status === "refunded") await setStatus(container, { ...row, status: to, history: [...(row.history ?? []), historyEntry(to, userId)] }, "refunded", "system")
+      return { status: !refund || refund.status === "refunded" ? "refunded" : to, refund: refund ? { id: refund.id, status: refund.status } : null }
     }
     return { status: to, refund: null }
   }, { timeout: 30 })
