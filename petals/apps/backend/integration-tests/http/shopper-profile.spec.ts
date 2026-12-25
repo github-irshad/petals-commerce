@@ -65,7 +65,11 @@ medusaIntegrationTestRunner({
       expect(save.data).toEqual({ saved: true })
       const c = (await me(token)).data.customer
       expect(c).toMatchObject({ first_name: "Asha", last_name: "K Pillai", phone: "+919847081111", email: null })
-      expect(c.metadata).toMatchObject({ email_unconfirmed: "asha@example.com", birthday: "1994-08-15", sizes: { top: "M", shoe: "UK 6" }, message_prefs: { picks: true, offers: false } })
+      expect(c.metadata).toMatchObject({ email_unconfirmed: "asha@example.com", birthday: "1994-08-15", sizes: { top: "M", shoe: "UK 6" } })
+      // Message choices live in their own model with consent times (#92), not in metadata.
+      expect(c.metadata.message_prefs).toBeUndefined()
+      const prefs = (await api.get("/store/v1/account/messages", as(token))).data.message_preferences
+      expect(prefs).toMatchObject({ picks: { on: true }, offers: { on: false } })
       expect(c.metadata.privacy_consent_at).toBeTruthy()
       expect(c.metadata.adult_confirmed_at).toBeTruthy()
 
@@ -75,7 +79,7 @@ medusaIntegrationTestRunner({
       expect(cleared.email_unconfirmed).toBeUndefined()
       expect(cleared.birthday).toBeUndefined()
       expect(cleared.sizes).toBeUndefined()
-      expect(cleared.message_prefs).toMatchObject({ picks: true, offers: false })
+      expect((await api.get("/store/v1/account/messages", as(token))).data.message_preferences.picks.on).toBe(true)
 
       const bad = (body: object) => api.post("/store/v1/account/profile", body, as(token)).catch(fail)
       expect((await bad({ birthday: "2999-01-01" })).status).toBe(400)

@@ -163,7 +163,7 @@ export const recordShipmentEventWorkflow = createWorkflow("record-shipment-event
   releaseLockStep({ key: cartId })
   const changed = transform({ plan }, ({ plan }) => !plan.duplicate)
   when({ changed }, ({ changed }) => changed).then(() => {
-    const data = transform({ plan, recorded }, ({ plan, recorded }) => ({ order_id: plan.order_id, shipment_id: recorded.shipment_id, event: plan.event, status: plan.to, moved: plan.moved }))
+    const data = transform({ plan, recorded }, ({ plan, recorded }) => ({ order_id: plan.order_id, shipment_id: recorded.shipment_id, event_id: recorded.event_id, event: plan.event, status: plan.to, moved: plan.moved }))
     emitEventStep({ eventName: PACKAGE_SHIPMENT_EVENT, data })
   })
   const out = transform({ plan, recorded }, ({ plan, recorded }) => ({ order_id: plan.order_id, shipment_id: recorded.shipment_id, status: plan.to, moved: plan.moved, duplicate: plan.duplicate }))

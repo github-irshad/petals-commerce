@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useTransition } from "react"
-import { confirmEmailCode, confirmNewNumber, saveProfile, sendCurrentNumberCode, sendEmailCode, sendNewNumberCode } from "@lib/data/account-profile"
+import { confirmEmailCode, confirmNewNumber, saveMessagePrefs, saveProfile, sendCurrentNumberCode, sendEmailCode, sendNewNumberCode } from "@lib/data/account-profile"
 import { Button } from "@modules/ui/components/button"
 import { Field } from "@modules/ui/components/field"
 import { clx } from "@modules/ui/components/clx"
@@ -21,7 +21,8 @@ export type ProfileData = {
   confirmedEmail: string | null
   birthday: string
   sizes: { top?: string; bottom?: string; shoe?: string }
-  prefs: { picks: boolean; offers: boolean }
+  /** Message choices (#92); null when they couldn't be loaded. */
+  prefs: { channel: "whatsapp" | "sms"; picks: boolean; offers: boolean } | null
 }
 
 const PREFS = [
@@ -237,7 +238,7 @@ function EmailConfirm({ email, confirmed }: { email: string; confirmed: boolean 
 
 export default function ProfileView({ data, children }: { data: ProfileData; children?: React.ReactNode }) {
   const [form, setForm] = useState({ fullName: data.fullName, email: data.email, birthday: data.birthday, ...data.sizes })
-  const [prefs, setPrefs] = useState(data.prefs)
+  const [prefs, setPrefs] = useState(data.prefs ?? { channel: "whatsapp" as "whatsapp" | "sms", picks: false, offers: false })
   const [changing, setChanging] = useState(false)
   const [saved, setSaved] = useState<string>()
   const [error, setError] = useState<string>()
@@ -267,9 +268,24 @@ export default function ProfileView({ data, children }: { data: ProfileData; chi
     setPrefs(next)
     setPrefError(undefined)
     start(async () => {
-      const r = await saveProfile({ message_prefs: { [k]: next[k] } })
+      const r = await saveMessagePrefs({ [k]: next[k] })
       if (!r.ok) {
         setPrefs((p) => ({ ...p, [k]: !next[k] }))
+        setPrefError(r.message)
+      }
+    })
+  }
+
+  // WhatsApp or SMS first for order updates (#92); the other one is the fallback.
+  const pickChannel = (channel: "whatsapp" | "sms") => {
+    if (channel === prefs.channel) return
+    const before = prefs.channel
+    setPrefs((p) => ({ ...p, channel }))
+    setPrefError(undefined)
+    start(async () => {
+      const r = await saveMessagePrefs({ order_updates_channel: channel })
+      if (!r.ok) {
+        setPrefs((p) => ({ ...p, channel: before }))
         setPrefError(r.message)
       }
     })
@@ -336,13 +352,40 @@ export default function ProfileView({ data, children }: { data: ProfileData; chi
 
       <section aria-labelledby="pn-h" className="flex flex-col gap-4">
         <h2 id="pn-h" className="text-[18px] font-semibold leading-7">Messages from us</h2>
-        {PREFS.map((p) => {
+        {!data.prefs ? (
+          <p role="alert" className="text-[14px] leading-5 text-ink-muted">
+            We couldn&apos;t load your message choices just now. Order updates still reach you. Reload the page to change them.
+          </p>
+        ) : null}
+        {data.prefs && PREFS.map((p) => {
           const on = p.k === "orders" ? true : prefs[p.k]
           return (
             <div key={p.k} className="flex items-start justify-between gap-6 border-b border-line pb-4">
               <div className="flex flex-col gap-0.5">
                 <span className="text-[15px] font-semibold leading-6">{p.title}</span>
                 <span className="text-[14px] leading-5 text-ink-muted">{p.text}</span>
+                {p.k === "orders" && (
+                  <fieldset className="m-0 mt-2 flex flex-wrap items-center gap-2 border-0 p-0">
+                    <legend className="sr-only">Send order updates first on</legend>
+                    <span aria-hidden="true" className="text-[13px] leading-5 text-ink-muted">
+                      Send first on
+                    </span>
+                    {(["whatsapp", "sms"] as const).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        role="radio"
+                        aria-checked={prefs.channel === c}
+                        disabled={!data.prefs}
+                        onClick={() => pickChannel(c)}
+                        className={`min-h-11 rounded-circle border px-4 text-[13px] font-medium leading-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60 ${prefs.channel === c ? "border-ink bg-ink text-surface-100" : "border-line-strong bg-transparent text-ink"}`}
+                      >
+                        {c === "whatsapp" ? "WhatsApp" : "SMS"}
+                      </button>
+                    ))}
+                    <span className="w-full text-[12px] leading-[18px] text-ink-muted">If one doesn&apos;t get through, we use the other.</span>
+                  </fieldset>
+                )}
               </div>
               <Switch on={on} locked={p.k === "orders"} label={p.title} onToggle={() => p.k !== "orders" && toggle(p.k)} />
             </div>

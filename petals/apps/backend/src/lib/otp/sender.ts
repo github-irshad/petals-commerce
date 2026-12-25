@@ -1,5 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
+import { sendOnChannel, sendWithFallback } from "../messages/channels"
 
 /*
  * How shopper sign-in codes are sent (board #33). Provider-neutral
@@ -30,7 +31,24 @@ const devSender: OtpSender = {
   },
 }
 
-const SENDERS: Record<string, OtpSender> = { dev: devSender }
+/*
+ * The real senders use the shopper message channels (#92, lib/messages):
+ * one mechanism for codes and order updates, with the vendor's provider
+ * registered per channel in medusa-config once there is an account.
+ * OTP_PROVIDER=whatsapp tries WhatsApp, then SMS; =sms sends SMS only.
+ */
+const channelSender = (first: "whatsapp" | "sms"): OtpSender => ({
+  name: first,
+  async send(container, phone, code) {
+    const text = `${code} is your Selected by Mike sign-in code. It works for 10 minutes. Don't share it with anyone.`
+    const m = { to: phone, template: "shopper-otp", text, key: `otp:${phone}:${code}` }
+    if (first === "sms") return sendOnChannel(container, "sms", { ...m, provider_template: null })
+    const r = await sendWithFallback(container, "whatsapp", m)
+    if (!r.sent) throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "Sign-in codes can't be sent right now.")
+  },
+})
+
+const SENDERS: Record<string, OtpSender> = { dev: devSender, whatsapp: channelSender("whatsapp"), sms: channelSender("sms") }
 
 export function otpSender(): OtpSender {
   const name = (process.env.OTP_PROVIDER || "dev").trim()

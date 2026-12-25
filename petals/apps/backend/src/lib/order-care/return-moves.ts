@@ -19,6 +19,9 @@ import { canTeamMove, historyEntry, returnDue, SHOPPER_CANCELLABLE, type ReturnR
  * money has gone.
  */
 
+/** Emitted when a return is created or moves (data: return_id, order_id = the package, status). */
+export const RETURN_STATUS_CHANGED = "sbm.return.status_changed"
+
 async function getReturn(container: MedusaContainer, id: string) {
   const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
   const [row] = (await care.listReturnRequests({ id }, { relations: ["items"], take: 1 })) as unknown as ReturnRow[]
@@ -30,6 +33,16 @@ async function setStatus(container: MedusaContainer, row: ReturnRow, to: ReturnS
   const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
   const history = [...(row.history ?? []), historyEntry(to, by)]
   await care.updateReturnRequests({ id: row.id, status: to, history: history as never, ...(note ? { decision_note: note } : {}) })
+  await announceReturnStatus(container, row, to)
+}
+
+/** Tells listeners (the shopper's order messages, #92) a return moved. Never fails the move. */
+async function announceReturnStatus(container: MedusaContainer, row: ReturnRow, to: ReturnStatus) {
+  try {
+    await container.resolve(Modules.EVENT_BUS).emit({ name: RETURN_STATUS_CHANGED, data: { return_id: row.id, order_id: row.order_id, status: to } })
+  } catch (e) {
+    container.resolve(ContainerRegistrationKeys.LOGGER).warn(`Couldn't announce return ${row.id} moving to ${to} (${(e as { name?: string }).name ?? "Error"})`)
+  }
 }
 
 async function cancelMedusaReturn(container: MedusaContainer, row: ReturnRow) {

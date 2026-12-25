@@ -36,6 +36,7 @@ import { requireCurrentSession } from '../lib/shopper-session'
 import { ChangePhone, ConfirmEmail, EmailCode, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ListOrphanRefunds } from '../lib/payment-orphans'
+import { MessageLogQuery, UpdateMessagePrefs } from '../lib/messages/preferences'
 import { AdminAskSeller, AdminReply, AdminSellerAnswer, AdminTicketsQuery, AdminUpdateTicket, CreateGrievance, CreateProblem, EscalateTicket, MyTicketsQuery, ShopperReply } from '../lib/support'
 import { ListMyOrders } from '../lib/shopper-orders'
 import { orderCareRoutes } from './order-care-routes'
@@ -514,6 +515,18 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/store/v1/account/profile',
       middlewares: [rateLimit({ name: 'store-account-profile', windowMs: HOUR, max: 30 }), validateAndTransformBody(UpdateProfile)],
+    },
+    // Message preferences (#92): the signed-in shopper's own only (auth from /store/v1/account*)
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/messages',
+      middlewares: [rateLimit({ name: 'store-account-messages', windowMs: HOUR, max: 30, key: customerKey }), validateAndTransformBody(UpdateMessagePrefs)],
+    },
+    // A shopper's sent messages, for support (#92)
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/customers/:id/messages',
+      middlewares: [validateAndTransformQuery(MessageLogQuery, {})],
     },
     {
       method: ['POST'],

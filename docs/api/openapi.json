@@ -9100,7 +9100,7 @@
             "customerBearer": []
           }
         ],
-        "description": "Whitelisted profile fields only: full_name, email (kept unconfirmed in metadata until email verification #34; empty string removes it), birthday (YYYY-MM-DD, past; empty removes), sizes {top,bottom,shoe} (empty object removes), message_prefs {picks,offers} (order updates are always on). Consent records and the phone can't be changed here. Medusa's POST /store/customers/me is closed (404). 30 an hour per visitor.",
+        "description": "Whitelisted profile fields only: full_name, email (kept unconfirmed in metadata until email verification #34; empty string removes it), birthday (YYYY-MM-DD, past; empty removes), sizes {top,bottom,shoe} (empty object removes), message_prefs {picks,offers} (order updates are always on). Consent records and the phone can't be changed here. Medusa's POST /store/customers/me is closed (404). 30 an hour per visitor. message_prefs (picks, offers) is stored with consent times in the message preferences (#92), not in customer metadata; prefer POST /store/v1/account/messages.",
         "requestBody": {
           "required": true,
           "content": {
@@ -15249,6 +15249,255 @@
           }
         }
       }
+    },
+    "/store/v1/account/messages": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "My message choices (#92)",
+        "operationId": "storeGetMessagePrefs",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Order updates by WhatsApp / SMS are always on; channel is which goes first (the other is the fallback). Marketing opt-ins are off by default. Created the first time from the sign-up choices.",
+        "responses": {
+          "200": {
+            "description": "The shopper's message choices.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message_preferences": {
+                      "$ref": "#/components/schemas/MessagePreferences"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Change my message choices (#92)",
+        "operationId": "storeSetMessagePrefs",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Only these fields. Turning an opt-in on records the consent time; turning it off records the withdrawal. Order updates can't be turned off. 30 an hour per account.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "order_updates_channel": {
+                    "type": "string",
+                    "enum": [
+                      "whatsapp",
+                      "sms"
+                    ]
+                  },
+                  "picks": {
+                    "type": "boolean"
+                  },
+                  "offers": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The shopper's message choices.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message_preferences": {
+                      "$ref": "#/components/schemas/MessagePreferences"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended."
+          },
+          "400": {
+            "description": "Invalid, or nothing to change."
+          },
+          "429": {
+            "description": "Too many changes."
+          }
+        }
+      }
+    },
+    "/admin/v1/customers/{id}/messages": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Messages sent to a shopper (#92)",
+        "operationId": "adminListCustomerMessages",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "SMS and WhatsApp order updates, newest first. Never the text or the full number.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "template": {
+                            "type": "string",
+                            "example": "order-shipped"
+                          },
+                          "channel": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "whatsapp",
+                              "sms",
+                              null
+                            ]
+                          },
+                          "fell_back": {
+                            "type": "boolean"
+                          },
+                          "to_last4": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "sending",
+                              "sent",
+                              "failed",
+                              "skipped"
+                            ]
+                          },
+                          "failure_code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "resource_type": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "resource_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sent_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -17425,6 +17674,57 @@
               },
               "answered": {
                 "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "MessagePreferences": {
+        "type": "object",
+        "properties": {
+          "order_updates": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "const": true
+              },
+              "channel": {
+                "type": "string",
+                "enum": [
+                  "whatsapp",
+                  "sms"
+                ]
+              }
+            }
+          },
+          "picks": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "consent_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "offers": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "consent_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
               }
             }
           }

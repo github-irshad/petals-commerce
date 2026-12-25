@@ -10,6 +10,7 @@ import type ShopperAuthModuleService from "../modules/shopper-auth/service"
 import { clearWishlist } from "../lib/wishlist"
 import { eraseShopperTickets } from "../lib/support"
 import { deleteCartsWithAddresses } from "../lib/cart-retention"
+import { eraseShopperMessages } from "../lib/messages/privacy"
 import { careInProgress, eraseShopperCare } from "../lib/order-care/privacy"
 import { ORDER_GROUP_MODULE } from "../modules/order-group"
 import type OrderGroupModuleService from "../modules/order-group/service"
@@ -96,6 +97,9 @@ const eraseShopperRecordsStep = createStep("erase-shopper-records", async (s: Su
 
   // Saved products (#86).
   await clearWishlist(container, s.customer_id)
+
+  // Message choices and the sent-messages log (#92).
+  await eraseShopperMessages(container, s.customer_id)
 
   // Grievances and reported problems (#47, #185): personal details, text and photos go; the record stays.
   await eraseShopperTickets(container, s.customer_id, s.emails)
