@@ -5,6 +5,8 @@ import type OrderCareModuleService from "../../modules/order-care/service"
 import { ORDER_GROUP_MODULE } from "../../modules/order-group"
 import type OrderGroupModuleService from "../../modules/order-group/service"
 import { packageState } from "../shopper-orders"
+import { PACKAGE_TRACKING_MODULE } from "../../modules/package-tracking"
+import type PackageTrackingModuleService from "../../modules/package-tracking/service"
 
 /*
  * Return-abuse risk v1 (#45, PRD §5 Returns): from the shopper's own order
@@ -34,9 +36,22 @@ export type Risk = { level: RiskLevel; score: number; reasons: string[]; signals
 
 const pick = (table: [number, number][], v: number) => table.find(([min]) => v >= min)?.[1] ?? 0
 
-/** Refused COD parcels: none are known until courier events (#91) arrive; kept as a seam. */
-async function refusedCodParcels(_container: MedusaContainer, _customerId: string) {
-  return 0
+/** Refused COD parcels (#91): cash-on-delivery packages sent back (RTO) after a delivery attempt the shopper refused. */
+async function refusedCodParcels(container: MedusaContainer, customerId: string) {
+  const orderIds = await codOrderIds(container, customerId)
+  if (!orderIds.length) return 0
+  const tracking = container.resolve(PACKAGE_TRACKING_MODULE) as PackageTrackingModuleService
+  const refused = await tracking.listShipmentEvents({ order_id: orderIds, event: "delivery_attempted", ndr_reason: "refused" }, { select: ["order_id"] })
+  const sent = await tracking.listPackageShipments({ order_id: [...new Set(refused.map((e) => e.order_id))], package_status: ["rto", "rto_delivered"] }, { select: ["id"] })
+  return sent.length
+}
+
+async function codOrderIds(container: MedusaContainer, customerId: string) {
+  const groups = container.resolve(ORDER_GROUP_MODULE) as OrderGroupModuleService
+  const mine = await groups.listOrderGroups({ customer_id: customerId }, { select: ["id"], take: 500 })
+  if (!mine.length) return []
+  const terms = await groups.listOrderTerms({ order_group_id: mine.map((g) => g.id), cod: true }, { select: ["order_id"] })
+  return terms.map((t) => t.order_id)
 }
 
 export async function returnRisk(container: MedusaContainer, customerId: string, now = new Date()): Promise<Risk> {

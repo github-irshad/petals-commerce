@@ -1,0 +1,86 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+
+/* Package shipping and tracking (#91) through /admin/v1/packages/:id/shipment. */
+
+export type ShipmentStatus = "placed" | "accepted" | "ready_to_ship" | "shipped" | "out_for_delivery" | "delivered" | "delivery_failed" | "rto" | "rto_delivered" | "lost_or_damaged" | "cancelled"
+export type ManualStep = "picked_up" | "out_for_delivery" | "delivered" | "delivery_attempted" | "rto_initiated" | "rto_delivered" | "lost" | "damaged"
+export type ShipmentEventRow = { id: string; event: string; raw_code: string; status_before: ShipmentStatus; status_after: ShipmentStatus; ndr_reason: string | null; note: string | null; occurred_at: string; actor_type: string; actor_id: string | null }
+export type ShipmentPanel = {
+  order_id: string
+  status: ShipmentStatus | null
+  shipment: { id: string; provider: string; courier_name: string; awb: string; tracking_url: string | null; package_status: ShipmentStatus; attempts: number; ndr_reason: string | null; shipped_at: string | null; delivered_at: string | null } | null
+  events: ShipmentEventRow[]
+  next_steps: ManualStep[]
+}
+
+export const STATUS_LABEL: Record<ShipmentStatus, string> = {
+  placed: "Placed",
+  accepted: "Accepted",
+  ready_to_ship: "Packed",
+  shipped: "Shipped",
+  out_for_delivery: "Out for delivery",
+  delivered: "Delivered",
+  delivery_failed: "Delivery failed (NDR)",
+  rto: "Returning to seller (RTO)",
+  rto_delivered: "Back with the seller",
+  lost_or_damaged: "Lost or damaged",
+  cancelled: "Cancelled",
+}
+export const STEP_LABEL: Record<ManualStep, string> = {
+  picked_up: "Shipped",
+  out_for_delivery: "Out for delivery",
+  delivered: "Delivered",
+  delivery_attempted: "Delivery failed",
+  rto_initiated: "Send back to seller (RTO)",
+  rto_delivered: "Back with the seller",
+  lost: "Lost in transit",
+  damaged: "Damaged in transit",
+}
+export const NDR_REASONS: [string, string][] = [
+  ["not_home", "Shopper not at home"],
+  ["refused", "Shopper refused the parcel"],
+  ["wrong_address", "Address wrong or incomplete"],
+  ["unreachable", "Shopper's phone not reachable"],
+  ["rescheduled", "Shopper asked for another day"],
+  ["cod_not_ready", "Cash not ready (COD)"],
+  ["other", "Other reason"],
+]
+
+async function call<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, { credentials: "include", ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const msg = String(body?.message ?? "")
+    throw new Error(/^Invalid request/i.test(msg) ? "Some values aren't in the right format." : msg || "Something went wrong. Please try again.")
+  }
+  return body as T
+}
+
+export const useShipment = (orderId: string) =>
+  useQuery({
+    queryKey: ["sbm-shipment", orderId],
+    retry: false,
+    queryFn: async () => {
+      const res = await fetch(`/admin/v1/packages/${orderId}/shipment`, { credentials: "include" })
+      if (res.status === 404) return null
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(String(body?.message ?? "") || "Something went wrong. Please try again.")
+      return (body as { shipment: ShipmentPanel }).shipment
+    },
+  })
+
+export const useShipPackage = (orderId: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (b: { courier_name: string; awb: string; tracking_url: string; note?: string }) => call(`/admin/v1/packages/${orderId}/shipment`, { method: "POST", body: JSON.stringify(b) }),
+    onSuccess: () => qc.invalidateQueries(),
+  })
+}
+
+export const useShipmentStep = (orderId: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (b: { step: Exclude<ManualStep, "picked_up">; ndr_reason?: string; note?: string }) => call(`/admin/v1/packages/${orderId}/shipment/events`, { method: "POST", body: JSON.stringify(b) }),
+    onSuccess: () => qc.invalidateQueries(),
+  })
+}
