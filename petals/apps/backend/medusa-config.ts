@@ -5,16 +5,19 @@ loadEnv(process.env.NODE_ENV || 'development', process.cwd())
 // Notifications (board #106, ADR-003): one provider per channel, picked by
 // config. Email goes over SMTP when SMTP_HOST is set (Mailpit locally, any
 // provider's SMTP in production); otherwise it is only logged. WhatsApp and
-// SMS are logged until a provider is added; in production an unconfigured
-// channel fails and is recorded as failed, it is never silently "sent".
+// SMS go to the dev sender in development and tests until a vendor's provider
+// is added; elsewhere an unconfigured channel fails and is recorded as
+// failed, it is never silently "sent".
 const smtpEmail = process.env.SMTP_HOST && process.env.NODE_ENV !== 'test'
-const loggedChannels = [
-  'feed',
-  ...(smtpEmail ? [] : ['email']),
-  ...(process.env.NODE_ENV === 'production' ? [] : ['whatsapp', 'sms']),
-]
+const loggedChannels = ['feed', ...(smtpEmail ? [] : ['email'])]
+// WhatsApp and SMS (#92): no vendor yet. In development and tests our dev sender takes them and logs
+// only the template and last 4 digits (Medusa's local provider would print the text, which can hold
+// a sign-in code). Anywhere else they have no provider until a vendor's is added here, so nothing is
+// "sent" into a log: the send fails as not configured.
+const devMessages = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test'
 const notificationProviders = [
   { resolve: '@medusajs/medusa/notification-local', id: 'local', options: { channels: loggedChannels } },
+  ...(devMessages ? [{ resolve: './src/modules/notification-dev-messages', id: 'dev-messages', options: { channels: ['whatsapp', 'sms'] } }] : []),
   ...(smtpEmail
     ? [
         {
