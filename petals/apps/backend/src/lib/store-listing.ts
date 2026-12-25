@@ -2,6 +2,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { getAttributeSetForCategory } from "./attributes"
+import { isoDate, todayInIndia } from "./delivery/dates"
 
 /**
  * Product listing for the shop (board #32): category (with its children),
@@ -66,7 +67,7 @@ const ORDER: Record<StoreListingQueryType["sort"], string> = {
 
 /**
  * WHERE clauses (alias p = product) for products a shopper can see: published,
- * not deleted, in the key's sales channels and, optionally, in a category or
+ * not deleted, not from a seller on vacation today (#116), in the key's sales channels and, optionally, in a category or
  * any of its sub-categories. Shared by the listing and the brand list.
  */
 export async function visibleProductsWhere(container: MedusaContainer, channelIds: string[], categoryId?: string) {
@@ -75,8 +76,11 @@ export async function visibleProductsWhere(container: MedusaContainer, channelId
     "p.deleted_at is null",
     "p.status = 'published'",
     "exists (select 1 from product_sales_channel psc where psc.product_id = p.id and psc.deleted_at is null and psc.sales_channel_id = any(?))",
+    `not exists (select 1 from seller_seller_product_product sp join seller s on s.id = sp.seller_id and s.deleted_at is null
+      where sp.product_id = p.id and sp.deleted_at is null and s.vacation_from <= ? and s.vacation_until > ?)`,
   ]
-  const bind: any[] = [channelIds]
+  const today = isoDate(todayInIndia())
+  const bind: any[] = [channelIds, today, today]
   if (categoryId) {
     const [root] = await knex("product_category")
       .select("mpath")

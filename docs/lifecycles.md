@@ -76,7 +76,7 @@ stateDiagram-v2
 | Timer | Default | What happens |
 |---|---|---|
 | Accept window | 2 hours (working hours) | Auto-cancel, full refund, counts against seller health |
-| Dispatch deadline | From the seller's working days, cut-off time and packing days (#116) | Late dispatch is recorded; repeated late dispatch → warning → restricted |
+| Dispatch deadline | From the seller's working days, cut-off time and packing days (#116), frozen on the order when it is placed | Late dispatch is recorded; repeated late dispatch → warning → restricted |
 | NDR re-attempts | Set by the shipping provider (usually 2–3) | Then RTO |
 
 ---

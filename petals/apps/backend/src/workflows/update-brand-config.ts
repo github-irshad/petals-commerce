@@ -16,6 +16,7 @@ export type UpdateBrandConfigInput = {
     return_window_days?: number
     return_rules?: Record<string, unknown> | null
     shipping_rules?: Record<string, unknown> | null
+    dispatch_rules?: Record<string, unknown> | null
     cod_enabled?: boolean
     cod_rules?: Record<string, unknown> | null
     support_email?: string | null

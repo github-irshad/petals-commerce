@@ -447,6 +447,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "dispatch_by": {
+          "name": "dispatch_by",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "return_window_days": {
           "name": "return_window_days",
           "type": "integer",

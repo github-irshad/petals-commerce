@@ -120,6 +120,18 @@ const BrandEditPage = () => {
         </Link>
       </Container>
 
+      <Container className="flex items-center justify-between gap-x-4 px-6 py-4">
+        <div>
+          <Heading level="h2">Holidays</Heading>
+          <Text size="small" className="text-ui-fg-subtle">
+            Days with no dispatch deadlines for any seller.
+          </Text>
+        </div>
+        <Link to={`/settings/brands/${b.id}/holidays`} className="text-ui-fg-interactive text-small whitespace-nowrap">
+          Edit holidays →
+        </Link>
+      </Container>
+
       <Container className="flex flex-col gap-y-4 px-6 py-4">
         <Heading level="h2">Announcement bar</Heading>
         {field("announcement", "Text on the shop's top bar", "One short service fact, up to 120 characters. Leave empty to show the return window.")}

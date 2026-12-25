@@ -33,7 +33,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   if (!cart || cart.completed_at || !cart.sales_channel_id || !channelIds.includes(cart.sales_channel_id) || (cart.customer_id && cart.customer?.has_account !== false && cart.customer_id !== me)) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Bag not found.")
   }
-  const quote = await cartDeliveryQuote(req.scope, cart.id, new Date(), parsed.data.pincode)
+  const quote = await cartDeliveryQuote(req.scope, cart.id, new Date(), { previewPincode: parsed.data.pincode })
   res.json({
     delivery: {
       ...quote,

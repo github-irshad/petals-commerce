@@ -68,6 +68,7 @@ export async function writeOrderTerms(
         delivery_charge: priced?.amount ?? 0,
         arrives_from: priced?.arrives_from ?? null,
         arrives_to: priced?.arrives_to ?? null,
+        dispatch_by: priced ? new Date(priced.dispatch_by) : null,
         return_window_days: returnWindow,
         cod: input.cod,
         cod_fee: codShares[n] ?? 0,
