@@ -245,6 +245,11 @@ export async function exportShopperTickets(container: MedusaContainer, customerI
     resolved_at: t.resolved_at,
     resolution_note: t.resolution_note,
     photos: (t.attachments ?? []).length,
+    // What the seller said, as our team recorded it (#93)
+    seller_answer: t.seller_answer ?? null,
+    seller_answered_at: t.seller_answered_at ?? null,
+    escalated_to: t.escalated_to_id ?? null,
+    escalated_from: t.escalated_from_id ?? null,
     // The thread (#186): the shopper's and our team's messages
     messages: [...(t.messages ?? [])].filter(Boolean).sort((a, b) => new Date(a!.created_at).getTime() - new Date(b!.created_at).getTime()).map((m) => ({ from: m!.author_type === "shopper" ? "you" : "our team", body: m!.body, at: m!.created_at })),
   }))
@@ -254,6 +259,7 @@ export async function exportShopperTickets(container: MedusaContainer, customerI
  * For account erasure (#39). Decided here (conservative): the ticket record
  * stays for the grievance register (type, dates, status, resolution), but
  * everything about the person goes: the account link, contact details, the
+ * seller's recorded answer and our internal note (both can quote them), the
  * text they wrote and their photos (files deleted from private storage).
  *
  * Safe to run again: a photo's record is deleted only once its file is
@@ -280,7 +286,7 @@ export async function eraseShopperTickets(container: MedusaContainer, customerId
   if (messages.length) await support.updateTicketMessages(messages.map((id) => ({ id, body: "[Erased at the shopper's request]", author_id: null })) as never)
   if (tickets.length)
     await support.updateTickets(
-      tickets.map((t) => ({ id: t.id, customer_id: null, contact_name: null, contact_email: null, contact_phone: null, description: "[Erased at the shopper's request]", line_item_id: null })) as never
+      tickets.map((t) => ({ id: t.id, customer_id: null, contact_name: null, contact_email: null, contact_phone: null, description: "[Erased at the shopper's request]", line_item_id: null, seller_answer: t.seller_answer ? "[Erased at the shopper's request]" : null, admin_note: null })) as never
     )
   return tickets.length
 }
