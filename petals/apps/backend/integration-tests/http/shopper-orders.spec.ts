@@ -16,6 +16,8 @@ import sbmDeliveryOption from "../../src/migration-scripts/sbm-delivery-option"
 import { SELLER_MODULE } from "../../src/modules/seller"
 import { ORDER_GROUP_MODULE } from "../../src/modules/order-group"
 
+import { groupReady } from "../helpers/shop"
+
 jest.setTimeout(3 * 60 * 1000)
 
 type Row = Record<string, any>
@@ -94,9 +96,9 @@ medusaIntegrationTestRunner({
       const { data: done } = await api.post(`/store/carts/${cartId}/complete`, {}, who)
       expect(done.type).toBe("order")
       const groups = getContainer().resolve(ORDER_GROUP_MODULE) as any
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 80; i++) {
         const [g] = await groups.listOrderGroups({ cart_id: cartId }, { relations: ["allocations"] })
-        if (g) return { orderId: done.order.id as string, group: g }
+        if (await groupReady(groups, g)) return { orderId: done.order.id as string, group: g }
         await new Promise((r) => setTimeout(r, 250))
       }
       throw new Error("no order group")

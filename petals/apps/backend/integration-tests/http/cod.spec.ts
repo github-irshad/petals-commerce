@@ -13,6 +13,8 @@ import { SELLER_MODULE } from "../../src/modules/seller"
 import { ORDER_GROUP_MODULE } from "../../src/modules/order-group"
 import { SBM_BRAND_CONFIG } from "../../src/lib/sbm-channel"
 
+import { groupReady } from "../helpers/shop"
+
 jest.setTimeout(3 * 60 * 1000)
 
 type Row = Record<string, any>
@@ -113,9 +115,9 @@ medusaIntegrationTestRunner({
     const cartTotals = async (cartId: string, who: { headers: Record<string, string> }) => (await api.get(`/store/carts/${cartId}?fields=total,shipping_total`, who)).data.cart as { total: number; shipping_total: number }
     async function groupFor(cartId: string) {
       const groups = getContainer().resolve(ORDER_GROUP_MODULE) as any
-      for (let i = 0; i < 40; i++) {
-        const [g] = await groups.listOrderGroups({ cart_id: cartId })
-        if (g) return g
+      for (let i = 0; i < 80; i++) {
+        const [g] = await groups.listOrderGroups({ cart_id: cartId }, { relations: ["allocations"] })
+        if (await groupReady(groups, g)) return g
         await new Promise((r) => setTimeout(r, 250))
       }
       throw new Error("no order group")
