@@ -20,7 +20,7 @@ jobs:
   # On PRs: fail only if the PR adds a new known vulnerability.
   scan-pr:
     if: github.event_name == 'pull_request'
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@v2.7.1
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@v2.8.1
     with:
       # Code scanning upload needs GitHub Advanced Security on private repos.
       upload-sarif: false
