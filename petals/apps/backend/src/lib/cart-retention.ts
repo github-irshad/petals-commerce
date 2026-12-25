@@ -43,6 +43,24 @@ export const CART_RETENTION = {
 
 type Row = Record<string, any>
 type Rules = typeof CART_RETENTION
+
+/**
+ * Deletes bags with their address rows. Addresses go FIRST: the bag's
+ * references are ON DELETE SET NULL, so if deleting the bags then fails, a
+ * retry still finds the bags; the other way round, the address ids would be
+ * lost with the bags and the addresses kept forever. Used by retention and
+ * by account erasure (#80).
+ */
+export async function deleteCartsWithAddresses(
+  carts: { deleteCarts(ids: string[]): Promise<unknown>; deleteAddresses(ids: string[]): Promise<unknown> },
+  cartIds: string[],
+  addressIds: string[]
+) {
+  const addresses = [...new Set(addressIds.filter(Boolean))]
+  if (addresses.length) await carts.deleteAddresses(addresses)
+  if (cartIds.length) await carts.deleteCarts(cartIds)
+  return addresses.length
+}
 const DAY = 86_400_000
 const ms = (v: unknown) => (v ? new Date(v as string).getTime() : 0)
 
@@ -97,15 +115,23 @@ async function verdictFor(container: MedusaContainer, cartId: string, now: numbe
 
 /** Deletes cart addresses no bag points to any more (left by deletions before #80), a bounded number a run. */
 async function deleteOrphanAddresses(container: MedusaContainer, olderThan: Date, limit: number) {
-  const carts = container.resolve(Modules.CART)
-  const addresses = await carts.listAddresses({ created_at: { $lt: olderThan } } as never, { select: ["id"], take: limit, order: { created_at: "ASC" } } as never)
-  if (!addresses.length) return 0
-  const ids = addresses.map((a) => a.id)
-  const using = await carts.listCarts({ $or: [{ shipping_address_id: ids }, { billing_address_id: ids }] } as never, { select: ["id", "shipping_address_id", "billing_address_id"], withDeleted: true } as never)
-  const used = new Set(using.flatMap((c) => [(c as Row).shipping_address_id, (c as Row).billing_address_id]))
-  const orphans = ids.filter((id) => !used.has(id))
-  if (orphans.length) await carts.deleteAddresses(orphans)
-  return orphans.length
+  // The limit applies to orphans themselves (an anti-join), so addresses still in use never use it up.
+  // Query builder, parameterised; any bag row (even a soft-deleted one) counts as using the address.
+  const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
+  const rows = (await knex("cart_address as a")
+    .select("a.id")
+    .whereNull("a.deleted_at")
+    .andWhere("a.created_at", "<", olderThan)
+    .whereNotExists(function (this: any) {
+      this.select(knex.raw("1")).from("cart as c").where(function (this: any) {
+        this.whereRaw("c.shipping_address_id = a.id").orWhereRaw("c.billing_address_id = a.id")
+      })
+    })
+    .orderBy([{ column: "a.created_at" }, { column: "a.id" }])
+    .limit(limit)) as { id: string }[]
+  if (!rows.length) return 0
+  await container.resolve(Modules.CART).deleteAddresses(rows.map((r) => r.id))
+  return rows.length
 }
 
 export async function deleteAbandonedCarts(container: MedusaContainer, { now = new Date(), rules = CART_RETENTION }: { now?: Date; rules?: Rules } = {}): Promise<RetentionResult> {
@@ -141,9 +167,7 @@ export async function deleteAbandonedCarts(container: MedusaContainer, { now = n
           async () => {
             const again = await verdictFor(container, row.id, Date.now(), rules)
             if (again.verdict !== "delete") return again.verdict
-            await carts.deleteCarts([row.id])
-            if (again.addresses.length) await carts.deleteAddresses(again.addresses)
-            r.addresses_deleted += again.addresses.length
+            r.addresses_deleted += await deleteCartsWithAddresses(carts, [row.id], again.addresses)
             await link.delete({ [Modules.CART]: { cart_id: row.id } })
             return "delete" as const
           },
