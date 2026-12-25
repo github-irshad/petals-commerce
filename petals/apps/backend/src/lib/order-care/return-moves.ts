@@ -4,8 +4,8 @@ import { beginReceiveReturnWorkflow, cancelReturnWorkflow, confirmReturnReceiveW
 import { ORDER_CARE_MODULE } from "../../modules/order-care"
 import type OrderCareModuleService from "../../modules/order-care/service"
 import { loadPackage } from "./package"
-import { issuePackageRefund, refundableLeft } from "./refunds"
-import { canTeamMove, historyEntry, SHOPPER_CANCELLABLE, type ReturnRow, type ReturnStatus } from "./returns"
+import { issuePackageRefund, MAX_REFUND_ATTEMPTS, refundableLeft, type PackageRefundRow } from "./refunds"
+import { canTeamMove, historyEntry, returnDue, SHOPPER_CANCELLABLE, type ReturnRow, type ReturnStatus } from "./returns"
 
 /*
  * Moving a return along (#45, lifecycles §6). Each move is checked against
@@ -50,8 +50,14 @@ async function receiveMedusaReturn(container: MedusaContainer, row: ReturnRow, b
   await confirmReturnReceiveWorkflow(container).run({ input: { return_id: row.medusa_return_id } })
 }
 
-/** The refund for an accepted (or claimed) return: one row per return, then sent. */
-async function refundReturn(container: MedusaContainer, row: ReturnRow, by: string) {
+/**
+ * The refund for an accepted (or claimed) return: one row per return, then sent.
+ * - every item value finite and the sum exactly 0 (fully discounted items): nothing is due;
+ * - a value that isn't a finite number, or money due but nothing left to refund on the
+ *   package: a failed refund row with the reason for the team (never retried by the job),
+ *   and the return stays accepted / claim raised, never shown as refunded.
+ */
+async function refundReturn(container: MedusaContainer, row: ReturnRow, by: string): Promise<{ nothingDue: true } | { nothingDue: false; refund: PackageRefundRow | null }> {
   const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
   const [existing] = (await care.listPackageRefunds({ kind: "return", source_id: row.id }, { take: 1 })) as unknown as { id: string; status: string }[]
   let refundId = existing?.id
@@ -60,12 +66,17 @@ async function refundReturn(container: MedusaContainer, row: ReturnRow, by: stri
     if (!pkg) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Package not found.")
     // Each item's value was capped at its line's discounted total when the return was made
     // (returnLineValue); Medusa's line totals drop returned units once received, so they aren't re-read here.
-    const value = (row.items ?? []).reduce((a, i) => a + Math.max(0, Number(i.amount) || 0), 0)
-    const left = await refundableLeft(container, pkg)
-    const amount = Math.round(Math.min(value, left) * 100) / 100
-    if (amount <= 0) return null
+    const due = returnDue((row.items ?? []).map((i) => i.amount))
+    if (due.finite && due.value === 0) return { nothingDue: true }
     const online = row.refund_method === "original"
-    const payment = online ? pkg.payments.find((p) => !/cod/i.test(p.provider_id) && p.captured - p.refunded >= amount - 0.005) : null
+    const left = due.finite ? await refundableLeft(container, pkg) : 0
+    const amount = due.finite ? Math.round(Math.min(due.value, left) * 100) / 100 : 0
+    const problem = !due.finite
+      ? "The return's value couldn't be worked out. Check the items and refund by hand."
+      : amount <= 0
+        ? `₹${due.value} is due but nothing is left to refund on this package. Check the refunds already made.`
+        : null
+    const payment = online && !problem ? pkg.payments.find((p) => !/cod/i.test(p.provider_id) && p.captured - p.refunded >= amount - 0.005) : null
     const created = await care.createPackageRefunds({
       order_id: row.order_id,
       order_group_id: row.order_group_id,
@@ -73,16 +84,19 @@ async function refundReturn(container: MedusaContainer, row: ReturnRow, by: stri
       kind: "return",
       source_id: row.id,
       method: online ? "original" : "upi",
-      amount,
+      amount: problem ? 0 : amount,
       currency_code: pkg.currency_code,
       payment_id: payment?.id ?? null,
-      status: online ? "pending" : "pending_payout",
+      status: problem ? "failed" : online ? "pending" : "pending_payout",
+      // A problem needs a person: the retry job leaves it alone.
+      ...(problem ? { error: problem, attempts: MAX_REFUND_ATTEMPTS } : {}),
       upi_encrypted: online ? null : row.upi_encrypted,
       upi_last4: online ? null : row.upi_last4,
     })
+    if (problem) return { nothingDue: false, refund: created as unknown as PackageRefundRow }
     refundId = created.id
   }
-  return issuePackageRefund(container, refundId, { createdBy: by })
+  return { nothingDue: false, refund: await issuePackageRefund(container, refundId, { createdBy: by }) }
 }
 
 /** The team moves a return (admin). */
@@ -94,10 +108,12 @@ export async function teamMoveReturn(container: MedusaContainer, id: string, to:
     if (to === "received") await receiveMedusaReturn(container, row, userId)
     await setStatus(container, row, to, userId, note)
     if (to === "accepted" || to === "claim_raised") {
-      const refund = await refundReturn(container, { ...row, status: to }, userId)
-      // Nothing to refund (a fully discounted item): done as it stands.
-      if (!refund || refund.status === "refunded") await setStatus(container, { ...row, status: to, history: [...(row.history ?? []), historyEntry(to, userId)] }, "refunded", "system")
-      return { status: !refund || refund.status === "refunded" ? "refunded" : to, refund: refund ? { id: refund.id, status: refund.status } : null }
+      const out = await refundReturn(container, { ...row, status: to }, userId)
+      const refund = out.nothingDue ? null : out.refund
+      // Refunded only when nothing was due, or the money has gone.
+      const done = out.nothingDue || refund?.status === "refunded"
+      if (done) await setStatus(container, { ...row, status: to, history: [...(row.history ?? []), historyEntry(to, userId)] }, "refunded", "system")
+      return { status: done ? "refunded" : to, refund: refund ? { id: refund.id, status: refund.status, error: refund.error ?? null } : null }
     }
     return { status: to, refund: null }
   }, { timeout: 30 })
