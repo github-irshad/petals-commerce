@@ -8,6 +8,10 @@ import sbmDeliveryRules from "../../src/migration-scripts/sbm-delivery-rules"
 import sbmDeliveryOption from "../../src/migration-scripts/sbm-delivery-option"
 import { SELLER_MODULE } from "../../src/modules/seller"
 import { ORDER_GROUP_MODULE } from "../../src/modules/order-group"
+import { SUPPORT_MODULE } from "../../src/modules/support"
+import { eraseShopperTickets } from "../../src/lib/support"
+import { getPrivateStorage } from "../../src/lib/private-storage"
+import sharp from "sharp"
 
 jest.setTimeout(3 * 60 * 1000)
 
@@ -164,6 +168,35 @@ medusaIntegrationTestRunner({
       expect((await ask({}, loose.id)).status).toBe(400)
       await api.post(`/store/v1/tickets/${t.id}/solve`, {}, asha.who)
       expect((await ask({ package_order_id: saree.id })).status).toBe(400)
+    })
+
+    it("exports and erases everything new on a ticket: seller answer, internal note, thread and reply photos", async () => {
+      const asha = await signUp("9844444444")
+      const one = await place(["Saree"], asha.who)
+      const t = await problem(asha.who, one.orderId)
+      await api.post(`/admin/v1/tickets/${t.id}/seller`, {}, admin)
+      await api.post(`/admin/v1/tickets/${t.id}/seller/answer`, { answer: "Asha at 4B Rose Villa can keep the old one.", share_with_shopper: true }, admin)
+      await api.post(`/admin/v1/tickets/${t.id}`, { admin_note: "Asha called from 98444 44444." }, admin)
+      const photo = await sharp({ create: { width: 300, height: 300, channels: 3, background: { r: 1, g: 2, b: 3 } } }).jpeg().toBuffer()
+      const f = new FormData()
+      f.append("body", "Thanks, here is the torn seam.")
+      f.append("photos", new Blob([new Uint8Array(photo)], { type: "image/jpeg" }), "x.jpg")
+      await api.post(`/store/v1/tickets/${t.id}/messages`, f, asha.who)
+
+      const exported = (await api.get("/store/v1/account/data", asha.who)).data.support_tickets.find((x: Row) => x.reference === t.reference)
+      expect(exported).toMatchObject({ seller_answer: "Asha at 4B Rose Villa can keep the old one.", photos: 1 })
+      expect(exported.messages.map((m: Row) => m.from)).toEqual(["our team", "you"])
+
+      const { data: me } = await api.get("/store/customers/me", asha.who)
+      const support = getContainer().resolve(SUPPORT_MODULE) as any
+      const [att] = await support.listTicketAttachments({ ticket_id: t.id })
+      expect(att.message_id).toBeTruthy()
+      await eraseShopperTickets(getContainer(), me.customer.id, [])
+      const [row] = await support.listTickets({ id: t.id })
+      expect(row).toMatchObject({ customer_id: null, seller_answer: "[Erased at the shopper's request]", admin_note: null, description: "[Erased at the shopper's request]" })
+      expect((await support.listTicketMessages({ ticket_id: t.id })).every((m: Row) => m.body === "[Erased at the shopper's request]")).toBe(true)
+      expect(await support.listTicketAttachments({ ticket_id: t.id })).toEqual([])
+      await expect(getPrivateStorage().get(att.file_key)).rejects.toThrow()
     })
   },
 })
