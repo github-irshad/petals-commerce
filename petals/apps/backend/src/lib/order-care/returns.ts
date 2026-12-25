@@ -125,6 +125,15 @@ export const ListReturns = z
 /** POST /admin/v1/package-refunds/:id/paid body (COD payout to UPI done by ops). */
 export const MarkPayoutPaid = z.object({ reference: z.string().trim().min(3).max(100) }).strict()
 
+const round2 = (n: number) => Math.round(n * 100) / 100
+
+/** What the shopper paid for `quantity` units of a line: its share of the discounted line total, never more than the line total. */
+export function returnLineValue(line: { total: number; quantity: number }, quantity: number) {
+  const total = Math.max(0, Number(line.total) || 0)
+  if (!line.quantity || quantity <= 0 || !total) return 0
+  return round2(Math.min(total, (total / line.quantity) * Math.min(quantity, line.quantity)))
+}
+
 /** An item is returnable when its product allows it and it isn't skin or hair care. */
 export function itemReturnable(item: PackageInfo["items"][number]): { ok: boolean; why: "hygiene" | "not_returnable" | null } {
   if (item.categories.some((c) => RETURN_RULES.not_returnable_categories.includes(c))) return { ok: false, why: "hygiene" }
@@ -210,7 +219,7 @@ export function checkReturnRequest(pkg: PackageInfo, options: ReturnOptions, inp
     const needs = photosRequiredForAll || PHOTO_REASONS.includes(it.reason)
     if (needs && it.photo_ids.length < RETURN_RULES.min_proof_photos) throw bad(`Add at least ${RETURN_RULES.min_proof_photos} photos of ${line.title}: the whole item, and the problem up close.`)
     // The shopper paid this much for these units (tax and discounts included).
-    const amount = Math.round((line.total / line.quantity) * it.quantity * 100) / 100
+    const amount = returnLineValue(line, it.quantity)
     return { ...it, amount }
   })
   let upi: { encrypted: string; last4: string } | null = null

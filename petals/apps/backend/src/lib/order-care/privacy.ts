@@ -1,4 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
+import { MedusaError } from "@medusajs/framework/utils"
 import { ORDER_CARE_MODULE } from "../../modules/order-care"
 import type OrderCareModuleService from "../../modules/order-care/service"
 import { CANCEL_REASON_LABEL } from "./cancel"
@@ -62,10 +63,10 @@ export async function eraseShopperCare(container: MedusaContainer, customerId: s
     const items = returns.flatMap((r) => (r.items ?? []).filter((i) => i.note))
     if (items.length) await care.updateReturnItems(items.map((i) => ({ id: i.id, note: null })))
   }
-  // Every photo they uploaded, attached or not.
+  // Every photo they uploaded, attached or not. A row goes only once its file is gone; if any file
+  // couldn't be deleted the step fails (after the rest is done) so the erasure is retried.
   const photos = await care.listReturnPhotos({ customer_id: customerId }, { select: ["id", "file_key"] })
-  for (const p of photos) await storage.delete(p.file_key).catch(() => undefined)
-  if (photos.length) await care.deleteReturnPhotos(photos.map((p) => p.id))
+  const failed = await deletePhotos(care, photos, storage)
   const cancellations = await care.listPackageCancellations({ customer_id: customerId }, { select: ["id", "requested_by"] })
   if (cancellations.length) {
     await care.updatePackageCancellations(
@@ -74,4 +75,20 @@ export async function eraseShopperCare(container: MedusaContainer, customerId: s
   }
   const refunds = await care.listPackageRefunds({ customer_id: customerId }, { select: ["id"] })
   if (refunds.length) await care.updatePackageRefunds(refunds.map((r) => ({ id: r.id, customer_id: null, upi_encrypted: null })))
+  if (failed) throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, `${failed} return photo(s) couldn't be deleted yet. Please try again.`)
+}
+
+/** Deletes each photo's file, then its row; a photo whose file couldn't be deleted keeps its row. Returns how many failed. */
+export async function deletePhotos(care: OrderCareModuleService, photos: { id: string; file_key: string }[], storage: PrivateStorage) {
+  let failed = 0
+  for (const p of photos) {
+    try {
+      await storage.delete(p.file_key)
+    } catch {
+      failed++
+      continue
+    }
+    await care.deleteReturnPhotos([p.id])
+  }
+  return failed
 }

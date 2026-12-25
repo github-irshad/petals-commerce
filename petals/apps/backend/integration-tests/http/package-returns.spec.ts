@@ -7,6 +7,8 @@ import { ORDER_CARE_MODULE } from "../../src/modules/order-care"
 import { returnRisk } from "../../src/lib/order-care/risk"
 import { codEligibility } from "../../src/lib/cod"
 import { retryPackageRefunds } from "../../src/lib/order-care/refunds"
+import { getPrivateStorage } from "../../src/lib/private-storage"
+import { cleanReturnPhotos } from "../../src/jobs/clean-return-photos"
 import { exportShopperData } from "../../src/lib/shopper-account"
 import { careInProgress, eraseShopperCare } from "../../src/lib/order-care/privacy"
 
@@ -217,7 +219,13 @@ medusaIntegrationTestRunner({
       expect(JSON.stringify(data)).not.toMatch(/okicici/i)
       // The order itself is still open in Medusa, so the account erasure waits for it; our part on its own:
       expect(await careInProgress(container, customerId)).toBe(false)
-      await eraseShopperCare(container, customerId)
+      // A file that can't be deleted keeps its row and fails the step, so the erasure is retried.
+      const real = getPrivateStorage()
+      let failOnce = true
+      const flaky = { put: real.put.bind(real), get: real.get.bind(real), delete: async (key: string) => { if (failOnce) { failOnce = false; throw new Error("storage down") } return real.delete(key) } }
+      await expect(eraseShopperCare(container, customerId, flaky)).rejects.toThrow(/couldn't be deleted yet/)
+      expect(await (container.resolve(ORDER_CARE_MODULE) as any).listReturnPhotos({ id: [p1, p2, p3, p4] })).toHaveLength(1)
+      await eraseShopperCare(container, customerId, flaky)
       const care = container.resolve(ORDER_CARE_MODULE) as any
       const [kept] = await care.listReturnRequests({ id: second.id })
       expect(kept).toMatchObject({ customer_id: null, pickup_address: null, upi_encrypted: null, status: "refunded" })
@@ -282,6 +290,24 @@ medusaIntegrationTestRunner({
       // Cancelling the package now is refused (it was delivered), so no second refund either way.
       expect((await api.post(`/store/v1/orders/${orderId}/packages/${pkg}/cancel`, { reason: "changed_mind" }, asha).catch(fail)).status).toBe(400)
       expect(rzp.refunds).toHaveLength(1)
+    })
+
+    it("cleans up photos never sent with a return, keeping any whose file couldn't be deleted for the next run", async () => {
+      const container = getContainer()
+      const asha = await signUp("9888888888")
+      const a = (await upload(asha)).data.photo.id
+      const b = (await upload(asha)).data.photo.id
+      const care = container.resolve(ORDER_CARE_MODULE) as any
+      // Not a day old yet: kept.
+      expect(await cleanReturnPhotos(container)).toEqual({ deleted: 0, failed: 0 })
+      const real = getPrivateStorage()
+      let failOnce = true
+      const flaky = { put: real.put.bind(real), get: real.get.bind(real), delete: async (key: string) => { if (failOnce) { failOnce = false; throw new Error("storage down") } return real.delete(key) } }
+      const later = new Date(Date.now() + 2 * 86_400_000)
+      expect(await cleanReturnPhotos(container, { now: later, storage: flaky })).toEqual({ deleted: 1, failed: 1 })
+      expect(await care.listReturnPhotos({ id: [a, b] })).toHaveLength(1)
+      expect(await cleanReturnPhotos(container, { now: later, storage: flaky })).toEqual({ deleted: 1, failed: 0 })
+      expect(await care.listReturnPhotos({ id: [a, b] })).toEqual([])
     })
   },
 })

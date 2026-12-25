@@ -133,7 +133,9 @@ export async function loadPackage(container: MedusaContainer, orderId: string): 
       id: i.id as string,
       title: String(i.product_title ?? i.title ?? "Item"),
       quantity: Number(i.quantity),
-      total: Number(i.total ?? 0) || Number(i.unit_price ?? 0) * Number(i.quantity ?? 0),
+      // Medusa's line total (tax and discounts included). A fully discounted line is 0, never the list price;
+      // the unit price stands in only when Medusa gave no total at all.
+      total: i.total === null || i.total === undefined ? Number(i.unit_price ?? 0) * Number(i.quantity ?? 0) : Number(i.total),
       product_id: (i.product_id as string | null) ?? null,
       returnable: (i.product?.product_curation?.returnable as boolean | null | undefined) ?? null,
       product_type: (i.product_type as string | null) ?? null,
