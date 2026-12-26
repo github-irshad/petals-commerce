@@ -117,13 +117,3 @@ export function CancelPackage({ orderId, packageId, title, cancel, cod, share }:
     </>
   )
 }
-
-/** What the shopper is told about a cancellation and its refund, or null. */
-export function cancelNote(cancel: PackageCancel | null | undefined, cod: boolean): string | null {
-  if (!cancel?.status) return null
-  if (cancel.status === "requested") return "You asked us to cancel this package. We'll let you know once it's decided."
-  if (cancel.status === "rejected") return `We couldn't cancel this package${cancel.note ? `: ${cancel.note}` : "."} You can refuse the delivery or return it after it arrives.`
-  const why = cancel.reason ? ` · ${cancel.reason}` : ""
-  if (cod || !cancel.refund) return `Cancelled${why}. Nothing to pay.`
-  return `Cancelled${why}. ${cancel.refund.label}: ${formatInr(cancel.refund.amount)} to your original payment method.`
-}
