@@ -6,10 +6,12 @@ import { FormEvent, ReactNode, useState } from "react"
 import { packOrder, shipOrder } from "@lib/seller/order-actions"
 import type { SellerPack, ShipMethod } from "@lib/seller/pack"
 import { PACKAGE_FIELDS, PACKAGE_LABEL, readPackage, type PackageField, type PackageText } from "@lib/seller/package-size"
-import { Button, Field, formatInr } from "@modules/ui"
+import { Button, Field } from "@modules/ui"
 import { buttonClasses } from "@modules/ui/components/button"
 import { FormFeedback, Note, useSellerForm } from "./form-bits"
 
+/** With paise, so the lines add up to the total. */
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const kg = (g: number) => `${(g / 1000).toLocaleString("en-IN", { maximumFractionDigits: 2 })} kg`
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -232,10 +234,10 @@ export function PackAndShip({ data }: { data: SellerPack }) {
             <dl>
               {(
                 [
-                  ["Sale price", "Including GST", formatInr(earnings.sale_price)],
-                  ["Commission", `${earnings.commission_percent}% of the sale price`, `−${formatInr(earnings.commission)}`],
-                  ["Fixed fee", "Per package", `−${formatInr(earnings.fixed_fee)}`],
-                  ["GST on our fees", `${earnings.fee_gst_percent}%`, `−${formatInr(earnings.fee_gst)}`],
+                  ["Sale price", "Including GST", rupees(earnings.sale_price)],
+                  ["Commission", `${earnings.commission_percent}% of the sale price`, `−${rupees(earnings.commission)}`],
+                  ["Fixed fee", "Per package", `−${rupees(earnings.fixed_fee)}`],
+                  ["GST on our fees", `${earnings.fee_gst_percent}%`, `−${rupees(earnings.fee_gst)}`],
                 ] as const
               ).map(([label, note, value]) => (
                 <div key={label} className="flex justify-between gap-3 border-t border-line py-2.5">
@@ -248,7 +250,7 @@ export function PackAndShip({ data }: { data: SellerPack }) {
               ))}
               <div className="flex justify-between gap-3 border-t border-ink py-2.5 font-semibold">
                 <dt className="text-[14px] leading-6">You get</dt>
-                <dd className="whitespace-nowrap text-[18px] leading-6 tabular-nums">{formatInr(earnings.you_get)}</dd>
+                <dd className="whitespace-nowrap text-[18px] leading-6 tabular-nums">{rupees(earnings.you_get)}</dd>
               </div>
             </dl>
             <p className="text-[12px] leading-[18px] text-ink-muted">
