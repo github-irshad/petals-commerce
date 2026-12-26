@@ -47,9 +47,10 @@ export function SellerDashboard({ d }: { d: Dashboard }) {
 
       {d.seller.status !== "approved" && (
         <p role="status" className="border border-ink bg-surface-0 px-4 py-3 text-body-s">
-          {d.seller.status === "paused"
-            ? "Your shop is paused: shoppers can't order from you right now. Contact seller support to resume."
-            : "Your account has limits right now. Contact seller support to find out why."}
+          {d.seller.status === "paused" ? "Your shop is paused: shoppers can't order from you right now." : "You can't add new products right now. Your live products stay on sale."}{" "}
+          <LocalizedClientLink href="/seller/performance" className="text-ink underline underline-offset-4">
+            See why
+          </LocalizedClientLink>
         </p>
       )}
 
