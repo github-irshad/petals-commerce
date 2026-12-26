@@ -8,6 +8,7 @@ export type ShipmentEventRow = { id: string; event: string; raw_code: string; st
 export type ShipmentPanel = {
   order_id: string
   status: ShipmentStatus | null
+  packing: { method: "platform" | "self_ship"; weight_g: number; length_cm: number; width_cm: number; height_cm: number; chargeable_g: number; packed_at: string } | null
   shipment: { id: string; provider: string; courier_name: string; awb: string; tracking_url: string | null; package_status: ShipmentStatus; attempts: number; ndr_reason: string | null; shipped_at: string | null; delivered_at: string | null } | null
   events: ShipmentEventRow[]
   next_steps: ManualStep[]

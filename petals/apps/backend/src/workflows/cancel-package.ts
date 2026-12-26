@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { MedusaError } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { createStep, createWorkflow, StepResponse, transform, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import {
   acquireLockStep,
@@ -15,6 +15,7 @@ import type OrderCareModuleService from "../modules/order-care/service"
 import { ORDER_GROUP_MODULE } from "../modules/order-group"
 import type OrderGroupModuleService from "../modules/order-group/service"
 import { planCancellation, type CancelInput, type CancelPlan } from "../lib/order-care/cancel"
+import { creditCancelledPackage } from "../lib/invoicing/issue"
 import { issuePackageRefund } from "../lib/order-care/refunds"
 
 /*
@@ -25,7 +26,8 @@ import { issuePackageRefund } from "../lib/order-care/refunds"
  * 2. cancel unshipped fulfilments (team cancelling a packed package);
  * 3. release the stock holds, cancel the package's own uncaptured COD
  *    payment, cancel the Medusa order (order.canceled: email #46);
- * 4. then ask for the refund. A refund failure doesn't undo the
+ * 4. then credit its GST invoice, if one was printed for the box (#115; the
+ *    issue-missing-invoices job retries), and ask for the refund. A refund failure doesn't undo the
  *    cancellation: the refund row is marked failed and retried by the
  *    retry-package-refunds job (then needs a person, admin Package refunds).
  * Any failure in 1–3 runs the compensations in reverse, so a package is
@@ -124,6 +126,17 @@ const cancelPackageRefundStep = createStep("cancel-package-refund", async (recor
   }
 })
 
+const cancelPackageCreditStep = createStep("cancel-package-credit", async (input: { order_id: string; cancellation_id: string }, { container }) => {
+  // Never undoes the cancellation: the job credits anything missed.
+  try {
+    const note = await creditCancelledPackage(container as MedusaContainer, input.order_id, input.cancellation_id)
+    return new StepResponse(note?.id ?? null)
+  } catch (e) {
+    container.resolve(ContainerRegistrationKeys.LOGGER).warn(`Cancelled ${input.order_id}: credit note not issued yet (${(e as Error).message}).`)
+    return new StepResponse(null)
+  }
+})
+
 export const cancelPackageWorkflow = createWorkflow("cancel-package", (input: CancelInput) => {
   const cartId = cancelPackageLockKeyStep(input)
   acquireLockStep({ key: cartId, timeout: 30, ttl: 120 })
@@ -139,6 +152,8 @@ export const cancelPackageWorkflow = createWorkflow("cancel-package", (input: Ca
   const event = transform({ plan }, ({ plan }) => ({ id: plan.order_id }))
   emitEventStep({ eventName: "order.canceled", data: event })
   releaseLockStep({ key: cartId })
+  const credit = transform({ plan, recorded }, ({ plan, recorded }) => ({ order_id: plan.order_id, cancellation_id: recorded.cancellation_id }))
+  cancelPackageCreditStep(credit)
   const refund = cancelPackageRefundStep(recorded)
   const out = transform({ plan, recorded, refund }, ({ plan, recorded, refund }) => ({ order_id: plan.order_id, cancellation_id: recorded.cancellation_id, refund }))
   return new WorkflowResponse(out)

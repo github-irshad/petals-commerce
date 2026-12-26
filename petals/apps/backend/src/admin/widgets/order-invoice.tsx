@@ -47,7 +47,7 @@ const OrderInvoice = ({ data }: DetailWidgetProps<AdminOrder>) => {
           </Button>
         </>
       ) : (
-        <Text size="small" className="text-ui-fg-subtle">Issued in the seller's name when the package ships.</Text>
+        <Text size="small" className="text-ui-fg-subtle">Issued in the seller's name when they print it for the box, or when the package ships.</Text>
       )}
     </Container>
   )

@@ -1,13 +1,15 @@
 "use server"
 
+import { readPackage, type PackageText } from "./package-size"
 import { backend, getSellerToken } from "./session"
+import type { ActionResult } from "./types"
 
 /* Order queue actions (#113). The backend checks ownership, the status and the reason again. */
 export type OrderActionResult = { ok: boolean; message?: string; sessionExpired?: boolean }
 
 const ORDER_ID = /^order_[A-Za-z0-9]{1,60}$/
 
-async function send(orderId: string, move: "accept" | "decline", body: Record<string, string>): Promise<OrderActionResult> {
+async function send(orderId: string, move: "accept" | "decline" | "pack" | "ship", body: Record<string, string | number>): Promise<OrderActionResult> {
   if (!ORDER_ID.test(orderId)) return { ok: false, message: "This order couldn't be found." }
   const token = await getSellerToken()
   if (!token) return { ok: false, sessionExpired: true, message: "Your session has ended. Please sign in again." }
@@ -24,4 +26,24 @@ export async function declineOrder(orderId: string, reason: string, note: string
   if (!reason) return { ok: false, message: "Choose a reason." }
   if (reason === "other" && !text) return { ok: false, message: "Tell us a little more." }
   return send(orderId, "decline", { reason: String(reason), ...(text ? { note: text } : {}) })
+}
+
+/** The box is closed: its size, weight and who ships it (#115). Sending it again corrects it. */
+export async function packOrder(orderId: string, box: PackageText, method: "platform" | "self_ship"): Promise<ActionResult> {
+  const { values, errors } = readPackage(box, true)
+  if (Object.keys(errors).length) return { ok: false, errors }
+  return send(orderId, "pack", { ...values, method: method === "self_ship" ? "self_ship" : "platform" })
+}
+
+/** Handed to the seller's own courier. The tracking number is required; the link isn't. */
+export async function shipOrder(orderId: string, input: { courier_name: string; awb: string; tracking_url: string }): Promise<ActionResult> {
+  const courier_name = String(input.courier_name ?? "").trim()
+  const awb = String(input.awb ?? "").replace(/\s+/g, "").toUpperCase()
+  const tracking_url = String(input.tracking_url ?? "").trim()
+  const errors: Record<string, string> = {}
+  if (courier_name.length < 2 || courier_name.length > 60 || /[<>]/.test(courier_name)) errors.courier_name = "Enter the courier's name."
+  if (!/^[A-Z0-9-]{4,40}$/.test(awb)) errors.awb = "Enter the tracking number from the courier's receipt: letters, numbers and dashes."
+  if (tracking_url && !/^https:\/\/\S{3,490}$/i.test(tracking_url)) errors.tracking_url = "Paste the full link, starting with https://."
+  if (Object.keys(errors).length) return { ok: false, errors }
+  return send(orderId, "ship", { courier_name, awb, ...(tracking_url ? { tracking_url } : {}) })
 }

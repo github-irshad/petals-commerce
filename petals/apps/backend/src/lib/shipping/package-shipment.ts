@@ -1,6 +1,8 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
+import { ORDER_CARE_MODULE } from "../../modules/order-care"
+import type OrderCareModuleService from "../../modules/order-care/service"
 import { PACKAGE_TRACKING_MODULE } from "../../modules/package-tracking"
 import type PackageTrackingModuleService from "../../modules/package-tracking/service"
 import { loadPackage, type PackageInfo } from "../order-care/package"
@@ -48,6 +50,8 @@ export type ShipmentEventInput = {
   occurred_at?: string | null
   actor_type: "admin" | "provider" | "seller"
   actor_id: string | null
+  /** Required when the actor is a seller: the package must be theirs. */
+  seller_id?: string
 }
 
 export type ShipmentPlan = {
@@ -104,12 +108,16 @@ export async function planShipmentEvent(container: MedusaContainer, input: Shipm
   if (!ORDER_ID.test(input.order_id ?? "")) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Package not found.")
   const pkg = await loadPackage(container, input.order_id)
   if (!pkg) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Not a package of a grouped order.")
+  // Ownership again under the lock: someone else's package is "not found".
+  if (input.actor_type === "seller" && (!input.seller_id || pkg.seller_id !== input.seller_id)) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Order not found.")
   const shipment = await loadShipment(container, input.order_id)
   const provider = shippingProvider(shipment?.provider ?? input.provider)
-  if (shipment && shipment.provider !== input.provider) {
+  // Our team can move any package's steps by hand, whoever ships it.
+  if (shipment && shipment.provider !== input.provider && input.actor_type !== "admin") {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This package is handled by another shipping provider.")
   }
   const from = trackedStatusOf(pkg, shipment)
+  if (input.actor_type === "seller") await assertSellerCanShip(container, pkg, from)
 
   let details: ShipmentDetails
   if (shipment) {
@@ -168,6 +176,21 @@ export async function planShipmentEvent(container: MedusaContainer, input: Shipm
   return { ...base, to: move.status, moved: move.moved, duplicate: false, medusa }
 }
 
+/** A seller marks only their packed, self-shipped package shipped (#115), and not while the shopper is asking to cancel it. */
+async function assertSellerCanShip(container: MedusaContainer, pkg: PackageInfo, from: TrackedStatus) {
+  const no = (m: string) => new MedusaError(MedusaError.Types.NOT_ALLOWED, m)
+  if (from === "placed" || from === "accepted") throw no("Pack this order first.")
+  if (from !== "ready_to_ship") throw no("This order has already moved on.")
+  const tracking = container.resolve(PACKAGE_TRACKING_MODULE) as PackageTrackingModuleService
+  const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
+  const [[packing], [request]] = await Promise.all([
+    tracking.listPackagePackings({ order_id: pkg.order_id }, { take: 1 }),
+    care.listPackageCancellations({ order_id: pkg.order_id, status: "requested" }, { take: 1, select: ["id"] }),
+  ])
+  if (packing?.method !== "self_ship") throw no("This order ships with our courier, so we add the tracking. Switch it to self-ship first.")
+  if (request) throw no("The shopper asked to cancel this order. Wait for our team's decision before you ship it.")
+}
+
 async function shippedUndeliveredFulfilments(container: MedusaContainer, orderId: string): Promise<string[]> {
   const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "order",
@@ -215,7 +238,7 @@ export async function adminShipmentView(container: MedusaContainer, orderId: str
   const pkg = ORDER_ID.test(orderId ?? "") ? await loadPackage(container, orderId) : null
   if (!pkg) return null
   const svc = container.resolve(PACKAGE_TRACKING_MODULE) as PackageTrackingModuleService
-  const shipment = await loadShipment(container, orderId)
+  const [shipment, [packing]] = await Promise.all([loadShipment(container, orderId), svc.listPackagePackings({ order_id: orderId }, { take: 1 })])
   const events = shipment ? await svc.listShipmentEvents({ order_id: orderId }, { order: { occurred_at: "DESC", created_at: "DESC" }, take: 100 }) : []
   let status: TrackedStatus | null = null
   let steps: ManualStep[] = []
@@ -228,6 +251,18 @@ export async function adminShipmentView(container: MedusaContainer, orderId: str
   return {
     order_id: orderId,
     status,
+    // How the seller packed it (#115): the box, and whether we book the courier or they do.
+    packing: packing
+      ? {
+          method: packing.method,
+          weight_g: packing.weight_g,
+          length_cm: packing.length_cm,
+          width_cm: packing.width_cm,
+          height_cm: packing.height_cm,
+          chargeable_g: packing.chargeable_g,
+          packed_at: packing.packed_at,
+        }
+      : null,
     shipment: shipment
       ? {
           id: shipment.id,

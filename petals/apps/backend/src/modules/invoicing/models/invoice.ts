@@ -2,7 +2,7 @@ import { model } from "@medusajs/framework/utils"
 
 /**
  * A GST tax invoice for one package (seller order), in the seller's name
- * (#90). Issued when the package ships, then frozen: a database trigger
+ * (#90). Issued when the seller prints it for the box or the package ships, then frozen: a database trigger
  * refuses any change except saving the PDF's key once. Corrections are
  * credit notes. `content` is everything printed (supplier, buyer, lines,
  * taxes, totals), so the PDF can be rebuilt exactly.
