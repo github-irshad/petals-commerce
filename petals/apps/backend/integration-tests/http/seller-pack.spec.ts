@@ -23,6 +23,7 @@ medusaIntegrationTestRunner({
     let kochi: Who
     let blr: Who
     let codes: string[]
+    let texts: Row[]
     let signUp: (phone: string) => Promise<Who>
 
     const sellerLogin = async (sellerId: string, email: string): Promise<Who> => {
@@ -48,10 +49,12 @@ medusaIntegrationTestRunner({
       kochi = await sellerLogin(shop.sellers.kochi, "anu@kochi.test")
       blr = await sellerLogin(shop.sellers.blr, "ravi@blr.test")
       codes = []
+      texts = []
       const notifications = getContainer().resolve(Modules.NOTIFICATION)
       const original = notifications.createNotifications.bind(notifications)
       jest.spyOn(notifications, "createNotifications").mockImplementation(async (n: any) => {
         if (n.template === "shopper-otp-dev") codes.push(n.data.code)
+        if (n.template === "order-shipped" && n.data?.text) texts.push(n)
         return original(n)
       })
       signUp = shopper(api, shop.store, codes)
@@ -107,11 +110,16 @@ medusaIntegrationTestRunner({
 
       // No tracking number, no shipping.
       expect((await post(`${id}/ship`, { courier_name: "Kochi Couriers" })).status).toBe(400)
-      const shipped = await post(`${id}/ship`, COURIER)
+      expect((await post(`${id}/ship`, { ...COURIER, tracking_url: "https://delhivery.com@evil.example/x" })).status).toBe(400)
+      const shipped = await post(`${id}/ship`, { ...COURIER, courier_name: "evil.example", tracking_url: "https://evil.example/pay" })
       expect(shipped.status).toBe(200)
-      expect(shipped.data).toMatchObject({ order: { status: "shipped", label: "In transit" }, shipment: { courier_name: "Kochi Couriers", awb: "KC1234", tracking_url: null }, can_pack: false, can_ship: false })
+      expect(shipped.data).toMatchObject({ order: { status: "shipped", label: "In transit" }, shipment: { courier_name: "evil.example", awb: "KC1234", tracking_url: "https://evil.example/pay" }, can_pack: false, can_ship: false })
       expect((await post(`${id}/ship`, COURIER)).status).toBe(400)
       expect((await post(`${id}/pack`, BOX)).status).toBe(400)
+      // The message in our name links to our own order page, never to what the seller typed.
+      for (let i = 0; i < 60 && !texts.length; i++) await new Promise((r) => setTimeout(r, 250))
+      expect(texts[0].data.text).toMatch(/has shipped\. Track it: http:\/\/localhost:8000\//)
+      expect(JSON.stringify(texts)).not.toMatch(/evil/)
 
       // Our team moves the later steps, and sees the box; then the address is hidden again.
       const admin = await adminHeaders(getContainer())

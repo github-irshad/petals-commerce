@@ -60,7 +60,18 @@ export const manualShippingProvider: ShippingProvider = {
 }
 
 /** A seller's own courier: the name and tracking number are required, the link is not (small couriers have none). */
-export const SelfShipDetails = ManualShipmentDetails.extend({ tracking_url: ManualShipmentDetails.shape.tracking_url.optional() }).strict()
+const hostIsPlain = (v: string) => {
+  try {
+    const u = new URL(v)
+    return !u.username && !u.password
+  } catch {
+    return false
+  }
+}
+export const SelfShipDetails = ManualShipmentDetails.extend({
+  // No "https://courier.com@elsewhere": the shopper must see where it really goes.
+  tracking_url: ManualShipmentDetails.shape.tracking_url.refine(hostIsPlain, "Paste the courier's own tracking link.").optional(),
+}).strict()
 
 /** The seller sends it with their own courier (#115); our team moves the later steps, as for `manual`. */
 export const selfShipProvider: ShippingProvider = {
