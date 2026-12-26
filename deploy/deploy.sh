@@ -150,6 +150,9 @@ auto() {
   sha=$(git -C "$REPO" rev-parse --verify --quiet "origin/$ref^{commit}") || die "No branch $ref on GitHub."
   case ${sha:0:12} in "$(state current)" | "$(state failed)") exit 0 ;; esac
   # This installed copy, never the one in the new commit: changes to it are taken over by hand.
+  # The same for the compose file, which decides what containers may reach on this machine.
+  git -C "$REPO" show "$sha:deploy/compose.yml" | cmp -s - "$REPO/deploy/compose.yml" ||
+    die "deploy/compose.yml changed in ${sha:0:12}. Look at the change, then run git pull in $REPO."
   one_at_a_time
   deploy "$sha"
   docker builder prune -f --filter until=168h >/dev/null
