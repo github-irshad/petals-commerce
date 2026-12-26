@@ -61,6 +61,7 @@ import { AddBatch, UpdateBatch } from '../lib/batch-validators'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { AdminSellerChangeDecision, AdminSellerChangesQuery, SellerBusinessChange, SellerChangePassword, SellerCloseAccount } from '../lib/seller-changes'
 import { SELLER_ACTOR } from '../lib/seller-context'
+import { AdminAppealDecision, AdminSellerHealthAction, AdminSellerHealthQuery, HealthRulesInput, SellerAppeal } from '../lib/seller-health/rules'
 import { loginKey, rateLimit, visitorKey } from '../lib/rate-limit'
 import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
 import { documentUpload, productPhotosUpload, ticketUpload } from './uploads'
@@ -515,6 +516,16 @@ export default defineMiddlewares({
       matcher: '/seller/v1/settings/changes/:id/cancel',
       middlewares: [rateLimit({ name: 'seller-settings-change', windowMs: 60 * 60 * 1000, max: 30 })],
     },
+    // Seller performance (#129)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/performance/appeal',
+      middlewares: [rateLimit({ name: 'seller-appeal', windowMs: 60 * 60 * 1000, max: 20 }), validateAndTransformBody(SellerAppeal)],
+    },
+    { method: ['GET'], matcher: '/admin/v1/seller-health', middlewares: [validateAndTransformQuery(AdminSellerHealthQuery, {})] },
+    { method: ['POST'], matcher: '/admin/v1/seller-health/appeals/:id', middlewares: [validateAndTransformBody(AdminAppealDecision)] },
+    { method: ['POST'], matcher: '/admin/v1/sellers/:id/health/actions', middlewares: [validateAndTransformBody(AdminSellerHealthAction)] },
+    { method: ['POST'], matcher: '/admin/v1/seller-standards', middlewares: [validateAndTransformBody(HealthRulesInput)] },
     { method: ['GET'], matcher: '/admin/v1/seller-changes', middlewares: [validateAndTransformQuery(AdminSellerChangesQuery, {})] },
     { method: ['POST'], matcher: '/admin/v1/seller-changes/:id/decision', middlewares: [validateAndTransformBody(AdminSellerChangeDecision)] },
     // Sales (price lists) never above MRP (board #31)

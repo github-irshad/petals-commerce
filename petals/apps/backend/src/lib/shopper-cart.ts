@@ -3,7 +3,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { addToCartWorkflow, transferCartCustomerWorkflow } from "@medusajs/medusa/core-flows"
-import { awayUntil, type Vacation } from "./dispatch"
+import { awayUntil, NO_DATE_BACK, type Vacation } from "./dispatch"
 
 /*
  * Shopper bags (#79). Bags live on the server; a signed-in shopper has one
@@ -20,11 +20,12 @@ async function refuseAway(container: MedusaContainer, variantIds: (string | unde
   if (!ids.length) return
   const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "product_variant",
-    fields: ["id", "product.seller.vacation_from", "product.seller.vacation_until"],
+    fields: ["id", "product.seller.status", "product.seller.vacation_from", "product.seller.vacation_until"],
     filters: { id: ids },
   })
   for (const v of data as unknown as { product?: { seller?: Vacation | null } | null }[]) {
     const back = awayUntil(v.product?.seller)
+    if (back === NO_DATE_BACK) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This seller isn't taking orders right now.")
     if (back) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `This seller is away. You can order this again from ${DAY_MONTH.format(new Date(`${back}T00:00:00Z`))}.`)
   }
 }

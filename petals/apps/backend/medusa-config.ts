@@ -146,6 +146,10 @@ module.exports = defineConfig({
     {
       resolve: './src/modules/seller',
     },
+    // Seller performance: daily numbers, warnings and restrictions, appeals, targets (#129)
+    {
+      resolve: './src/modules/seller-health',
+    },
     {
       resolve: './src/modules/attribute-set',
     },
