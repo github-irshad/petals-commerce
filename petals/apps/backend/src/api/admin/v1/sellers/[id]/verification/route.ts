@@ -3,6 +3,7 @@ import { SELLER_MODULE } from "../../../../../../modules/seller"
 import type SellerModuleService from "../../../../../../modules/seller/service"
 import { decrypt } from "../../../../../../lib/sensitive-data"
 import { allVerified, verificationRequirements } from "../../../../../../lib/seller-verification"
+import { repeatMatches } from "../../../../../../lib/seller-repeat"
 import { DOCUMENT_LABELS } from "../../../../../../lib/seller-documents"
 import { parseSellerId } from "../../validators"
 
@@ -17,6 +18,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const s = await sellers.retrieveSeller(parseSellerId(req.params.id), {
     relations: ["users", "addresses", "bank_accounts", "documents", "checks", "agreements"],
   })
+  const repeats = await repeatMatches(req.scope, [s.id])
   const requirements = verificationRequirements(s as never)
   const owner = (s.users ?? []).find((u) => u?.role === "owner") ?? null
   const bank = (s.bank_accounts ?? []).find((b) => b?.is_active) ?? null
@@ -51,6 +53,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       .filter((d) => d && d.status !== "replaced")
       .map((d) => ({ id: d!.id, type: d!.type, label: DOCUMENT_LABELS[d!.type], status: d!.status, mime_type: d!.mime_type, uploaded_at: d!.created_at })),
     requirements,
+    // Suspended sellers sharing a detail with this one (#130): look before approving.
+    repeat_account: repeats.get(s.id) ?? [],
     agreements: (s.agreements ?? [])
       .filter(Boolean)
       .sort((a, b) => new Date(b!.signed_at).getTime() - new Date(a!.signed_at).getTime())

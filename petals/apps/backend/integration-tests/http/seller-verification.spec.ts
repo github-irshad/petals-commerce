@@ -183,5 +183,53 @@ medusaIntegrationTestRunner({
         expect(r.status).toBe(401)
       }
     })
+
+    it("flags an application that shares details with a suspended seller, and never tells the applicant", async () => {
+      const admin = await adminToken("ops4@verify.test")
+      const sellers = getContainer().resolve(SELLER_MODULE) as any
+      const old = await submittedSeller()
+      const flags = async (id: string) => (await api.get("/admin/v1/seller-verification", admin.headers)).data.sellers.find((s: { id: string }) => s.id === id).repeat_account
+      const DEVICE = "3f2b8c1e-7a4d-4e5f-9a6b-0c1d2e3f4a5b"
+
+      const email = "someone.new@gmail.com"
+      const { data: reg } = await api.post("/auth/seller_user/emailpass/register", { email, password: "kasavu-and-teak-2026" })
+      const { data: made } = await api.post("/seller/v1/register", { name: "Biju", phone: "9000000001", display_name: "New Looms" }, { headers: { ...bearer(reg.token).headers, "x-sbm-device": DEVICE } })
+      const { data: login } = await api.post("/auth/seller_user/emailpass", { email, password: "kasavu-and-teak-2026" })
+      const me = bearer(login.token)
+      await sellers.updateSellerUsers({ id: made.seller_user.id, email_verified_at: new Date() })
+      const id = made.seller.id as string
+      const oldPan = (await api.get(`/admin/v1/sellers/${old.sellerId}/verification`, admin.headers)).data.seller.pan as string
+
+      // The old seller's own PAN is refused as before; the try is remembered.
+      expect((await api.post("/seller/v1/onboarding/business", { ...BUSINESS, pan: oldPan, gstin: `29${oldPan}1Z5`, state: "KA", city: "Bengaluru" }, me).catch(fail)).data.message).toMatch(/contact seller support/)
+      await api.post("/seller/v1/onboarding/business", { ...BUSINESS, pan: "ZZZCK9999Z", gstin: "32ZZZCK9999Z1Z5" }, me)
+      // Same account number at another bank is another account.
+      await api.post("/seller/v1/onboarding/bank", { ...BANK, ifsc: "HDFC0001234" }, me)
+      await sellers.updateSellers({ id, status: "submitted", submitted_at: new Date() })
+      expect(await flags(id)).toEqual([])
+
+      // Suspended later: only now does the shared PAN count.
+      await sellers.updateSellers({ id: old.sellerId, status: "suspended" })
+      expect(await flags(id)).toEqual([{ seller_id: old.sellerId, display_name: "Kochi Looms", legal_name: BUSINESS.legal_name, on: ["pan"] }])
+
+      // The same bank account, phone (written differently), inbox and browser.
+      await sellers.updateSellers({ id, status: "draft" })
+      await api.post("/seller/v1/onboarding/bank", BANK, me)
+      const [oldUser] = await sellers.listSellerUsers({ seller_id: old.sellerId })
+      await sellers.updateSellerUsers({ id: oldUser.id, email: "Some.One.New+shop@googlemail.com" })
+      await sellers.updateSellerUsers({ id: made.seller_user.id, phone: "+91 98470 12345" })
+      const [device] = await sellers.listSellerDevices({ seller_id: id })
+      expect(device.device_hash).not.toContain(DEVICE)
+      await sellers.createSellerDevices({ seller_id: old.sellerId, device_hash: device.device_hash })
+      await sellers.updateSellers({ id, status: "submitted" })
+      expect((await flags(id))[0].on).toEqual(["pan", "bank_account", "phone", "email", "device"])
+      expect((await api.get(`/admin/v1/sellers/${id}/verification`, admin.headers)).data.repeat_account[0].seller_id).toBe(old.sellerId)
+
+      // Coming back on the same browser adds nothing, a made-up id is ignored, and the applicant sees no flag.
+      const mine = await api.get("/seller/v1/onboarding", { headers: { ...me.headers, "x-sbm-device": DEVICE } })
+      await api.get("/seller/v1/onboarding", { headers: { ...me.headers, "x-sbm-device": "not-an-id" } })
+      expect(await sellers.listSellerDevices({ seller_id: id })).toHaveLength(1)
+      expect(JSON.stringify(mine.data)).not.toMatch(/repeat|clash|suspended/i)
+    })
   },
 })

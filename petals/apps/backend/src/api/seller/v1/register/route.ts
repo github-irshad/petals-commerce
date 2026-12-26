@@ -1,6 +1,7 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
 import { registerSellerWorkflow } from "../../../../workflows/seller-signup"
+import { rememberSellerDevice } from "../../../../lib/seller-repeat"
 import type { SellerRegisterType } from "../onboarding/validators"
 
 /**
@@ -23,6 +24,7 @@ export async function POST(req: AuthenticatedMedusaRequest<SellerRegisterType>, 
   const { result } = await registerSellerWorkflow(req.scope).run({
     input: { ...req.validatedBody, email: email.toLowerCase(), auth_identity_id: identity.id },
   })
+  await rememberSellerDevice(req, result.seller.id)
   res.status(201).json({
     seller: { id: result.seller.id, display_name: result.seller.display_name, status: result.seller.status },
     seller_user: { id: result.user.id, email: result.user.email, role: result.user.role },

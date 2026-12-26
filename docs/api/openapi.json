@@ -2446,7 +2446,12 @@
                     "sellers": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "type": "object",
+                        "properties": {
+                          "repeat_account": {
+                            "$ref": "#/components/schemas/RepeatAccountMatches"
+                          }
+                        }
                       }
                     },
                     "count": {
@@ -19294,6 +19299,9 @@
             "items": {
               "$ref": "#/components/schemas/SellerCheck"
             }
+          },
+          "repeat_account": {
+            "$ref": "#/components/schemas/RepeatAccountMatches"
           }
         }
       },
@@ -20611,6 +20619,41 @@
             }
           }
         ]
+      },
+      "RepeatAccountMatches": {
+        "type": "array",
+        "description": "Suspended sellers this one shares details with (#130), most shared details first. A flag for our team; empty when none.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "seller_id": {
+              "type": "string"
+            },
+            "display_name": {
+              "type": "string"
+            },
+            "legal_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "on": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "pan",
+                  "gstin",
+                  "bank_account",
+                  "phone",
+                  "email",
+                  "device"
+                ]
+              }
+            }
+          }
+        }
       }
     }
   }
