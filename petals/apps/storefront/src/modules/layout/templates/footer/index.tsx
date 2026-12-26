@@ -101,7 +101,7 @@ export default async function Footer() {
                 {brand?.support_email && (
                   <a
                     href={`mailto:${brand.support_email}`}
-                    className="block underline-offset-2 hover:underline"
+                    className="block py-1 underline-offset-2 hover:underline"
                   >
                     {brand.support_email}
                   </a>
@@ -109,7 +109,7 @@ export default async function Footer() {
                 {brand?.support_phone && (
                   <a
                     href={`tel:${brand.support_phone.replace(/\s/g, "")}`}
-                    className="block underline-offset-2 hover:underline"
+                    className="block py-1 underline-offset-2 hover:underline"
                   >
                     {brand.support_phone}
                   </a>
@@ -124,7 +124,7 @@ export default async function Footer() {
                 <p>{g.name}</p>
                 <a
                   href={`mailto:${g.email}`}
-                  className="block underline-offset-2 hover:underline"
+                  className="block py-1 underline-offset-2 hover:underline"
                 >
                   {g.email}
                 </a>

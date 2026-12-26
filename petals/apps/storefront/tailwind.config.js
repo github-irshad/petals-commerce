@@ -98,6 +98,7 @@ module.exports = {
         display: ["var(--font-display)", "Georgia", "Times New Roman", "serif"],
         script: ["var(--font-script)", "Segoe Script", "cursive"],
         sans: [
+          "var(--font-rupee)",
           "var(--font-sans)",
           "Inter",
           "-apple-system",

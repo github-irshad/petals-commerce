@@ -30,6 +30,7 @@ docker compose up -d              # Postgres :5433, Valkey :6379, MinIO :9100 (c
 cd petals && npm install
 npm run dev                       # backend :9000 (admin /app), storefront :8000
 npm run lint && npm run typecheck && npm run test
+npm run check:unused              # files and packages nothing uses (Knip)
 npm run test:e2e -w @dtc/storefront   # browser tests, own database and ports
 ```
 

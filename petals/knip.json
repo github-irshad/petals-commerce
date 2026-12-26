@@ -1,0 +1,58 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "ignoreDependencies": [
+        "prettier",
+        "react",
+        "react-dom",
+        "ajv"
+      ]
+    },
+    "apps/backend": {
+      "entry": [
+        "src/api/**/{route,middlewares}.ts",
+        "src/{workflows,subscribers,jobs,links,scripts,migration-scripts}/**/*.ts",
+        "src/modules/*/{index,service}.ts",
+        "src/modules/*/{models,migrations,loaders}/*.ts",
+        "src/admin/{routes,widgets}/**/*.tsx",
+        "src/admin/i18n/index.ts",
+        "src/search/*.ts",
+        "scripts/*.mjs",
+        "load/*.js",
+        "integration-tests/**/*.ts",
+        "src/**/__tests__/**/*.ts",
+        "medusa-config.ts",
+        "instrumentation.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "scripts/**/*.mjs",
+        "integration-tests/**/*.ts"
+      ],
+      "ignoreDependencies": [
+        "@medusajs/admin-shared",
+        "@medusajs/caching",
+        "@medusajs/dashboard",
+        "@medusajs/draft-order",
+        "@medusajs/utils",
+        "react-i18next",
+        "zod",
+        "prop-types",
+        "ts-node",
+        "k6"
+      ]
+    },
+    "apps/storefront": {
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "e2e/**/*.{ts,mjs}",
+        "*.js"
+      ],
+      "playwright": {
+        "config": "e2e/playwright.config.ts",
+        "entry": "e2e/*.spec.ts"
+      }
+    }
+  }
+}
