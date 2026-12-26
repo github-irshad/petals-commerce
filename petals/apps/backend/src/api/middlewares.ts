@@ -18,6 +18,7 @@ import {
 import {
   SellerAcceptAgreement,
   SellerCreateProduct,
+  SellerFeePreview,
   SellerEmailVerify,
   SellerListQuery,
   SellerDispatchSettings,
@@ -374,6 +375,12 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/seller/v1/orders/:id/decline',
       middlewares: [rateLimit({ name: 'seller-order-decline', windowMs: 60 * 1000, max: 30 }), validateAndTransformBody(SellerDeclineOrder)],
+    },
+    // "You get" while a price is typed (board #120)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/fees/preview',
+      middlewares: [rateLimit({ name: 'seller-fee-preview', windowMs: 60 * 1000, max: 120 }), validateAndTransformBody(SellerFeePreview)],
     },
     // Pack and ship (board #115)
     {

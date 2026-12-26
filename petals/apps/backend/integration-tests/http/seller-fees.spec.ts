@@ -70,6 +70,11 @@ medusaIntegrationTestRunner({
       // ₹150 + ₹30 = ₹180, GST ₹32.40.
       expect(saree).toMatchObject({ fees: 212.4, you_get: 1787.6 })
       expect(mundu).toMatchObject({ fees: 236, you_get: 1264 })
+      // The add-product form asks before the product exists (#120): the same figures.
+      const preview = (body: Row, w: Who = kochi) => api.post("/seller/v1/fees/preview", body, w).catch(fail)
+      expect((await preview({ category_id: sarees, prices: [2000, 1700] })).data).toEqual({ previews: [{ price: 2000, fees: 212.4, you_get: 1787.6 }, { price: 1700, fees: 224.2, you_get: 1475.8 }] })
+      for (const bad of [{}, { category_id: sarees, prices: [] }, { category_id: sarees, prices: [0] }, { category_id: sarees, prices: [100], seller_id: "x" }]) expect((await preview(bad)).status).toBe(400)
+      for (const w of [who, { headers: {} }]) expect((await preview({ category_id: sarees, prices: [100] }, w)).status).toBe(401)
 
       const after = await placeOrder(api, getContainer(), shop, ["Saree", "Mundu"], who)
       const id = after.group.allocations[0].order_id

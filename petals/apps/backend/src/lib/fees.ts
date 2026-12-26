@@ -16,6 +16,13 @@ import type CommissionModuleService from "../modules/commission/service"
 /** GST on our fees. Follows the law, not the fee version (PRD §5). A CA to confirm (#126). */
 export const FEE_GST_PERCENT = 18
 
+/**
+ * TCS under GST: 0.5% of the taxable value on the seller's own invoice, taken
+ * from the payout and paid to the government in the seller's name. Follows
+ * the law, like FEE_GST_PERCENT. A CA to confirm the rate and the base (#126).
+ */
+export const TCS_PERCENT = 0.5
+
 const twoDecimals = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6
 const money = (max: number) => z.number().min(0).max(max).refine(twoDecimals, "Use at most 2 decimals.")
 
@@ -173,5 +180,29 @@ export function feesFromTerms(items: { id: string; total: number }[], terms: Fee
     /** The one rate every item was sold at, or null when they differ. */
     commission_percent: rates.size === 1 ? lines[0].percent : null,
     line_percents: lines.map((l) => l.percent),
+  }
+}
+
+type Taxed = { total: number; tax_total: number }
+
+/**
+ * What is left after TCS, by who ships. The delivery charge the shopper paid
+ * pays for our courier; a seller who ships the order themselves keeps it
+ * (decided 26 Dec 2026). It is on the seller's invoice either way, so TCS
+ * covers it either way. No TCS without a GSTIN.
+ */
+export function payoutFor(youGet: number, items: Taxed[], delivery: Taxed[], opts: { has_gstin: boolean; can_self_ship: boolean }) {
+  const sum = (rows: Taxed[], f: (r: Taxed) => number) => rows.reduce((a, r) => a + f(r), 0)
+  const deliveryPaise = sum(delivery, (r) => paise(r.total))
+  const taxable = sum([...items, ...delivery], (r) => paise(r.total) - paise(r.tax_total))
+  const tcs = opts.has_gstin ? Math.round((taxable * TCS_PERCENT) / 100 + 1e-7) : 0
+  const base = paise(youGet) - tcs
+  return {
+    delivery_charge: rupees(deliveryPaise),
+    taxable_value: rupees(taxable),
+    tcs_percent: opts.has_gstin ? TCS_PERCENT : 0,
+    tcs: rupees(tcs),
+    /** Per shipping method; self_ship is null where the seller can't ship it themselves. */
+    net: { platform: rupees(base), self_ship: opts.can_self_ship ? rupees(base + deliveryPaise) : null },
   }
 }

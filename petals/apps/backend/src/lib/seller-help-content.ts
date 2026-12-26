@@ -17,7 +17,7 @@ export const SELLER_HELP: HelpSeed[] = [
   { kind: "tip", key: "net_quantity", title: "Net quantity", body: "How much is in the pack, as printed on the label: e.g. 30 ml, 200 g, 1 piece or 1 pair. Shoppers see it on the product page." },
   { kind: "tip", key: "nabl", title: "NABL certificate number", body: "The accreditation number of the lab that tested the product, from the lab's NABL certificate (e.g. TC-5678). Skin and hair care need a report from a NABL-accredited lab." },
   { kind: "tip", key: "batch", title: "Batch number", body: "The batch or lot number printed on the pack. Stock is counted per batch for skin and hair care so the earliest expiry ships first." },
-  { kind: "tip", key: "fee", title: "Fees and what you get", body: "For each sale we keep a 12% commission plus ₹20 per item, and 18% GST on those fees. 'You get' is the price minus these, before TCS and TDS." },
+  { kind: "tip", key: "fee", title: "Fees and what you get", body: "For each sale we keep a commission on the item price and one fixed fee per order, plus 18% GST on those fees. At launch that is 12% and ₹20. 'You get' is the price minus these for one item sold on its own, before TCS and TDS." },
   { kind: "tip", key: "pick_note", title: "Why Mike might pick it", body: "One line, up to 70 characters, on what makes this product special. Mike writes the final note shoppers see." },
   { kind: "tip", key: "return_window", title: "Return window", body: "Shoppers can ask to return an item within the shop's return window after delivery. Items that can't be returned for hygiene reasons are marked on the product page." },
 
@@ -31,6 +31,6 @@ export const SELLER_HELP: HelpSeed[] = [
   { kind: "faq", pages: ["bulk-upload", "products"], title: "Where are the products I imported?", body: "They are drafts in Products. Add photos to each (and batches or the lab report for skin and hair care), then send them for review." },
   { kind: "faq", pages: ["batches"], title: "Why is a batch 'off sale'?", body: "Batches with less than the category's minimum shelf life left (6 months for skin and hair care) are held back so shoppers always get fresh stock. Expired or recalled batches are never sold." },
   { kind: "faq", pages: ["batches"], title: "Which batch ships first?", body: "The one that expires first (first expiry, first out). The batches page marks it 'Ships next'." },
-  { kind: "faq", pages: ["dashboard", "products"], title: "How are fees worked out?", body: "12% commission plus ₹20 per item, with 18% GST on the fees. The product list shows 'You get' for each product." },
+  { kind: "faq", pages: ["dashboard", "products"], title: "How are fees worked out?", body: "A commission on each item and one fixed fee per order (12% and ₹20 at launch), with 18% GST on the fees. The product list shows 'You get' for each product, and each order shows every fee. If you ship an order yourself, you also keep the delivery charge the shopper paid." },
   { kind: "faq", pages: ["dashboard"], title: "When do I get paid?", body: "After the return window for an order closes, its amount goes into your next payout, minus fees, TCS and TDS. Payouts and statements will show in Payouts once orders start." },
 ]
