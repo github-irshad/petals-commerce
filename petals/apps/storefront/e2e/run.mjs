@@ -206,11 +206,17 @@ async function main() {
   })
 
   const built = join(backendDir, ".medusa", "server")
-  const backend = start("backend", ["medusa", "start"], built, backendEnv)
-  const admin = start("admin", ["medusa", "start"], built, { ...backendEnv, NODE_ENV: "test", PORT: "9012", MEDUSA_WORKER_MODE: "server" })
+  let backend
+  // One after the other: at start-up Medusa saves its email sender in the database, and the last one
+  // to start wins. Admin's copy only prints emails; the tests need the backend's, which sends them.
+  const servers = async () => {
+    await ready(`${ADMIN}/health`, start("admin", ["medusa", "start"], built, { ...backendEnv, NODE_ENV: "test", PORT: "9012", MEDUSA_WORKER_MODE: "server" }))
+    backend = start("backend", ["medusa", "start"], built, backendEnv)
+    await ready(`${BACKEND}/health`, backend)
+  }
   await timed("Backend start and shop build", () =>
     // The key is part of the build, so a new database always needs a new shop build.
-    Promise.all([ready(`${BACKEND}/health`, backend), ready(`${ADMIN}/health`, admin), start("shop-build", ["next", "build"], shopDir, shopEnv(key)).done])
+    Promise.all([servers(), start("shop-build", ["next", "build"], shopDir, shopEnv(key)).done])
   )
   await ready(`${SHOP}/in`, start("shop", ["next", "start", "-p", "8010"], shopDir, shopEnv(key)))
 
