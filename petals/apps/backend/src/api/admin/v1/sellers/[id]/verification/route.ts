@@ -5,6 +5,7 @@ import { decrypt } from "../../../../../../lib/sensitive-data"
 import { allVerified, verificationRequirements } from "../../../../../../lib/seller-verification"
 import { repeatMatches } from "../../../../../../lib/seller-repeat"
 import { DOCUMENT_LABELS } from "../../../../../../lib/seller-documents"
+import { actorNames } from "../../../../../../lib/audit/view"
 import { parseSellerId } from "../../validators"
 
 /**
@@ -18,7 +19,10 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const s = await sellers.retrieveSeller(parseSellerId(req.params.id), {
     relations: ["users", "addresses", "bank_accounts", "documents", "checks", "agreements"],
   })
-  const repeats = await repeatMatches(req.scope, [s.id])
+  const [repeats, names] = await Promise.all([
+    repeatMatches(req.scope, [s.id]),
+    actorNames(req.scope, (s.checks ?? []).filter(Boolean).map((c) => ({ actor_type: "admin", actor_id: c!.checked_by }))),
+  ])
   const requirements = verificationRequirements(s as never)
   const owner = (s.users ?? []).find((u) => u?.role === "owner") ?? null
   const bank = (s.bank_accounts ?? []).find((b) => b?.is_active) ?? null
@@ -64,6 +68,6 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       .filter(Boolean)
       // Newest first; the id keeps the order stable when two entries share a millisecond.
       .sort((a, b) => new Date(b!.checked_at).getTime() - new Date(a!.checked_at).getTime() || (b!.id > a!.id ? 1 : b!.id < a!.id ? -1 : 0))
-      .map((c) => ({ id: c!.id, type: c!.type, subject_id: c!.subject_id, status: c!.status, method: c!.method, notes: c!.notes, checked_by: c!.checked_by, checked_at: c!.checked_at })),
+      .map((c) => ({ id: c!.id, type: c!.type, subject_id: c!.subject_id, status: c!.status, method: c!.method, notes: c!.notes, checked_by: c!.checked_by, checked_by_name: names.get(c!.checked_by) ?? null, checked_at: c!.checked_at })),
   })
 }

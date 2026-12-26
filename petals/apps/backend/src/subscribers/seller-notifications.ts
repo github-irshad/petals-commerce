@@ -4,7 +4,12 @@ import SellerProductLink from "../links/seller-product"
 import type { SellerTemplate } from "../lib/notifications/templates"
 import { notifySellerWorkflow } from "../workflows/notify-seller"
 
-type ApplicationDecided = { seller_id: string; status: "approved" | "needs_changes"; check_id: string; note: string | null }
+type ApplicationDecided = { seller_id: string; status: "approved" | "needs_changes" | "closed"; check_id: string; note: string | null }
+const APPLICATION_TEMPLATE: Record<ApplicationDecided["status"], SellerTemplate> = {
+  approved: "seller-application-approved",
+  needs_changes: "seller-application-changes",
+  closed: "seller-application-rejected",
+}
 type ListingMoved = { product_id: string; move: string; status: string; review_id: string; reason: string | null }
 
 type ChangeRequested = { seller_id: string; change_id: string; kind: string; last4: string | null }
@@ -25,9 +30,11 @@ export default async function sellerNotifications({ event, container }: Subscrib
       await notifySellerWorkflow(container).run({
         input: {
           seller_id: d.seller_id,
-          template: d.status === "approved" ? "seller-application-approved" : "seller-application-changes",
+          template: APPLICATION_TEMPLATE[d.status],
           data: { note: d.note },
           key: `application:${d.check_id}`,
+          // A rejected seller can't sign in to read it, so the email always goes.
+          always_email: d.status === "closed",
         },
       })
       return
