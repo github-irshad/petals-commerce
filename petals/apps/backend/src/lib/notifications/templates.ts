@@ -6,6 +6,7 @@
 export const SELLER_TEMPLATES = [
   "seller-application-approved",
   "seller-application-changes",
+  "seller-application-rejected",
   "seller-product-approved",
   "seller-product-sent-back",
   "seller-product-price-review",
@@ -212,6 +213,16 @@ export function renderTemplate(template: string, data: Record<string, unknown>):
         "A few things to fix in your application",
         ["Our team looked at your application and needs a few changes.", ...(data.note ? [`Their note: ${str(data.note, 1000)}`] : [])],
         { label: "See what to fix", path: "/onboarding" }
+      )
+    case "seller-application-rejected":
+      return message(
+        "Your seller application wasn't accepted",
+        [
+          "Thank you for applying to sell on Selected by Mike. We can't accept your application, and the account is now closed.",
+          ...(data.note ? [`Reason: ${str(data.note, 1000)}`] : []),
+          "If you think this is a mistake, contact seller support.",
+        ],
+        { label: "Selling on Selected by Mike", path: "" }
       )
     case "seller-product-approved":
       return message(`${product} is live`, [`${product} is approved and now on sale.`], { label: "Open Seller Centre", path: "" })

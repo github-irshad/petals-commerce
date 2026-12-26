@@ -10,8 +10,8 @@ import Seller from "./seller"
  * Manual at launch (method "manual", decided 12 Dec 2026). Automatic GSTIN,
  * PAN or bank checks (#98, #99) add rows with method "provider" later.
  *
- * type "decision" records the overall outcome (status "approved" or
- * "changes_requested"); every other type uses "verified" or "rejected".
+ * type "decision" records the overall outcome (status "approved",
+ * "changes_requested" or "rejected"); every other type uses "verified" or "rejected".
  */
 const SellerCheck = model
   .define("seller_check", {

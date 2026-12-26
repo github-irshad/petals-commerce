@@ -163,6 +163,29 @@ medusaIntegrationTestRunner({
       expect(fresh.data.requirements.find((r: { type: string }) => r.type === "bank_account").status).toBe("pending")
     })
 
+    it("rejects an application with a reason: the account closes and the decision is kept", async () => {
+      const admin = await adminToken("ops5@verify.test")
+      const { token, sellerId } = await submittedSeller()
+      const decide = (body: Record<string, unknown>) => api.post(`/admin/v1/sellers/${sellerId}/verification/decision`, body, admin.headers).catch(fail)
+
+      expect((await decide({ action: "reject" })).status).toBe(400)
+      expect((await api.get(`/admin/v1/sellers/${sellerId}/verification`, admin.headers)).data.seller.status).toBe("submitted")
+
+      const res = await decide({ action: "reject", note: "We don't sell this kind of product." })
+      expect(res.data.status).toBe("closed")
+
+      const after = await api.get(`/admin/v1/sellers/${sellerId}/verification`, admin.headers)
+      expect(after.data.can_approve).toBe(false)
+      expect(after.data.history[0]).toMatchObject({ type: "decision", status: "rejected", notes: "We don't sell this kind of product.", checked_by: admin.id, checked_by_name: "ops5@verify.test" })
+      const queue = await api.get("/admin/v1/seller-verification", admin.headers)
+      expect(queue.data.sellers.map((s: { id: string }) => s.id)).not.toContain(sellerId)
+
+      // Seller Centre is closed to them, and a rejected application can't be approved.
+      expect((await api.get("/seller/v1/onboarding", bearer(token)).catch(fail)).status).toBe(403)
+      expect((await decide({ action: "approve" })).status).toBe(400)
+      expect((await decide({ action: "reject", note: "Again" })).status).toBe(400)
+    })
+
     it("refuses documents of another seller, and non-admins", async () => {
       const admin = await adminToken("ops3@verify.test")
       const a = await submittedSeller()

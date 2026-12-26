@@ -76,9 +76,10 @@ export const AdminRecordSellerCheck = z
   .refine((b) => b.type !== "document" || !!b.subject_id, { message: "Choose which document.", path: ["subject_id"] })
 
 export const AdminSellerDecision = z
-  .object({ action: z.enum(["approve", "request_changes"]), note: note.optional() })
+  .object({ action: z.enum(["approve", "request_changes", "reject"]), note: note.optional() })
   .strict()
   .refine((b) => b.action !== "request_changes" || !!b.note, { message: "Tell the seller what to change.", path: ["note"] })
+  .refine((b) => b.action !== "reject" || !!b.note, { message: "Give a reason. The seller sees it.", path: ["note"] })
 
 export type AdminVerificationQueueQueryType = z.infer<typeof AdminVerificationQueueQuery>
 export type AdminRecordSellerCheckType = z.infer<typeof AdminRecordSellerCheck>

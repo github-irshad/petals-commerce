@@ -16,8 +16,8 @@ import { refreshDocumentStep } from "./seller-documents"
  * Manual seller verification (board #102). The admin records one check at a
  * time, then approves the seller or asks for changes. Every action adds a
  * seller_check row (the audit trail). Status moves (docs/lifecycles.md §9):
- * submitted → in_review (first check), in_review → needs_changes or
- * approved. A seller who fixes things resubmits with the agreement step (#103).
+ * submitted → in_review (first check), in_review → needs_changes,
+ * approved, or closed when the application is rejected (EC-260). A seller who fixes things resubmits with the agreement step (#103).
  */
 const IN_REVIEW = ["submitted", "in_review"]
 
@@ -112,15 +112,22 @@ export const recordSellerCheckWorkflow = createWorkflow("record-seller-check", (
 })
 
 // ---------------------------------------------------------------------------
-// Approve or ask for changes
+// Approve, ask for changes or reject
 // ---------------------------------------------------------------------------
 
 export type DecisionInput = {
   seller_id: string
   admin_id: string
-  action: "approve" | "request_changes"
+  action: "approve" | "request_changes" | "reject"
   note?: string | null
 }
+
+/** What each decision does to the seller, and how the check row records it. */
+const DECISIONS = {
+  approve: { seller: "approved", check: "approved" },
+  request_changes: { seller: "needs_changes", check: "changes_requested" },
+  reject: { seller: "closed", check: "rejected" },
+} as const
 
 type DecisionUndo = {
   check_id: string
@@ -141,6 +148,7 @@ const decisionStep = createStep(
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `Every check must be verified first. Still open: ${open.join(", ")}.`)
     }
     const now = new Date()
+    const outcome = DECISIONS[input.action]
     const before = {
       id: seller.id,
       status: seller.status,
@@ -150,14 +158,14 @@ const decisionStep = createStep(
     }
     await sellers.updateSellers(
       input.action === "approve"
-        ? { id: seller.id, status: "approved", approved_at: now, approved_by: input.admin_id, review_note: null }
-        : { id: seller.id, status: "needs_changes", review_note: input.note ?? null }
+        ? { id: seller.id, status: outcome.seller, approved_at: now, approved_by: input.admin_id, review_note: null }
+        : { id: seller.id, status: outcome.seller, review_note: input.note ?? null }
     )
     const check = await sellers.createSellerChecks({
       seller_id: seller.id,
       type: "decision",
       subject_id: null,
-      status: input.action === "approve" ? "approved" : "changes_requested",
+      status: outcome.check,
       method: "manual",
       notes: input.note ?? null,
       checked_by: input.admin_id,
@@ -166,7 +174,7 @@ const decisionStep = createStep(
     // Rejected documents must be uploaded again before step 4 counts as done.
     if (input.action === "request_changes") await refreshDocumentStep(sellers, seller.id)
     return new StepResponse(
-      { status: input.action === "approve" ? "approved" : "needs_changes", check_id: check.id },
+      { status: outcome.seller, check_id: check.id },
       { check_id: check.id, seller: before } as DecisionUndo
     )
   },

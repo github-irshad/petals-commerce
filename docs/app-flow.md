@@ -189,7 +189,7 @@ No canvas frames yet. These are built on the Medusa admin, with custom routes an
 
 | Area | What happens | Sprint |
 |---|---|---|
-| **Seller verification queue** | Review applications. Mark GSTIN, PAN, bank account and each document **verified or rejected with a note** (manual at launch; automatic results appear here when added). Approve, ask for a fix, or reject. Approval needs every required check verified. | Seller S1 |
+| **Seller verification queue** | Review applications. Mark GSTIN, PAN, bank account and each document **verified or rejected with a note** (manual at launch; automatic results appear here when added). Approve, ask for a fix, or reject (the account closes; the reason is emailed). Approval needs every required check verified. Built as **Seller applications** (`/app/seller-applications`, EC-260). | Seller S1 |
 | **Product review** (for Mike) | Pending listings: approve to Live, or send back with a reason. Price changes over 30% come back here. Set curation fields (Mike's pick badge, Why Mike picked it, Pairs well with). | Seller S1, Sprint 2 |
 | **Catalogue** | Products, categories, collections, attribute sets, price lists, promotions and coupons (Medusa core). | Sprint 2 |
 | **Orders** | Order list and detail with packages per seller, status updates, cancellations, refunds. | Sprint 5 |

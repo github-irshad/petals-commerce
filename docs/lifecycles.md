@@ -317,6 +317,7 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 | `submitted` | `in_review` | Admin | First check recorded |
 | `submitted`, `in_review` | `approved` | Admin | Every requirement verified: identity call, owner email, GSTIN, PAN, active bank account, each required document |
 | `submitted`, `in_review` | `needs_changes` | Admin | Note for the seller required; rejected items show their own notes |
+| `submitted`, `in_review` | `closed` | Admin | Reject (EC-260): reason required and emailed to the seller; Seller Centre is closed to them. No way back in admin |
 | `needs_changes` | `submitted` | Seller (#103) | After fixing; changed details need a new check |
 
 Every check and decision is an append-only `seller_check` row (who, when, notes). Later moves (`restricted`, `paused`, `suspended`) are in §14.
