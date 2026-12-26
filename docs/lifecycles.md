@@ -290,7 +290,7 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 
 | Thing | Statuses | Where |
 |---|---|---|
-| Seller | draft, submitted, in_review, needs_changes, approved, restricted, paused, suspended | backend-schema §3.3 (built) |
+| Seller | draft, submitted, in_review, needs_changes, approved, restricted, paused, suspended, closed (§13) | backend-schema §3.3 (built) |
 | Seller user | invited, active, disabled | backend-schema §3.3 (built) |
 | Listing (product approval) | draft, pending, live, sent_back, inactive | backend-schema §4.1 |
 | Support ticket | new, acknowledged, waiting, resolved, escalated (built, §12) | backend-schema §5.3 |
@@ -319,7 +319,7 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 | `submitted`, `in_review` | `needs_changes` | Admin | Note for the seller required; rejected items show their own notes |
 | `needs_changes` | `submitted` | Seller (#103) | After fixing; changed details need a new check |
 
-Every check and decision is an append-only `seller_check` row (who, when, notes). Later moves (`restricted`, `paused`, `suspended`) come with seller health (Seller S5).
+Every check and decision is an append-only `seller_check` row (who, when, notes). Later moves (`restricted`, `paused`, `suspended`) are in §14.
 
 ## 10. Product listing (board #104)
 
@@ -350,3 +350,37 @@ One model for grievances and reported problems (`support_ticket`, backend-schema
 | `new`, `acknowledged`, `waiting` | `escalated` | Shopper | Problems only: opens a linked grievance (`escalated_to_id` / `escalated_from_id`) with its own 48-hour and one-month dates and the acknowledgement email |
 
 Replies are refused on `resolved` (reopen first) and `escalated` tickets (the grievance carries on). A resolved ticket's resolution note can't change. A shopper reply on a `new` or `acknowledged` ticket leaves the status as it is. Admin sees open tickets (`new`, `acknowledged`, `waiting`) past either due date as overdue.
+
+## 13. Seller settings change (board #131)
+
+A trading seller's bank account, business details and closing the account go through our team (`seller_change`, one waiting request per kind). Until approval the current details stay in force.
+
+| From | To | Who | Rule |
+|---|---|---|---|
+| – | `pending` | Seller (owner) | Bank and close need the password again. Bank: payouts on hold for 24 hours and until decided. Close: refused while an order isn't delivered, a return window is running, or a return, claim or refund is open; products come off sale at once |
+| `pending` | `approved` | Admin | The new details apply and a `seller_check` row records the check. Close: blockers are checked again, our team confirms payouts are settled, the seller becomes `closed` |
+| `pending` | `rejected` | Admin | Reason required, shown to the seller |
+| `pending` | `cancelled` | Seller (owner) | A bank change's 24-hour hold still runs out |
+
+`closed` ends access to Seller Centre. Orders, invoices, bank and tax records stay. The owner is emailed about every request, decision, password change and pickup address change, whatever channels they chose.
+
+## 14. Seller account health (board #129)
+
+A step on a seller's account is a `seller_action` row; at most one is in force. `seller.status` follows it. The daily check (`check-seller-health`, 5:30 am India time) counts five numbers from orders and returns, compares them with the targets in force (admin → Seller health → Targets) and moves at most one step a day.
+
+| Step | Seller status | What changes |
+|---|---|---|
+| `warning` | `approved` | Nothing yet; the seller is told which number slipped |
+| `restricted` | `restricted` | No new products, imports or submissions |
+| `paused` | `paused` | Also no new orders: products can't be bought, bags with them can't be paid for |
+| `suspended` | `suspended` | By our team only. As paused, and Seller Centre is closed |
+
+| From | To | Who | Rule |
+|---|---|---|---|
+| none | `warning` | Daily check | A number is outside its target with at least `min_orders` (10) counted |
+| `warning` | `restricted` | Daily check | Still outside after `restrict_after_days` (7), no better than when the step began, and no appeal waiting |
+| `restricted` | `paused` | Daily check | Still outside after `pause_after_days` (14), no better than when the step began, and no appeal waiting |
+| `warning` or `restricted`, set by the daily check | lifted | Daily check | The numbers that caused it are back inside their targets, over at least `min_orders`; causes not settled carry over to the next step. A seller with too few orders to show it can appeal. A pause ends only when our team lifts it |
+| any | any other, or lifted | Admin | Reason required, shown to the seller. The daily check leaves a step set by hand alone |
+
+Appeal: the owner can appeal each step once while it is in force (`open`). Our team accepts (the step ends) or rejects (it stays), with a note the seller sees. After our team lifts a step, the daily check starts nothing new for 30 days, because the old orders are still in the numbers. Orders already placed must still be shipped; a suspended seller has no Seller Centre, so our team handles those. The owner is emailed about every move.

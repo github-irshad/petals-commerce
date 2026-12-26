@@ -1,4 +1,5 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { assertCanAddProducts } from "../../../../lib/seller-health/access"
 import { getSellerContext } from "../../../../lib/seller-context"
 import type { SellerCreateProductType } from "../validators"
 import { listSellerProducts, type SellerProductsQueryType } from "../../../../lib/seller-product-list"
@@ -37,7 +38,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
  * and stock at the seller's own location (#28). Goes live only after review.
  */
 export async function POST(req: AuthenticatedMedusaRequest<SellerCreateProductType>, res: MedusaResponse) {
-  const { sellerId } = await getSellerContext(req)
+  const { sellerId, sellerStatus } = await getSellerContext(req)
+  assertCanAddProducts(sellerStatus)
   const locationId = await ensureSellerStockLocation(req.scope, sellerId)
   const { result } = await createSellerProductWorkflow(req.scope).run({
     input: {

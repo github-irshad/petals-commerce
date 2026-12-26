@@ -226,7 +226,8 @@
                               },
                               "back_on": {
                                 "type": "string",
-                                "format": "date"
+                                "format": "date",
+                                "description": "First day back. 9999-12-31 when a paused, suspended or closed seller has no day back (#129)."
                               },
                               "dispatch_by": {
                                 "type": "string",
@@ -5023,7 +5024,7 @@
                             "null"
                           ],
                           "format": "date",
-                          "description": "First day back while the seller is on vacation."
+                          "description": "First day back while the seller is on vacation. 9999-12-31 when a paused, suspended or closed seller has no day back (#129)."
                         }
                       }
                     },
@@ -5344,7 +5345,8 @@
                         },
                         "back_on": {
                           "type": "string",
-                          "format": "date"
+                          "format": "date",
+                          "description": "First day back. 9999-12-31 when a paused, suspended or closed seller has no day back (#129)."
                         }
                       }
                     }
@@ -6292,7 +6294,7 @@
           "Seller Centre"
         ],
         "summary": "Seller Centre home (#107)",
-        "description": "Approved sellers only (approved, restricted, paused). The seller's own product counts by review status and what needs them: an updated agreement to sign, new orders to accept, returns to answer, orders to ship, listings Mike sent back, live variants with 3 or fewer in stock at their location, live products with no packed weight or size (#207), drafts not sent for review. orders counts their orders per queue tab (#113). returns counts their returns per tab (#127). next_payout and standards are null until those sprints ship.",
+        "description": "Approved sellers only (approved, restricted, paused). The seller's own product counts by review status and what needs them: an updated agreement to sign, new orders to accept, returns to answer, orders to ship, listings Mike sent back, live variants with 3 or fewer in stock at their location, live products with no packed weight or size (#207), drafts not sent for review. orders counts their orders per queue tab (#113). returns counts their returns per tab (#127). standards has the five performance numbers against their targets, and a health todo shows while a step is in force (#129). next_payout is null until the payout ledger ships.",
         "operationId": "sellerGetDashboard",
         "security": [
           {
@@ -6363,7 +6365,8 @@
                                   "sent_back",
                                   "low_stock",
                                   "package_size",
-                                  "drafts"
+                                  "drafts",
+                                  "health"
                                 ]
                               },
                               "title": {
@@ -6391,7 +6394,10 @@
                           "nullable": true
                         },
                         "standards": {
-                          "nullable": true
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/SellerStandard"
+                          }
                         }
                       }
                     }
@@ -17633,6 +17639,1445 @@
           }
         }
       }
+    },
+    "/seller/v1/settings/account": {
+      "get": {
+        "summary": "Business, bank, pickup address and login (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "The signed-in seller's own details, sensitive ones as last 4, with the latest change requests, whether payouts are on hold and what stops the account from closing. Never cached.",
+        "responses": {
+          "200": {
+            "description": "Account settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/settings/business": {
+      "post": {
+        "summary": "Ask to change business details (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only. Our team checks the request first; current details stay in force until then. A GSTIN with another PAN is refused; the state follows the GSTIN.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "legal_name",
+                  "display_name",
+                  "city"
+                ],
+                "properties": {
+                  "legal_name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "display_name": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "city": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "gstin": {
+                    "type": "string",
+                    "description": "Leave out to keep the current one."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/settings/bank": {
+      "post": {
+        "summary": "Ask to change the payout account (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only, with the password again. Payouts are on hold for 24 hours and until our team approves; the owner is emailed. One waiting request at a time.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "account_holder",
+                  "account_number",
+                  "confirm_account_number",
+                  "ifsc",
+                  "current_password"
+                ],
+                "properties": {
+                  "account_holder": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "account_number": {
+                    "type": "string"
+                  },
+                  "confirm_account_number": {
+                    "type": "string"
+                  },
+                  "ifsc": {
+                    "type": "string"
+                  },
+                  "current_password": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The signed-in person's password. 10 tries per 15 minutes per login, shared with the other routes that ask for it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/settings/pickup-address": {
+      "post": {
+        "summary": "Change the pickup address (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only, with the password again. In use at once, also as the stock location's address. If the seller has no registered address, the old pickup address is kept as the registered one, which invoices print.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pickup",
+                  "current_password"
+                ],
+                "properties": {
+                  "pickup": {
+                    "$ref": "#/components/schemas/SellerAddressInput"
+                  },
+                  "current_password": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The signed-in person's password. 10 tries per 15 minutes per login, shared with the other routes that ask for it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/settings/password": {
+      "post": {
+        "summary": "Change your own password (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner or staff. At least 12 characters with letters and numbers, without the email name. The owner is emailed when theirs changes. Every other session of this login ends, and older tokens get 401; go on with the token in the answer.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "current_password",
+                  "new_password"
+                ],
+                "properties": {
+                  "current_password": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The signed-in person's password. 10 tries per 15 minutes per login, shared with the other routes that ask for it."
+                  },
+                  "new_password": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 128
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changed": {
+                      "type": "boolean"
+                    },
+                    "token": {
+                      "type": "string",
+                      "description": "New seller token for this browser."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/settings/close": {
+      "post": {
+        "summary": "Ask to close the seller account (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only, with the password again. Refused while orders, return windows, returns, claims or refunds are open. Products come off sale at once; our team closes the account when payouts are settled. Records are kept.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "current_password"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "current_password": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The signed-in person's password. 10 tries per 15 minutes per login, shared with the other routes that ask for it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/settings/changes/{id}/cancel": {
+      "post": {
+        "summary": "Take back a request that is still being checked (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only, own requests only (404 otherwise). A payout hold runs its 24 hours.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/seller-changes": {
+      "get": {
+        "summary": "Settings changes sellers asked for (#131)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Waiting requests oldest first; decided ones newest first.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "approved",
+                "rejected",
+                "cancelled"
+              ],
+              "default": "pending"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/SellerChange"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "seller": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "display_name": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "$ref": "#/components/schemas/SellerStatus"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/seller-changes/{id}": {
+      "get": {
+        "summary": "One request with old and new details in full (#131)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "The account number or GSTIN is shown in full here only, to check it with the seller. Never cached.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "change": {
+                      "allOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/SellerChange"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "seller": {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "display_name": {
+                                      "type": "string"
+                                    },
+                                    "status": {
+                                      "$ref": "#/components/schemas/SellerStatus"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "owner": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "name": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "email": {
+                                  "type": "string"
+                                },
+                                "phone": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            },
+                            "current": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "additionalProperties": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "asked": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "additionalProperties": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "payouts_held_until": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "date-time"
+                            },
+                            "closing_blockers": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "orders",
+                                      "return_windows",
+                                      "returns",
+                                      "refunds"
+                                    ]
+                                  },
+                                  "count": {
+                                    "type": "integer"
+                                  },
+                                  "text": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/seller-changes/{id}/decision": {
+      "post": {
+        "summary": "Approve or refuse a seller's change (#131)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Approving puts the change into force and records a verification check. Refusing needs a reason, which the seller sees. Closing is refused while anything is open.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "New status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "change": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "approved",
+                            "rejected",
+                            "cancelled"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/seller/v1/performance": {
+      "get": {
+        "summary": "The seller's numbers, targets and account steps (#129)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "The signed-in seller only. Numbers are from the daily check (5:30 am India time), or counted now before the first one. active is the step in force; history the ended ones, newest first, up to 20 in all. Never says who in our team acted.",
+        "responses": {
+          "200": {
+            "description": "Performance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "performance": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/SellerPerformance"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "can_edit": {
+                              "type": "boolean",
+                              "description": "Owner: may appeal."
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/performance/appeal": {
+      "post": {
+        "summary": "Appeal the step in force (#129)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only, own steps only (404 otherwise), once per step while it is in force.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action_id",
+                  "text"
+                ],
+                "properties": {
+                  "action_id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Performance with the appeal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "performance": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/SellerPerformance"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "can_edit": {
+                              "type": "boolean",
+                              "description": "Owner: may appeal."
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/seller-health": {
+      "get": {
+        "summary": "Sellers with a step in force, appeals waiting, or everyone (#129)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "attention: newest step first; appeals: oldest appeal first; all: by name.",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "attention",
+                "appeals",
+                "all"
+              ],
+              "default": "attention"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sellers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sellers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "display_name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "$ref": "#/components/schemas/SellerStatus"
+                          },
+                          "active": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "level": {
+                                    "type": "string",
+                                    "enum": [
+                                      "warning",
+                                      "restricted",
+                                      "paused",
+                                      "suspended"
+                                    ]
+                                  },
+                                  "starts_at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "appeal_status": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "slipped": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "enum": [
+                                    "order_defect_rate",
+                                    "replies_in_time",
+                                    "late_dispatch",
+                                    "seller_cancellations",
+                                    "valid_tracking"
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "rate": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "target": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/seller-health/appeals/{id}": {
+      "post": {
+        "summary": "Answer a seller's appeal (#129)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "accept ends the step and the daily check starts nothing new for 30 days; reject leaves it in force. The owner is emailed.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The step's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision",
+                  "note"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 1000,
+                    "description": "Shown to the seller."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "decision": {
+                      "type": "string",
+                      "enum": [
+                        "accept",
+                        "reject"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The step changed a moment ago; reload."
+          }
+        }
+      }
+    },
+    "/admin/v1/sellers/{id}/health": {
+      "get": {
+        "summary": "One seller's numbers and every step taken (#129)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Seller id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Seller and performance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seller": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "$ref": "#/components/schemas/SellerStatus"
+                        }
+                      }
+                    },
+                    "performance": {
+                      "$ref": "#/components/schemas/SellerPerformance"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/sellers/{id}/health/actions": {
+      "post": {
+        "summary": "Warn, restrict, pause, suspend or lift by hand (#129)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Replaces the step in force and sets the seller's status. A step set by hand stays until our team lifts it. The owner is emailed the reason.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Seller id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "level",
+                  "reason"
+                ],
+                "properties": {
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "warning",
+                      "restricted",
+                      "paused",
+                      "suspended",
+                      "lifted"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 1000,
+                    "description": "Shown to the seller."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "level": {
+                      "type": "string",
+                      "enum": [
+                        "warning",
+                        "restricted",
+                        "paused",
+                        "suspended",
+                        "lifted"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/seller-standards": {
+      "get": {
+        "summary": "Targets sellers must keep (#129)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Targets in force",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rules": {
+                      "$ref": "#/components/schemas/SellerHealthRules"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "summary": "Set new targets (#129)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Used from the next daily check. Old versions are kept.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerHealthRules"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Targets in force",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rules": {
+                      "$ref": "#/components/schemas/SellerHealthRules"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -18312,7 +19757,8 @@
           "approved",
           "restricted",
           "paused",
-          "suspended"
+          "suspended",
+          "closed"
         ]
       },
       "Seller": {
@@ -20652,6 +22098,482 @@
                 ]
               }
             }
+          }
+        }
+      },
+      "SellerChange": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "details",
+          "requested_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "bank",
+              "business",
+              "close"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "cancelled"
+            ]
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "What was asked for, without sensitive values: account number and GSTIN as last 4."
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decided_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decision_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it was refused; shown to the seller."
+          }
+        }
+      },
+      "SellerAccountSettings": {
+        "type": "object",
+        "properties": {
+          "can_edit": {
+            "type": "boolean",
+            "description": "Owner only."
+          },
+          "business": {
+            "type": "object",
+            "properties": {
+              "legal_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "business_type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "gstin_last4": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pan_last4": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "city": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "pickup_address": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SellerAddressInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bank": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "account_holder": {
+                "type": "string"
+              },
+              "account_last4": {
+                "type": "string"
+              },
+              "ifsc": {
+                "type": "string"
+              }
+            }
+          },
+          "payouts": {
+            "type": "object",
+            "properties": {
+              "on_hold": {
+                "type": "boolean"
+              },
+              "held_until": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerChange"
+            },
+            "description": "The latest request of each kind."
+          },
+          "closing_blockers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "orders",
+                    "return_windows",
+                    "returns",
+                    "refunds"
+                  ]
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "login": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "staff"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "SellerStandard": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "days",
+          "kind",
+          "rate",
+          "target",
+          "state"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "order_defect_rate",
+              "replies_in_time",
+              "late_dispatch",
+              "seller_cancellations",
+              "valid_tracking"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "days": {
+            "type": "integer",
+            "enum": [
+              30,
+              60
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "max",
+              "min"
+            ],
+            "description": "max: keep at or under the target; min: at or above it."
+          },
+          "rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Percent, one decimal; null with nothing to count."
+          },
+          "target": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "slipped",
+              "too_few",
+              "none"
+            ],
+            "description": "too_few: outside the target but fewer orders than min_orders, so it starts nothing."
+          }
+        }
+      },
+      "SellerAccountStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "warning",
+              "restricted",
+              "paused",
+              "suspended"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ended_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "appeal": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "accepted",
+                      "rejected"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "sent_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Our team's answer."
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_appeal": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SellerPerformance": {
+        "type": "object",
+        "properties": {
+          "computed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "health": {
+            "type": "string",
+            "enum": [
+              "good",
+              "slipping",
+              "warning",
+              "restricted",
+              "paused",
+              "suspended"
+            ]
+          },
+          "min_orders": {
+            "type": "integer"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/SellerStandard"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "help": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "active": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SellerAccountStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerAccountStep"
+            }
+          }
+        }
+      },
+      "SellerHealthRules": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "targets",
+          "min_orders",
+          "restrict_after_days",
+          "pause_after_days"
+        ],
+        "properties": {
+          "targets": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "order_defect_rate",
+              "replies_in_time",
+              "late_dispatch",
+              "seller_cancellations",
+              "valid_tracking"
+            ],
+            "properties": {
+              "order_defect_rate": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "replies_in_time": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "late_dispatch": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "seller_cancellations": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "valid_tracking": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            }
+          },
+          "min_orders": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "restrict_after_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "pause_after_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
           }
         }
       }

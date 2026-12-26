@@ -20,7 +20,7 @@ export const SELLER_SECTIONS: SellerSection[] = [
   { key: "products", label: "Products", href: "/seller/products", icon: I.products, built: true },
   { key: "returns", label: "Returns", href: "/seller/returns", icon: I.returns, built: true },
   { key: "payouts", label: "Payouts and tax", href: "/seller/payouts", icon: I.payouts, built: true },
-  { key: "performance", label: "Performance", href: "/seller/performance", icon: I.health, built: false },
+  { key: "performance", label: "Performance", href: "/seller/performance", icon: I.health, built: true },
   { key: "settings", label: "Settings", href: "/seller/settings", icon: I.settings, built: true },
   { key: "help", label: "Seller help", href: "/seller/help", icon: I.help, built: false },
 ]
