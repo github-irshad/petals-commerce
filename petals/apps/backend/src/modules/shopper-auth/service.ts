@@ -1,10 +1,55 @@
-import { InjectManager, MedusaContext, MedusaService } from "@medusajs/framework/utils"
+import { InjectManager, InjectTransactionManager, MedusaContext, MedusaService } from "@medusajs/framework/utils"
 import type { Context } from "@medusajs/framework/types"
 import type { EntityManager } from "@medusajs/framework/mikro-orm/knex"
 import PhoneOtp from "./models/phone-otp"
 import ShopperEmailCode from "./models/shopper-email-code"
+import ShopperSession from "./models/shopper-session"
 
-class ShopperAuthModuleService extends MedusaService({ PhoneOtp, ShopperEmailCode }) {
+export type NewSession = { id: string; auth_identity_id: string; customer_id: string; device: string; signed_in_at: Date; last_seen_at: Date; expires_at: Date }
+
+class ShopperAuthModuleService extends MedusaService({ PhoneOtp, ShopperEmailCode, ShopperSession }) {
+  /**
+   * Records a sign-in and ends the login's oldest ones beyond `cap` (#206),
+   * in one transaction and one sign-in at a time per login, so parallel
+   * sign-ins can't get past the cap.
+   */
+  @InjectManager()
+  async startSession(session: NewSession, cap: number, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<void> {
+    await this.startSession_(session, cap, ctx)
+  }
+
+  @InjectTransactionManager()
+  protected async startSession_(session: NewSession, cap: number, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<void> {
+    const em = ctx.transactionManager!
+    await em.execute("select pg_advisory_xact_lock(hashtext(?))", [`sbm-shopper-session:${session.auth_identity_id}`], "all")
+    await this.createShopperSessions(session, ctx)
+    await em.execute(
+      `delete from shopper_session where auth_identity_id = ? and (expires_at <= now() or id in (
+         select id from shopper_session where auth_identity_id = ? and expires_at > now() and id <> ?
+         order by signed_in_at desc, id desc offset ?))`,
+      [session.auth_identity_id, session.auth_identity_id, session.id, Math.max(0, cap - 1)],
+      "all"
+    )
+  }
+
+  /** Ends one session of this login, or all of them except `keep`. Returns how many ended. */
+  @InjectManager()
+  async endSessions(authIdentityId: string, which: { id: string } | { keep?: string | null }, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<number> {
+    const one = "id" in which
+    const rows = (await ctx.manager!.getConnection().execute(
+      `delete from shopper_session where auth_identity_id = ? and id ${one ? "=" : "<>"} ? returning id`,
+      [authIdentityId, one ? which.id : (which.keep ?? "")],
+      "all"
+    )) as unknown[]
+    return rows.length
+  }
+
+  @InjectManager()
+  async purgeExpiredSessions(@MedusaContext() ctx: Context<EntityManager> = {}): Promise<number> {
+    const rows = (await ctx.manager!.getConnection().execute("delete from shopper_session where expires_at <= now() returning id", [], "all")) as unknown[]
+    return rows.length
+  }
+
   /**
    * Claims the right to send a new code in one statement: only when the
    * resend timer has passed, the number isn't locked and the hourly cap

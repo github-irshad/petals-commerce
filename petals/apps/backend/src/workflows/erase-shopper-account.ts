@@ -112,6 +112,10 @@ const eraseShopperRecordsStep = createStep("erase-shopper-records", async (s: Su
   const emailCodes = await shopperAuth.listShopperEmailCodes({ customer_id: s.customer_id }, { select: ["id"] })
   if (emailCodes.length) await shopperAuth.deleteShopperEmailCodes(emailCodes.map((c) => c.id))
 
+  // Signed-in devices (#206).
+  const devices = await shopperAuth.listShopperSessions({ customer_id: s.customer_id }, { select: ["id"] })
+  if (devices.length) await shopperAuth.deleteShopperSessions(devices.map((d) => d.id))
+
   // Sign-in code state for the number.
   if (s.phone) {
     const otp: ShopperAuthModuleService = container.resolve(SHOPPER_AUTH_MODULE)

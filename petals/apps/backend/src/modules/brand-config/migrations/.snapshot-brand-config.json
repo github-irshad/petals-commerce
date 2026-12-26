@@ -182,6 +182,22 @@
           "enumItems": [],
           "mappedType": "json"
         },
+        "max_shopper_sessions": {
+          "name": "max_shopper_sessions",
+          "type": "integer",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "5",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
         "announcement": {
           "name": "announcement",
           "type": "text",

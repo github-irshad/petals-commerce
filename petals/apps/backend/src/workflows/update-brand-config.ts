@@ -19,6 +19,7 @@ export type UpdateBrandConfigInput = {
     dispatch_rules?: Record<string, unknown> | null
     cod_enabled?: boolean
     cod_rules?: Record<string, unknown> | null
+    max_shopper_sessions?: number
     support_email?: string | null
     support_phone?: string | null
     support_whatsapp?: string | null

@@ -39,7 +39,7 @@ import { HelpEntryInput, HelpEntryUpdate, HelpInsightsQuery, HelpQuery, HelpSear
 import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
 import { CompleteSignup, SendOtp, VerifyOtp } from '../lib/shopper-otp'
 import { DeleteAccount } from '../lib/shopper-account'
-import { requireCurrentSession } from '../lib/shopper-session'
+import { noShopperTokenRefresh, requireCurrentSession } from '../lib/shopper-session'
 import { ChangePhone, ConfirmEmail, EmailCode, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ListOrphanRefunds } from '../lib/payment-orphans'
@@ -657,6 +657,12 @@ export default defineMiddlewares({
       matcher: '/store/v1/account/sessions/end-others',
       middlewares: [rateLimit({ name: 'store-account-end-sessions', windowMs: HOUR, max: 10 })],
     },
+    // Sign one device out (#206)
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/sessions/:id/end',
+      middlewares: [rateLimit({ name: 'store-account-end-session', windowMs: HOUR, max: 60, key: customerKey })],
+    },
     // Profile and change number (#162). Medusa's own profile update is closed: it would let a
     // shopper set their phone without a code or overwrite their consent records.
     {
@@ -841,7 +847,7 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/auth/token/refresh',
-      middlewares: [requireCurrentSession],
+      middlewares: [requireCurrentSession, noShopperTokenRefresh],
     },
     {
       method: ['GET'],
