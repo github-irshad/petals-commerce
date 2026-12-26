@@ -56,7 +56,7 @@ export default async function SellerProductsPage({ params, searchParams }: { par
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
               <ProductSearch initial={q ?? ""} status={status} />
               <p className="min-w-0 flex-[1_1_260px] text-[12px] leading-[18px] text-ink-muted">
-                Change stock and price right here; press Enter or click away to save. A price change of more than 30% on a live product goes back to Mike for review. &quot;You get&quot; is after our 12% fee and ₹20 per package, plus GST on those fees.
+                Change stock and price right here; press Enter or click away to save. A price change of more than 30% on a live product goes back to Mike for review. &quot;You get&quot; is for one item sold on its own, after our commission, the fixed fee and GST on them, before TCS.
               </p>
             </div>
 

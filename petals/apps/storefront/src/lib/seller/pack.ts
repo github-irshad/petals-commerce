@@ -5,6 +5,22 @@ import { backend, getSellerToken } from "./session"
 
 /** Shape of GET /seller/v1/orders/:id (docs/api/openapi.json, #115). */
 export type ShipMethod = "platform" | "self_ship"
+/** ₹, for the order delivered and kept (#120). `you_get` is after our fees; `net` is also after TCS, with the delivery charge when the seller ships. */
+export type SellerEarnings = {
+  items: { title: string; quantity: number; total: number; percent: number; commission: number }[]
+  sale_price: number
+  commission_percent: number | null
+  commission: number
+  fixed_fee: number
+  fee_gst_percent: number
+  fee_gst: number
+  you_get: number
+  delivery_charge: number
+  taxable_value: number
+  tcs_percent: number
+  tcs: number
+  net: { platform: number; self_ship: number | null }
+}
 export type SellerPack = {
   order: SellerOrder
   packing: (Record<PackageField, number> & { method: ShipMethod; chargeable_weight: number; packed_at: string }) | null
@@ -20,7 +36,7 @@ export type SellerPack = {
   address_prints: boolean | null
   has_gstin: boolean
   shipment: { courier_name: string; awb: string; tracking_url: string | null } | null
-  earnings: { sale_price: number; commission_percent: number | null; commission: number; fixed_fee: number; fee_gst_percent: number; fee_gst: number; you_get: number } | null
+  earnings: SellerEarnings | null
 }
 
 export async function getSellerPack(orderId: string): Promise<{ state: "ok"; data: SellerPack } | { state: "expired" } | { state: "not-found" } | { state: "error"; message: string }> {

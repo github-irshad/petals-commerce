@@ -195,7 +195,7 @@ A COD fee applies.
 - **When:** fees are deducted from the seller's payout, once the return window has closed.
 - Shipping charged to sellers (post-dispatch cancels, shopper-choice and seller-fault returns) follows § Returns and docs/lifecycles.md §4.1.
 
-Example, ₹1,550 item, delivered and kept: commission ₹186 + fixed fee ₹20 = ₹206, plus 18% GST ₹37.08 = ₹243.08 in fees. Before TCS (0.5% under GST, taken on the net value) the seller gets ₹1,550 − ₹243.08 = **₹1,306.92**. The delivery charge the shopper paid goes to shipping, not to the seller.
+Example, ₹1,550 item, delivered and kept: commission ₹186 + fixed fee ₹20 = ₹206, plus 18% GST ₹37.08 = ₹243.08 in fees. Before TCS (0.5% under GST, taken on the net value) the seller gets ₹1,550 − ₹243.08 = **₹1,306.92**. The delivery charge the shopper paid goes to shipping, not to the seller, unless the seller ships the order themselves: then the seller keeps it and pays their own courier (decided 26 Dec 2026).
 
 ### Rules in force at order time
 

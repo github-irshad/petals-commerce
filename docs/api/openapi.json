@@ -16918,6 +16918,87 @@
           }
         }
       }
+    },
+    "/seller/v1/fees/preview": {
+      "post": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "\"You get\" for prices in a category (#120)",
+        "operationId": "sellerFeePreview",
+        "description": "One item sold on its own at each price, by the fees in force now; the same calculation as the products table and the order. Before TCS. 120 a minute.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "category_id",
+                  "prices"
+                ],
+                "properties": {
+                  "category_id": {
+                    "type": "string"
+                  },
+                  "prices": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "number",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "In the order asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "previews": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "price": {
+                            "type": "number"
+                          },
+                          "fees": {
+                            "type": "number"
+                          },
+                          "you_get": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -19577,7 +19658,7 @@
                   "number",
                   "null"
                 ],
-                "description": "null when the items were sold at different rates (line_percents)."
+                "description": "null when the items were sold at different rates (items[].percent)."
               },
               "commission": {
                 "type": "number"
@@ -19592,25 +19673,68 @@
                 "type": "number"
               },
               "you_get": {
-                "type": "number"
+                "type": "number",
+                "description": "Sale price less our fees and GST on them, before TCS."
               },
               "fees": {
                 "type": "number"
               },
-              "line_commissions": {
+              "items": {
                 "type": "array",
                 "items": {
-                  "type": "number"
-                },
-                "description": "₹ commission of each item, in the order's item order."
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "percent": {
+                      "type": "number"
+                    },
+                    "commission": {
+                      "type": "number"
+                    }
+                  }
+                }
               },
-              "line_percents": {
-                "type": "array",
-                "items": {
-                  "type": "number"
+              "delivery_charge": {
+                "type": "number",
+                "description": "What the shopper paid for this package's delivery, GST included. The seller keeps it when they ship the order themselves."
+              },
+              "taxable_value": {
+                "type": "number",
+                "description": "Value before GST on the seller's invoice: goods and delivery."
+              },
+              "tcs_percent": {
+                "type": "number",
+                "description": "0 without a GSTIN."
+              },
+              "tcs": {
+                "type": "number"
+              },
+              "net": {
+                "type": "object",
+                "description": "After TCS, by who ships.",
+                "properties": {
+                  "platform": {
+                    "type": "number"
+                  },
+                  "self_ship": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "null for cash on delivery."
+                  }
                 }
               }
-            }
+            },
+            "description": "What the seller gets if the order is delivered and kept, from the fees frozen on it. Null for a cancelled order."
           }
         }
       },
