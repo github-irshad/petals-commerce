@@ -1,6 +1,6 @@
 "use server"
 
-import { backend, clearSellerToken, getSellerToken, setSellerToken } from "./session"
+import { backend, clearSellerToken, ensureSellerDevice, getSellerToken, setSellerToken } from "./session"
 import {
   BANK_ACCOUNT,
   BUSINESS_TYPES,
@@ -85,6 +85,7 @@ export async function signUpSeller(input: SignUpInput): Promise<ActionResult> {
     }
   }
   const firstToken = reg.data.token
+  await ensureSellerDevice()
   const seller = await backend("/seller/v1/register", { token: firstToken, body: { name, phone, display_name } })
   if (!seller.ok && !/already has a seller account/i.test(seller.message)) {
     return { ok: false, message: seller.message }
@@ -116,6 +117,7 @@ export async function signInSeller(input: { email: string; password: string; tur
   if (!hasSellerActor(res.data.token)) {
     return { ok: false, message: "Your sign-up didn't finish. Contact seller support and we'll complete it with you." }
   }
+  await ensureSellerDevice()
   await setSellerToken(res.data.token)
   return { ok: true }
 }
