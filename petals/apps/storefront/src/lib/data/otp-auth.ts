@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidateTag } from "next/cache"
-import { forwardedClient } from "@lib/forwarded-client"
+import { forwardedClient, forwardedDevice } from "@lib/forwarded-client"
 import { getCacheTag, setAuthToken } from "./cookies"
 import { transferCart } from "./customer"
 import { resumePendingWish } from "./wishlist"
@@ -16,7 +16,7 @@ const BASE = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:900
 async function post(path: string, body: object, extra: Record<string, string> = {}) {
   const res = await fetch(`${BASE}${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ?? "", ...(await forwardedClient()), ...extra },
+    headers: { "content-type": "application/json", "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ?? "", ...(await forwardedClient()), ...(await forwardedDevice()), ...extra },
     body: JSON.stringify(body),
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),

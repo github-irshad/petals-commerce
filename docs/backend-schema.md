@@ -160,6 +160,7 @@ One record per brand. A brand = sales channel + publishable key + this record + 
 | `shipping_rules` | json | Delivery rules (#87, schema `ShippingRules` in `src/lib/delivery/rules.ts`): `provider` (`manual`), `slab_g`, `default_item_weight_g`, `volumetric_divisor`, `max_package_g`, `fallback_origin_pincode`, `zones` (local, regional, national, special: `first_slab`, `extra_slab`, `transit_days_min`, `transit_days_max`), `blocked_pincodes`, `blocked_prefixes`, and since #117 `cod_blocked_pincodes`, `cod_blocked_prefixes` and `avoid_couriers` (`pincode` or prefix, `courier`) |
 | `cod_enabled` | boolean | Brand-level switch; `src/lib/cod.ts` decides per order (#89) |
 | `cod_rules` | json | Cash on delivery (#89, schema `CodRules`): `fee` (₹, GST included, charged inside delivery), `max_order_total` (₹, fee included); null = ₹49 and ₹5,000 (seeded by `sbm-cod-rules`) |
+| `max_shopper_sessions` | int | Devices a shopper can be signed in on at once (#206), 1 to 20, default 5 |
 | `support_email`, `support_phone` | text | Shown in emails and help |
 | `support_whatsapp` | text, nullable | WhatsApp chat in the help centre (#93), stored as +91 and 10 digits; empty hides the link |
 | `grievance_officer` | json | Name, email, address (legal requirement) |
@@ -375,22 +376,26 @@ Indexes: `payout_ledger_entry(seller_id, available_on)`, `payout(seller_id, stat
 
 ---
 
-## 7. Sprint 6: `audit-log` (board #49)
+## 7. Sprint 6: `audit-log` (board #49, built)
 
 **`audit_event`** (prefix `aud`)
 
 | Field | Type | Notes |
 |---|---|---|
 | `id` | id | |
-| `actor_type` | enum | `admin`, `seller`, `customer`, `system` |
-| `actor_id` | text | |
-| `action` | text | `product.price_changed`, `refund.created`, `seller.approved` |
-| `entity_type`, `entity_id` | text | What was changed |
-| `before`, `after` | json, nullable | Changed fields only; no secrets or full bank numbers |
-| `ip`, `user_agent` | text, nullable | |
+| `kind` | enum | `admin_action`, `price`, `refund` |
+| `actor_type` | enum | `admin`, `seller`, `customer`, `system` (jobs and scripts) |
+| `actor_id` | text, nullable | |
+| `action` | text | `admin.sellers.verification.decision`, `price.changed` / `price.added` / `price.removed`, `refund.made` |
+| `entity_type`, `entity_id` | text, nullable | What was changed: `variant`, `refund`, `sellers`… |
+| `before`, `after` | json, nullable | Prices and refund amounts. Admin actions keep the request path, the names of the fields sent and short safe values (status, decision, amount), never free text, contact details or secrets |
+| `ip`, `user_agent` | text, nullable | Team and sellers only, never shoppers |
+| `dedupe_key` | text, unique, nullable | An event delivered twice is kept once |
 | `occurred_at` | dateTime | |
 
-Written by a subscriber on domain events, never by the request handler directly. Append-only: no update or delete routes. Indexes on `(entity_type, entity_id)`, `(actor_id, occurred_at)`. Kept for at least 180 days (CERT-In), longer for refunds and price changes.
+**`audit_price`** (prefix `audp`): `price_set_id`, `price_id`, `slot` (currency, price list, quantities, rules), `value`, `seen_at`. The prices last seen: Medusa deletes the old price before a subscriber hears of the change, so "before" comes from here.
+
+Written by subscribers, never by the request handler directly. Append-only: a database trigger refuses updates and deletes of `audit_event`, and no route offers them. Nothing is purged yet; keep at least 180 days (CERT-In), longer for refunds and price changes.
 
 ---
 
@@ -402,5 +407,7 @@ Written by a subscriber on domain events, never by the request handler directly.
 | ~~Field-level encryption approach~~ | Decided 12 Dec 2026: app-level AES-256-GCM (ADR-005) |
 | Customer profile extras: `metadata` vs own module | Sprint 3 |
 | ~~Attribute values: own table vs product `metadata`~~ | Decided in #27: own table, linked to the product |
+
+**`shopper_session`** (module `shopper_auth`, prefix `shs`; built in #206): one row per signed-in device: `auth_identity_id`, `customer_id`, `device` (a label such as "Chrome on Android"), `signed_in_at`, `last_seen_at` (at most every 5 minutes), `expires_at` (the token's). The row is deleted when the session ends. Indexes on `(auth_identity_id, signed_in_at)`, `customer_id`, `expires_at`.
 
 **`shopper_email_code`** (module `shopper_auth`, prefix `shecode`; built in #34): `customer_id`, `email` (the address the code was sent to), `code_hash` (keyed), `expires_at`, `attempts`, `used_at`. Index on (`customer_id`, `created_at`). Erased with the account.

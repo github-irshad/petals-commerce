@@ -1,5 +1,7 @@
 "use server"
 
+import { cache } from "react"
+import { endThisSession } from "./account-devices"
 import { sdk } from "@lib/config"
 import medusaError from "@lib/util/medusa-error"
 import { HttpTypes } from "@medusajs/types"
@@ -8,7 +10,6 @@ import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import {
   getAuthHeaders,
-  getCacheOptions,
   getCacheTag,
   getCartId,
   getPendingCustomer,
@@ -41,33 +42,18 @@ async function requestVerificationEmail(email: string, token: string) {
   )
 }
 
-export const retrieveCustomer =
-  async (): Promise<HttpTypes.StoreCustomer | null> => {
-    const authHeaders = await getAuthHeaders()
+// Never stored: a device signed out from another one (#206) must stop showing
+// the account at once. `cache` shares the answer within one page load.
+const loadCustomer = cache(async (): Promise<HttpTypes.StoreCustomer | null> => {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) return null
+  return sdk.client
+    .fetch<{ customer: HttpTypes.StoreCustomer }>(`/store/customers/me`, { method: "GET", headers, cache: "no-store" })
+    .then(({ customer }) => customer)
+    .catch(() => null)
+})
 
-    if (!("authorization" in authHeaders)) return null
-
-    const headers = {
-      ...authHeaders,
-    }
-
-    const next = {
-      ...(await getCacheOptions("customers")),
-    }
-
-    return await sdk.client
-      .fetch<{ customer: HttpTypes.StoreCustomer }>(`/store/customers/me`, {
-        method: "GET",
-        query: {
-          fields: "*orders",
-        },
-        headers,
-        next,
-        cache: "force-cache",
-      })
-      .then(({ customer }) => customer)
-      .catch(() => null)
-  }
+export const retrieveCustomer = async (): Promise<HttpTypes.StoreCustomer | null> => loadCustomer()
 
 export const updateCustomer = async (body: HttpTypes.StoreUpdateCustomer) => {
   const headers = {
@@ -249,6 +235,7 @@ export async function confirmEmailVerification(
 }
 
 export async function signout(countryCode: string) {
+  await endThisSession()
   await sdk.auth.logout().catch(() => undefined)
 
   await endSession()

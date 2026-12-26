@@ -30,6 +30,7 @@ export type BrandConfigRecord = {
   dispatch_rules?: Record<string, unknown> | null
   cod_enabled: boolean
   cod_rules?: Record<string, unknown> | null
+  max_shopper_sessions?: number
   announcement: string | null
   support_email: string | null
   support_phone: string | null

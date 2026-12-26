@@ -5,6 +5,8 @@ import { NEWSLETTER_MODULE } from "../modules/newsletter"
 import type NewsletterModuleService from "../modules/newsletter/service"
 import { PRODUCT_REQUEST_MODULE } from "../modules/product-request"
 import type ProductRequestModuleService from "../modules/product-request/service"
+import { SHOPPER_AUTH_MODULE } from "../modules/shopper-auth"
+import type ShopperAuthModuleService from "../modules/shopper-auth/service"
 import { confirmCode, sendCode } from "./shopper-otp"
 import { eraseShopperAccountWorkflow } from "../workflows/erase-shopper-account"
 import { wishlistIds } from "./wishlist"
@@ -96,6 +98,8 @@ export async function exportShopperData(container: MedusaContainer, customerId: 
     })),
     // Product ids saved to the wishlist (#86), newest first.
     wishlist: await wishlistIds(container, customerId),
+    // Devices signed in now (#206)
+    signed_in_devices: await (container.resolve(SHOPPER_AUTH_MODULE) as ShopperAuthModuleService).listShopperSessions({ customer_id: customerId }, { select: ["device", "signed_in_at", "last_seen_at"] }).then((rows) => rows.map((d) => pick(d, ["device", "signed_in_at", "last_seen_at"]))),
     newsletter: subs,
     product_requests: reqs,
     // Grievances and reported problems (#47, #185)

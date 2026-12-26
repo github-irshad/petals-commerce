@@ -134,6 +134,8 @@ module.exports = defineConfig({
       authCors: process.env.AUTH_CORS!,
       jwtSecret: process.env.JWT_SECRET,
       cookieSecret: process.env.COOKIE_SECRET,
+      // Ours are stricter and cover every answer: src/lib/http-security.ts (#50).
+      securityHeaders: { enabled: false },
     }
   },
   modules: [
@@ -211,6 +213,10 @@ module.exports = defineConfig({
     // GST invoices and credit notes per package, in the seller's name (#90).
     {
       resolve: './src/modules/invoicing',
+    },
+    // Admin actions, price changes and refunds (#49).
+    {
+      resolve: './src/modules/audit-log',
     },
     {
       resolve: '@medusajs/medusa/notification',

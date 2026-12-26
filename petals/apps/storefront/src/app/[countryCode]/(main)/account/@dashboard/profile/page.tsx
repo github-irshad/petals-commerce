@@ -2,6 +2,8 @@ import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { retrieveCustomer } from "@lib/data/customer"
 import { getMessagePrefs } from "@lib/data/account-profile"
+import { getDevices } from "@lib/data/account-devices"
+import Devices from "@modules/account/components/devices"
 import ProfileView from "@modules/account/components/profile-view"
 import YourData from "@modules/account/components/your-data"
 
@@ -13,7 +15,7 @@ export const metadata: Metadata = {
 const str = (v: unknown) => (typeof v === "string" ? v : "")
 
 export default async function Profile() {
-  const [customer, messagePrefs] = await Promise.all([retrieveCustomer(), getMessagePrefs()])
+  const [customer, messagePrefs, devices] = await Promise.all([retrieveCustomer(), getMessagePrefs(), getDevices()])
   if (!customer) notFound()
 
   const meta = (customer.metadata ?? {}) as Record<string, unknown>
@@ -33,6 +35,7 @@ export default async function Profile() {
         prefs: messagePrefs,
       }}
     >
+      <Devices devices={devices} />
       <YourData phone={customer.phone ?? null} />
     </ProfileView>
   )

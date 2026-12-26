@@ -82,6 +82,16 @@ jobs:
       - name: API spec covers every custom route
         run: npm run check:openapi -w @dtc/backend
 
+      # Lint and typecheck don't resolve packages the way a build does: a bad
+      # lockfile broke the production build for days without anyone seeing it.
+      # No backend here, so nothing may be fetched at build time.
+      - name: Storefront production build
+        run: npm run build -w @dtc/storefront
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_MEDUSA_BACKEND_URL: http://localhost:9000
+          NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: pk_ci_build_only
+
   integration:
     # One spec file at a time took over 25 minutes in a single job. Jest gives each
     # shard its own share of the files, and each shard has its own database.

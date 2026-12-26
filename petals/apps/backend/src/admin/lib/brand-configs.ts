@@ -10,6 +10,7 @@ export type BrandConfig = {
   return_window_days: number
   cod_enabled: boolean
   cod_rules?: { fee: number; max_order_total: number } | null
+  max_shopper_sessions: number
   support_email: string | null
   support_phone: string | null
   support_whatsapp: string | null
@@ -23,7 +24,7 @@ export type BrandConfig = {
 }
 
 export type BrandConfigUpdate = Partial<
-  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "cod_rules" | "announcement" | "homepage" | "support_email" | "support_phone" | "support_whatsapp" | "grievance_officer" | "shipping_rules" | "dispatch_rules">
+  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "cod_rules" | "max_shopper_sessions" | "announcement" | "homepage" | "support_email" | "support_phone" | "support_whatsapp" | "grievance_officer" | "shipping_rules" | "dispatch_rules">
 >
 
 /** No dispatch deadlines run on these days (#116). Date is YYYY-MM-DD. */
@@ -122,6 +123,7 @@ export type BrandForm = {
   cod_enabled: boolean
   cod_fee: string
   cod_max_order_total: string
+  max_shopper_sessions: string
   announcement: string
   support_email: string
   support_phone: string
@@ -139,6 +141,7 @@ export const toForm = (b: BrandConfig): BrandForm => ({
   cod_enabled: b.cod_enabled,
   cod_fee: String(b.cod_rules?.fee ?? 49),
   cod_max_order_total: String(b.cod_rules?.max_order_total ?? 5000),
+  max_shopper_sessions: String(b.max_shopper_sessions ?? 5),
   announcement: b.announcement ?? "",
   support_email: b.support_email ?? "",
   support_phone: b.support_phone ?? "",
@@ -159,6 +162,8 @@ export function validate(f: BrandForm): Record<string, string> {
   if (!/^\d+$/.test(f.return_window_days.trim()) || days < 0 || days > 365) e.return_window_days = "Enter whole days from 0 to 365. 0 means no returns."
   const fee = Number(f.cod_fee)
   if (!/^\d+(\.\d{1,2})?$/.test(f.cod_fee.trim()) || fee > 1000) e.cod_fee = "Enter rupees from 0 to 1,000, e.g. 49."
+  const devices = Number(f.max_shopper_sessions)
+  if (!/^\d+$/.test(f.max_shopper_sessions.trim()) || devices < 1 || devices > 20) e.max_shopper_sessions = "Enter a whole number from 1 to 20."
   const limit = Number(f.cod_max_order_total)
   if (!/^\d+$/.test(f.cod_max_order_total.trim()) || limit > 1_000_000) e.cod_max_order_total = "Enter whole rupees, e.g. 5000."
   if (f.announcement.trim().length > 120) e.announcement = "Keep it under 120 characters."
@@ -192,6 +197,7 @@ export function toUpdate(f: BrandForm): BrandConfigUpdate {
     domain: f.domain.trim() || null,
     return_window_days: Number(f.return_window_days),
     cod_enabled: f.cod_enabled,
+    max_shopper_sessions: Number(f.max_shopper_sessions),
     cod_rules: { fee: Number(f.cod_fee), max_order_total: Number(f.cod_max_order_total) },
     announcement: f.announcement.trim() || null,
     homepage: (() => {

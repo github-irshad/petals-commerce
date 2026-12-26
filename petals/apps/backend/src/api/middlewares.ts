@@ -39,7 +39,7 @@ import { HelpEntryInput, HelpEntryUpdate, HelpInsightsQuery, HelpQuery, HelpSear
 import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
 import { CompleteSignup, SendOtp, VerifyOtp } from '../lib/shopper-otp'
 import { DeleteAccount } from '../lib/shopper-account'
-import { requireCurrentSession } from '../lib/shopper-session'
+import { noShopperTokenRefresh, requireCurrentSession } from '../lib/shopper-session'
 import { ChangePhone, ConfirmEmail, EmailCode, PhoneCode, UpdateProfile } from '../lib/shopper-profile'
 import { CreateProductRequest, ListProductRequests, UpdateProductRequest } from '../lib/product-request'
 import { ListOrphanRefunds } from '../lib/payment-orphans'
@@ -62,11 +62,14 @@ import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } f
 import { AdminSellerChangeDecision, AdminSellerChangesQuery, SellerBusinessChange, SellerChangePassword, SellerCloseAccount } from '../lib/seller-changes'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { AdminAppealDecision, AdminSellerHealthAction, AdminSellerHealthQuery, HealthRulesInput, SellerAppeal } from '../lib/seller-health/rules'
+import { assertSafeConfig, startSecurityHeaders } from '../lib/http-security'
 import { loginKey, rateLimit, visitorKey } from '../lib/rate-limit'
 import { endSessionsAfterReset, humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
 import { documentUpload, productPhotosUpload, ticketUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
+import { auditAdminActions, auditContext } from '../lib/audit/context'
+import { AuditEventsQuery } from '../lib/audit/view'
 import { codCompletionRules, codSessionsOnlyThroughCheckout, noManualPaymentCompletion, noManualPaymentSession, noShopperCustomerMetadata } from './payment-guard'
 import { AdminSellerCod, ChoosePaymentMethod } from '../lib/cod'
 import { cartAddresses, changedIndianAddress, hideCartAddressMetadata, newIndianAddress, noReservedMetadata } from './address-guard'
@@ -111,12 +114,30 @@ const customerKey = (req: Parameters<typeof visitorKey>[0]) => {
 
 // The product index declares filterable `status` and `sales_channel_ids`, so
 // the route narrows it to published products in the key's sales channels.
+// This file loads whenever the server serves HTTP (#50).
+assertSafeConfig()
+startSecurityHeaders()
+
 export default defineMiddlewares({
   routes: [
     // Admin two-step sign-in is required (board #37); runs after Medusa's admin auth.
     {
       matcher: '/admin*',
-      middlewares: [requireAdminMfa],
+      middlewares: [requireAdminMfa, auditAdminActions, auditContext],
+    },
+    // Price changes and refunds are logged with who made them (#49).
+    {
+      matcher: '/seller/v1*',
+      middlewares: [auditContext],
+    },
+    {
+      matcher: '/store/v1*',
+      middlewares: [auditContext],
+    },
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/audit-events',
+      middlewares: [validateAndTransformQuery(AuditEventsQuery, {})],
     },
     {
       method: ['POST'],
@@ -636,6 +657,12 @@ export default defineMiddlewares({
       matcher: '/store/v1/account/sessions/end-others',
       middlewares: [rateLimit({ name: 'store-account-end-sessions', windowMs: HOUR, max: 10 })],
     },
+    // Sign one device out (#206)
+    {
+      method: ['POST'],
+      matcher: '/store/v1/account/sessions/:id/end',
+      middlewares: [rateLimit({ name: 'store-account-end-session', windowMs: HOUR, max: 60, key: customerKey })],
+    },
     // Profile and change number (#162). Medusa's own profile update is closed: it would let a
     // shopper set their phone without a code or overwrite their consent records.
     {
@@ -820,7 +847,7 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/auth/token/refresh',
-      middlewares: [requireCurrentSession],
+      middlewares: [requireCurrentSession, noShopperTokenRefresh],
     },
     {
       method: ['GET'],

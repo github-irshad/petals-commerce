@@ -22,3 +22,17 @@ export async function forwardedClient(): Promise<Record<string, string>> {
     return {}
   }
 }
+
+/**
+ * The visitor's browser, sent when they sign in so the backend can name the
+ * device in "Where you're signed in" (#206). It keeps only a label such as
+ * "Chrome on Android".
+ */
+export async function forwardedDevice(): Promise<Record<string, string>> {
+  try {
+    const ua = ((await requestHeaders()).get("user-agent") ?? "").replace(/[^\x20-\x7e]/g, "").slice(0, 400)
+    return ua ? { "x-sbm-client-ua": ua } : {}
+  } catch {
+    return {}
+  }
+}

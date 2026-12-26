@@ -25,6 +25,8 @@ export const AdminUpdateBrandConfig = z
     // Platform holidays (#116): no dispatch deadlines run on these days.
     dispatch_rules: DispatchRules.nullable(),
     cod_enabled: z.boolean(),
+    // Devices a shopper can be signed in on at once (#206)
+    max_shopper_sessions: z.number().int().min(1).max(20),
     // Cash on delivery fee and order limit in ₹ (#89)
     cod_rules: CodRules.nullable(),
     announcement: z.string().trim().max(120).regex(/^[^<>]*$/, "Use plain text.").nullable(),

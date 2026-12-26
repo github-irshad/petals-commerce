@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
+// Never prerendered: each request's scripts carry its own nonce (#50, src/middleware.ts).
+export const dynamic = "force-dynamic"
+
 export default function SellerLayout({ children }: { children: React.ReactNode }) {
   return children
 }

@@ -1,8 +1,9 @@
+import type { MedusaRequest } from "@medusajs/framework/http"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { confirmCode, customerIdFor, IndianMobile, PHONE_PROVIDER, sendCode } from "./shopper-otp"
-import { customerToken } from "./shopper-session"
+import { renewCustomerToken, sessionIdOf } from "./shopper-session"
 import { changeShopperPhoneWorkflow } from "../workflows/change-shopper-phone"
 import { setMessagePrefs } from "./messages/preferences"
 
@@ -97,7 +98,8 @@ export async function sendCurrentPhoneCode(container: MedusaContainer, customerI
  * for this device. A shopper who no longer has the old number goes through
  * support.
  */
-export async function changePhone(container: MedusaContainer, customerId: string, identityId: string, input: { phone: string; code: string; current_code: string }) {
+export async function changePhone(req: MedusaRequest, customerId: string, identityId: string, input: { phone: string; code: string; current_code: string }) {
+  const container = req.scope
   const c = await load(container, customerId)
   const phone = input.phone
   if (!c.phone) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Your account can't change its number here. Please contact support.")
@@ -118,7 +120,7 @@ export async function changePhone(container: MedusaContainer, customerId: string
   const [provider] = await container.resolve(Modules.AUTH).listProviderIdentities({ provider: PHONE_PROVIDER, auth_identity_id: identityId }, { select: ["id"] })
   if (!provider) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Your account can't change its number here. Please contact support.")
   await changeShopperPhoneWorkflow(container).run({
-    input: { customer_id: customerId, provider_identity_id: provider.id, identity_id: identityId, from: c.phone, to: phone },
+    input: { customer_id: customerId, provider_identity_id: provider.id, identity_id: identityId, from: c.phone, to: phone, keep_session: sessionIdOf(req) },
   })
   // Tell the old number, so a change the owner didn't make is noticed. Best effort.
   await container
@@ -131,5 +133,5 @@ export async function changePhone(container: MedusaContainer, customerId: string
       data: { new_phone_last4: phone.slice(-4) },
     })
     .catch(() => undefined)
-  return { token: await customerToken(container, customerId, identityId) }
+  return { token: await renewCustomerToken(req, customerId, identityId) }
 }
