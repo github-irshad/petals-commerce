@@ -9849,7 +9849,7 @@
             "customerBearer": []
           }
         ],
-        "description": "Ends every other session of the signed-in shopper's login: raises session_version on the auth identity, so every token issued before is refused on /store routes and /auth/token/refresh (401 'Your session has ended'). Returns a fresh token for this device. 10 an hour per visitor.",
+        "description": "Ends every other session of the signed-in shopper's login: raises session_version on the auth identity, so every token issued before is refused on /store routes and /auth/token/refresh (401 'Your session has ended'). Their devices also leave the list at /store/v1/account/sessions. Returns a fresh token for this device. 10 an hour per visitor.",
         "responses": {
           "200": {
             "description": "Other sessions ended.",
@@ -19278,6 +19278,122 @@
           }
         }
       }
+    },
+    "/store/v1/account/sessions": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Devices I'm signed in on (#206)",
+        "operationId": "storeAccountSessions",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "The signed-in shopper's own live sessions, latest sign-in first. An account can have as many as the brand's max_shopper_sessions (default 5); signing in on one more ends the oldest. Never cached.",
+        "responses": {
+          "200": {
+            "description": "Sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "device": {
+                            "type": "string",
+                            "examples": [
+                              "Chrome on Android"
+                            ]
+                          },
+                          "signed_in_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "last_seen_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Written at most every 5 minutes."
+                          },
+                          "current": {
+                            "type": "boolean",
+                            "description": "The device asking."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or this session has already ended."
+          }
+        }
+      }
+    },
+    "/store/v1/account/sessions/{id}/end": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Sign one device out (#206)",
+        "operationId": "storeAccountEndSession",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "description": "Own sessions only (404 otherwise). The id `current` is this device; its token stops working at once. 60 an hour per shopper.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Session id, or `current`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ended. `ended` is false only for `current` on a sign-in from before sessions were recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ended": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or this session has already ended."
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -19571,6 +19687,13 @@
                     "description": "Working hours a seller has to accept a new order (#113), counted 10:00 to 18:00 India time on their working days. Applies to new orders."
                   }
                 }
+              },
+              "max_shopper_sessions": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20,
+                "default": 5,
+                "description": "Devices a shopper can be signed in on at once (#206)."
               }
             }
           }
@@ -19737,6 +19860,13 @@
                 "description": "Working hours a seller has to accept a new order (#113), counted 10:00 to 18:00 India time on their working days. Applies to new orders."
               }
             }
+          },
+          "max_shopper_sessions": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 5,
+            "description": "Devices a shopper can be signed in on at once (#206)."
           }
         }
       },

@@ -160,6 +160,7 @@ One record per brand. A brand = sales channel + publishable key + this record + 
 | `shipping_rules` | json | Delivery rules (#87, schema `ShippingRules` in `src/lib/delivery/rules.ts`): `provider` (`manual`), `slab_g`, `default_item_weight_g`, `volumetric_divisor`, `max_package_g`, `fallback_origin_pincode`, `zones` (local, regional, national, special: `first_slab`, `extra_slab`, `transit_days_min`, `transit_days_max`), `blocked_pincodes`, `blocked_prefixes`, and since #117 `cod_blocked_pincodes`, `cod_blocked_prefixes` and `avoid_couriers` (`pincode` or prefix, `courier`) |
 | `cod_enabled` | boolean | Brand-level switch; `src/lib/cod.ts` decides per order (#89) |
 | `cod_rules` | json | Cash on delivery (#89, schema `CodRules`): `fee` (₹, GST included, charged inside delivery), `max_order_total` (₹, fee included); null = ₹49 and ₹5,000 (seeded by `sbm-cod-rules`) |
+| `max_shopper_sessions` | int | Devices a shopper can be signed in on at once (#206), 1 to 20, default 5 |
 | `support_email`, `support_phone` | text | Shown in emails and help |
 | `support_whatsapp` | text, nullable | WhatsApp chat in the help centre (#93), stored as +91 and 10 digits; empty hides the link |
 | `grievance_officer` | json | Name, email, address (legal requirement) |
@@ -406,5 +407,7 @@ Written by subscribers, never by the request handler directly. Append-only: a da
 | ~~Field-level encryption approach~~ | Decided 12 Dec 2026: app-level AES-256-GCM (ADR-005) |
 | Customer profile extras: `metadata` vs own module | Sprint 3 |
 | ~~Attribute values: own table vs product `metadata`~~ | Decided in #27: own table, linked to the product |
+
+**`shopper_session`** (module `shopper_auth`, prefix `shs`; built in #206): one row per signed-in device: `auth_identity_id`, `customer_id`, `device` (a label such as "Chrome on Android"), `signed_in_at`, `last_seen_at` (at most every 5 minutes), `expires_at` (the token's). The row is deleted when the session ends. Indexes on `(auth_identity_id, signed_in_at)`, `customer_id`, `expires_at`.
 
 **`shopper_email_code`** (module `shopper_auth`, prefix `shecode`; built in #34): `customer_id`, `email` (the address the code was sent to), `code_hash` (keyed), `expires_at`, `attempts`, `used_at`. Index on (`customer_id`, `created_at`). Erased with the account.

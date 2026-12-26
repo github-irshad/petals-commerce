@@ -24,6 +24,8 @@ const BrandConfig = model.define("brand_config", {
   cod_enabled: model.boolean().default(false),
   // { fee, max_order_total } in ₹ (#89, schema CodRules); null = ₹49 fee, ₹5,000 limit
   cod_rules: model.json().nullable(),
+  // Devices a shopper can be signed in on at once (#206); one more ends the oldest
+  max_shopper_sessions: model.number().default(5),
   // One service fact on the shop's announcement bar (#142); null = a default from the return window
   announcement: model.text().nullable(),
   // Homepage words and photos (#94), edited in admin; null fields use the shop's default copy

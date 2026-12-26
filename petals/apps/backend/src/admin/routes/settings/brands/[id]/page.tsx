@@ -133,6 +133,11 @@ const BrandEditPage = () => {
       </Container>
 
       <Container className="flex flex-col gap-y-4 px-6 py-4">
+        <Heading level="h2">Shopper sign-in</Heading>
+        {field("max_shopper_sessions", "Devices per shopper", "How many devices one account can be signed in on at once, 1 to 20. Signing in on one more signs the oldest one out.", { inputMode: "numeric" })}
+      </Container>
+
+      <Container className="flex flex-col gap-y-4 px-6 py-4">
         <Heading level="h2">Announcement bar</Heading>
         {field("announcement", "Text on the shop's top bar", "One short service fact, up to 120 characters. Leave empty to show the return window.")}
       </Container>

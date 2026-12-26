@@ -7,5 +7,5 @@ import { changePhone } from "../../../../../lib/shopper-profile"
  * the new one. Ends every other session; returns a fresh token for this device.
  */
 export async function POST(req: AuthenticatedMedusaRequest<{ phone: string; code: string; current_code: string }>, res: MedusaResponse) {
-  res.json(await changePhone(req.scope, req.auth_context.actor_id, req.auth_context.auth_identity_id, req.validatedBody))
+  res.json(await changePhone(req, req.auth_context.actor_id, req.auth_context.auth_identity_id, req.validatedBody))
 }

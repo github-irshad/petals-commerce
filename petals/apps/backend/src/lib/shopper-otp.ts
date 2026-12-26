@@ -5,7 +5,7 @@ import { z } from "@medusajs/framework/zod"
 import { SHOPPER_AUTH_MODULE } from "../modules/shopper-auth"
 import type ShopperAuthModuleService from "../modules/shopper-auth/service"
 import { otpLimits } from "./otp/limits"
-import { customerToken } from "./shopper-session"
+import { customerToken, type SignIn } from "./shopper-session"
 import { otpSender } from "./otp/sender"
 
 /*
@@ -155,13 +155,13 @@ export async function confirmCode(container: MedusaContainer, phone: string, cod
 }
 
 /** Checks a code: a token for a known number, or a sign-up ticket for a new one. */
-export async function verifyCode(container: MedusaContainer, phone: string, code: string): Promise<{ token: string } | { signup_ticket: string }> {
+export async function verifyCode(container: MedusaContainer, phone: string, code: string, from: SignIn): Promise<{ token: string } | { signup_ticket: string }> {
   const r = { id: await takeCode(container, phone, code) }
   // A code works once.
   const known = await customerIdFor(container, phone)
   if (known) {
     await svc(container).updatePhoneOtps({ id: r.id, code_hash: null, expires_at: null, attempts: 0 })
-    return { token: await customerToken(container, known.customer_id, known.identity_id) }
+    return { token: await customerToken(container, known.customer_id, known.identity_id, from) }
   }
   const ticket = crypto.randomBytes(32).toString("base64url")
   await svc(container).updatePhoneOtps({
@@ -176,7 +176,7 @@ export async function verifyCode(container: MedusaContainer, phone: string, code
 }
 
 /** Creates the customer for a verified new number and signs them in. */
-export async function completeSignup(container: MedusaContainer, input: z.infer<typeof CompleteSignup>): Promise<{ token: string }> {
+export async function completeSignup(container: MedusaContainer, input: z.infer<typeof CompleteSignup>, from: SignIn): Promise<{ token: string }> {
   const [r] = await svc(container).listPhoneOtps({ signup_ticket_hash: hash(input.ticket) }, { take: 1 })
   if (!r || t(r.signup_ticket_expires_at) < now()) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "This sign-up has timed out. Please start again with your number.")
@@ -188,7 +188,7 @@ export async function completeSignup(container: MedusaContainer, input: z.infer<
   const existing = await customerIdFor(container, phone)
   if (existing) {
     await used()
-    return { token: await customerToken(container, existing.customer_id, existing.identity_id) }
+    return { token: await customerToken(container, existing.customer_id, existing.identity_id, from) }
   }
 
   const [first, ...rest] = input.full_name.split(/\s+/)
@@ -215,16 +215,18 @@ export async function completeSignup(container: MedusaContainer, input: z.infer<
   } catch (e) {
     throw e
   }
+  let identity: { id: string }
   try {
-    const identity = await auth.createAuthIdentities({
+    identity = await auth.createAuthIdentities({
       provider_identities: [{ provider: PHONE_PROVIDER, entity_id: phone }],
       app_metadata: { customer_id: customer.id },
     })
-    await used()
-    return { token: await customerToken(container, customer.id, identity.id) }
   } catch (e) {
     // Undo the customer so the number can try again.
     await customers.deleteCustomers([customer.id]).catch(() => undefined)
     throw e
   }
+  // The account exists from here on: if signing in fails, the shopper asks for a new code.
+  await used()
+  return { token: await customerToken(container, customer.id, identity.id, from) }
 }

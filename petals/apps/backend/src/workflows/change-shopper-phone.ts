@@ -8,7 +8,7 @@ import { endOtherSessions } from "../lib/shopper-session"
  * session. If a step fails the earlier ones are undone (a number taken by
  * another account in the meantime fails on the identity's unique index).
  */
-type Input = { customer_id: string; provider_identity_id: string; identity_id: string; from: string; to: string }
+type Input = { customer_id: string; provider_identity_id: string; identity_id: string; from: string; to: string; keep_session: string | null }
 
 const changePhoneIdentityStep = createStep(
   "change-phone-identity",
@@ -35,7 +35,7 @@ const changePhoneCustomerStep = createStep(
 )
 
 const changePhoneSessionsStep = createStep("change-phone-sessions", async (input: Input, { container }) => {
-  await endOtherSessions(container, input.identity_id)
+  await endOtherSessions(container, input.identity_id, input.keep_session)
   return new StepResponse(undefined)
 })
 
