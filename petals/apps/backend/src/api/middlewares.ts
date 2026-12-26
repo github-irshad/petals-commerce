@@ -68,6 +68,8 @@ import { endSessionsAfterReset, humanCheck, noCustomerPasswords, loginStepUp, re
 import { documentUpload, productPhotosUpload, ticketUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
+import { auditAdminActions, auditContext } from '../lib/audit/context'
+import { AuditEventsQuery } from '../lib/audit/view'
 import { codCompletionRules, codSessionsOnlyThroughCheckout, noManualPaymentCompletion, noManualPaymentSession, noShopperCustomerMetadata } from './payment-guard'
 import { AdminSellerCod, ChoosePaymentMethod } from '../lib/cod'
 import { cartAddresses, changedIndianAddress, hideCartAddressMetadata, newIndianAddress, noReservedMetadata } from './address-guard'
@@ -121,7 +123,21 @@ export default defineMiddlewares({
     // Admin two-step sign-in is required (board #37); runs after Medusa's admin auth.
     {
       matcher: '/admin*',
-      middlewares: [requireAdminMfa],
+      middlewares: [requireAdminMfa, auditAdminActions, auditContext],
+    },
+    // Price changes and refunds are logged with who made them (#49).
+    {
+      matcher: '/seller/v1*',
+      middlewares: [auditContext],
+    },
+    {
+      matcher: '/store/v1*',
+      middlewares: [auditContext],
+    },
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/audit-events',
+      middlewares: [validateAndTransformQuery(AuditEventsQuery, {})],
     },
     {
       method: ['POST'],

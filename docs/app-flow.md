@@ -201,7 +201,7 @@ No canvas frames yet. These are built on the Medusa admin, with custom routes an
 | **Seller health** | Metrics, warnings, restrictions, appeals, repeat-account flags. | Seller S5 |
 | **Help content** | Help tips, per-page FAQs, announcements. Stored centrally so Malayalam can be added later. | Seller S2 |
 | **Support** | Tickets, escalations to the grievance officer. | Sprint 5 |
-| **Audit trail** | Log of admin actions, price changes and refunds. | Sprint 6 |
+| **Audit trail** (`/app/audit-trail`) | Admin actions, price changes (old and new price) and refunds, newest first, with who and when. Tabs per kind, search by the ID of the item or person, date range, details in a side panel. Read-only. | Sprint 6 (built) |
 
 Admin users sign in with email, password and a 6-digit code from an authenticator app (#37). A team member without two-step sign-in sees "Access denied" on every page until they open Settings → Profile → Two-factor authentication, scan the QR code, enter a code and save the recovery codes; the login page and Profile say so. After turning it on they sign in again, this time with the code ("Use a recovery code" if the phone is lost). Cloudflare Access is added on top when deployed.
 

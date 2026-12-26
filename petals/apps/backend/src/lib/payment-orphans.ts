@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
+import { announceRefund } from "./audit/context"
 import { PAYMENT_CHECK_MODULE } from "../modules/payment-check"
 import type PaymentCheckModuleService from "../modules/payment-check/service"
 
@@ -157,7 +158,11 @@ export async function refundPaymentsWithoutOrder(container: MedusaContainer, sou
       result.deferred++
       continue
     }
-    if (outcome === "refunded") result.refunded++
+    if (outcome === "refunded") {
+      result.refunded++
+      const currency = String(p.currency ?? "inr").toLowerCase()
+      await announceRefund(container, { key: `${source.provider}:${p.id}`, entity_type: "provider_payment", entity_id: p.id, after: { amount: (p.amount - p.refunded) / 100, currency_code: currency, provider: source.provider, for: "payment without an order" } })
+    }
     if (outcome === "failed") {
       result.failed++
     }

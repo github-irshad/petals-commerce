@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/frame
 import { z } from "@medusajs/framework/zod"
 import { ORDER_CARE_MODULE } from "../../modules/order-care"
 import type OrderCareModuleService from "../../modules/order-care/service"
+import { announceRefund } from "../audit/context"
 import { refundablePayment, type PackageInfo } from "./package"
 // Circular with return-moves (it refunds through here); only used at call time.
 import { markReturnRefunded } from "./return-moves"
@@ -139,6 +140,8 @@ export async function markPayoutPaid(container: MedusaContainer, refundId: strin
   if (!row) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Refund not found.")
   if (row.status !== "pending_payout") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Only a refund waiting for a UPI payout can be marked paid.")
   await care.updatePackageRefunds({ id: row.id, status: "refunded", payout_reference: reference, refunded_at: new Date() })
+  // Paid outside Medusa's payments, so the audit trail (#49) hears it from here.
+  await announceRefund(container, { key: row.id, entity_type: "package_refund", entity_id: row.id, after: { amount: Number(row.amount), currency_code: row.currency_code, provider: "upi_payout", for: `${row.kind} ${row.source_id}` } })
   if (row.kind === "return") await markReturnRefunded(container, row.source_id)
   return { id: row.id, status: "refunded" as const }
 }

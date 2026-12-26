@@ -214,6 +214,10 @@ module.exports = defineConfig({
     {
       resolve: './src/modules/invoicing',
     },
+    // Admin actions, price changes and refunds (#49).
+    {
+      resolve: './src/modules/audit-log',
+    },
     {
       resolve: '@medusajs/medusa/notification',
       options: { providers: notificationProviders },
