@@ -8,11 +8,14 @@ import { getBrandConfig } from "@lib/data/brand-config"
 import { HttpTypes } from "@medusajs/types"
 import { isVariantInStock } from "@lib/util/inventory"
 import {
+  buildBreadcrumbs,
   buildProductStructuredData,
   getPricedVariants,
   toJsonLd,
 } from "@lib/util/product-structured-data"
-import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
+import { metaDescription, pageMetadata } from "@lib/util/seo"
+import { getSiteOrigin, listCountryCodes } from "@lib/util/site"
+import { returnDays } from "@lib/util/store-policies"
 
 type Props = {
   params: Promise<{ countryCode: string; handle: string }>
@@ -39,14 +42,21 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     notFound()
   }
 
-  const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
+  const [origin, regions, extras] = await Promise.all([getSiteOrigin(), listRegions(), getProductExtras(product.id)])
   const path = `/products/${product.handle}`
   const productUrl = `${origin}/${params.countryCode}${path}`
-  const description = product.description || product.title
+  // The maker's brand first, unless the title already says it
+  const brandName = extras?.brand?.name
+  const title = brandName && !product.title.toLowerCase().includes(brandName.toLowerCase()) ? `${brandName} ${product.title}` : product.title
 
   return {
-    title: `${product.title} | ${STORE_NAME}`,
-    description,
+    ...pageMetadata({
+      title,
+      description: metaDescription(product.description, `${title}, hand-picked by Mike and sold by a verified seller.`),
+      countryCode: params.countryCode,
+      path,
+      image: product.thumbnail ? { url: product.thumbnail, alt: product.title } : null,
+    }),
     alternates: {
       canonical: productUrl,
       languages: Object.fromEntries(
@@ -56,12 +66,6 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
         ])
       ),
       types: { "text/markdown": `${productUrl}.md` },
-    },
-    openGraph: {
-      title: `${product.title} | ${STORE_NAME}`,
-      description,
-      url: productUrl,
-      images: product.thumbnail ? [product.thumbnail] : [],
     },
   }
 }
@@ -133,14 +137,24 @@ export default async function ProductPage(props: Props) {
     region,
     countryCode: params.countryCode,
     productUrl: `${origin}/${params.countryCode}/products/${pricedProduct.handle}`,
+    brandName: extras?.brand?.name ?? null,
+    sellerName: extras?.seller?.name ?? null,
+    returnWithin: returnDays(extras?.curation.returnable, brand?.return_window_days),
   })
+  // The same trail as the page's own breadcrumb
+  const category = pricedProduct.categories?.[0]
+  const breadcrumbs = buildBreadcrumbs(origin, [
+    { name: "Home", path: `/${params.countryCode}` },
+    ...(category ? [{ name: category.name, path: `/${params.countryCode}/categories/${category.handle}` }] : []),
+    { name: pricedProduct.title, path: `/${params.countryCode}/products/${pricedProduct.handle}` },
+  ])
 
   return (
     <>
       <ProductMetaTags product={pricedProduct} region={region} />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: toJsonLd([structuredData, breadcrumbs]) }}
       />
       <ProductView product={pricedProduct} extras={extras} attributes={attributes} returnWindowDays={brand?.return_window_days ?? null} countryCode={params.countryCode} />
     </>

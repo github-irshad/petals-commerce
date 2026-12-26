@@ -1,13 +1,13 @@
-import { Metadata } from "next"
+import { metadataFor } from "@lib/util/seo"
 import { listShopProducts } from "@lib/data/shop"
-import { STORE_NAME } from "@lib/util/site"
 import { Listing, PAGE_SIZE, parsePage, parseSort } from "@modules/catalogue/listing"
 import { buildFilters } from "@modules/catalogue/build-filters"
 
-export const metadata: Metadata = {
-  title: `Shop everything · ${STORE_NAME}`,
-  description: "Everything Mike has picked, from brands we trust and verified sellers.",
-}
+export const generateMetadata = metadataFor({
+  title: "Shop everything",
+  description: "Clothing, footwear, bags, skin and hair care: everything Mike has picked, from brands we trust and verified sellers.",
+  path: "/store",
+})
 
 /** All products ("Shop new in" from the homepage), same layout as a category (#144). */
 export default async function StorePage(props: {

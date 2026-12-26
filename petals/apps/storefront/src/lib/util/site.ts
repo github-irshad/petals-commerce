@@ -4,7 +4,7 @@ import { headers } from "next/headers"
 export const STORE_NAME = "Selected by Mike"
 
 export const DEFAULT_COUNTRY_CODE = (
-  process.env.NEXT_PUBLIC_DEFAULT_REGION || "dk"
+  process.env.NEXT_PUBLIC_DEFAULT_REGION || "in"
 ).toLowerCase()
 
 const configuredUrl = () => process.env.NEXT_PUBLIC_BASE_URL?.replace(/\/$/, "")

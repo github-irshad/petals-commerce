@@ -1,11 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { isVariantInStock } from "./inventory"
-import { STORE_NAME } from "./site"
-import {
-  buildReturnPolicy,
-  buildShippingDetails,
-  getRegionPolicies,
-} from "./store-policies"
+import { buildReturnPolicy } from "./store-policies"
 
 const SCHEMA_IN_STOCK = "https://schema.org/InStock"
 const SCHEMA_OUT_OF_STOCK = "https://schema.org/OutOfStock"
@@ -20,11 +15,19 @@ export const buildProductStructuredData = ({
   region,
   countryCode,
   productUrl,
+  brandName,
+  sellerName,
+  returnWithin,
 }: {
   product: HttpTypes.StoreProduct
   region: HttpTypes.StoreRegion
   countryCode: string
   productUrl: string
+  /** The maker's own brand (#204). We curate, never rebrand: no brand, no claim. */
+  brandName: string | null
+  sellerName: string | null
+  /** Days to return it, 0 not returnable, null unknown */
+  returnWithin: number | null
 }) => {
   const currency = region.currency_code.toUpperCase()
   const images = (product.images ?? [])
@@ -34,8 +37,9 @@ export const buildProductStructuredData = ({
     images.push(product.thumbnail)
   }
   const description = product.description || product.title
-  const brand = { "@type": "Brand", name: STORE_NAME }
-  const policies = getRegionPolicies(region)
+  const brand = brandName ? { "@type": "Brand", name: brandName } : undefined
+  const seller = sellerName ? { "@type": "Organization", name: sellerName } : undefined
+  const returnPolicy = buildReturnPolicy(returnWithin, countryCode)
   const optionTitles = new Map(
     (product.options ?? []).map((option) => [option.id, option.title])
   )
@@ -50,12 +54,8 @@ export const buildProductStructuredData = ({
       ? SCHEMA_IN_STOCK
       : SCHEMA_OUT_OF_STOCK,
     itemCondition: "https://schema.org/NewCondition",
-    ...(policies
-      ? {
-          shippingDetails: buildShippingDetails(policies, countryCode, currency),
-          hasMerchantReturnPolicy: buildReturnPolicy(policies, countryCode),
-        }
-      : {}),
+    seller,
+    hasMerchantReturnPolicy: returnPolicy,
   })
 
   const variants = getPricedVariants(product)
@@ -66,7 +66,7 @@ export const buildProductStructuredData = ({
       "@type": "Product",
       name: product.title,
       description,
-      image: images,
+      image: images.length ? images : undefined,
       brand,
       sku: variants[0]?.sku || undefined,
       url: productUrl,
@@ -79,7 +79,7 @@ export const buildProductStructuredData = ({
     "@type": "ProductGroup",
     name: product.title,
     description,
-    image: images,
+    image: images.length ? images : undefined,
     brand,
     url: productUrl,
     productGroupID: product.id,
@@ -101,6 +101,20 @@ export const buildProductStructuredData = ({
     }),
   }
 }
+
+/** Where a page sits in the shop. `items` from the homepage down; `path` after the site's address. */
+export const buildBreadcrumbs = (origin: string, items: { name: string; path: string }[]) => ({
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: items.map((item, i) => ({ "@type": "ListItem", position: i + 1, name: item.name, item: `${origin}${item.path}` })),
+})
+
+/** Questions and answers that are visible on the page itself. */
+export const buildFaqPage = (faqs: { question: string; answer: string }[]) => ({
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.question, acceptedAnswer: { "@type": "Answer", text: f.answer } })),
+})
 
 /** Serializes JSON-LD for a `<script>` tag without allowing `</script>` breakouts. */
 export const toJsonLd = (data: unknown) =>

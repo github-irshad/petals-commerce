@@ -33,7 +33,7 @@ export async function GET(request: Request) {
 
   const body = `# ${STORE_NAME}
 
-> Online store. Ships to ${countries.length} countries. Prices in ${currencies.join(", ")}.
+> Curated marketplace for fashion, footwear, bags, and skin and hair care. Every product is hand-picked by Mike and sold and shipped by a verified seller; products keep their own brand names. Prices in ${currencies.join(", ")}.
 
 URLs are prefixed with a two-letter country code that sets currency and pricing, for example \`${base}\`. Available country codes: ${countries.join(", ")}.
 
@@ -41,6 +41,8 @@ URLs are prefixed with a two-letter country code that sets currency and pricing,
 - [All products](${base}/store)
 ${links.join("\n")}
 - Search: ${base}/search?q={query}
+- [How Mike selects](${base}/how-mike-selects)
+- [Help centre: questions and answers](${base}/help)
 
 ## Buying
 - Product pages contain an add-to-cart form that posts \`variant_id\` and \`quantity\` to ${base}/cart/add.

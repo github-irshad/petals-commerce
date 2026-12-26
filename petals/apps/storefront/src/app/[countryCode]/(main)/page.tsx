@@ -5,7 +5,8 @@ import { listShopBrands, listShopProducts } from "@lib/data/shop"
 import { listRegions } from "@lib/data/regions"
 import { toJsonLd } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
-import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
+import { pageMetadata } from "@lib/util/seo"
+import { buildReturnPolicy } from "@lib/util/store-policies"
 import { Brands, CategoryTiles, Hero, MeetMike, ProductRow, Promises } from "@modules/home/sections"
 import { NewsletterSignup } from "@modules/home/newsletter"
 import { getBrandConfig } from "@lib/data/brand-config"
@@ -18,8 +19,7 @@ export async function generateMetadata(props: { params: Promise<{ countryCode: s
   const { countryCode } = await props.params
   const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
   return {
-    title: `${STORE_NAME} · Hand-picked by Mike`,
-    description: DESCRIPTION,
+    ...pageMetadata({ title: `${STORE_NAME} · Hand-picked by Mike`, absoluteTitle: true, description: DESCRIPTION, countryCode, path: "" }),
     alternates: {
       canonical: `${origin}/${countryCode}`,
       languages: {
@@ -33,13 +33,12 @@ export async function generateMetadata(props: { params: Promise<{ countryCode: s
 /** Homepage (board #143, design canvas "Home"). Server-rendered; every section hides itself when it has nothing to show. */
 export default async function Home(props: { params: Promise<{ countryCode: string }> }) {
   const { countryCode } = await props.params
-  const [picks, newest, brands, categories, origin, regions, brand] = await Promise.all([
+  const [picks, newest, brands, categories, origin, brand] = await Promise.all([
     listShopProducts({ mikes_pick: "true", limit: 4 }, countryCode),
     listShopProducts({ sort: "newest", limit: 8 }, countryCode),
     listShopBrands(),
     listCategories({ fields: "id,name,handle,rank,parent_category_id,metadata", parent_category_id: "null" }).catch(() => []),
     getSiteOrigin(),
-    listRegions(),
     getBrandConfig(),
   ])
   const home = brand?.homepage ?? {}
@@ -50,9 +49,8 @@ export default async function Home(props: { params: Promise<{ countryCode: strin
     .map((c) => ({ label: typeof c.metadata?.nav_label === "string" ? c.metadata.nav_label : c.name, href: `/categories/${c.handle}` }))
 
   const homeUrl = `${origin}/${countryCode}`
-  const returnPolicies = buildRegionsReturnPolicies(regions)
   const structuredData = [
-    { "@context": "https://schema.org", "@type": "Organization", name: STORE_NAME, url: origin, ...(returnPolicies.length ? { hasMerchantReturnPolicy: returnPolicies } : {}) },
+    { "@context": "https://schema.org", "@type": "Organization", name: STORE_NAME, url: origin, logo: `${origin}/apple-icon.png`, hasMerchantReturnPolicy: buildReturnPolicy(brand?.return_window_days ?? null, countryCode) },
     {
       "@context": "https://schema.org",
       "@type": "WebSite",

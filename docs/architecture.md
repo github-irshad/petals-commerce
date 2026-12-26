@@ -133,6 +133,8 @@ Entity details: [backend-schema.md](backend-schema.md).
 - **Seller Centre** is planned as its own route group in this app (`/seller/...`), with its own layout and auth. If it grows apart from the storefront, it can move into `apps/seller` without backend changes.
 - Breakpoints: 360, 393, 412, 690, 820, 1180, 1440 (fluid). See [frontend-guidelines.md](frontend-guidelines.md).
 
+**Search and sharing (#59).** `src/lib/util/seo.ts` builds every public page's title, description, canonical address and share preview; the root layout adds "· Selected by Mike" to other titles. Account, order, bag, checkout and Seller Centre pages are `noindex` (except *Sell with us*). Schema.org data: organisation and site search (homepage), product or product group with the maker's own brand, the seller and the brand's return window (product page), breadcrumbs (category and product), questions (help centre). Anything unknown is left out, never guessed. `/sitemap.xml`, `/robots.txt` and `/llms.txt` are made on request. The backend job `search-notice` tells IndexNow about changed product pages (adapter `src/lib/search-notice`); it sends only with `INDEXNOW_KEY` and when `STOREFRONT_URL` is on a brand's own domain. Staging sets `SEARCH_INDEXING=off`.
+
 ### 3.3 Admin
 
 - The **Medusa admin dashboard**, served by the backend at `/app`, extended with widgets and custom routes in `apps/backend/src/admin/` (seller verification queue, product review, curation fields, shipping rules, payouts, seller health).
