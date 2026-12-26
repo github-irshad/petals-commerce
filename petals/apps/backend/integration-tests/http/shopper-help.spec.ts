@@ -4,6 +4,7 @@ import salesChannelSbm from "../../src/migration-scripts/sales-channel-sbm"
 import sbmBrandConfig from "../../src/migration-scripts/sbm-brand-config"
 import sbmSellerHelp from "../../src/migration-scripts/sbm-seller-help"
 import sbmShopperHelp from "../../src/migration-scripts/sbm-shopper-help"
+import sbmShopperHelpFaqs from "../../src/migration-scripts/sbm-shopper-help-faqs"
 import { HELP_MODULE } from "../../src/modules/help"
 import { SHOPPER_HELP } from "../../src/lib/shopper-help-content"
 
@@ -103,6 +104,22 @@ medusaIntegrationTestRunner({
       const all = (await api.get("/store/v1/help", store)).data.faqs as Row[]
       expect(all).toHaveLength(SHOPPER_HELP.length - 1)
       expect(all.find((f) => f.id === cod.id)?.answer).toBe("Edited by the admin.")
+    })
+
+    it("brings an older shop's answers up to date, but not the admin's own (#62)", async () => {
+      const help = getContainer().resolve(HELP_MODULE) as any
+      const row = async (title: string) => (await help.listHelpEntries({ audience: "shopper", title }))[0]
+      const now = (title: string) => SHOPPER_HELP.find((h) => h.title === title)!.body
+      // As the shop was before: no cancel question, the old text about sellers, an answer the admin wrote
+      await help.deleteHelpEntries([(await row("Can I cancel my order?")).id])
+      await help.updateHelpEntries({ id: (await row("Who are the sellers?")).id, body: "Every product is hand-picked by Mike and sold by a verified seller. Each package on your order page shows which seller it's from." })
+      await help.updateHelpEntries({ id: (await row("How do returns work?")).id, body: "Edited by the admin." })
+      await sbmShopperHelpFaqs({ container: getContainer() } as never)
+      expect((await row("Can I cancel my order?")).body).toBe(now("Can I cancel my order?"))
+      expect((await row("Who are the sellers?")).body).toBe(now("Who are the sellers?"))
+      expect((await row("How do returns work?")).body).toBe("Edited by the admin.")
+      await sbmShopperHelpFaqs({ container: getContainer() } as never)
+      expect((await api.get("/store/v1/help", store)).data.faqs).toHaveLength(SHOPPER_HELP.length)
     })
   },
 })
