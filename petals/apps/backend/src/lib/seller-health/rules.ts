@@ -82,19 +82,24 @@ export function stepReason(level: Level, slipped: MetricView[]) {
  * What the daily check does for one seller, or null for nothing.
  * warning → restricted → paused, one step at a time, each only after its
  * days have passed and only while a number is still out and no better than
- * when the step began. Back inside the targets ends a warning or
- * restriction; a pause ends only when our team accepts the seller's plan.
+ * when the step began. The numbers that caused it being back inside their
+ * targets ends a warning or restriction, never just having fewer orders; a pause ends only when our team accepts the seller's plan.
  * Steps our team took, and steps being appealed, are left to our team.
  */
 export function nextStep(numbers: Numbers, rules: HealthRules, active: ActiveAction | null, graceUntil: Date | null, now: Date): Step | null {
-  const slipped = metricViews(numbers, rules).filter((m) => m.state === "slipped")
+  const views = metricViews(numbers, rules)
+  const slipped = views.filter((m) => m.state === "slipped")
   const rates = Object.fromEntries(slipped.map((m) => [m.key, m.rate])) as Partial<Record<Metric, number>>
   if (!active) {
     if (!slipped.length || (graceUntil && graceUntil > now)) return null
     return { type: "start", level: "warning", reason: stepReason("warning", slipped), slipped: rates }
   }
   if (active.started_by !== "system" || active.level === "paused" || active.level === "suspended") return null
-  if (!slipped.length) return { type: "end", reason: "Your numbers are back inside their targets." }
+  if (!slipped.length) {
+    // Only a number that is really inside its target again ends the step: one with too few orders left to judge, or none, does not.
+    const recovered = views.every((m) => m.state === "ok" || active.slipped?.[m.key] === undefined)
+    return recovered ? { type: "end", reason: "Your numbers are back inside their targets." } : null
+  }
   if (active.appeal_status === "open") return null
   const days = active.level === "warning" ? rules.restrict_after_days : rules.pause_after_days
   if (now.getTime() - new Date(active.starts_at).getTime() < days * DAY_MS) return null
