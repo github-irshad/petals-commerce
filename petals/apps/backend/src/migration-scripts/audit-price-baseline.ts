@@ -6,5 +6,5 @@ import { syncAllPrices } from "../lib/audit/record"
  * after this release already has its old price. Safe to run again.
  */
 export default async function auditPriceBaseline({ container }: ExecArgs) {
-  await syncAllPrices(container)
+  await syncAllPrices(container, { grace: 0 })
 }

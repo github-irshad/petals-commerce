@@ -392,7 +392,7 @@ Indexes: `payout_ledger_entry(seller_id, available_on)`, `payout(seller_id, stat
 | `dedupe_key` | text, unique, nullable | An event delivered twice is kept once |
 | `occurred_at` | dateTime | |
 
-**`audit_price`** (prefix `audp`): `price_set_id`, `price_id`, `slot` (currency, price list, quantities, rules), `value`. The prices last seen: Medusa deletes the old price before a subscriber hears of the change, so "before" comes from here.
+**`audit_price`** (prefix `audp`): `price_set_id`, `price_id`, `slot` (currency, price list, quantities, rules), `value`, `seen_at`. The prices last seen: Medusa deletes the old price before a subscriber hears of the change, so "before" comes from here.
 
 Written by subscribers, never by the request handler directly. Append-only: a database trigger refuses updates and deletes of `audit_event`, and no route offers them. Nothing is purged yet; keep at least 180 days (CERT-In), longer for refunds and price changes.
 

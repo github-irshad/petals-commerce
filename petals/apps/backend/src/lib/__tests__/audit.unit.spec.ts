@@ -1,3 +1,5 @@
+import { EventEmitter } from "node:events"
+import { auditAdminActions } from "../audit/context"
 import { describeAdminAction, isAudited } from "../audit/admin-action"
 import { diffPrices, seenPrice } from "../audit/prices"
 import { auditFilters, AuditEventsQuery } from "../audit/view"
@@ -21,6 +23,27 @@ describe("admin actions in the audit trail (#49)", () => {
     })
     expect(describeAdminAction("DELETE", "/admin/products/prod_01M9K4DM12DB", undefined)).toMatchObject({ action: "admin.products.deleted", entity_id: "prod_01M9K4DM12DB" })
     expect(describeAdminAction("POST", "/admin/products", { title: "Saree" })).toMatchObject({ action: "admin.products", entity_type: "products", entity_id: null })
+  })
+
+  it("reads encoded ids and upper-case routes as the router does, and keeps every id", () => {
+    expect(describeAdminAction("POST", "/admin/Products/%70rod_01M9K4DM12DB/variants/variant_01M9K4DM12DB", {})).toMatchObject({ action: "admin.products.variants", entity_type: "products", entity_id: "prod_01M9K4DM12DB", after: { ids: ["prod_01M9K4DM12DB", "variant_01M9K4DM12DB"] } })
+    // An odd piece before the real id doesn't take its place.
+    expect(describeAdminAction("POST", "/admin/x/0/products/prod_01M9K4DM12DB", {})).toMatchObject({ entity_id: "prod_01M9K4DM12DB" })
+    expect(describeAdminAction("POST", "/admin/products/%zz", {})).toMatchObject({ entity_id: "%zz" })
+  })
+
+  it("logs a change whose browser hung up before the answer, but not a refused one", async () => {
+    const run = async (writableFinished: boolean, statusCode: number) => {
+      const emit = jest.fn().mockResolvedValue(undefined)
+      const res = Object.assign(new EventEmitter(), { writableFinished, statusCode })
+      const req = { method: "POST", originalUrl: "/admin/products", body: {}, ip: "10.0.0.1", get: () => undefined, auth_context: { actor_type: "user", actor_id: "user_1" }, scope: { resolve: () => ({ emit, error: jest.fn() }) } }
+      auditAdminActions(req as never, res as never, jest.fn())
+      res.emit("close")
+      return emit.mock.calls[0]?.[0].data
+    }
+    expect((await run(true, 200)).after.outcome).toBeUndefined()
+    expect((await run(false, 200)).after.outcome).toMatch(/^unknown/)
+    expect(await run(true, 403)).toBeUndefined()
   })
 
   it("never keeps text that could be personal or secret", () => {
