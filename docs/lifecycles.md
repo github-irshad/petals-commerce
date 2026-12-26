@@ -380,7 +380,7 @@ A step on a seller's account is a `seller_action` row; at most one is in force. 
 | none | `warning` | Daily check | A number is outside its target with at least `min_orders` (10) counted |
 | `warning` | `restricted` | Daily check | Still outside after `restrict_after_days` (7), no better than when the step began, and no appeal waiting |
 | `restricted` | `paused` | Daily check | Still outside after `pause_after_days` (14), no better than when the step began, and no appeal waiting |
-| `warning` or `restricted`, set by the daily check | lifted | Daily check | The numbers that caused it are back inside their targets; too few orders to judge doesn't count. A pause ends only when our team lifts it |
+| `warning` or `restricted`, set by the daily check | lifted | Daily check | The numbers that caused it are back inside their targets, over at least `min_orders`; causes not settled carry over to the next step. A seller with too few orders to show it can appeal. A pause ends only when our team lifts it |
 | any | any other, or lifted | Admin | Reason required, shown to the seller. The daily check leaves a step set by hand alone |
 
 Appeal: the owner can appeal each step once while it is in force (`open`). Our team accepts (the step ends) or rejects (it stays), with a note the seller sees. After our team lifts a step, the daily check starts nothing new for 30 days, because the old orders are still in the numbers. Orders already placed must still be shipped; a suspended seller has no Seller Centre, so our team handles those. The owner is emailed about every move.
