@@ -104,7 +104,7 @@ cd apps/backend && <pm> run lint       # medusa lint
 cd apps/storefront && <pm> run lint    # eslint (flat config)
 ```
 
-### Test (backend only; the storefront has no test suite)
+### Test
 
 Run the suites from `apps/backend` — it defines no plain `test` script, so the root `<pm> run test` runs nothing there.
 
@@ -120,6 +120,16 @@ Single test — pass a path/pattern through to Jest, keeping `TEST_TYPE`:
 cd apps/backend && <pm> run test:unit -- src/modules/foo/__tests__/service.unit.spec.ts
 cd apps/backend && <pm> run test:unit -- -t "returns the cart"
 ```
+
+Browser tests (`apps/storefront/e2e/*.spec.ts`, Playwright): `e2e/run.mjs` makes a new database `petals_e2e`, builds and starts the shop (:8010), the backend (:9010) and admin (:9012), and runs them on a phone-sized screen, a computer and Firefox. Needs Postgres and Mailpit (`docker compose up -d`), and once `npx playwright install chromium firefox`.
+
+```bash
+cd apps/storefront && <pm> run test:e2e                    # everything, about 2 minutes
+cd apps/storefront && <pm> run test:e2e -- --serve         # leave the shop running, then in a second window:
+cd apps/storefront && npx playwright test -c e2e checkout  # one file, as often as you like
+```
+
+Logs, screenshots and traces of failures: `apps/storefront/e2e/.results/`.
 
 ### Database
 

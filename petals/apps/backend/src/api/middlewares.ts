@@ -735,10 +735,12 @@ export default defineMiddlewares({
       middlewares: [validateAndTransformBody(AddToWishlist)],
     },
     // Bags (#79): the account bag on every device, guest bag merged at sign-in, and bag limits.
+    // Bag and checkout limits count per signed-in shopper, not per IP: Indian mobile networks put many
+    // shoppers behind one address, and one checkout asks for delivery about 20 times.
     {
       method: ['POST'],
       matcher: '/store/v1/carts/mine',
-      middlewares: [authenticate('customer', ['session', 'bearer']), requireCurrentSession, rateLimit({ name: 'store-cart-mine', windowMs: MIN, max: 30 }), validateAndTransformBody(ClaimCart)],
+      middlewares: [authenticate('customer', ['session', 'bearer']), requireCurrentSession, rateLimit({ name: 'store-cart-mine', windowMs: MIN, max: 30, key: loginKey }), validateAndTransformBody(ClaimCart)],
     },
     {
       method: ['POST'],
@@ -760,12 +762,12 @@ export default defineMiddlewares({
     {
       method: ['GET'],
       matcher: '/store/v1/carts/:id/cod',
-      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-cart-cod', windowMs: MIN, max: 60 })],
+      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-cart-cod', windowMs: MIN, max: 60, key: loginKey })],
     },
     {
       method: ['POST'],
       matcher: '/store/v1/carts/:id/payment-method',
-      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-cart-payment-method', windowMs: MIN, max: 30 }), validateAndTransformBody(ChoosePaymentMethod)],
+      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-cart-payment-method', windowMs: MIN, max: 30, key: loginKey }), validateAndTransformBody(ChoosePaymentMethod)],
     },
     // Admin: cash on delivery for all of one seller's products (#89)
     {
@@ -802,7 +804,7 @@ export default defineMiddlewares({
     {
       method: ['GET'],
       matcher: '/store/v1/carts/:id/delivery',
-      middlewares: [authenticate('customer', ['session', 'bearer'], { allowUnauthenticated: true }), rateLimit({ name: 'store-cart-delivery', windowMs: MIN, max: 60 })],
+      middlewares: [authenticate('customer', ['session', 'bearer'], { allowUnauthenticated: true }), rateLimit({ name: 'store-cart-delivery', windowMs: MIN, max: 60, key: loginKey })],
     },
     // The "Order placed" page (#177): the signed-in owner only
     // The shopper's own orders (#181): one per checkout, package by package
@@ -826,7 +828,7 @@ export default defineMiddlewares({
     {
       method: ['GET'],
       matcher: '/store/v1/carts/:id/billing',
-      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-cart-billing', windowMs: MIN, max: 60 })],
+      middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-cart-billing', windowMs: MIN, max: 60, key: loginKey })],
     },
     // Saved addresses (#164): Indian addresses only, capped per account.
     {

@@ -1,3 +1,6 @@
 
 # TypeScript incremental build cache (rewritten by every typecheck)
 tsconfig.tsbuildinfo
+
+# Browser test logs, traces and reports (#66)
+e2e/.results

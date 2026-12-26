@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { removeAddress, saveAddress, setDefaultAddress, type AddressInput } from "@lib/data/account-addresses"
-import { MOBILE, PINCODE, STATES } from "@lib/seller/rules"
+import { MOBILE, normaliseMobile, PINCODE, STATES } from "@lib/seller/rules"
 import { Button } from "@modules/ui/components/button"
 import { Field } from "@modules/ui/components/field"
 import { FormErrorSummary, type FormError } from "@modules/ui/components/form-error-summary"
@@ -51,7 +51,7 @@ function toInput(a: SavedAddress): AddressInput {
 function validate(v: AddressInput): FormError[] {
   const e: FormError[] = []
   if (!v.first_name.trim()) e.push({ fieldId: "ad-first", message: "Enter the name for this address." })
-  if (!MOBILE.test(v.phone.replace(/[\s-]/g, "").replace(/^(\+91|91|0)/, ""))) e.push({ fieldId: "ad-phone", message: "Enter a 10-digit Indian mobile number." })
+  if (!MOBILE.test(normaliseMobile(v.phone))) e.push({ fieldId: "ad-phone", message: "Enter a 10-digit Indian mobile number." })
   if (v.address_1.trim().length < 5) e.push({ fieldId: "ad-line1", message: "Enter the house, street and area." })
   if (v.city.trim().length < 2) e.push({ fieldId: "ad-city", message: "Enter the city." })
   if (!PINCODE.test(v.postal_code.trim())) e.push({ fieldId: "ad-pin", message: "Enter a 6-digit PIN code." })

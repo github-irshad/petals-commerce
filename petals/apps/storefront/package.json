@@ -13,7 +13,8 @@
     "start": "next start -p 8000",
     "lint": "eslint .",
     "analyze": "ANALYZE=true next build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "node e2e/run.mjs"
   },
   "dependencies": {
     "@adyen/adyen-web": "^6.51.0",
@@ -42,6 +43,7 @@
   "devDependencies": {
     "@babel/core": "^7.29.21",
     "@medusajs/types": "2.22.7",
+    "@playwright/test": "1.66.1",
     "@types/lodash": "^4.17.28",
     "@types/node": "17.0.21",
     "@types/pg": "^8.11.0",
