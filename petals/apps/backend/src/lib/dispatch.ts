@@ -47,13 +47,21 @@ export const DispatchSettings = z
 export type DispatchSettingsType = z.infer<typeof DispatchSettings>
 
 /** `brand_config.dispatch_rules`: set by the admin, applies to every seller of the brand. */
-export const DispatchRules = z.object({ holidays: holidays(60) }).strict()
+export const DispatchRules = z
+  .object({
+    holidays: holidays(60),
+    /** Working hours a seller has to accept a new order before it is cancelled (#113, lifecycles §2 timers). */
+    accept_hours: z.number().int().min(1, "Give sellers at least 1 hour.").max(24, "Keep it to 24 working hours.").default(2),
+  })
+  .strict()
 export type DispatchRulesType = z.infer<typeof DispatchRules>
 
-export const DEFAULT_DISPATCH_RULES: DispatchRulesType = { holidays: [] }
+export const DEFAULT_DISPATCH_RULES: DispatchRulesType = { holidays: [], accept_hours: 2 }
 /** Until a seller saves their own settings. Packing days are then unknown (see `readyDays`). */
 export const DEFAULT_WORKING_DAYS = [1, 2, 3, 4, 5, 6]
 export const DEFAULT_CUT_OFF = "14:00"
+/** Working hours start here, India time: the accept window only runs between this and `CLOSES_AT`. */
+export const OPENS_AT = "10:00"
 /** Packages are handed over by the end of the working day, India time. */
 export const CLOSES_AT = "18:00"
 /** Days to dispatch when neither the product nor the seller says. */
@@ -77,7 +85,7 @@ export type DispatchCalendar = {
   courier_days_off: Set<string>
 }
 
-export function dispatchCalendar(settings: DispatchSettingsType | null, rules: DispatchRulesType = DEFAULT_DISPATCH_RULES): DispatchCalendar {
+export function dispatchCalendar(settings: DispatchSettingsType | null, rules: Pick<DispatchRulesType, "holidays"> = DEFAULT_DISPATCH_RULES): DispatchCalendar {
   const platform = rules.holidays.map((h) => h.date)
   return {
     working_days: settings?.working_days ?? DEFAULT_WORKING_DAYS,
@@ -132,6 +140,25 @@ export const dispatchDay = (placedAt: Date, days: number, cal: DispatchCalendar)
 
 /** The dispatch deadline: the end of that working day. */
 export const dispatchBy = (placedAt: Date, days: number, cal: DispatchCalendar): Date => istInstant(dispatchDay(placedAt, days, cal), CLOSES_AT)
+
+/**
+ * When a new order must be accepted (#113): `hours` working hours after
+ * `from`. Only 10:00 to 18:00 on the seller's working days counts, so an
+ * order placed at night or on a holiday waits for the next working morning.
+ */
+export function acceptBy(from: Date, hours: number, cal: DispatchCalendar): Date {
+  const works = isWorkingDay(cal)
+  let left = hours * 60 * 60 * 1000
+  let day = todayInIndia(from)
+  if (!works(day)) day = addCountedDays(day, 1, works)
+  for (;;) {
+    const start = Math.max(from.getTime(), istInstant(day, OPENS_AT).getTime())
+    const open = Math.max(0, istInstant(day, CLOSES_AT).getTime() - start)
+    if (open >= left) return new Date(start + left)
+    left -= open
+    day = addCountedDays(day, 1, works)
+  }
+}
 
 export type Vacation = { vacation_from?: string | null; vacation_until?: string | null }
 

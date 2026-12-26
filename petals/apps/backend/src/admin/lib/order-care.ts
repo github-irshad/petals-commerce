@@ -10,7 +10,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export type RefundRow = { id: string; order_id: string; kind: "cancellation" | "return"; method: "original" | "upi"; amount: number; currency_code: string; status: "pending" | "processing" | "refunded" | "failed" | "pending_payout"; attempts: number; error: string | null; upi_last4: string | null; payout_reference: string | null; refunded_at: string | null; created_at: string }
-export type CancellationRow = { id: string; order_id: string; status: "requested" | "cancelled" | "rejected"; stage: "placed" | "packed"; reason: string; reason_label: string; note: string | null; requested_by: "shopper" | "admin"; decision_note: string | null; created_at: string; decided_at: string | null }
+export type CancellationRow = { id: string; order_id: string; status: "requested" | "cancelled" | "rejected"; stage: "placed" | "packed"; reason: string; reason_label: string; note: string | null; requested_by: "shopper" | "admin" | "seller" | "system"; decision_note: string | null; created_at: string; decided_at: string | null }
 export type PackagePanel = { order_id: string; group_id: string; checkout_order_id: string; status: string; cod: boolean; allocation: number; currency_code: string; cancellable: boolean; cancellations: CancellationRow[]; refunds: RefundRow[] }
 
 export const REFUND_LABEL: Record<RefundRow["status"], string> = { pending: "Waiting", processing: "Refunding", refunded: "Refunded", failed: "Refund failed", pending_payout: "To pay out (UPI)" }

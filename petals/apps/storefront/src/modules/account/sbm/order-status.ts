@@ -3,6 +3,7 @@ import type { PackageStatus } from "@lib/data/my-orders"
 /** Badge colours per package status (design canvas "Account" orders). */
 export const BADGE: Record<PackageStatus, string> = {
   placed: "bg-ink text-surface-100",
+  accepted: "bg-ink text-surface-100",
   packed: "bg-ink text-surface-100",
   shipped: "bg-ink text-surface-100",
   delivered: "bg-[#e3eee6] text-[#2f6b45]",

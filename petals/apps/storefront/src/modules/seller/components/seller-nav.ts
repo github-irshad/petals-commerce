@@ -16,7 +16,7 @@ const I = {
 
 export const SELLER_SECTIONS: SellerSection[] = [
   { key: "dashboard", label: "Dashboard", short: "Home", href: "/seller/dashboard", icon: I.home, built: true },
-  { key: "orders", label: "Orders", href: "/seller/orders", icon: I.orders, built: false },
+  { key: "orders", label: "Orders", href: "/seller/orders", icon: I.orders, built: true },
   { key: "products", label: "Products", href: "/seller/products", icon: I.products, built: true },
   { key: "returns", label: "Returns", href: "/seller/returns", icon: I.returns, built: false },
   { key: "payouts", label: "Payouts and tax", href: "/seller/payouts", icon: I.payouts, built: false },

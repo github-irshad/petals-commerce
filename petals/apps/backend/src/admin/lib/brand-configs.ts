@@ -17,7 +17,7 @@ export type BrandConfig = {
   homepage: Partial<Record<HomeKey, string>> | null
   grievance_officer: { name: string; email: string; address: string } | null
   shipping_rules?: DeliveryRules | null
-  dispatch_rules?: { holidays: PlatformHoliday[] } | null
+  dispatch_rules?: { holidays: PlatformHoliday[]; accept_hours?: number } | null
   sales_channel?: { id: string; name: string } | null
   updated_at?: string
 }

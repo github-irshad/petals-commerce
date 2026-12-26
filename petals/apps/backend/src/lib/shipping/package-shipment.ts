@@ -82,6 +82,8 @@ export function trackedStatusOf(pkg: Pick<PackageInfo, "status">, shipment: Row 
   }
   if (shipment?.package_status) return shipment.package_status as TrackedStatus
   switch (pkg.status) {
+    case "accepted":
+      return "accepted"
     case "packed":
       return "ready_to_ship"
     case "shipped":

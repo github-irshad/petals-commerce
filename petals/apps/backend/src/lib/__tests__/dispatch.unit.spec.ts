@@ -1,5 +1,5 @@
 import { arrivalWindow, isoDate } from "../delivery/dates"
-import { awayUntil, dispatchBy, dispatchCalendar, dispatchDay, DispatchSettings, readyDays, SaveDispatchSettings, type DispatchSettingsType } from "../dispatch"
+import { acceptBy, awayUntil, dispatchBy, dispatchCalendar, dispatchDay, DispatchSettings, parseDispatchRules, readyDays, SaveDispatchSettings, type DispatchSettingsType } from "../dispatch"
 
 const S: DispatchSettingsType = { working_days: [1, 2, 3, 4, 5, 6], cut_off: "14:00", packing_days: 1, holidays: [] }
 const ist = (s: string) => new Date(`${s}+05:30`)
@@ -39,6 +39,30 @@ describe("dispatch deadlines (#116)", () => {
 
   it("is due at 6 pm India time", () => {
     expect(dispatchBy(ist("2026-12-18T10:00:00"), 0, dispatchCalendar(S)).toISOString()).toBe("2026-12-18T12:30:00.000Z")
+  })
+
+  it("counts the accept window only in the seller's working hours (#113)", () => {
+    const by = (placed: string, hours = 2, s: DispatchSettingsType = S, platform: string[] = []) =>
+      acceptBy(ist(placed), hours, dispatchCalendar(s, { holidays: platform.map((date) => ({ date, name: "Holiday" })) }))
+    expect(by("2026-12-18T11:15:00")).toEqual(ist("2026-12-18T13:15:00"))
+    // Before opening, and exactly up to closing
+    expect(by("2026-12-18T03:00:00")).toEqual(ist("2026-12-18T12:00:00"))
+    expect(by("2026-12-18T16:00:00")).toEqual(ist("2026-12-18T18:00:00"))
+    // Late in the day carries over; after closing waits for the next working day
+    expect(by("2026-12-18T17:00:00")).toEqual(ist("2026-12-19T11:00:00"))
+    expect(by("2026-12-19T17:30:00")).toEqual(ist("2026-12-21T11:30:00"))
+    expect(by("2026-12-18T23:30:00")).toEqual(ist("2026-12-19T12:00:00"))
+    // Days off and holidays never count, and a long window spans days
+    expect(by("2026-12-20T12:00:00")).toEqual(ist("2026-12-21T12:00:00"))
+    expect(by("2026-12-24T17:00:00", 2, S, ["2026-12-25"])).toEqual(ist("2026-12-26T11:00:00"))
+    expect(by("2026-12-18T10:00:00", 20)).toEqual(ist("2026-12-21T14:00:00"))
+  })
+
+  it("keeps rules saved before accept times existed, with 2 hours", () => {
+    const holidays = [{ date: "2026-12-25", name: "Christmas" }]
+    expect(parseDispatchRules({ holidays })).toEqual({ holidays, accept_hours: 2 })
+    expect(parseDispatchRules({ holidays, accept_hours: 4 }).accept_hours).toBe(4)
+    expect(parseDispatchRules({ holidays, accept_hours: 0 }).accept_hours).toBe(2)
   })
 
   it("uses the slower of the product's and the seller's time, or 3 days when neither is known", () => {

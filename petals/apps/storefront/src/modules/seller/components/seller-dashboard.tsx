@@ -8,12 +8,17 @@ function greeting(now = new Date()) {
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"
 }
 
-const todoHref = (t: DashboardTodo) => (t.kind === "agreement" ? "/seller/onboarding/agreement" : "/seller/products")
+const TODO_HREF: Partial<Record<DashboardTodo["kind"], string>> = {
+  agreement: "/seller/onboarding/agreement",
+  new_orders: "/seller/orders",
+  to_ship: "/seller/orders?tab=to_pack",
+}
+const todoHref = (t: DashboardTodo) => TODO_HREF[t.kind] ?? "/seller/products"
 
 /**
  * Seller Centre home (board #107, design canvas "Seller Centre · Dashboard"):
- * today's numbers, what needs attention, and the seller's standards. Order,
- * return and payout numbers arrive with their sprints; until then the page
+ * today's numbers, what needs attention, and the seller's standards. Return
+ * and payout numbers arrive with their sprints; until then the page
  * says so plainly instead of showing made-up zeros.
  */
 export function SellerDashboard({ d }: { d: Dashboard }) {
@@ -89,15 +94,26 @@ export function SellerDashboard({ d }: { d: Dashboard }) {
           )}
         </section>
 
-        <section aria-labelledby="soon-h" className="flex flex-col gap-2.5">
-          <h2 id="soon-h" className="text-label uppercase">
-            Orders, returns and payouts
+        <section aria-labelledby="orders-h" className="flex flex-col gap-2.5">
+          <h2 id="orders-h" className="text-label uppercase">
+            Orders
           </h2>
+          <dl className="grid grid-cols-3 border border-line bg-surface-0">
+            {([["New", d.orders.new, "new"], ["To pack", d.orders.to_pack, "to_pack"], ["Ready to ship", d.orders.ready_to_ship, "ready_to_ship"]] as const).map(([label, n, tab]) => (
+              <div key={tab} className="flex flex-col gap-1 border-r border-line p-4 last:border-r-0">
+                <dt className="text-[12px] leading-[18px] text-ink-muted">{label}</dt>
+                <dd className="text-[24px] font-medium leading-8 tabular-nums">
+                  <LocalizedClientLink href={`/seller/orders?tab=${tab}`} aria-label={`${label}: ${n}`} className="text-ink underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
+                    {n}
+                  </LocalizedClientLink>
+                </dd>
+              </div>
+            ))}
+          </dl>
           <div className="flex flex-col gap-2 border border-line bg-surface-0 p-4">
-            <CapsLabel>Coming with the shop launch</CapsLabel>
+            <CapsLabel>Coming soon</CapsLabel>
             <p className="text-body-s text-ink-muted">
-              New orders to accept, packing, returns, your next payout and your seller standards will show here once
-              shoppers can order from you.
+              Returns, your next payout and your seller standards will show here.
             </p>
           </div>
         </section>

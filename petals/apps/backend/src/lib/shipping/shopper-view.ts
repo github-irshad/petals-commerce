@@ -50,7 +50,7 @@ export function shipmentTracking(ship: Row | null | undefined): { number: string
 export function shipmentTimeline(status: string, steps: Step[], ship: Row | null | undefined): Step[] {
   if (!ship?.package_status || status === "cancelled" || status === "return_requested" || status === "returned") return steps
   const base = (key: string) => steps.find((s) => s.key === key)
-  const before = ["placed", "packed", "shipped"].map(base).filter((s): s is Step => !!s)
+  const before = ["placed", "accepted", "packed", "shipped"].map(base).filter((s): s is Step => !!s)
   const delivered = base("delivered")
   const outAt = at(ship.out_for_delivery_at)
   const failedAt = at(ship.failed_at)

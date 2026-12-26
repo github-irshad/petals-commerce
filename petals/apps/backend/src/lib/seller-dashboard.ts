@@ -4,13 +4,14 @@ import { POLICY_MODULE } from "../modules/policy"
 import type PolicyModuleService from "../modules/policy/service"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
+import { sellerOrderCounts } from "./seller-orders"
 import { findSellerStockLocation } from "./seller-stock-location"
 
 /** Low-stock warning at or below this many sellable units. */
 export const SELLER_LOW_STOCK_AT = 3
 
 export type DashboardTodo = {
-  kind: "agreement" | "sent_back" | "low_stock" | "drafts"
+  kind: "agreement" | "new_orders" | "to_ship" | "sent_back" | "low_stock" | "drafts"
   title: string
   text: string
   product_id?: string
@@ -42,7 +43,7 @@ const LOW_STOCK = `
 /**
  * Seller Centre home (board #107): the seller's catalogue numbers and what
  * needs them today. Every query filters by the signed-in seller and is
- * parameterised. Orders, returns, payouts and standards arrive with their
+ * parameterised. Returns, payouts and standards arrive with their
  * sprints (Seller S3 to S5); until then they are null and the page says so.
  */
 export async function getSellerDashboard(container: MedusaContainer, sellerId: string) {
@@ -51,13 +52,14 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
   const policies: PolicyModuleService = container.resolve(POLICY_MODULE)
   const locationId = await findSellerStockLocation(container, sellerId)
 
-  const [seller, counts, sentBack, low, current, signed] = await Promise.all([
+  const [seller, counts, sentBack, low, current, signed, orders] = await Promise.all([
     sellers.retrieveSeller(sellerId, { select: ["display_name", "city", "status"] }),
     knex.raw(`select coalesce(l.status, 'draft') as status, count(*)::int as n ${OWN} group by 1`, [sellerId]),
     knex.raw(`select p.id, p.title, l.sent_back_reason ${OWN} and l.status = 'sent_back' order by l.reviewed_at desc nulls last limit 5`, [sellerId]),
     locationId ? knex.raw(LOW_STOCK, [locationId, sellerId, SELLER_LOW_STOCK_AT]) : Promise.resolve({ rows: [] }),
     policies.currentVersion("seller_agreement"),
     sellers.listSellerAgreements({ seller_id: sellerId }, { order: { signed_at: "DESC" }, take: 1, select: ["version"] }),
+    sellerOrderCounts(container, sellerId),
   ])
 
   const products = { draft: 0, pending: 0, live: 0, sent_back: 0, inactive: 0 } as Record<string, number>
@@ -67,6 +69,13 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
   const todos: DashboardTodo[] = []
   if (current && signed[0]?.version !== current.version) {
     todos.push({ kind: "agreement", title: "Sign the updated seller agreement", text: `Version ${current.version} is in force. Read and accept it to keep selling.`, urgent: true })
+  }
+  if (orders.new > 0) {
+    todos.push({ kind: "new_orders", title: `Accept ${orders.new} new order${orders.new === 1 ? "" : "s"}`, text: "Orders you don't accept in time are cancelled and refunded.", urgent: true })
+  }
+  const toShip = orders.to_pack + orders.ready_to_ship
+  if (toShip > 0) {
+    todos.push({ kind: "to_ship", title: `${toShip} order${toShip === 1 ? "" : "s"} to ship`, text: "Pack them before their dispatch time.", urgent: false })
   }
   for (const r of sentBack.rows as { id: string; title: string; sent_back_reason: string | null }[]) {
     todos.push({ kind: "sent_back", title: `Mike sent back "${r.title}"`, text: r.sent_back_reason ?? "Open it to see what to change.", product_id: r.id, urgent: true })
@@ -88,9 +97,9 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
   return {
     seller: { name: seller.display_name, city: seller.city, status: seller.status },
     products: { ...products, total },
+    orders,
     todos,
     // Not built yet; each arrives with its sprint.
-    orders: null,
     returns: null,
     next_payout: null,
     standards: null,

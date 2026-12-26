@@ -80,7 +80,7 @@ medusaIntegrationTestRunner({
       expect(empty.seller).toEqual({ name: "Kochi Looms", city: "Kochi", status: "approved" })
       expect(empty.products.total).toBe(0)
       expect(empty.todos).toEqual([])
-      expect(empty).toMatchObject({ orders: null, returns: null, next_payout: null, standards: null })
+      expect(empty).toMatchObject({ orders: { new: 0, to_pack: 0, ready_to_ship: 0, shipped: 0, returns: 0, cancelled: 0 }, returns: null, next_payout: null, standards: null })
 
       const low = await create(seller, "Kasavu saree", 2)
       const plenty = await create(seller, "Silk saree", 40)
