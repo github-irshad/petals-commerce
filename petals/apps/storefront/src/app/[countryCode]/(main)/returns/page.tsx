@@ -1,15 +1,15 @@
-import { Metadata } from "next"
-
+import { metadataFor } from "@lib/util/seo"
 import { getStorePolicies } from "@lib/data/store-policies"
 import { PoliciesUnavailable, PolicyPage } from "@modules/policies/templates"
 
 export const dynamic = "force-static"
 export const revalidate = 60
 
-export const metadata: Metadata = {
+export const generateMetadata = metadataFor({
   title: "Return policy",
-  description: "How to return items and get a refund.",
-}
+  description: "Which products can be returned, for how long, and how refunds are paid.",
+  path: "/returns",
+})
 
 export default async function ReturnsPage(props: {
   params: Promise<{ countryCode: string }>

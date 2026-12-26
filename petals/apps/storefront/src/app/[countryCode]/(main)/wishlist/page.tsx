@@ -3,7 +3,7 @@ import { listWishlist } from "@lib/data/wishlist"
 import { buttonClasses, EmptyState, ErrorState, ProductCard, ProductGrid, ProductGridItem } from "@modules/ui"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
-export const metadata = { title: "Wishlist · Selected by Mike", robots: { index: false } }
+export const metadata = { title: "Wishlist", robots: { index: false } }
 
 /** Wishlist (board #165, design: Account › Wishlist): saved products, newest first, with Move to bag. */
 export default async function WishlistPage({ params }: { params: Promise<{ countryCode: string }> }) {

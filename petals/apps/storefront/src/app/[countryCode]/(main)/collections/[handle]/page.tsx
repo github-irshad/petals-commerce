@@ -5,6 +5,7 @@ import { getCollectionByHandle } from "@lib/data/collections"
 import CollectionTemplate from "@modules/collections/templates"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
 import { parseOptionValueIds } from "@lib/util/product-option-filters"
+import { pageMetadata } from "@lib/util/seo"
 
 type Props = {
   params: Promise<{ handle: string; countryCode: string }>
@@ -25,12 +26,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     notFound()
   }
 
-  const metadata = {
-    title: `${collection.title} | Medusa Store`,
-    description: `${collection.title} collection`,
-  } as Metadata
-
-  return metadata
+  return pageMetadata({
+    title: collection.title,
+    description: `${collection.title}: a collection hand-picked by Mike, sold by verified sellers.`,
+    countryCode: params.countryCode,
+    path: `/collections/${collection.handle}`,
+  })
 }
 
 export default async function CollectionPage(props: Props) {

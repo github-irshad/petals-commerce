@@ -19,7 +19,12 @@ const nextConfig = {
     return [
       {
         source: "/:path*",
-        headers: [{ key: "Link", value: '</.well-known/ucp>; rel="ucp"' }, ...commonHeaders],
+        headers: [
+          { key: "Link", value: '</.well-known/ucp>; rel="ucp"' },
+          ...commonHeaders,
+          // Staging and previews (#59): keep the whole site out of search. Read when the site is built.
+          ...(process.env.SEARCH_INDEXING === "off" ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] : []),
+        ],
       },
       {
         // Seller Centre gets a stricter one per request in src/middleware.ts (#50).

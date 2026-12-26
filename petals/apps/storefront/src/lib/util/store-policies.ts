@@ -45,59 +45,25 @@ export const getRegionPolicies = (
   }
 }
 
-const businessDays = (range: { min: number; max: number }) => ({
-  "@type": "QuantitativeValue",
-  minValue: range.min,
-  maxValue: range.max,
-  unitCode: "DAY",
-})
+/**
+ * Days a shopper can return a product, 0 when it can't be returned, null when
+ * we don't know. From the brand's own window and the product's own rule, as on
+ * the product page; the region values above are Medusa's and only fill the
+ * policy pages.
+ */
+export const returnDays = (returnable: boolean | undefined, windowDays: number | null | undefined): number | null => {
+  if (returnable === false) return 0
+  return returnable === undefined || windowDays == null ? null : windowDays
+}
 
-export const buildShippingDetails = (
-  policies: StorePolicies,
-  countryCode: string,
-  currencyCode: string
-) => ({
-  "@type": "OfferShippingDetails",
-  shippingRate: {
-    "@type": "MonetaryAmount",
-    value: policies.shippingRate,
-    currency: currencyCode.toUpperCase(),
-  },
-  shippingDestination: {
-    "@type": "DefinedRegion",
-    addressCountry: countryCode.toUpperCase(),
-  },
-  deliveryTime: {
-    "@type": "ShippingDeliveryTime",
-    handlingTime: businessDays(policies.handlingDays),
-    transitTime: businessDays(policies.transitDays),
-  },
-})
-
-export const buildReturnPolicy = (
-  policies: StorePolicies,
-  countryCode: string
-) => ({
-  "@type": "MerchantReturnPolicy",
-  applicableCountry: countryCode.toUpperCase(),
-  returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
-  merchantReturnDays: policies.returnWindowDays,
-  returnMethod: "https://schema.org/ReturnByMail",
-  returnFees: policies.freeReturns
-    ? "https://schema.org/FreeReturn"
-    : "https://schema.org/ReturnFeesCustomerResponsibility",
-})
-
-export const buildRegionsReturnPolicies = (regions: HttpTypes.StoreRegion[]) =>
-  regions.flatMap((region) => {
-    const policies = getRegionPolicies(region)
-    if (!policies) {
-      return []
-    }
-    return (region.countries ?? [])
-      .filter((country) => country.iso_2)
-      .map((country) => buildReturnPolicy(policies, country.iso_2!))
-  })
+/** schema.org return policy; undefined when unknown, so nothing is guessed. */
+export const buildReturnPolicy = (days: number | null, countryCode: string) => {
+  if (days === null) return undefined
+  const base = { "@type": "MerchantReturnPolicy", applicableCountry: countryCode.toUpperCase() }
+  return days > 0
+    ? { ...base, returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow", merchantReturnDays: days }
+    : { ...base, returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted" }
+}
 
 export const formatDayRange = ({ min, max }: { min: number; max: number }) =>
   min === max ? `${min}` : `${min}-${max}`

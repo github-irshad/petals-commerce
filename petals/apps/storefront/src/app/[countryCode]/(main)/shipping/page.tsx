@@ -1,5 +1,4 @@
-import { Metadata } from "next"
-
+import { metadataFor } from "@lib/util/seo"
 import { getStorePolicies } from "@lib/data/store-policies"
 import {
   PoliciesUnavailable,
@@ -10,10 +9,11 @@ import {
 export const dynamic = "force-static"
 export const revalidate = 60
 
-export const metadata: Metadata = {
+export const generateMetadata = metadataFor({
   title: "Shipping information",
-  description: "Shipping rates and delivery times.",
-}
+  description: "What delivery costs, how long it takes and why items from different sellers arrive separately.",
+  path: "/shipping",
+})
 
 export default async function ShippingPage(props: {
   params: Promise<{ countryCode: string }>

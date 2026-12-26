@@ -1,15 +1,15 @@
-import { Metadata } from "next"
-
+import { metadataFor } from "@lib/util/seo"
 import { STORE_NAME } from "@lib/util/site"
 import { PlaceholderNotice, PolicyPage } from "@modules/policies/templates"
 
 export const dynamic = "force-static"
 export const revalidate = 60
 
-export const metadata: Metadata = {
+export const generateMetadata = metadataFor({
   title: "Privacy policy",
-  description: `How ${STORE_NAME} collects and uses personal data.`,
-}
+  description: `What personal data ${STORE_NAME} collects, why, and what you can ask us to do with it.`,
+  path: "/privacy",
+})
 
 export default function PrivacyPage() {
   return (

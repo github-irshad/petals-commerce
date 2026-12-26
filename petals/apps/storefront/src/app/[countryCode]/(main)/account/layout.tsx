@@ -1,9 +1,13 @@
+import type { Metadata } from "next"
 import { hadSession } from "@lib/data/cookies"
 import { retrieveCustomer } from "@lib/data/customer"
 import { signInAgain } from "@lib/data/account-session"
 import AccountLayout from "@modules/account/templates/account-layout"
 import { Button } from "@modules/ui/components/button"
 import { SessionExpiredState } from "@modules/ui/components/states"
+
+/** Personal pages: never in search results. */
+export const metadata: Metadata = { robots: { index: false, follow: false } }
 
 export default async function AccountPageLayout({
   dashboard,

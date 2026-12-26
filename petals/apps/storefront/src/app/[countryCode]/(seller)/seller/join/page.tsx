@@ -1,9 +1,21 @@
 import { redirect } from "next/navigation"
+import { pageMetadata } from "@lib/util/seo"
 import { getSellerToken } from "@lib/seller/session"
 import { SignUpForm } from "@modules/seller/components/auth-forms"
 import { SellerShell } from "@modules/seller/components/seller-shell"
 
-export const metadata = { title: "Sell with us · Selected by Mike" }
+/** The one Seller Centre page that anyone may find in search. */
+export async function generateMetadata({ params }: { params: Promise<{ countryCode: string }> }) {
+  return {
+    ...pageMetadata({
+      title: "Sell with us",
+      description: "Apply to sell fashion, footwear, bags or beauty on Selected by Mike. Every seller is verified and every product is hand-picked.",
+      countryCode: (await params).countryCode,
+      path: "/seller/join",
+    }),
+    robots: { index: true, follow: true },
+  }
+}
 
 export default async function SellerJoin({ params }: { params: Promise<{ countryCode: string }> }) {
   const { countryCode } = await params

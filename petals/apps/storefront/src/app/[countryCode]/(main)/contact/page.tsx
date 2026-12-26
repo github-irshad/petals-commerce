@@ -1,15 +1,15 @@
-import { Metadata } from "next"
-
+import { metadataFor } from "@lib/util/seo"
 import { STORE_NAME } from "@lib/util/site"
 import { PlaceholderNotice, PolicyPage } from "@modules/policies/templates"
 
 export const dynamic = "force-static"
 export const revalidate = 60
 
-export const metadata: Metadata = {
-  title: "Contact",
-  description: `How to contact ${STORE_NAME}.`,
-}
+export const generateMetadata = metadataFor({
+  title: "Contact us",
+  description: `How to reach ${STORE_NAME} about an order, a delivery or a return.`,
+  path: "/contact",
+})
 
 export default function ContactPage() {
   return (

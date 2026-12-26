@@ -2,38 +2,37 @@ import { HttpTypes } from "@medusajs/types"
 import { isVariantInStock } from "./inventory"
 import { convertToLocale } from "./money"
 import { getPricedVariants } from "./product-structured-data"
-import { formatDayRange, getRegionPolicies } from "./store-policies"
 
 export const renderProductMarkdown = ({
   product,
   region,
   origin,
   countryCode,
+  brandName,
+  sellerName,
+  returnWithin,
 }: {
   product: HttpTypes.StoreProduct
   region: HttpTypes.StoreRegion
   origin: string
   countryCode: string
+  brandName: string | null
+  sellerName: string | null
+  returnWithin: number | null
 }) => {
   const base = `${origin}/${countryCode}`
   const productUrl = `${base}/products/${product.handle}`
   const currency = region.currency_code
-  const policies = getRegionPolicies(region)
   const optionTitles = new Map(
     (product.options ?? []).map((option) => [option.id, option.title])
   )
 
-  const policyLines = policies
-    ? `
-- Shipping: ${
-        policies.shippingRate === 0
-          ? "free"
-          : convertToLocale({ amount: policies.shippingRate, currency_code: currency })
-      }, ships in ${formatDayRange(policies.handlingDays)} business days, delivery ${formatDayRange(policies.transitDays)} business days
-- Returns: within ${policies.returnWindowDays} days of delivery, ${
-        policies.freeReturns ? "free return shipping" : "return shipping paid by the customer"
-      }`
-    : ""
+  const facts = [
+    brandName && `- Brand: ${brandName}`,
+    sellerName && `- Sold by: ${sellerName}`,
+    returnWithin !== null && `- Returns: ${returnWithin > 0 ? `within ${returnWithin} days of delivery` : "not returnable"}`,
+    "- Delivery: the charge depends on the pincode and is shown in the bag",
+  ].filter(Boolean)
 
   const variants = getPricedVariants(product)
   const variantRows = variants.map((variant) => {
@@ -53,7 +52,8 @@ export const renderProductMarkdown = ({
 ${product.description ?? ""}
 
 - URL: ${productUrl}
-- Availability: ${variants.some(isVariantInStock) ? "In stock" : "Out of stock"}${policyLines}
+- Availability: ${variants.some(isVariantInStock) ? "In stock" : "Out of stock"}
+${facts.join("\n")}
 
 ## Variants
 

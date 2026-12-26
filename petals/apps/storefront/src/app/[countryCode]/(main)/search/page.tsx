@@ -1,7 +1,6 @@
 import { Metadata } from "next"
 import { listCategories } from "@lib/data/categories"
 import { listShopProducts } from "@lib/data/shop"
-import { STORE_NAME } from "@lib/util/site"
 import { buildFilters } from "@modules/catalogue/build-filters"
 import { Listing, PAGE_SIZE, parsePage, parseSort } from "@modules/catalogue/listing"
 import SearchBox from "@modules/catalogue/search-box"
@@ -16,7 +15,7 @@ const getQuery = (q?: string | string[]) => ((Array.isArray(q) ? q[0] : q) ?? ""
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const q = getQuery((await props.searchParams).q)
-  return { title: q ? `"${q}" · Search · ${STORE_NAME}` : `Search · ${STORE_NAME}`, robots: { index: false, follow: true } }
+  return { title: q ? `"${q}" · Search` : "Search", robots: { index: false, follow: true } }
 }
 
 /**

@@ -1,6 +1,6 @@
 import { NewsletterAction } from "@modules/home/newsletter-action"
 
-export const metadata = { title: "Unsubscribe · Weekly picks", robots: { index: false } }
+export const metadata = { title: "Unsubscribe from weekly picks", robots: { index: false } }
 
 /** Weekly picks: the link from the email (board #94). */
 export default async function Page({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
