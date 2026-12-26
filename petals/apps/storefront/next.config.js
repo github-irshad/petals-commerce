@@ -9,6 +9,13 @@ checkEnvVariables()
 const S3_HOSTNAME = process.env.MEDUSA_CLOUD_S3_HOSTNAME
 const S3_PATHNAME = process.env.MEDUSA_CLOUD_S3_PATHNAME
 
+const isProduction = process.env.NODE_ENV === "production"
+// Photos from MinIO on this computer: always in development; for a production build only when asked (browser tests).
+const localPhotos = !isProduction || process.env.ALLOW_LOCAL_PHOTOS === "true"
+if (!localPhotos && !process.env.NEXT_PUBLIC_MEDIA_HOSTNAME && !S3_HOSTNAME) {
+  console.warn("NEXT_PUBLIC_MEDIA_HOSTNAME is not set: product photos will not load.")
+}
+
 /**
  * @type {import('next').NextConfig}
  */
@@ -61,26 +68,22 @@ const nextConfig = {
     ignoreBuildErrors: true,
   },
   images: {
-    unoptimized: true,
+    // Phones get a resized WebP instead of the full photo (EC-261). WebP only: making AVIF takes
+    // several times the CPU, and the shop shares a small server with the backend.
+    formats: ["image/webp"],
+    qualities: [75],
+    // Stored photos are at most 2000 px wide (src/lib/product-images.ts in the backend).
+    deviceSizes: [420, 640, 828, 1080, 1440, 1920],
+    // A changed photo gets a new address, so resized copies can be kept for a month.
+    minimumCacheTTL: 60 * 60 * 24 * 31,
+    maximumDiskCacheSize: 1_000_000_000,
+    maximumResponseBody: 15_000_000,
+    // Only our own photos: anything listed here can be resized by anyone, at our server's cost.
     remotePatterns: [
-      {
-        protocol: "http",
-        hostname: "localhost",
-      },
-      // Local MinIO (product photos, #30); never in production builds
-      ...(process.env.NODE_ENV !== "production" ? [{ protocol: "http", hostname: "127.0.0.1" }] : []),
       // The public media bucket in each environment, e.g. https://media.selectedbymike.in
       ...(process.env.NEXT_PUBLIC_MEDIA_HOSTNAME
         ? [{ protocol: "https", hostname: process.env.NEXT_PUBLIC_MEDIA_HOSTNAME }]
         : []),
-      {
-        protocol: "https",
-        hostname: "*.s3.*.amazonaws.com",
-      },
-      {
-        protocol: "https",
-        hostname: "*.s3.amazonaws.com",
-      },
       ...(S3_HOSTNAME && S3_PATHNAME
         ? [
             {
@@ -90,7 +93,17 @@ const nextConfig = {
             },
           ]
         : []),
+      // Local MinIO (#30) and Medusa's old sample photos; never on a deployed shop
+      ...(!localPhotos
+        ? []
+        : [
+            { protocol: "http", hostname: "localhost" },
+            { protocol: "http", hostname: "127.0.0.1" },
+            { protocol: "https", hostname: "*.s3.*.amazonaws.com" },
+          ]),
     ],
+    // Next refuses to fetch from this computer's own addresses, where MinIO runs.
+    dangerouslyAllowLocalIP: localPhotos,
   },
 }
 
