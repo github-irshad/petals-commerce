@@ -49,10 +49,10 @@
         "e2e/**/*.{ts,mjs}",
         "*.js"
       ],
-      "playwright": {
-        "config": "e2e/playwright.config.ts",
-        "entry": "e2e/*.spec.ts"
-      }
+      "entry": [
+        "e2e/{playwright.config,*.spec}.ts"
+      ],
+      "playwright": false
     }
   }
 }
