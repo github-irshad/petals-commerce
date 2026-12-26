@@ -33,6 +33,7 @@ const BASE_HELP: [string, string][] = [
   ["title", "Product name, on the first row of each product. Leave product columns blank on the extra variant rows."],
   ["price, mrp", "Whole rupees. The price can't be above the MRP."],
   ["stock", "How many you have. Leave blank for 0."],
+  ["weight_g, length_cm, width_cm, height_cm", "One item packed and ready to ship: whole grams and centimetres. Optional, but the delivery charge is an estimate until you add them."],
   ["brand, description, hs_code", "Optional. hs_code is the 4, 6 or 8 digit HSN code."],
   ["generic_name … care_address", "The legal label (Legal Metrology). Needed before a product can go for review; you can also add it later."],
 ]

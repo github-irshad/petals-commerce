@@ -63,15 +63,15 @@ medusaIntegrationTestRunner({
     })
 
     const HEADER =
-      "product_ref,title,description,brand,hs_code,pick_note,Size,Colour,sku,price,mrp,stock,Fabric,Fit,Sleeve,Care,generic_name,manufacturer_name,manufacturer_address,country_of_origin,net_quantity,net_quantity_unit,care_name,care_phone,care_email,care_address,importer_name,importer_address"
-    const line = (cells: Record<number, string>) => Array.from({ length: 28 }, (_, i) => cells[i] ?? "").join(",")
+      "product_ref,title,description,brand,hs_code,pick_note,Size,Colour,sku,price,mrp,stock,weight_g,length_cm,width_cm,height_cm,Fabric,Fit,Sleeve,Care,generic_name,manufacturer_name,manufacturer_address,country_of_origin,net_quantity,net_quantity_unit,care_name,care_phone,care_email,care_address,importer_name,importer_address"
+    const line = (cells: Record<number, string>) => Array.from({ length: 32 }, (_, i) => cells[i] ?? "").join(",")
     const CSV = [
       HEADER,
       // K1: two sizes, brand, details and legal label
-      line({ 0: "K1", 1: "Handloom kurta", 3: "Kochi Looms", 4: "6211", 6: "M", 8: "KL-K1-M", 9: "1450", 10: "1600", 11: "5", 12: "Cotton", 13: "Regular", 16: "Kurta", 17: "Kochi Looms", 18: "Kochi Kerala", 19: "IN", 20: "1", 21: "piece", 22: "Kochi Looms", 23: "9847012345", 24: "care@kochilooms.test", 25: "Kochi Kerala" }),
+      line({ 0: "K1", 1: "Handloom kurta", 3: "Kochi Looms", 4: "6211", 6: "M", 8: "KL-K1-M", 9: "1450", 10: "1600", 11: "5", 12: "400", 13: "30", 14: "25", 15: "5", 16: "Cotton", 17: "Regular", 20: "Kurta", 21: "Kochi Looms", 22: "Kochi Kerala", 23: "IN", 24: "1", 25: "piece", 26: "Kochi Looms", 27: "9847012345", 28: "care@kochilooms.test", 29: "Kochi Kerala" }),
       line({ 0: "K1", 6: "L", 8: "KL-K1-L", 9: "1450", 10: "1600", 11: "3" }),
       // bad: price above MRP
-      line({ 0: "BAD", 1: "Pricey shirt", 6: "M", 9: "2000", 10: "1500", 12: "Linen" }),
+      line({ 0: "BAD", 1: "Pricey shirt", 6: "M", 9: "2000", 10: "1500", 16: "Linen" }),
       // bad: fabric missing (required)
       line({ 0: "NOFAB", 1: "Plain tee", 6: "S", 9: "500", 10: "500" }),
     ].join("\n")
@@ -101,6 +101,9 @@ medusaIntegrationTestRunner({
 
       const product = (await api.get(`/seller/v1/products/${id}`, seller)).data.product
       expect(product.variants.map((v: { title: string }) => v.title).sort()).toEqual(["L", "M"])
+      const size = (t: string) => product.variants.find((v: { title: string }) => v.title === t)
+      expect(size("M")).toMatchObject({ weight: 400, length: 30, width: 25, height: 5 })
+      expect(size("L").weight).toBeNull()
       const attrs = (await api.get(`/seller/v1/products/${id}/attributes`, seller)).data.attributes
       expect(attrs.find((a: { code: string }) => a.code === "fabric").value).toBe("Cotton")
       const legal = (await api.get(`/seller/v1/products/${id}/declaration`, seller)).data

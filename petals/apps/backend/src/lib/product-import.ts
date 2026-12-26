@@ -1,6 +1,7 @@
 import { z } from "@medusajs/framework/zod"
 import { buildAttributeSchema, type AttributeDef, type ResolvedAttributeSet } from "./attributes"
 import { SaveDeclaration } from "./declaration-validator"
+import type { PackageSize } from "./package-size"
 import { SetProductBrand } from "./product-brand"
 import { SellerCreateProduct } from "../api/seller/v1/validators"
 
@@ -17,7 +18,9 @@ export const MAX_IMPORT_ROWS = 500
 export const MAX_IMPORT_PRODUCTS = 100
 
 const BASE = ["product_ref", "title", "description", "brand", "hs_code", "pick_note"] as const
-const VARIANT = ["sku", "price", "mrp", "stock"] as const
+const VARIANT = ["sku", "price", "mrp", "stock", "weight_g", "length_cm", "width_cm", "height_cm"] as const
+/** Packed weight and size (#207): optional columns, so older files still import. */
+const PACKAGE = { weight: "weight_g", length: "length_cm", width: "width_cm", height: "height_cm" } as const
 const LEGAL = [
   "generic_name",
   "manufacturer_name",
@@ -218,7 +221,15 @@ export function planImport(text: string, set: ResolvedAttributeSet, categoryId: 
       else if (Number.isInteger(price) && price > mrp) err(r.n, "price: The selling price can't be above the MRP.")
       if (!Number.isInteger(stock)) err(r.n, "stock: Enter a whole number, or leave it blank for 0.")
       else if (set.tracks_batches && stock > 0) err(r.n, "stock: This category counts stock by batch. Leave stock blank and add batches after the import.")
-      return { row: r.n, values, sku: r.get("sku"), price, mrp, quantity: Number.isInteger(stock) ? stock : 0 }
+      const size: PackageSize = {}
+      for (const [k, col] of Object.entries(PACKAGE) as [keyof typeof PACKAGE, string][]) {
+        const raw = r.get(col)
+        if (!raw) continue
+        const n = int(raw)
+        if (Number.isInteger(n)) size[k] = n
+        else err(r.n, `${col}: Enter a whole number in ${k === "weight" ? "grams" : "centimetres"}, or leave it blank.`)
+      }
+      return { row: r.n, size, values, sku: r.get("sku"), price, mrp, quantity: Number.isInteger(stock) ? stock : 0 }
     })
 
     const options = optionTitles.map((t, i) => ({ title: t, values: Array.from(new Set(variants.map((v) => v.values[i]))) }))
@@ -235,6 +246,7 @@ export function planImport(text: string, set: ResolvedAttributeSet, categoryId: 
         options: Object.fromEntries(optionTitles.map((t, i) => [t, v.values[i]])),
         price: v.price,
         quantity: v.quantity,
+        ...v.size,
       })),
     }
     const parsed = SellerCreateProduct.safeParse(body)
@@ -242,7 +254,7 @@ export function planImport(text: string, set: ResolvedAttributeSet, categoryId: 
       for (const i of parsed.error.issues) {
         const [k, idx, field] = i.path as (string | number)[]
         const row = k === "variants" && typeof idx === "number" ? variants[idx]?.row ?? first.n : first.n
-        const col = k === "variants" ? (field === "quantity" ? "stock" : field === "options" ? optionTitles.join("/") : String(field ?? "variants")) : String(k ?? "")
+        const col = k === "variants" ? (field === "quantity" ? "stock" : String(field) in PACKAGE ? PACKAGE[field as keyof typeof PACKAGE] : field === "options" ? optionTitles.join("/") : String(field ?? "variants")) : String(k ?? "")
         err(row, `${col ? `${col}: ` : ""}${i.message}`)
       }
     }

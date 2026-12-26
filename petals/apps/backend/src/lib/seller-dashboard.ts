@@ -11,7 +11,7 @@ import { findSellerStockLocation } from "./seller-stock-location"
 export const SELLER_LOW_STOCK_AT = 3
 
 export type DashboardTodo = {
-  kind: "agreement" | "new_orders" | "to_ship" | "sent_back" | "low_stock" | "drafts"
+  kind: "agreement" | "new_orders" | "to_ship" | "sent_back" | "low_stock" | "package_size" | "drafts"
   title: string
   text: string
   product_id?: string
@@ -40,6 +40,17 @@ const LOW_STOCK = `
   order by available, p.title
   limit 6`
 
+// Live variants with no packed weight or size: delivery guesses their weight (#207).
+const NO_PACKAGE = `
+  select count(distinct p.id)::int as n
+  from seller_seller_product_product sp
+  join product p on p.id = sp.product_id and p.deleted_at is null
+  join product_product_product_approval_listing pl on pl.product_id = p.id and pl.deleted_at is null
+  join listing l on l.id = pl.listing_id and l.deleted_at is null and l.status = 'live'
+  join product_variant pv on pv.product_id = p.id and pv.deleted_at is null
+  where sp.seller_id = ? and sp.deleted_at is null
+    and not coalesce(pv.weight > 0 and pv.length > 0 and pv.width > 0 and pv.height > 0, false)`
+
 /**
  * Seller Centre home (board #107): the seller's catalogue numbers and what
  * needs them today. Every query filters by the signed-in seller and is
@@ -52,7 +63,7 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
   const policies: PolicyModuleService = container.resolve(POLICY_MODULE)
   const locationId = await findSellerStockLocation(container, sellerId)
 
-  const [seller, counts, sentBack, low, current, signed, orders] = await Promise.all([
+  const [seller, counts, sentBack, low, current, signed, orders, noPackage] = await Promise.all([
     sellers.retrieveSeller(sellerId, { select: ["display_name", "city", "status"] }),
     knex.raw(`select coalesce(l.status, 'draft') as status, count(*)::int as n ${OWN} group by 1`, [sellerId]),
     knex.raw(`select p.id, p.title, l.sent_back_reason ${OWN} and l.status = 'sent_back' order by l.reviewed_at desc nulls last limit 5`, [sellerId]),
@@ -60,6 +71,7 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
     policies.currentVersion("seller_agreement"),
     sellers.listSellerAgreements({ seller_id: sellerId }, { order: { signed_at: "DESC" }, take: 1, select: ["version"] }),
     sellerOrderCounts(container, sellerId),
+    knex.raw(NO_PACKAGE, [sellerId]),
   ])
 
   const products = { draft: 0, pending: 0, live: 0, sent_back: 0, inactive: 0 } as Record<string, number>
@@ -89,6 +101,10 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
       product_id: r.product_id,
       urgent: r.available === 0,
     })
+  }
+  const unsized = (noPackage.rows as { n: number }[])[0]?.n ?? 0
+  if (unsized > 0) {
+    todos.push({ kind: "package_size", title: `Add package weight and size to ${unsized} product${unsized === 1 ? "" : "s"}`, text: "Until then delivery is charged on an estimate, which may not match what the courier bills.", urgent: false })
   }
   if (products.draft > 0) {
     todos.push({ kind: "drafts", title: `${products.draft} draft${products.draft === 1 ? "" : "s"} not sent for review`, text: "Finish the details and send them to Mike.", urgent: false })

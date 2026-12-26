@@ -146,6 +146,9 @@ const ProductPreview = ({ productId }: { productId: string }) => {
           <Text key={v.id} size="small">
             {v.title}
             {v.sku ? ` · ${v.sku}` : ""} · {v.prices?.map((pr) => formatPrice(pr.amount, pr.currency_code)).join(", ") || "no price"}
+            <span className="text-ui-fg-subtle block">
+              Packed: {v.weight ? `${v.weight} g` : "no weight"} · {v.length && v.width && v.height ? `${v.length} × ${v.width} × ${v.height} cm` : "no size"}
+            </span>
           </Text>
         ))}
       </div>
