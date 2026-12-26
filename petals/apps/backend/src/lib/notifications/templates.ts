@@ -12,6 +12,9 @@ export const SELLER_TEMPLATES = [
   "seller-new-order",
   "seller-order-cancelled",
   "seller-return-request",
+  "seller-change-requested",
+  "seller-change-decided",
+  "seller-account-notice",
   "seller-email-code",
   "newsletter-confirm",
   "shopper-otp-dev",
@@ -33,6 +36,9 @@ const esc = (v: unknown) =>
 const str = (v: unknown, max = 300) => String(v ?? "").slice(0, max)
 
 const centre = () => (process.env.SELLER_CENTRE_URL || "http://localhost:8000/in/seller").replace(/\/$/, "")
+
+/** What a seller asked to change (#131), in words. */
+const CHANGE_WORDS: Record<string, string> = { bank: "bank account", business: "business", close: "account" }
 
 type Rendered = { subject: string; text: string; html: string; short: string }
 
@@ -234,6 +240,46 @@ export function renderTemplate(template: string, data: Record<string, unknown>):
         [`A shopper wants to return something from order ${str(data.order_number, 40)}. ${data.reply_by ? `Reply by ${whenIn(new Date(str(data.reply_by, 40)).toISOString(), true)}` : "Reply within 24 hours"}, or our team decides for you.`],
         { label: "Review the return", path: `/returns${/^rreq_[A-Za-z0-9]{1,60}$/.test(str(data.return_id, 80)) ? `/${str(data.return_id, 80)}` : ""}` }
       )
+    case "seller-change-requested": {
+      const what = CHANGE_WORDS[str(data.kind, 20)] ?? "account"
+      const last4 = str(data.last4, 4).replace(/\D/g, "")
+      return message(
+        data.kind === "close" ? "You asked to close your seller account" : `Your ${what} change is being checked`,
+        [
+          data.kind === "bank"
+            ? `Someone signed in to your account asked to send payouts to a new bank account${last4 ? ` ending ${last4}` : ""}. Payouts are on hold for at least 24 hours while our team checks it.`
+            : data.kind === "close"
+              ? "Your products are off sale. Our team closes the account once every payout is settled."
+              : "Our team checks your new business details. Your current details stay on invoices until then.",
+          "If this wasn't you, cancel it in Settings, change your password and contact seller support right away.",
+        ],
+        { label: "Open Settings", path: "/settings" }
+      )
+    }
+    case "seller-change-decided": {
+      const what = CHANGE_WORDS[str(data.kind, 20)] ?? "account"
+      const closed = data.kind === "close"
+      if (data.approved) {
+        return message(
+          closed ? "Your seller account is closed" : `Your new ${what} details are in use`,
+          [closed ? "Your seller account is closed. We keep the order and invoice records the law asks for. Contact seller support if you want to sell again." : `Our team checked your new ${what} details. They are in use from now.`],
+          { label: "Open Seller Centre", path: closed ? "" : "/settings" }
+        )
+      }
+      return message(
+        closed ? "We couldn't close your account yet" : `Your ${what} change wasn't accepted`,
+        [closed ? "Your account stays open." : `Your current ${what} details stay in use.`, ...(data.note ? [`Reason: ${str(data.note, 1000)}`] : [])],
+        { label: "Open Settings", path: "/settings" }
+      )
+    }
+    case "seller-account-notice": {
+      const pickup = data.what === "pickup"
+      return message(
+        pickup ? "Your pickup address was changed" : "Your Seller Centre password was changed",
+        [pickup ? "Couriers now collect your orders from the new address." : "Use the new password the next time you sign in.", "If this wasn't you, contact seller support right away."],
+        { label: "Open Settings", path: "/settings" }
+      )
+    }
     case "seller-email-code": {
       const code = str(data.code, 6)
       return message(

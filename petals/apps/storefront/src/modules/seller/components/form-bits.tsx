@@ -114,6 +114,16 @@ export function Chips({
   )
 }
 
+/** One titled block of Settings. */
+export function SettingsCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 border border-line bg-surface-0 p-4 sm:p-6">
+      <h2 className="text-[17px] font-semibold leading-6">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
 /** Note box from the design (tinted panel with an icon). */
 export function Note({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "ok" | "alert" }) {
   return (

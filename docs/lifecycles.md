@@ -290,7 +290,7 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 
 | Thing | Statuses | Where |
 |---|---|---|
-| Seller | draft, submitted, in_review, needs_changes, approved, restricted, paused, suspended | backend-schema §3.3 (built) |
+| Seller | draft, submitted, in_review, needs_changes, approved, restricted, paused, suspended, closed (§13) | backend-schema §3.3 (built) |
 | Seller user | invited, active, disabled | backend-schema §3.3 (built) |
 | Listing (product approval) | draft, pending, live, sent_back, inactive | backend-schema §4.1 |
 | Support ticket | new, acknowledged, waiting, resolved, escalated (built, §12) | backend-schema §5.3 |
@@ -350,3 +350,16 @@ One model for grievances and reported problems (`support_ticket`, backend-schema
 | `new`, `acknowledged`, `waiting` | `escalated` | Shopper | Problems only: opens a linked grievance (`escalated_to_id` / `escalated_from_id`) with its own 48-hour and one-month dates and the acknowledgement email |
 
 Replies are refused on `resolved` (reopen first) and `escalated` tickets (the grievance carries on). A resolved ticket's resolution note can't change. A shopper reply on a `new` or `acknowledged` ticket leaves the status as it is. Admin sees open tickets (`new`, `acknowledged`, `waiting`) past either due date as overdue.
+
+## 13. Seller settings change (board #131)
+
+A trading seller's bank account, business details and closing the account go through our team (`seller_change`, one waiting request per kind). Until approval the current details stay in force.
+
+| From | To | Who | Rule |
+|---|---|---|---|
+| – | `pending` | Seller (owner) | Bank and close need the password again. Bank: payouts on hold for 24 hours and until decided. Close: refused while an order isn't delivered, a return window is running, or a return, claim or refund is open; products come off sale at once |
+| `pending` | `approved` | Admin | The new details apply and a `seller_check` row records the check. Close: blockers are checked again, our team confirms payouts are settled, the seller becomes `closed` |
+| `pending` | `rejected` | Admin | Reason required, shown to the seller |
+| `pending` | `cancelled` | Seller (owner) | A bank change's 24-hour hold still runs out |
+
+`closed` ends access to Seller Centre. Orders, invoices, bank and tax records stay. The owner is emailed about every request, decision, password change and pickup address change, whatever channels they chose.

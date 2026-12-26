@@ -59,6 +59,7 @@ import { SellerProductsQuery } from '../lib/seller-product-list'
 import { SetProductBrand, StoreBrandsQuery } from '../lib/product-brand'
 import { AddBatch, UpdateBatch } from '../lib/batch-validators'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
+import { AdminSellerChangeDecision, AdminSellerChangesQuery, SellerBusinessChange, SellerChangePassword, SellerCloseAccount } from '../lib/seller-changes'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { loginKey, rateLimit, visitorKey } from '../lib/rate-limit'
 import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
@@ -72,10 +73,12 @@ import { AddToWishlist, WishlistQuery } from '../lib/wishlist'
 import { DeliveryCheckQuery } from '../lib/delivery'
 import { cartLimits, ClaimCart } from '../lib/shopper-cart'
 import {
+  SellerBankChange,
   SellerBankStep,
   SellerBusinessStep,
   SellerDocumentProfile,
   SellerDocumentUpload,
+  SellerPickupChange,
   SellerPickupStep,
   SellerRegister,
 } from './seller/v1/onboarding/validators'
@@ -484,6 +487,36 @@ export default defineMiddlewares({
       matcher: '/seller/v1/settings/dispatch',
       middlewares: [validateAndTransformBody(SellerDispatchSettings)],
     },
+    // Bank, business, pickup, password and closing (#131). The ones that ask for
+    // the password share one count per login, so it can't be guessed across them.
+    ...(
+      [
+        ['/seller/v1/settings/bank', SellerBankChange],
+        ['/seller/v1/settings/password', SellerChangePassword],
+        ['/seller/v1/settings/close', SellerCloseAccount],
+      ] as const
+    ).map(([matcher, schema]) => ({
+      method: ['POST' as const],
+      matcher,
+      middlewares: [rateLimit({ name: 'seller-password-check', windowMs: 15 * 60 * 1000, max: 10, key: loginKey }), validateAndTransformBody(schema)],
+    })),
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/settings/business',
+      middlewares: [rateLimit({ name: 'seller-settings-change', windowMs: 60 * 60 * 1000, max: 30 }), validateAndTransformBody(SellerBusinessChange)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/settings/pickup-address',
+      middlewares: [rateLimit({ name: 'seller-settings-change', windowMs: 60 * 60 * 1000, max: 30 }), validateAndTransformBody(SellerPickupChange)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/settings/changes/:id/cancel',
+      middlewares: [rateLimit({ name: 'seller-settings-change', windowMs: 60 * 60 * 1000, max: 30 })],
+    },
+    { method: ['GET'], matcher: '/admin/v1/seller-changes', middlewares: [validateAndTransformQuery(AdminSellerChangesQuery, {})] },
+    { method: ['POST'], matcher: '/admin/v1/seller-changes/:id/decision', middlewares: [validateAndTransformBody(AdminSellerChangeDecision)] },
     // Sales (price lists) never above MRP (board #31)
     { method: ['POST'], matcher: '/admin/price-lists', middlewares: [saleWithinMrp] },
     { method: ['POST'], matcher: '/admin/price-lists/:id/prices/batch', middlewares: [saleWithinMrp] },

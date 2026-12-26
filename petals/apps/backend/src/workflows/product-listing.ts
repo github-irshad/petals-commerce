@@ -77,6 +77,9 @@ const moveListingStep = createStep(
       if (input.move === "submit" && seller.status !== "approved") {
         throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Your seller account must be approved before products can go for review.")
       }
+      if (input.move === "submit" && (await sellers.listSellerChanges({ seller_id: input.seller_id, kind: "close", status: "pending" }, { select: ["id"], take: 1 })).length) {
+        throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "You asked to close your account. Cancel that in Settings to sell again.")
+      }
     }
     if (input.move === "send_back" && !input.reason?.trim()) {
       throw new MedusaError(MedusaError.Types.INVALID_DATA, "Say why, so the seller can fix it.")

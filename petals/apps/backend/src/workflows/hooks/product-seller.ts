@@ -35,8 +35,8 @@ createProductsWorkflow.hooks.productsCreated(
     if (!seller) {
       throw new MedusaError(MedusaError.Types.INVALID_DATA, "That seller doesn't exist.")
     }
-    if (seller.status === "suspended") {
-      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "A suspended seller can't add products.")
+    if (["suspended", "closed"].includes(seller.status)) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "A suspended or closed seller can't add products.")
     }
 
     const link = container.resolve(ContainerRegistrationKeys.LINK)

@@ -29,7 +29,7 @@ export const SellerSelect = ({
         </Select.Trigger>
         <Select.Content>
           {sellers.map((s) => (
-            <Select.Item key={s.id} value={s.id} disabled={s.status === "suspended"}>
+            <Select.Item key={s.id} value={s.id} disabled={["suspended", "closed"].includes(s.status)}>
               {s.display_name} {s.status !== "approved" ? `(${s.status.replace("_", " ")})` : ""}
             </Select.Item>
           ))}

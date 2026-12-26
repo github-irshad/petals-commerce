@@ -2,17 +2,18 @@
 
 import { FormEvent, useState } from "react"
 import { Field } from "@modules/ui"
-import { savePickupAddress, type AddressInput } from "@lib/seller/actions"
+import { savePickupAddress } from "@lib/seller/actions"
+import type { AddressInput } from "@lib/seller/clean"
 import { STATES } from "@lib/seller/rules"
 import type { Address, Onboarding } from "@lib/seller/types"
 import { FormFeedback, SelectField, StepActions, useSellerForm } from "./form-bits"
 import { FormCard } from "./step-header"
 
-const empty: AddressInput = { contact_name: "", phone: "", address_1: "", address_2: "", landmark: "", city: "", state: "", pincode: "" }
-const fromSaved = (a: Address | null): AddressInput =>
-  a ? { ...a, address_2: a.address_2 ?? "", landmark: a.landmark ?? "" } : { ...empty }
+export const emptyAddress: AddressInput = { contact_name: "", phone: "", address_1: "", address_2: "", landmark: "", city: "", state: "", pincode: "" }
+export const fromSaved = (a: Address | null): AddressInput =>
+  a ? { ...a, address_2: a.address_2 ?? "", landmark: a.landmark ?? "" } : { ...emptyAddress }
 
-function AddressFields({
+export function AddressFields({
   prefix,
   value,
   onChange,
