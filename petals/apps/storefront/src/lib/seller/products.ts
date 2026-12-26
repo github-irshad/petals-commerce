@@ -12,6 +12,12 @@ export type SellerVariant = {
   stock: number | null
   fees: number | null
   you_get: number | null
+  /** Packed weight in grams and size in cm (#207). */
+  weight: number | null
+  length: number | null
+  width: number | null
+  height: number | null
+  package_missing: boolean
 }
 export type SellerProduct = {
   id: string

@@ -95,10 +95,11 @@ medusaIntegrationTestRunner({
 
       const d = (await api.get("/seller/v1/dashboard", seller)).data.dashboard
       expect(d.products).toMatchObject({ total: 4, live: 2, sent_back: 1, draft: 1, pending: 0 })
-      expect(d.todos.map((t: { kind: string }) => t.kind)).toEqual(["sent_back", "low_stock", "drafts"])
+      expect(d.todos.map((t: { kind: string }) => t.kind)).toEqual(["sent_back", "low_stock", "package_size", "drafts"])
       expect(d.todos[0]).toMatchObject({ title: 'Mike sent back "Linen saree"', text: "Photos are too dark.", product_id: back })
       expect(d.todos[1]).toMatchObject({ title: "Only 2 left: Kasavu saree", product_id: low })
-      expect(d.todos[2].title).toBe("1 draft not sent for review")
+      expect(d.todos[2].title).toBe("Add package weight and size to 2 products")
+      expect(d.todos[3].title).toBe("1 draft not sent for review")
 
       // The other seller sees only their own.
       const o = (await api.get("/seller/v1/dashboard", other)).data.dashboard

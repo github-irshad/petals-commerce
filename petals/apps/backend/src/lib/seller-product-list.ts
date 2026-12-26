@@ -4,6 +4,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { BASE_PRICE_FIELDS, isBasePrice } from "./listing"
 import { feePreview } from "./fee-preview"
+import { packageView } from "./package-size"
 import { findSellerStockLocation } from "./seller-stock-location"
 
 export const SELLER_LIST_STATUSES = ["draft", "pending", "live", "sent_back", "inactive"] as const
@@ -84,6 +85,10 @@ export async function listSellerProducts(container: MedusaContainer, sellerId: s
         "variants.id",
         "variants.title",
         "variants.sku",
+        "variants.weight",
+        "variants.length",
+        "variants.width",
+        "variants.height",
         "variants.manage_inventory",
         "variants.variant_rank",
         "variants.created_at",
@@ -140,6 +145,8 @@ export async function listSellerProducts(container: MedusaContainer, sellerId: s
             price,
             mrp: mrp[v.id] ?? null,
             stock: v.manage_inventory ? (available.get(v.id) ?? 0) : null,
+            // Packed weight and size; package_missing asks the seller to fill them in (#207).
+            ...packageView(v),
             ...(price !== null ? feePreview(price) : { fees: null, you_get: null }),
           }
         }),

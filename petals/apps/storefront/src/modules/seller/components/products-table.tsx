@@ -5,6 +5,7 @@ import { KeyboardEvent, useEffect, useRef, useState, useTransition } from "react
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { formatInr } from "@modules/ui"
 import { editVariant, moveProduct } from "@lib/seller/product-actions"
+import { PackageEditor } from "./package-editor"
 import type { ListingStatus, SellerProduct, SellerVariant } from "@lib/seller/products"
 
 /*
@@ -175,6 +176,9 @@ function VariantRow({ product, variant, multi }: { product: SellerProduct; varia
         <span className="text-[14px] font-semibold tabular-nums">{v.you_get !== null ? money(v.you_get) : "–"}</span>
         <span className="text-[12px] leading-4 text-ink-muted">{v.fees !== null ? `Fees ${money(v.fees)} incl. GST` : ""}</span>
       </span>
+      <div className="col-span-full pl-[52px]">
+        <PackageEditor productId={product.id} variant={variant} name={`${product.title}${multi ? `, ${v.title}` : ""}`} locked={pricesLocked(product)} />
+      </div>
     </div>
   )
 }
@@ -290,6 +294,7 @@ function VariantCard({ product, variant, multi }: { product: SellerProduct; vari
         <strong className="font-semibold text-ink">{v.you_get !== null ? money(v.you_get) : "–"}</strong>
         {v.fees !== null ? ` · Fees ${money(v.fees)} incl. GST` : ""}
       </span>
+      <PackageEditor productId={product.id} variant={variant} name={`${product.title}${multi ? `, ${v.title}` : ""}`} locked={pricesLocked(product)} />
       <Feedback saved={e.saved} confirm={e.confirm} onYes={() => e.runPrice(e.confirm!).then(() => e.setConfirm(null))} onNo={() => e.setConfirm(null)} />
     </div>
   )

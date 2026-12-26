@@ -2,6 +2,7 @@ import { getAttributeSetForCategory, getAttributeSetForProduct } from "../lib/at
 import { createStep, createWorkflow, StepResponse, transform, when, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { createProductsWorkflow, updateProductsWorkflow, updateProductVariantsWorkflow, uploadFilesWorkflow } from "@medusajs/medusa/core-flows"
+import { PACKAGE_KEYS, packageOf, type PackageSize } from "../lib/package-size"
 import SellerProductLink from "../links/seller-product"
 import { loadDeclarationState } from "../lib/declaration"
 import { moveListingWorkflow } from "./product-listing"
@@ -85,7 +86,7 @@ export type CreateSellerProductInput = {
     hs_code?: string
     pick_note?: string
     options: { title: string; values: string[] }[]
-    variants: { title: string; sku?: string; options: Record<string, string>; price: number; quantity: number }[]
+    variants: ({ title: string; sku?: string; options: Record<string, string>; price: number; quantity: number } & PackageSize)[]
   }
 }
 
@@ -142,6 +143,7 @@ export const createSellerProductWorkflow = createWorkflow("create-seller-product
             variant_rank: rank,
             options: v.options,
             manage_inventory: true,
+            ...packageOf(v),
             prices: [{ currency_code: "inr", amount: v.price }],
           })),
         },
@@ -224,7 +226,9 @@ export type UpdateSellerVariantInput = {
   price?: number
   sku?: string
   quantity?: number
-}
+} & PackageSize
+
+const changesPackage = (i: PackageSize) => PACKAGE_KEYS.some((k) => i[k] !== undefined)
 
 const checkVariantStep = createStep("check-seller-variant", async (input: UpdateSellerVariantInput, { container }) => {
   await assertSellerOwnsProduct(container, input.seller_id, input.product_id)
@@ -239,15 +243,15 @@ const checkVariantStep = createStep("check-seller-variant", async (input: Update
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Stock for this product is counted by batch. Add or correct a batch instead.")
     }
   }
-  if (input.price !== undefined || input.sku !== undefined) {
+  if (input.price !== undefined || input.sku !== undefined || changesPackage(input)) {
     const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
       entity: "product",
       fields: ["listing.status"],
       filters: { id: input.product_id },
     })
-    // Stock can change any time; price and SKU not while under review.
+    // Stock can change any time; price, SKU and package size not while under review.
     if (data[0]?.listing?.status === "pending") {
-      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This product is waiting for review. Take it off review to change its price or SKU.")
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This product is waiting for review. Take it off review to change its price, SKU or package size.")
     }
   }
   if (input.price !== undefined) {
@@ -263,13 +267,14 @@ const checkVariantStep = createStep("check-seller-variant", async (input: Update
 
 export const updateSellerVariantWorkflow = createWorkflow("update-seller-variant", (input: UpdateSellerVariantInput) => {
   checkVariantStep(input)
-  when(input, (i) => i.price !== undefined || i.sku !== undefined).then(() => {
+  when(input, (i) => i.price !== undefined || i.sku !== undefined || changesPackage(i)).then(() => {
     // A price move over 30% on a live product sends it back to review (listing-guard, #104).
     updateProductVariantsWorkflow.runAsStep({
       input: transform(input, (i) => ({
         selector: { id: i.variant_id, product_id: i.product_id },
         update: {
           ...(i.sku !== undefined ? { sku: i.sku } : {}),
+          ...packageOf(i),
           ...(i.price !== undefined ? { prices: [{ currency_code: "inr", amount: i.price }] } : {}),
         },
       })),

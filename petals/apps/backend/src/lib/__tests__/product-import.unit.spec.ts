@@ -114,6 +114,17 @@ describe("planImport", () => {
     expect(planImport('product_ref,"title', set, "pcat_1").errors[0].message).toContain("never closed")
   })
 
+  it("reads packed weight and size per row, and explains bad ones (#207)", () => {
+    const base = { product_ref: "K", title: "Kurta", Size: "M", price: "1", mrp: "1", Fabric: "Cotton" }
+    const one = (o: Record<string, string>) => planImport(csv([row({ ...base, ...o })]), set, "pcat_1")
+    expect(one({ weight_g: '"1,200"', length_cm: "30", width_cm: "25", height_cm: "5" }).products[0].product.variants[0]).toMatchObject({ weight: 1200, length: 30, width: 25, height: 5 })
+    // Optional: older files and blank cells still import
+    expect(one({}).products[0].product.variants[0].weight).toBeUndefined()
+    expect(one({ weight_g: "0.4 kg" }).errors[0]).toMatchObject({ row: 2, message: expect.stringContaining("weight_g: Enter a whole number in grams") })
+    expect(one({ weight_g: "90000" }).errors[0].message).toContain("weight_g: Use grams")
+    expect(one({ length_cm: "30", width_cm: "20" }).errors[0].message).toContain("height_cm: Give length, width and height together")
+  })
+
   it("keeps stock at 0 for categories that count by batch", () => {
     const plan = planImport(csv([row({ product_ref: "O", title: "Oil", Size: "30 ml", price: "1", mrp: "1", Fabric: "Cotton", stock: "4" })]), { ...set, tracks_batches: true }, "pcat_1")
     expect(plan.errors[0].message).toContain("counts stock by batch")

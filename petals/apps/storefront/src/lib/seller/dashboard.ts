@@ -4,7 +4,7 @@ import { backend, getSellerToken } from "./session"
 
 /** Shape of GET /seller/v1/dashboard (docs/api/openapi.json). */
 export type DashboardTodo = {
-  kind: "agreement" | "new_orders" | "to_ship" | "sent_back" | "low_stock" | "drafts"
+  kind: "agreement" | "new_orders" | "to_ship" | "sent_back" | "low_stock" | "package_size" | "drafts"
   title: string
   text: string
   product_id?: string

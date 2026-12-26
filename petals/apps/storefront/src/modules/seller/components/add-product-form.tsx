@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation"
 import { ReactNode, useMemo, useState } from "react"
 import { Button, Field } from "@modules/ui"
 import { createProductDraft, type NewProduct } from "@lib/seller/add-product"
+import { PACKAGE_FIELDS, PACKAGE_LABEL, readPackage, type PackageText } from "@lib/seller/package-size"
 import { moveProduct } from "@lib/seller/product-actions"
 import type { Catalogue, CatalogueAttribute, CatalogueCategory } from "@lib/seller/catalogue"
 import { Chips, FormFeedback, Note, SelectField } from "./form-bits"
@@ -38,8 +39,10 @@ const UNITS: [string, string][] = [
 const MAX_PHOTOS = 10
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"]
 
-type Row = { values: string[]; sku: string; price: string; mrp: string; stock: string }
-const emptyRow = (axes: number): Row => ({ values: Array(axes).fill(""), sku: "", price: "", mrp: "", stock: "" })
+type Row = { values: string[]; sku: string; price: string; mrp: string; stock: string; size: PackageText }
+const NO_SIZE: PackageText = { weight: "", length: "", width: "", height: "" }
+// A new variant starts with the last one's package size: sizes and colours usually pack the same.
+const emptyRow = (axes: number, size = NO_SIZE): Row => ({ values: Array(axes).fill(""), sku: "", price: "", mrp: "", stock: "", size })
 const int = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s.trim()) : NaN)
 
 function Section({ n, title, children, help }: { n: number; title: string; help?: ReactNode; children: ReactNode }) {
@@ -172,6 +175,8 @@ export function AddProductForm({ catalogue, prefill, tips = {} }: { catalogue: C
       if (!(mrp >= 1)) e[`v-${i}-mrp`] = `Enter the MRP for variant ${i + 1}.`
       else if (price > mrp) e[`v-${i}-price`] = `Variant ${i + 1}: the selling price can't be above the MRP.`
       if (!byBatch && !(int(r.stock) >= 0)) e[`v-${i}-stock`] = `Enter the stock for variant ${i + 1}.`
+      const size = readPackage(r.size, sending).errors
+      for (const k of PACKAGE_FIELDS) if (size[k]) e[`v-${i}-${k}`] = `Variant ${i + 1}: ${size[k]}`
     })
     if (sending) {
       for (const a of details) {
@@ -211,7 +216,7 @@ export function AddProductForm({ catalogue, prefill, tips = {} }: { catalogue: C
         hs_code: basics.hs_code,
         pick_note: basics.pick_note,
         axes: usedAxes,
-        variants: rows.map((row) => ({ values: row.values.map((v) => v.trim()), sku: row.sku, price: int(row.price), mrp: int(row.mrp), quantity: byBatch ? 0 : int(row.stock) })),
+        variants: rows.map((row) => ({ values: row.values.map((v) => v.trim()), sku: row.sku, price: int(row.price), mrp: int(row.mrp), quantity: byBatch ? 0 : int(row.stock), size: readPackage(row.size, false).values })),
         attributes,
         declaration: {
           generic_name: legal.generic_name,
@@ -343,11 +348,17 @@ export function AddProductForm({ catalogue, prefill, tips = {} }: { catalogue: C
                       Remove
                     </button>
                   )}
+                  <div className="col-span-full grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {PACKAGE_FIELDS.map((k) => (
+                      <Field key={k} id={`v-${i}-${k}`} label={PACKAGE_LABEL[k]} inputMode="numeric" maxLength={6} value={r.size[k]} onChange={(e) => setRow(i, { size: { ...r.size, [k]: e.target.value } })} error={err(`v-${i}-${k}`)} />
+                    ))}
+                  </div>
                 </fieldset>
               ))}
             </div>
+            <p className="text-body-s text-ink-muted">Weight and size: one item packed and ready to ship. The delivery charge uses them.</p>
             {rows.length < 100 && (
-              <button type="button" onClick={() => setRows([...rows, emptyRow(usedAxes.length)])} className="self-start border border-ink px-4 py-2.5 text-button uppercase">
+              <button type="button" onClick={() => setRows([...rows, emptyRow(usedAxes.length, rows[rows.length - 1]?.size)])} className="self-start border border-ink px-4 py-2.5 text-button uppercase">
                 + Add a variant
               </button>
             )}

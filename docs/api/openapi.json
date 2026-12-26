@@ -1215,6 +1215,30 @@
                                 "you_get": {
                                   "type": "number",
                                   "nullable": true
+                                },
+                                "weight": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Packed weight in grams."
+                                },
+                                "length": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Packed length in cm."
+                                },
+                                "width": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Packed width in cm."
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Packed height in cm."
+                                },
+                                "package_missing": {
+                                  "type": "boolean",
+                                  "description": "True when the packed weight or size isn't complete (#207)."
                                 }
                               }
                             }
@@ -1316,7 +1340,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "Stock is kept at the seller's own stock location (made from the pickup address on first use). The product is a draft until it is sent for review and approved (#104). Every variant must use the option values given; no two variants may share the same options.",
+        "description": "Stock is kept at the seller's own stock location (made from the pickup address on first use). The product is a draft until it is sent for review and approved (#104). Every variant must use the option values given; no two variants may share the same options. Packed weight (g) and size (cm) are optional when saving; delivery uses them, and variants without them are flagged to the seller (#207).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1410,6 +1434,30 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 100000
+                        },
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 30000,
+                          "description": "Packed weight of one item, in grams (#207)."
+                        },
+                        "length": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 200,
+                          "description": "Packed length in cm. Length, width and height go together."
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 200,
+                          "description": "Packed width in cm."
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 200,
+                          "description": "Packed height in cm."
                         }
                       }
                     }
@@ -1516,7 +1564,7 @@
             "description": "Product id"
           }
         ],
-        "description": "Another seller's product is 404, never 403."
+        "description": "Another seller's product is 404, never 403. Each variant includes its packed weight (g) and length, width and height (cm)."
       },
       "post": {
         "summary": "Change a product's name, subtitle, description or category",
@@ -3564,7 +3612,7 @@
     },
     "/seller/v1/products/{id}/variants/{variantId}": {
       "post": {
-        "summary": "Change a variant's price, SKU or stock",
+        "summary": "Change a variant's price, SKU, stock or package size",
         "tags": [
           "Seller Centre"
         ],
@@ -3573,7 +3621,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "A price move over 30% on a live product sends it back to review.",
+        "description": "A price move over 30% on a live product sends it back to review. Packed weight and size (#207) save without a new review; like price and SKU they can't change while the product waits for review.",
         "parameters": [
           {
             "name": "id",
@@ -3610,6 +3658,30 @@
                   "quantity": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "weight": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30000,
+                    "description": "Packed weight of one item, in grams (#207)."
+                  },
+                  "length": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Packed length in cm. Length, width and height go together."
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Packed width in cm."
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Packed height in cm."
                   }
                 }
               }
@@ -3641,6 +3713,18 @@
                         },
                         "you_get": {
                           "type": "number"
+                        },
+                        "weight": {
+                          "type": "integer"
+                        },
+                        "length": {
+                          "type": "integer"
+                        },
+                        "width": {
+                          "type": "integer"
+                        },
+                        "height": {
+                          "type": "integer"
                         }
                       }
                     },
@@ -6061,7 +6145,7 @@
           "Seller Centre"
         ],
         "summary": "Seller Centre home (#107)",
-        "description": "Approved sellers only (approved, restricted, paused). The seller's own product counts by review status and what needs them: an updated agreement to sign, new orders to accept, orders to ship, listings Mike sent back, live variants with 3 or fewer in stock at their location, drafts not sent for review. orders counts their orders per queue tab (#113). returns, next_payout and standards are null until those sprints ship.",
+        "description": "Approved sellers only (approved, restricted, paused). The seller's own product counts by review status and what needs them: an updated agreement to sign, new orders to accept, orders to ship, listings Mike sent back, live variants with 3 or fewer in stock at their location, live products with no packed weight or size (#207), drafts not sent for review. orders counts their orders per queue tab (#113). returns, next_payout and standards are null until those sprints ship.",
         "operationId": "sellerGetDashboard",
         "security": [
           {
@@ -6130,6 +6214,7 @@
                                   "to_ship",
                                   "sent_back",
                                   "low_stock",
+                                  "package_size",
                                   "drafts"
                                 ]
                               },
@@ -7506,7 +7591,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "The header row for the category's bulk upload: product columns, its option columns (size, colour…), variant columns, its attribute columns and the legal label columns. Cells that a spreadsheet could run as formulas are escaped. With format=json, the columns and the attribute rules instead.",
+        "description": "The header row for the category's bulk upload: product columns, its option columns (size, colour…), variant columns (sku, price, mrp, stock and the optional weight_g, length_cm, width_cm, height_cm), its attribute columns and the legal label columns. Cells that a spreadsheet could run as formulas are escaped. With format=json, the columns and the attribute rules instead.",
         "parameters": [
           {
             "name": "category_id",
