@@ -1,7 +1,8 @@
 import { model } from "@medusajs/framework/utils"
 
 /**
- * A shopper's or the team's cancellation of one package (seller order), #44,
+ * The cancellation of one package (seller order) by the shopper, our team,
+ * the seller (can't fulfil) or the system (not accepted in time), #44, #113,
  * lifecycles §4. `requested` waits for the team (package already packed);
  * `cancelled` is done (Medusa order cancelled, stock released, refund
  * recorded); `rejected` was refused with a note. At most one open or done
@@ -20,7 +21,7 @@ const PackageCancellation = model
     stage: model.enum(["placed", "packed"]),
     reason: model.text(),
     note: model.text().nullable(),
-    requested_by: model.enum(["shopper", "admin"]),
+    requested_by: model.enum(["shopper", "admin", "seller", "system"]),
     actor_id: model.text().nullable(),
     decided_by: model.text().nullable(),
     decided_at: model.dateTime().nullable(),

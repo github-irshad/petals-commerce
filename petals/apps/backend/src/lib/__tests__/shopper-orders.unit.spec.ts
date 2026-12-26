@@ -5,6 +5,11 @@ describe("package status from Medusa's fields (#181, lifecycles §2)", () => {
     expect(packageState({ status: "pending" }).status).toBe("placed")
     expect(packageState({ fulfillments: [{ packed_at: "2026-12-20T10:00:00Z" }] }).status).toBe("packed")
     expect(packageState({ fulfillments: [{ packed_at: "2026-12-20T10:00:00Z", shipped_at: "2026-12-21T10:00:00Z" }] }).status).toBe("shipped")
+    // Accepted by the seller (#113) until it is packed
+    const package_acceptance = { accepted_at: "2026-12-20T09:00:00Z" }
+    expect(packageState({ status: "pending", package_acceptance }).status).toBe("accepted")
+    expect(packageState({ package_acceptance, fulfillments: [{ packed_at: "2026-12-20T10:00:00Z" }] }).status).toBe("packed")
+    expect(packageState({ status: "canceled", package_acceptance }).status).toBe("cancelled")
     const d = packageState({ fulfillments: [{ packed_at: "2026-12-20T10:00:00Z", shipped_at: "2026-12-21T10:00:00Z", delivered_at: "2026-12-23T10:00:00Z" }] })
     expect(d).toMatchObject({ status: "delivered", delivered_at: "2026-12-23T10:00:00.000Z" })
   })

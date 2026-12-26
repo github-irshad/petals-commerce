@@ -33,7 +33,7 @@ import { issuePackageRefund } from "../lib/order-care/refunds"
  * package simply shows as placed again and the seller packs it again).
  */
 
-const cancelPackageLockKeyStep = createStep("cancel-package-lock-key", async (input: CancelInput, { container }) => {
+export const cancelPackageLockKeyStep = createStep("cancel-package-lock-key", async (input: CancelInput, { container }) => {
   const groups = container.resolve(ORDER_GROUP_MODULE) as OrderGroupModuleService
   const [allocation] = await groups.listPaymentAllocations({ order_id: input.order_id }, { relations: ["order_group"] })
   if (!allocation?.order_group) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Package not found.")

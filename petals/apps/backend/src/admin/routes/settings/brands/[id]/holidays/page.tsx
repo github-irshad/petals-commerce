@@ -12,15 +12,17 @@ const HolidaysPage = () => {
   const save = useUpdateBrandConfig(id)
   const [date, setDate] = useState("")
   const [name, setName] = useState("")
+  const [hoursError, setHoursError] = useState<string | null>(null)
   const [errors, setErrors] = useState<{ date?: string; name?: string }>({})
 
   if (isLoading) return <Container><Text className="text-ui-fg-subtle">Loading holidays…</Text></Container>
   if (isError || !data) return <Container><Text className="text-ui-fg-error">{(error as Error)?.message ?? "Couldn't load this brand."}</Text></Container>
 
   const holidays = data.brand_config.dispatch_rules?.holidays ?? []
-  const store = (next: PlatformHoliday[], done: string, after?: () => void) =>
+  const acceptHours = data.brand_config.dispatch_rules?.accept_hours ?? 2
+  const store = (next: PlatformHoliday[], done: string, after?: () => void, accept_hours = acceptHours) =>
     save.mutate(
-      { dispatch_rules: { holidays: [...next].sort((a, b) => a.date.localeCompare(b.date)) } },
+      { dispatch_rules: { holidays: [...next].sort((a, b) => a.date.localeCompare(b.date)), accept_hours } },
       {
         onSuccess: () => {
           toast.success(done)
@@ -45,13 +47,21 @@ const HolidaysPage = () => {
     })
   }
 
+  const saveHours = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const n = Number(new FormData(e.currentTarget).get("accept_hours"))
+    if (!Number.isInteger(n) || n < 1 || n > 24) return setHoursError("Enter 1 to 24 hours.")
+    setHoursError(null)
+    store(holidays, "Accept time saved. It applies to new orders.", undefined, n)
+  }
+
   return (
     <div className="flex flex-col gap-y-3">
       <Container className="flex flex-col gap-y-1 px-6 py-4">
         <Link to={`/settings/brands/${id}`} className="text-ui-fg-subtle text-small">
           ← {data.brand_config.name}
         </Link>
-        <Heading level="h1">Holidays</Heading>
+        <Heading level="h1">Holidays and accept time</Heading>
         <Text size="small" className="text-ui-fg-subtle">
           No dispatch deadlines run and couriers don&apos;t move on these days, for every seller. Sellers see them in their settings and can add their own. Orders already placed keep their dates.
         </Text>
@@ -100,6 +110,21 @@ const HolidaysPage = () => {
           </div>
           <Button type="submit" className="mt-6" isLoading={save.isPending}>
             Add holiday
+          </Button>
+        </form>
+      </Container>
+
+      <Container className="px-6 py-4">
+        <form onSubmit={saveHours} noValidate className="flex flex-wrap items-start gap-4">
+          <div className="flex min-w-[240px] flex-1 flex-col gap-y-1">
+            <Label htmlFor="accept_hours" size="small" weight="plus">Working hours to accept a new order</Label>
+            <Input id="accept_hours" name="accept_hours" type="number" min={1} max={24} defaultValue={acceptHours} aria-invalid={!!hoursError} aria-describedby="hours-help" />
+            <Text id="hours-help" size="small" className={hoursError ? "text-ui-fg-error" : "text-ui-fg-subtle"}>
+              {hoursError ?? "Counts 10 am to 6 pm on each seller's working days. Orders not accepted in time are cancelled and refunded."}
+            </Text>
+          </div>
+          <Button type="submit" className="mt-6" isLoading={save.isPending}>
+            Save
           </Button>
         </form>
       </Container>

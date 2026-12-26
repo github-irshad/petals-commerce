@@ -122,13 +122,13 @@ const BrandEditPage = () => {
 
       <Container className="flex items-center justify-between gap-x-4 px-6 py-4">
         <div>
-          <Heading level="h2">Holidays</Heading>
+          <Heading level="h2">Holidays and accept time</Heading>
           <Text size="small" className="text-ui-fg-subtle">
-            Days with no dispatch deadlines for any seller.
+            Days with no dispatch deadlines, and how long sellers have to accept an order.
           </Text>
         </div>
         <Link to={`/settings/brands/${b.id}/holidays`} className="text-ui-fg-interactive text-small whitespace-nowrap">
-          Edit holidays →
+          Edit →
         </Link>
       </Container>
 

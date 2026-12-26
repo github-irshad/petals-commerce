@@ -15,6 +15,7 @@ const ORDER_PAGE_SIZE = 20
 
 export type PackageStatus =
   | "placed"
+  | "accepted"
   | "packed"
   | "shipped"
   | "delivered"

@@ -113,7 +113,7 @@ export function Topics({ current }: { current?: HelpTopic }) {
 function orderLine(o: OrderCard) {
   const p = o.packages[0]
   const sellers = o.packages.map((x) => x.seller_name).filter((s, i, all): s is string => !!s && all.indexOf(s) === i)
-  const when = p?.status === "delivered" && p.delivered_at ? `Delivered ${dateIn(p.delivered_at, false)}` : p?.arrives_to && ["placed", "packed", "shipped"].includes(p.status) ? `Arrives by ${dayIn(p.arrives_to)}` : ""
+  const when = p?.status === "delivered" && p.delivered_at ? `Delivered ${dateIn(p.delivered_at, false)}` : p?.arrives_to && ["placed", "accepted", "packed", "shipped"].includes(p.status) ? `Arrives by ${dayIn(p.arrives_to)}` : ""
   return [`Order #${o.number}`, sellers.length === 1 ? sellers[0] : sellers.length > 1 ? `${sellers.length} sellers` : "", when].filter(Boolean).join(" · ")
 }
 

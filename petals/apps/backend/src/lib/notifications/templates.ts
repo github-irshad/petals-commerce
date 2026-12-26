@@ -10,6 +10,7 @@ export const SELLER_TEMPLATES = [
   "seller-product-sent-back",
   "seller-product-price-review",
   "seller-new-order",
+  "seller-order-cancelled",
   "seller-email-code",
   "newsletter-confirm",
   "shopper-otp-dev",
@@ -211,9 +212,21 @@ export function renderTemplate(template: string, data: Record<string, unknown>):
     case "seller-new-order":
       return message(
         `New order ${str(data.order_number, 40)}`,
-        [`You have a new order ${str(data.order_number, 40)}. Accept it within the time shown in Seller Centre.`],
-        { label: "Open the order", path: "" }
+        [
+          `You have a new order ${str(data.order_number, 40)}. ${data.accept_by ? `Accept it by ${whenIn(new Date(str(data.accept_by, 40)).toISOString(), true)}` : "Accept it within the time shown in Seller Centre"}, or it is cancelled and the shopper is refunded.`,
+        ],
+        { label: "Open your orders", path: "/orders" }
       )
+    case "seller-order-cancelled": {
+      const number = str(data.order_number, 40)
+      return message(
+        `Order ${number} was cancelled`,
+        data.not_accepted
+          ? [`Order ${number} wasn't accepted in time, so it was cancelled and the shopper is refunded.`, "If you're away or short of stock, update your stock or set a vacation in Settings so shoppers don't order what you can't send."]
+          : [`Order ${number} was cancelled${data.reason ? ` by the shopper: ${str(data.reason, 120)}` : ""}. Please don't ship it.`],
+        { label: "Open your orders", path: "/orders?tab=cancelled" }
+      )
+    }
     case "seller-email-code": {
       const code = str(data.code, 6)
       return message(

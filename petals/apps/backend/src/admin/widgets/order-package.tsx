@@ -4,6 +4,8 @@ import { Button, Container, Heading, Label, Select, StatusBadge, Text, Textarea,
 import { useState } from "react"
 import { ADMIN_CANCEL_REASONS, REFUND_COLOR, REFUND_LABEL, rupees, useCancelPackage, useDecideCancellation, usePackage, useRetryRefund } from "../lib/order-care"
 
+const CANCELLED_BY = { shopper: "the shopper", admin: "our team", seller: "the seller", system: "the system" }
+
 /**
  * Package panel on a seller order (#44): its share of the payment, cancel it
  * (placed, or packed and not picked up), decide a shopper's cancel request,
@@ -73,7 +75,7 @@ const OrderPackage = ({ data }: DetailWidgetProps<AdminOrder>) => {
 
       {pkg.cancellations.filter((c) => c.status !== "requested").map((c) => (
         <Text key={c.id} size="small" className="text-ui-fg-subtle">
-          {c.status === "cancelled" ? "Cancelled" : "Cancel request refused"} by {c.requested_by === "shopper" ? "the shopper" : "our team"} · {c.reason_label}
+          {c.status === "cancelled" ? "Cancelled" : "Cancel request refused"} by {CANCELLED_BY[c.requested_by]} · {c.reason_label}
           {c.decision_note ? ` · ${c.decision_note}` : ""}
         </Text>
       ))}

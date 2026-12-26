@@ -44,6 +44,8 @@ import { orderCareRoutes } from './order-care-routes'
 import { shippingRoutes } from './shipping-routes'
 import { invoiceRoutes } from './invoice-routes'
 import { ImportProducts } from './seller/v1/products/import/route'
+import { SellerOrdersQuery } from '../lib/seller-orders'
+import { SellerDeclineOrder } from '../lib/order-care/cancel'
 import { StoreListingQuery } from '../lib/store-listing'
 import { SellerProductsQuery } from '../lib/seller-product-list'
 import { SetProductBrand, StoreBrandsQuery } from '../lib/product-brand'
@@ -347,6 +349,22 @@ export default defineMiddlewares({
       method: ['GET'],
       matcher: '/seller/v1/products',
       middlewares: [validateAndTransformQuery(SellerProductsQuery, {})],
+    },
+    // Seller order queue (board #113)
+    {
+      method: ['GET'],
+      matcher: '/seller/v1/orders',
+      middlewares: [validateAndTransformQuery(SellerOrdersQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/orders/:id/accept',
+      middlewares: [rateLimit({ name: 'seller-order-accept', windowMs: 60 * 1000, max: 60 })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/orders/:id/decline',
+      middlewares: [rateLimit({ name: 'seller-order-decline', windowMs: 60 * 1000, max: 30 }), validateAndTransformBody(SellerDeclineOrder)],
     },
     // Seller agreement (board #103)
     {
