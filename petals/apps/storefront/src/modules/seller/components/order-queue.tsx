@@ -3,6 +3,7 @@
 import Image from "next/image"
 import { useParams, useRouter } from "next/navigation"
 import { useEffect, useId, useRef, useState, useTransition } from "react"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { acceptOrder, declineOrder, type OrderActionResult } from "@lib/seller/order-actions"
 
 /** One order as the page prepared it: every date is already text in India time. */
@@ -15,6 +16,8 @@ export type QueueCard = {
   pill: { text: string; tone: "strong" | "plain" | "late" } | null
   canAccept: boolean
   canDecline: boolean
+  /** The pack and ship page, once accepted (#115). */
+  open: { href: string; label: string; primary: boolean } | null
 }
 
 const REASONS: [string, string][] = [
@@ -102,8 +105,13 @@ function Card({ o, onDone }: { o: QueueCard; onDone: (text: string) => void }) {
             )}
           </div>
         </div>
-        {(o.canAccept || o.canDecline) && !declining && (
+        {(o.canAccept || o.canDecline || o.open) && !declining && (
           <div className="flex shrink-0 flex-wrap gap-2">
+            {o.open && (
+              <LocalizedClientLink href={o.open.href} aria-describedby={`${id}-h`} className={`${action} inline-flex items-center justify-center ${o.open.primary ? "bg-ink text-surface-100" : "bg-surface-0 text-ink"}`}>
+                {o.open.label}
+              </LocalizedClientLink>
+            )}
             {o.canAccept && (
               <button type="button" disabled={pending} aria-describedby={`${id}-h`} onClick={() => run(() => acceptOrder(o.id), "Order accepted. Find it under To pack.")} className={`${action} bg-ink text-surface-100`}>
                 {pending ? "Accepting…" : "Accept"}

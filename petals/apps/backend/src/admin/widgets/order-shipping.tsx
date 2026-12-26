@@ -39,6 +39,7 @@ const OrderShipping = ({ data }: DetailWidgetProps<AdminOrder>) => {
   const canShip = panel.next_steps.includes("picked_up")
   const later = panel.next_steps.filter((s): s is Exclude<ManualStep, "picked_up"> => s !== "picked_up")
   const s = panel.shipment
+  const p = panel.packing
 
   return (
     <Container className="flex flex-col gap-y-3 px-6 py-4">
@@ -57,6 +58,12 @@ const OrderShipping = ({ data }: DetailWidgetProps<AdminOrder>) => {
             </>
           )}
           {s.attempts > 0 ? ` · ${s.attempts} failed ${s.attempts === 1 ? "attempt" : "attempts"}` : ""}
+        </Text>
+      )}
+
+      {p && (
+        <Text size="small">
+          Box {p.length_cm} × {p.width_cm} × {p.height_cm} cm, {p.weight_g} g (charged as {p.chargeable_g} g) · {p.method === "self_ship" ? "The seller ships it with their own courier and adds the tracking." : "Book our courier for this box."}
         </Text>
       )}
 

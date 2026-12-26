@@ -23,7 +23,7 @@ describe("package status moves (lifecycles §2, §3)", () => {
     expect(nextStatus("shipped", "damaged")).toMatchObject({ ok: true, status: "lost_or_damaged" })
   })
 
-  it("lets our team ship a placed package until sellers accept and pack (#113, #114)", () => {
+  it("lets our team ship a package the seller never accepted or packed (#113, #115)", () => {
     expect(nextStatus("placed", "picked_up")).toMatchObject({ ok: true, status: "shipped" })
     expect(nextStatus("accepted", "picked_up")).toMatchObject({ ok: true, status: "shipped" })
     // But nothing else skips ahead.

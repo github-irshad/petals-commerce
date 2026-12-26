@@ -11,8 +11,9 @@ import { SHIPMENT_EVENTS, type ShipmentEventCode } from "./status"
  * - maps its own status codes to our normalised events (lifecycles §3); the
  *   raw code is kept on every event for support.
  * Providers that call a vendor API must use `withTimeout` on every call and
- * verify webhook signatures. Only `manual` exists today; Shiprocket and
+ * verify webhook signatures. No vendor is connected yet; Shiprocket and
  * others plug in here later without touching workflows, routes or pages.
+ * `self_ship` is a seller sending a package with their own courier (#115).
  */
 
 export type ShipmentDetails = { courier_name: string; awb: string; tracking_url: string }
@@ -58,7 +59,21 @@ export const manualShippingProvider: ShippingProvider = {
   },
 }
 
-const PROVIDERS: Record<string, ShippingProvider> = { [manualShippingProvider.id]: manualShippingProvider }
+/** A seller's own courier: the name and tracking number are required, the link is not (small couriers have none). */
+export const SelfShipDetails = ManualShipmentDetails.extend({ tracking_url: ManualShipmentDetails.shape.tracking_url.optional() }).strict()
+
+/** The seller sends it with their own courier (#115); our team moves the later steps, as for `manual`. */
+export const selfShipProvider: ShippingProvider = {
+  id: "self_ship",
+  async book({ details }) {
+    const parsed = SelfShipDetails.safeParse(details ?? {})
+    if (!parsed.success) throw new MedusaError(MedusaError.Types.INVALID_DATA, parsed.error.issues[0]?.message ?? "Check the courier details.")
+    return { ...parsed.data, tracking_url: parsed.data.tracking_url ?? "" }
+  },
+  normalise: manualShippingProvider.normalise,
+}
+
+const PROVIDERS: Record<string, ShippingProvider> = { [manualShippingProvider.id]: manualShippingProvider, [selfShipProvider.id]: selfShipProvider }
 
 export const SHIPPING_PROVIDER_IDS = Object.keys(PROVIDERS)
 

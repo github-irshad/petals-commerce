@@ -46,6 +46,7 @@ import { invoiceRoutes } from './invoice-routes'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { SellerOrdersQuery } from '../lib/seller-orders'
 import { SellerDeclineOrder } from '../lib/order-care/cancel'
+import { SellerPackOrder, SellerShipOrder } from '../lib/shipping/packing'
 import { StoreListingQuery } from '../lib/store-listing'
 import { SellerProductsQuery } from '../lib/seller-product-list'
 import { SetProductBrand, StoreBrandsQuery } from '../lib/product-brand'
@@ -365,6 +366,22 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/seller/v1/orders/:id/decline',
       middlewares: [rateLimit({ name: 'seller-order-decline', windowMs: 60 * 1000, max: 30 }), validateAndTransformBody(SellerDeclineOrder)],
+    },
+    // Pack and ship (board #115)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/orders/:id/pack',
+      middlewares: [rateLimit({ name: 'seller-order-pack', windowMs: 60 * 1000, max: 60 }), validateAndTransformBody(SellerPackOrder)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/orders/:id/ship',
+      middlewares: [rateLimit({ name: 'seller-order-ship', windowMs: 60 * 1000, max: 60 }), validateAndTransformBody(SellerShipOrder)],
+    },
+    {
+      method: ['GET'],
+      matcher: '/seller/v1/orders/:id/documents',
+      middlewares: [rateLimit({ name: 'seller-order-documents', windowMs: 60 * 1000, max: 30 })],
     },
     // Seller agreement (board #103)
     {
