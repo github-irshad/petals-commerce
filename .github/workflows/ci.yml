@@ -92,6 +92,12 @@ jobs:
           NEXT_PUBLIC_MEDUSA_BACKEND_URL: http://localhost:9000
           NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: pk_ci_build_only
 
+      # Includes the admin screens, which nothing else here bundles.
+      - name: Backend production build
+        run: npm run build -w @dtc/backend
+        env:
+          MEDUSA_DISABLE_TELEMETRY: "true"
+
   integration:
     # One spec file at a time took over 25 minutes in a single job. Jest gives each
     # shard its own share of the files, and each shard has its own database.
