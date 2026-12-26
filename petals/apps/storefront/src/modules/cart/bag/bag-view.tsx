@@ -234,7 +234,7 @@ export function BagView({
           {blocked && (
             <p role="alert" className="m-0 text-[13px] leading-5 text-error">
               {delivery?.reason === "seller_away"
-                ? "A seller in your bag is away. Remove their items to check out the rest."
+                ? "A seller in your bag isn't taking orders right now. Remove their items to check out the rest."
                 : delivery?.reason === "too_heavy"
                 ? "One package is too heavy for us to ship. Remove an item to check out."
                 : "We don't deliver to this PIN code yet. Try another address at checkout."}

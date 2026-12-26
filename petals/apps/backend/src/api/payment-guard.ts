@@ -42,7 +42,7 @@ export async function codSessionsOnlyThroughCheckout(req: MedusaRequest, res: Me
     // Vacation may have started since delivery was chosen (#116): stop before any money moves. COD re-checks the quote itself.
     const quote = await cartDeliveryQuote(req.scope, cartId)
     if (!quote.deliverable && quote.reason === "seller_away") {
-      return res.status(400).json({ type: "not_allowed", message: "A seller in your bag is away. Remove their items to pay for the rest." })
+      return res.status(400).json({ type: "not_allowed", message: "A seller in your bag isn't taking orders right now. Remove their items to pay for the rest." })
     }
   }
   next()

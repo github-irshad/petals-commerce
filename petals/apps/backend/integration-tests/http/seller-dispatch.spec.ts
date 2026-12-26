@@ -116,7 +116,7 @@ medusaIntegrationTestRunner({
       expect(quote).toMatchObject({ deliverable: false, reason: "seller_away", total: 0, packages: [{ reason: "seller_away", back_on: back }] })
       const pay = await api.post(`/store/payment-collections/${pc.payment_collection.id}/payment-sessions`, { provider_id: RAZORPAY_PROVIDER_ID }, shop.store).catch(fail)
       expect(pay.status).toBe(400)
-      expect(pay.data.message).toContain("away")
+      expect(pay.data.message).toContain("isn't taking orders right now")
 
       // Back on the return date without anyone doing anything (the dates have simply passed)
       await (container.resolve(SELLER_MODULE) as any).updateSellers({ id: shop.sellers.kochi, vacation_from: plusDays(-3), vacation_until: plusDays(0) })

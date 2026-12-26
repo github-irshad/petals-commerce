@@ -77,6 +77,7 @@ export async function productDelivery(container: MedusaContainer, salesChannelId
       "product_curation.ships_in_days",
       "seller.id",
       "seller.dispatch_settings",
+      "seller.status",
       "seller.vacation_from",
       "seller.vacation_until",
       "seller.addresses.type",
@@ -92,7 +93,7 @@ export async function productDelivery(container: MedusaContainer, salesChannelId
     | {
         sales_channels?: ({ id: string } | null)[]
         product_curation?: { ships_in_days?: number | null } | null
-        seller?: { id: string; dispatch_settings?: unknown; vacation_from?: string | null; vacation_until?: string | null; addresses?: SellerAddressRow[] } | null
+        seller?: { id: string; dispatch_settings?: unknown; status?: string | null; vacation_from?: string | null; vacation_until?: string | null; addresses?: SellerAddressRow[] } | null
         variants?: ({ weight?: number | null; length?: number | null; width?: number | null; height?: number | null } | null)[]
       }
     | undefined

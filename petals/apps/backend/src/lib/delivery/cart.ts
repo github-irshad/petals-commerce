@@ -46,7 +46,7 @@ type ProductRow = {
   id: string
   product_curation?: { ships_in_days?: number | null; returnable?: boolean | null } | null
   product_brand?: { name?: string | null } | null
-  seller?: { id: string; dispatch_settings?: unknown; vacation_from?: string | null; vacation_until?: string | null; display_name?: string | null; city?: string | null; addresses?: ({ type?: string | null; pincode?: string | null; city?: string | null } | null)[] } | null
+  seller?: { id: string; dispatch_settings?: unknown; status?: string | null; vacation_from?: string | null; vacation_until?: string | null; display_name?: string | null; city?: string | null; addresses?: ({ type?: string | null; pincode?: string | null; city?: string | null } | null)[] } | null
   variants?: ({ id: string; weight?: number | null; length?: number | null; width?: number | null; height?: number | null } | null)[]
 }
 
@@ -91,6 +91,7 @@ export async function cartDeliveryQuote(
           "seller.display_name",
           "seller.city",
           "seller.dispatch_settings",
+          "seller.status",
           "seller.vacation_from",
           "seller.vacation_until",
           "seller.addresses.type",

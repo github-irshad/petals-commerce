@@ -14,6 +14,7 @@ import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 import { BASE_PRICE_FIELDS, PRODUCT_STATUS, planMove, priceSnapshot, type ListingMove, type ListingStatus } from "../lib/listing"
 import { declarationProblems, loadDeclarationState } from "../lib/declaration"
+import { assertCanAddProducts } from "../lib/seller-health/access"
 import { loadLabReportState } from "../lib/lab-report"
 import { getAttributeSetForProduct, getProductAttributeValues } from "../lib/attributes"
 
@@ -74,8 +75,12 @@ const moveListingStep = createStep(
       if (!data[0]) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Product not found.")
       const sellers: SellerModuleService = container.resolve(SELLER_MODULE)
       const seller = await sellers.retrieveSeller(input.seller_id, { select: ["status"] })
+      if (input.move === "submit") assertCanAddProducts(seller.status)
       if (input.move === "submit" && seller.status !== "approved") {
         throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Your seller account must be approved before products can go for review.")
+      }
+      if (input.move === "submit" && (await sellers.listSellerChanges({ seller_id: input.seller_id, kind: "close", status: "pending" }, { select: ["id"], take: 1 })).length) {
+        throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "You asked to close your account. Cancel that in Settings to sell again.")
       }
     }
     if (input.move === "send_back" && !input.reason?.trim()) {

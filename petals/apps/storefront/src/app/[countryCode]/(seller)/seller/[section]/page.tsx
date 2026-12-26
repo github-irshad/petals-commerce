@@ -8,7 +8,6 @@ import { SignOutButton } from "@modules/seller/components/sign-out-button"
 /** What each section will hold; shown until it's built (Seller S2 to S5). */
 const SOON: Record<string, string> = {
   products: "Your product list with stock and prices, and the add-product form, are coming in the next update.",
-  performance: "Late dispatch, cancellations and customer replies will be tracked here once orders start.",
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ section: string }> }) {

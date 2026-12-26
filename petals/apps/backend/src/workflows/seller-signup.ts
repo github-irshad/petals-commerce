@@ -116,7 +116,7 @@ export type SaveStepInput =
 const STEP_NUMBER = { business: 1, pickup_address: 2, bank: 3 } as const
 
 /** Turns a unique-index violation (two sign-ups at once) into a clear error. */
-async function uniqueOr<T>(work: () => Promise<T>, message: string): Promise<T> {
+export async function uniqueOr<T>(work: () => Promise<T>, message: string): Promise<T> {
   try {
     return await work()
   } catch (error) {

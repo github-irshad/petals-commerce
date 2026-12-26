@@ -1,13 +1,15 @@
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, generateJwtToken, Modules } from "@medusajs/framework/utils"
+import { SELLER_ACTOR } from "./seller-context"
 
 /*
- * Shopper sessions that can be ended everywhere (board #166, #35). Tokens
- * are stateless, so each shopper login (auth identity) keeps a
- * session_version in its app_metadata, which shoppers can't write. Every
+ * Shopper and seller sessions that can be ended everywhere (board #166, #35,
+ * #131). Tokens are stateless, so each login (auth identity) keeps a
+ * session_version in its app_metadata, which they can't write. Every
  * token we issue carries the version it was issued under; "sign out on my
- * other devices" and changing the mobile number raise it, and any older
+ * other devices", changing the mobile number and changing or resetting a
+ * seller password raise it, and any older
  * token is refused from then on.
  */
 
@@ -35,6 +37,17 @@ export async function customerToken(container: MedusaContainer, customerId: stri
   )
 }
 
+/** A Seller Centre token for the login's current session version, shaped like the one Medusa's sign-in gives. */
+export async function sellerToken(container: MedusaContainer, sellerUserId: string, identityId: string): Promise<string> {
+  const version = versionOf(await identityMeta(container, identityId))
+  const { projectConfig } = container.resolve(ContainerRegistrationKeys.CONFIG_MODULE)
+  const http = projectConfig.http as { jwtSecret?: string; jwtExpiresIn?: string }
+  return generateJwtToken(
+    { actor_id: sellerUserId, actor_type: SELLER_ACTOR, auth_identity_id: identityId, auth_provider: "emailpass", app_metadata: { [`${SELLER_ACTOR}_id`]: sellerUserId, session_version: version } },
+    { secret: http.jwtSecret!, expiresIn: http.jwtExpiresIn || "1d" }
+  )
+}
+
 /** Ends every session of this login made before now. Returns the new version. */
 export async function endOtherSessions(container: MedusaContainer, identityId: string): Promise<number> {
   const meta = await identityMeta(container, identityId)
@@ -45,13 +58,15 @@ export async function endOtherSessions(container: MedusaContainer, identityId: s
 
 type AuthContext = { actor_id?: string; actor_type?: string; auth_identity_id?: string; app_metadata?: Meta }
 
+const ENDABLE = ["customer", SELLER_ACTOR]
+
 /**
- * On every store request (and token refresh) made with a shopper token:
- * refuse it if its login has ended its sessions since the token was issued.
+ * On every store and seller request (and token refresh) made with a shopper
+ * or seller token: refuse it if its login has ended its sessions since the token was issued.
  */
 export async function requireCurrentSession(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
   const auth = (req as { auth_context?: AuthContext }).auth_context
-  if (auth?.actor_type !== "customer" || !auth.actor_id || !auth.auth_identity_id) return next()
+  if (!auth || !ENDABLE.includes(auth.actor_type ?? "") || !auth.actor_id || !auth.auth_identity_id) return next()
   try {
     const current = versionOf(await identityMeta(req.scope, auth.auth_identity_id))
     if (versionOf(auth.app_metadata) < current) {

@@ -22,7 +22,7 @@ export function DeliveryLines({ delivery }: { delivery: BagDelivery | null }) {
     return (
       <div className="flex justify-between gap-3 text-error" role="status">
         <span>Delivery</span>
-        <span>{delivery.reason === "too_heavy" ? "Too heavy to ship" : delivery.reason === "seller_away" ? "Seller away" : "Not available here"}</span>
+        <span>{delivery.reason === "too_heavy" ? "Too heavy to ship" : delivery.reason === "seller_away" ? "Seller not taking orders" : "Not available here"}</span>
       </div>
     )
   }

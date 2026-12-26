@@ -61,7 +61,10 @@ export const SellerPickupStep = z
   })
   .strict()
 
-export const SellerBankStep = z
+// Settings (#131): the pickup address on its own, with the password again: goods are collected from there.
+export const SellerPickupChange = z.object({ pickup: Address, current_password: z.string().min(1, "Enter your password.").max(200) }).strict()
+
+const BankFields = z
   .object({
     account_holder: text(120),
     account_number: z.string().transform((v) => v.replace(/\s+/g, "")).pipe(z.string().regex(BANK_ACCOUNT, "Enter a 9–18 digit account number.")),
@@ -69,14 +72,18 @@ export const SellerBankStep = z
     ifsc: zIfsc,
   })
   .strict()
-  .refine((v) => v.account_number === v.confirm_account_number, {
-    path: ["confirm_account_number"],
-    message: "The account numbers don't match.",
-  })
+const sameAccountNumber = (v: { account_number: string; confirm_account_number: string }) => v.account_number === v.confirm_account_number
+const mismatch = { path: ["confirm_account_number"], message: "The account numbers don't match." }
+
+export const SellerBankStep = BankFields.refine(sameAccountNumber, mismatch)
+// Settings (#131): moving payouts needs the password again.
+export const SellerBankChange = BankFields.extend({ current_password: z.string().min(1, "Enter your password.").max(200) }).strict().refine(sameAccountNumber, mismatch)
 
 export type SellerRegisterType = z.infer<typeof SellerRegister>
 export type SellerBusinessStepType = z.infer<typeof SellerBusinessStep>
 export type SellerPickupStepType = z.infer<typeof SellerPickupStep>
+export type SellerPickupChangeType = z.infer<typeof SellerPickupChange>
+export type SellerBankChangeType = z.infer<typeof SellerBankChange>
 export type SellerBankStepType = z.infer<typeof SellerBankStep>
 
 const SELLING_CATEGORIES = [

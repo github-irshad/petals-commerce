@@ -24,7 +24,7 @@ const Seller = model
     // ISO 3166-2 state code without "IN-", e.g. "KL" (used for GST later)
     state: model.text().nullable(),
     status: model
-      .enum(["draft", "submitted", "in_review", "needs_changes", "approved", "restricted", "paused", "suspended"])
+      .enum(["draft", "submitted", "in_review", "needs_changes", "approved", "restricted", "paused", "suspended", "closed"])
       .default("draft"),
     business_type: model
       .enum(["individual", "proprietorship", "partnership", "llp", "private_limited", "public_limited"])
@@ -59,6 +59,8 @@ const Seller = model
     // Vacation (#116) as India dates: first day away and first day back; products are hidden in between
     vacation_from: model.text().nullable(),
     vacation_until: model.text().nullable(),
+    // No payout before this moment: 24 hours after a bank account change was asked for (#131)
+    payouts_held_until: model.dateTime().nullable(),
     users: model.hasMany(() => SellerUser, { mappedBy: "seller" }),
     addresses: model.hasMany(() => SellerAddress, { mappedBy: "seller" }),
     bank_accounts: model.hasMany(() => SellerBankAccount, { mappedBy: "seller" }),

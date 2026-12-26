@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { z } from "@medusajs/framework/zod"
 import { getAttributeSetForCategory } from "../../../../../lib/attributes"
 import { MAX_IMPORT_BYTES, planImport, type RowError } from "../../../../../lib/product-import"
+import { assertCanAddProducts } from "../../../../../lib/seller-health/access"
 import { getSellerContext } from "../../../../../lib/seller-context"
 import { brandSalesChannelIds, ensureSellerStockLocation } from "../../../../../lib/seller-stock-location"
 import { saveProductDeclarationWorkflow } from "../../../../../workflows/product-declaration"
@@ -32,7 +33,8 @@ const GENERIC = "Something went wrong while saving this product. Please try agai
  * photos to and send for review.
  */
 export async function POST(req: AuthenticatedMedusaRequest<ImportProductsType>, res: MedusaResponse) {
-  const { sellerId, sellerUserId } = await getSellerContext(req)
+  const { sellerId, sellerUserId, sellerStatus } = await getSellerContext(req)
+  assertCanAddProducts(sellerStatus)
   const logger = req.scope.resolve(ContainerRegistrationKeys.LOGGER)
   const shown = (e: unknown) => {
     if (MedusaError.isMedusaError(e) && e.type !== MedusaError.Types.DB_ERROR && e.type !== MedusaError.Types.UNEXPECTED_STATE) return e.message

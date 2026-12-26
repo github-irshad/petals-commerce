@@ -16,7 +16,7 @@ export type Onboarding = {
   /** Has the signed-in user confirmed their email by code (#201) */
   email_verified: boolean | null
   email: string | null
-  status: "draft" | "submitted" | "in_review" | "needs_changes" | "approved" | "restricted" | "paused" | "suspended"
+  status: "draft" | "submitted" | "in_review" | "needs_changes" | "approved" | "restricted" | "paused" | "suspended" | "closed"
   editable: boolean
   review_note: string | null
   changes_requested: { type: string; document_type: string | null; label: string; note: string | null }[]

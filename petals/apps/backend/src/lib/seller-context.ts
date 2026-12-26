@@ -49,7 +49,7 @@ export async function getSellerContext(
     { id: actorId },
     { relations: ["seller"], select: ["id", "role", "status", "email_verified_at", "seller.id", "seller.status"] }
   )
-  if (!user || user.status !== "active" || !user.seller || user.seller.status === "suspended") {
+  if (!user || user.status !== "active" || !user.seller || ["suspended", "closed"].includes(user.seller.status)) {
     throw new MedusaError(MedusaError.Types.FORBIDDEN, "This account can't open Seller Centre.")
   }
   if (!allowOnboarding && !TRADING_STATUSES.has(user.seller.status)) {

@@ -7,12 +7,17 @@ import { notifySellerWorkflow } from "../workflows/notify-seller"
 type ApplicationDecided = { seller_id: string; status: "approved" | "needs_changes"; check_id: string; note: string | null }
 type ListingMoved = { product_id: string; move: string; status: string; review_id: string; reason: string | null }
 
+type ChangeRequested = { seller_id: string; change_id: string; kind: string; last4: string | null }
+type ChangeDecided = { seller_id: string; change_id: string; kind: string; status: string; note: string | null }
+type HealthAction = { seller_id: string | null; action_id: string; kind: string; reason: string }
+type AccountNotice = { seller_id: string; what: "pickup" | "password"; key: string }
+
 /**
  * Tells sellers about decisions on their application and products (board
  * #106). Runs in the background (subscribers run on the worker), so the
  * admin's click never waits for an email or WhatsApp provider.
  */
-export default async function sellerNotifications({ event, container }: SubscriberArgs<ApplicationDecided | ListingMoved>) {
+export default async function sellerNotifications({ event, container }: SubscriberArgs<ApplicationDecided | ListingMoved | ChangeRequested | ChangeDecided | AccountNotice | HealthAction>) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   try {
     if (event.name === "seller.application_decided") {
@@ -25,6 +30,29 @@ export default async function sellerNotifications({ event, container }: Subscrib
           key: `application:${d.check_id}`,
         },
       })
+      return
+    }
+    // Settings changes (#131): the owner's email always hears about them.
+    if (event.name === "seller.change_requested") {
+      const { seller_id, change_id, kind, last4 } = event.data as ChangeRequested
+      await notifySellerWorkflow(container).run({ input: { seller_id, template: "seller-change-requested", data: { kind, last4 }, key: `change:${change_id}`, always_email: true } })
+      return
+    }
+    if (event.name === "seller.change_decided") {
+      const { seller_id, change_id, kind, status, note } = event.data as ChangeDecided
+      if (status === "cancelled") return
+      await notifySellerWorkflow(container).run({ input: { seller_id, template: "seller-change-decided", data: { kind, approved: status === "approved", note }, key: `change-decided:${change_id}`, always_email: true } })
+      return
+    }
+    if (event.name === "seller.health_action") {
+      const { seller_id, action_id, kind, reason } = event.data as HealthAction
+      if (!seller_id) return
+      await notifySellerWorkflow(container).run({ input: { seller_id, template: "seller-health-action", data: { kind, reason }, key: `health:${action_id}:${kind}`, always_email: true } })
+      return
+    }
+    if (event.name === "seller.account_notice") {
+      const { seller_id, what, key } = event.data as AccountNotice
+      await notifySellerWorkflow(container).run({ input: { seller_id, template: "seller-account-notice", data: { what }, key: `account:${key}`, always_email: true } })
       return
     }
     const d = event.data as ListingMoved
@@ -52,5 +80,5 @@ export default async function sellerNotifications({ event, container }: Subscrib
 }
 
 export const config: SubscriberConfig = {
-  event: ["seller.application_decided", "listing.moved"],
+  event: ["seller.application_decided", "listing.moved", "seller.change_requested", "seller.change_decided", "seller.account_notice", "seller.health_action"],
 }

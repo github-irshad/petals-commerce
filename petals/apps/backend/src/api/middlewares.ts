@@ -59,9 +59,11 @@ import { SellerProductsQuery } from '../lib/seller-product-list'
 import { SetProductBrand, StoreBrandsQuery } from '../lib/product-brand'
 import { AddBatch, UpdateBatch } from '../lib/batch-validators'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
+import { AdminSellerChangeDecision, AdminSellerChangesQuery, SellerBusinessChange, SellerChangePassword, SellerCloseAccount } from '../lib/seller-changes'
 import { SELLER_ACTOR } from '../lib/seller-context'
+import { AdminAppealDecision, AdminSellerHealthAction, AdminSellerHealthQuery, HealthRulesInput, SellerAppeal } from '../lib/seller-health/rules'
 import { loginKey, rateLimit, visitorKey } from '../lib/rate-limit'
-import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
+import { endSessionsAfterReset, humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
 import { documentUpload, productPhotosUpload, ticketUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
@@ -72,10 +74,12 @@ import { AddToWishlist, WishlistQuery } from '../lib/wishlist'
 import { DeliveryCheckQuery } from '../lib/delivery'
 import { cartLimits, ClaimCart } from '../lib/shopper-cart'
 import {
+  SellerBankChange,
   SellerBankStep,
   SellerBusinessStep,
   SellerDocumentProfile,
   SellerDocumentUpload,
+  SellerPickupChange,
   SellerPickupStep,
   SellerRegister,
 } from './seller/v1/onboarding/validators'
@@ -300,7 +304,7 @@ export default defineMiddlewares({
       // Password change after a reset link: same strength rule.
       method: ['POST'],
       matcher: `/auth/${SELLER_ACTOR}/emailpass/update`,
-      middlewares: [rateLimit({ name: 'seller-auth-update', windowMs: 60 * 60 * 1000, max: 10 }), sellerPasswordRule],
+      middlewares: [rateLimit({ name: 'seller-auth-update', windowMs: 60 * 60 * 1000, max: 10 }), sellerPasswordRule, endSessionsAfterReset],
     },
     {
       method: ['POST'],
@@ -484,6 +488,42 @@ export default defineMiddlewares({
       matcher: '/seller/v1/settings/dispatch',
       middlewares: [validateAndTransformBody(SellerDispatchSettings)],
     },
+    // Bank, business, pickup, password and closing (#131). The ones that ask for
+    // the password share one count per login, so it can't be guessed across them.
+    ...(
+      [
+        ['/seller/v1/settings/bank', SellerBankChange],
+        ['/seller/v1/settings/pickup-address', SellerPickupChange],
+        ['/seller/v1/settings/password', SellerChangePassword],
+        ['/seller/v1/settings/close', SellerCloseAccount],
+      ] as const
+    ).map(([matcher, schema]) => ({
+      method: ['POST' as const],
+      matcher,
+      middlewares: [rateLimit({ name: 'seller-password-check', windowMs: 15 * 60 * 1000, max: 10, key: loginKey }), validateAndTransformBody(schema)],
+    })),
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/settings/business',
+      middlewares: [rateLimit({ name: 'seller-settings-change', windowMs: 60 * 60 * 1000, max: 30 }), validateAndTransformBody(SellerBusinessChange)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/settings/changes/:id/cancel',
+      middlewares: [rateLimit({ name: 'seller-settings-change', windowMs: 60 * 60 * 1000, max: 30 })],
+    },
+    // Seller performance (#129)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/performance/appeal',
+      middlewares: [rateLimit({ name: 'seller-appeal', windowMs: 60 * 60 * 1000, max: 20 }), validateAndTransformBody(SellerAppeal)],
+    },
+    { method: ['GET'], matcher: '/admin/v1/seller-health', middlewares: [validateAndTransformQuery(AdminSellerHealthQuery, {})] },
+    { method: ['POST'], matcher: '/admin/v1/seller-health/appeals/:id', middlewares: [validateAndTransformBody(AdminAppealDecision)] },
+    { method: ['POST'], matcher: '/admin/v1/sellers/:id/health/actions', middlewares: [validateAndTransformBody(AdminSellerHealthAction)] },
+    { method: ['POST'], matcher: '/admin/v1/seller-standards', middlewares: [validateAndTransformBody(HealthRulesInput)] },
+    { method: ['GET'], matcher: '/admin/v1/seller-changes', middlewares: [validateAndTransformQuery(AdminSellerChangesQuery, {})] },
+    { method: ['POST'], matcher: '/admin/v1/seller-changes/:id/decision', middlewares: [validateAndTransformBody(AdminSellerChangeDecision)] },
     // Sales (price lists) never above MRP (board #31)
     { method: ['POST'], matcher: '/admin/price-lists', middlewares: [saleWithinMrp] },
     { method: ['POST'], matcher: '/admin/price-lists/:id/prices/batch', middlewares: [saleWithinMrp] },
@@ -772,7 +812,7 @@ export default defineMiddlewares({
       matcher: '/store/customers/me/addresses/:address_id',
       middlewares: [rateLimit({ name: 'store-addresses', windowMs: HOUR, max: 60 }), changedIndianAddress],
     },
-    // Ended sessions (#166): any store request or token refresh with an older shopper token is refused.
+    // Ended sessions (#166): any store request or token refresh with an older shopper token is refused, and refresh with an older seller one (#131).
     {
       matcher: '/store*',
       middlewares: [requireCurrentSession],

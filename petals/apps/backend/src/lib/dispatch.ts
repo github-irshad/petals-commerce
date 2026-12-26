@@ -160,10 +160,16 @@ export function acceptBy(from: Date, hours: number, cal: DispatchCalendar): Date
   }
 }
 
-export type Vacation = { vacation_from?: string | null; vacation_until?: string | null }
+export type Vacation = { status?: string | null; vacation_from?: string | null; vacation_until?: string | null }
 
-/** The date the seller is back, while they are away today; otherwise null. `vacation_until` is the first day back. */
+/** Sellers in these states take no orders: their products are hidden (#129, #131). */
+export const NOT_SELLING = ["paused", "suspended", "closed"]
+/** `awayUntil` for a seller who isn't selling at all: no known date back. Pages say so instead of showing it. */
+export const NO_DATE_BACK = "9999-12-31"
+
+/** The date the seller is back, while they are away today (or NO_DATE_BACK while paused); otherwise null. `vacation_until` is the first day back. */
 export function awayUntil(seller: Vacation | null | undefined, now: Date = new Date()): string | null {
+  if (seller?.status && NOT_SELLING.includes(seller.status)) return NO_DATE_BACK
   const { vacation_from: from, vacation_until: until } = seller ?? {}
   if (!from || !until) return null
   const today = isoDate(todayInIndia(now))
