@@ -29,6 +29,7 @@ export const DELIVERY_FAILED_WORDS: Record<string, string> = {
   unreachable: "your phone wasn't reachable",
   rescheduled: "you asked for another day",
   cod_not_ready: "the cash wasn't ready",
+  courier_refused: "the courier couldn't reach your door",
   other: "the courier couldn't finish it",
 }
 

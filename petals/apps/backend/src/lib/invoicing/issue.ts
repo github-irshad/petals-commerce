@@ -2,6 +2,8 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { INVOICING_MODULE } from "../../modules/invoicing"
 import type InvoicingModuleService from "../../modules/invoicing/service"
+import { ORDER_CARE_MODULE } from "../../modules/order-care"
+import type OrderCareModuleService from "../../modules/order-care/service"
 import { ORDER_GROUP_MODULE } from "../../modules/order-group"
 import { PACKAGE_TRACKING_MODULE } from "../../modules/package-tracking"
 import type PackageTrackingModuleService from "../../modules/package-tracking/service"
@@ -16,8 +18,8 @@ import { renderDocumentPdf } from "./pdf"
 
 /*
  * Issuing GST documents (#90). One tax invoice per package (seller order),
- * in the seller's name (the seller is the supplier), issued when the
- * package ships (#91) and then frozen. Corrections are credit notes.
+ * in the seller's name (the seller is the supplier), issued when the seller
+ * prints it for the box (#115) or when the package ships (#91), then frozen. Corrections are credit notes.
  * PDFs are encrypted into private storage and served only through the
  * owner's /store/v1 route and admin.
  */
@@ -67,6 +69,7 @@ const ORDER_FIELDS = [
   "seller.addresses.state",
   "seller.addresses.pincode",
   "package_shipment.shipped_at",
+  "fulfillments.packed_at",
   "fulfillments.shipped_at",
   "fulfillments.canceled_at",
 ]
@@ -156,7 +159,7 @@ async function storePdf(container: MedusaContainer, kind: "invoice" | "credit_no
 
 /**
  * Issues the package's invoice once (a second call returns the first).
- * Only for a grouped seller order that has shipped and isn't cancelled,
+ * Only for a grouped seller order that is packed or shipped and isn't cancelled,
  * whose seller has a GSTIN on file.
  */
 export async function issuePackageInvoice(container: MedusaContainer, orderId: string, now = new Date()): Promise<InvoiceRow> {
@@ -169,8 +172,8 @@ export async function issuePackageInvoice(container: MedusaContainer, orderId: s
   const order = await loadOrder(container, orderId)
   if (!order) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Package not found.")
   if (order.status === "canceled" || order.canceled_at) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "A cancelled package gets no invoice.")
-  const shipped = !!order.package_shipment?.shipped_at || ((order.fulfillments ?? []) as Row[]).some((f) => f?.shipped_at && !f.canceled_at)
-  if (!shipped) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "The invoice is issued when the package ships.")
+  const packed = !!order.package_shipment?.shipped_at || ((order.fulfillments ?? []) as Row[]).some((f) => (f?.packed_at || f?.shipped_at) && !f.canceled_at)
+  if (!packed) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "The invoice is issued once the package is packed.")
   const seller = order.seller as Row | undefined
   if (!seller?.id) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This package has no seller.")
   if (!seller.gstin_encrypted) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "The seller has no GSTIN on file, so no tax invoice can be issued.")
@@ -323,4 +326,32 @@ export async function issueMissingInvoices(container: MedusaContainer, now = new
     }
   }
   return { issued, failed }
+}
+
+/** A packed package that is cancelled after its invoice was printed: the whole invoice is credited, once. */
+export async function creditCancelledPackage(container: MedusaContainer, orderId: string, cancellationId: string, now = new Date()) {
+  const { invoice } = await packageDocuments(container, orderId)
+  if (!invoice) return null
+  return issueCreditNote(container, { invoice_id: invoice.id, reason: "Order cancelled before dispatch", source_id: cancellationId }, now)
+}
+
+/** Cancelled packages from the last 30 days whose invoice wasn't credited (the cancellation's own try failed): credit them. */
+export async function creditMissedCancellations(container: MedusaContainer, now = new Date()) {
+  const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
+  const svc = container.resolve(INVOICING_MODULE) as InvoicingModuleService
+  const cancelled = await care.listPackageCancellations({ status: "cancelled", stage: "packed", decided_at: { $gte: new Date(now.getTime() - 30 * 86_400_000) } }, { select: ["id", "order_id"], take: 500, order: { decided_at: "DESC" } })
+  if (!cancelled.length) return { credited: 0, failed: 0 }
+  const invoiced = new Set((await svc.listInvoices({ order_id: cancelled.map((c) => c.order_id) }, { select: ["order_id"], take: 500 })).map((i) => i.order_id))
+  const noted = new Set((await svc.listCreditNotes({ source_id: cancelled.map((c) => c.id) }, { select: ["source_id"], take: 500 })).map((n) => n.source_id))
+  let credited = 0
+  let failed = 0
+  for (const c of cancelled.filter((c) => invoiced.has(c.order_id) && !noted.has(c.id))) {
+    try {
+      await creditCancelledPackage(container, c.order_id, c.id, now)
+      credited++
+    } catch {
+      failed++
+    }
+  }
+  return { credited, failed }
 }

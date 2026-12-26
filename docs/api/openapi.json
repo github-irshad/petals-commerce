@@ -588,6 +588,148 @@
         "description": "Only the listed fields can change; `handle` is fixed. Runs updateBrandConfigWorkflow."
       }
     },
+    "/admin/v1/brand-configs/{id}/pincodes": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Parcels sent back by PIN code (#117)",
+        "operationId": "adminGetBrandPincodes",
+        "description": "For the last 90 days in the brand's sales channel: PIN codes with parcels sent back (RTO), worst first, flagged from 5 finished parcels with 30% or more sent back; and couriers that wouldn't deliver to the door, avoided at that PIN code from 2 parcels. The rules set by hand are in shipping_rules (cod_blocked_pincodes, cod_blocked_prefixes, avoid_couriers).",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pincodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "pincode": {
+                            "type": "string"
+                          },
+                          "finished": {
+                            "type": "integer"
+                          },
+                          "returned": {
+                            "type": "integer"
+                          },
+                          "cod_finished": {
+                            "type": "integer"
+                          },
+                          "cod_returned": {
+                            "type": "integer"
+                          },
+                          "rto_rate": {
+                            "type": "number"
+                          },
+                          "flagged": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "couriers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "pincode": {
+                            "type": "string"
+                          },
+                          "courier": {
+                            "type": "string"
+                          },
+                          "refusals": {
+                            "type": "integer"
+                          },
+                          "avoided": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "rules": {
+                      "type": "object",
+                      "properties": {
+                        "lookback_days": {
+                          "type": "integer"
+                        },
+                        "min_finished": {
+                          "type": "integer"
+                        },
+                        "rto_rate": {
+                          "type": "number"
+                        },
+                        "doorstep_refusals": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/admin/v1/attribute-sets": {
       "get": {
         "summary": "List attribute sets",
@@ -6500,6 +6642,289 @@
         }
       }
     },
+    "/seller/v1/orders/{id}": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "One order to pack and ship (#115)",
+        "operationId": "sellerGetOrder",
+        "description": "The order, its packed box or a suggested one from the products' saved sizes, who may ship it, and what the seller gets by the fees frozen on the order. ship_to (address and phone) is null except from packing until delivery.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerPack"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          },
+          "404": {
+            "description": "Not this seller's order."
+          }
+        }
+      }
+    },
+    "/seller/v1/orders/{id}/pack": {
+      "post": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Mark an order packed (#115)",
+        "operationId": "sellerPackOrder",
+        "description": "accepted → ready to ship, with the closed box and who ships it. Sending it again corrects both until it ships. Cash on delivery orders can't be self-shipped.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "method",
+                  "weight",
+                  "length",
+                  "width",
+                  "height"
+                ],
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "platform",
+                      "self_ship"
+                    ]
+                  },
+                  "weight": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30000,
+                    "description": "Grams"
+                  },
+                  "length": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Centimetres"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The order now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerPack"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not accepted, already shipped or cancelled, cash on delivery with self_ship, too heavy for our courier, or a wrong size."
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          },
+          "404": {
+            "description": "Not this seller's order."
+          },
+          "429": {
+            "description": "Too many tries."
+          }
+        }
+      }
+    },
+    "/seller/v1/orders/{id}/ship": {
+      "post": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Mark a self-shipped order shipped (#115)",
+        "operationId": "sellerShipOrder",
+        "description": "ready to ship → shipped with the seller's own courier. The tracking number is required and can't be changed later. The shopper is told.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "courier_name",
+                  "awb"
+                ],
+                "properties": {
+                  "courier_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60
+                  },
+                  "awb": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9-]{4,40}$"
+                  },
+                  "tracking_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "https only"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The order now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerPack"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not packed, not self-ship, already shipped, the shopper's cancel request is open, or no tracking number."
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          },
+          "404": {
+            "description": "Not this seller's order."
+          },
+          "429": {
+            "description": "Too many tries."
+          }
+        }
+      }
+    },
+    "/seller/v1/orders/{id}/documents": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Label and GST invoice to print (#115)",
+        "operationId": "sellerOrderDocuments",
+        "description": "One PDF: the parcel label, then the package's GST invoice, issued now if it wasn't yet. Only the label when the seller has no GSTIN on file. From packing until delivery. 30 a minute per visitor.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not packed yet, or already delivered or cancelled."
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          },
+          "404": {
+            "description": "Not this seller's order."
+          },
+          "429": {
+            "description": "Too many tries."
+          }
+        }
+      }
+    },
     "/seller/v1/products/{id}/brand": {
       "post": {
         "tags": [
@@ -10183,7 +10608,8 @@
                                   "account",
                                   "items",
                                   "over_limit",
-                                  "no_delivery"
+                                  "no_delivery",
+                                  "pincode"
                                 ]
                               },
                               "message": {
@@ -10333,7 +10759,8 @@
                                   "account",
                                   "items",
                                   "over_limit",
-                                  "no_delivery"
+                                  "no_delivery",
+                                  "pincode"
                                 ]
                               },
                               "message": {
@@ -14123,6 +14550,63 @@
                               "damaged"
                             ]
                           }
+                        },
+                        "packing": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "platform",
+                                "self_ship"
+                              ]
+                            },
+                            "weight_g": {
+                              "type": "integer"
+                            },
+                            "length_cm": {
+                              "type": "integer"
+                            },
+                            "width_cm": {
+                              "type": "integer"
+                            },
+                            "height_cm": {
+                              "type": "integer"
+                            },
+                            "chargeable_g": {
+                              "type": "integer"
+                            },
+                            "packed_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        },
+                        "pincode": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "The delivery PIN code, before it ships."
+                        },
+                        "avoid_couriers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "courier": {
+                                "type": "string"
+                              },
+                              "why": {
+                                "type": "string",
+                                "enum": [
+                                  "team",
+                                  "doorstep"
+                                ]
+                              }
+                            }
+                          }
                         }
                       }
                     }
@@ -14203,6 +14687,13 @@
                     "type": "string",
                     "maxLength": 300,
                     "description": "For the team only; never shown to the shopper."
+                  },
+                  "ignore_courier_rule": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ],
+                    "description": "The parcel is already with a courier the PIN-code rules avoid (#117); without it that courier is refused."
                   }
                 }
               }
@@ -14479,6 +14970,7 @@
                       "unreachable",
                       "rescheduled",
                       "cod_not_ready",
+                      "courier_refused",
                       "other"
                     ],
                     "description": "Required for delivery_attempted, refused otherwise."
@@ -14716,7 +15208,7 @@
         ],
         "summary": "Download a package's GST invoice (#90)",
         "operationId": "storeGetPackageInvoice",
-        "description": "The package's GST tax invoice (issued in the seller's name when it shipped) as a PDF attachment, decrypted from private storage. Only the shopper who placed the order: someone else's order or package, the checkout record, or no invoice yet is 404. 20 a minute per visitor.",
+        "description": "The package's GST tax invoice (issued in the seller's name by the time it ships) as a PDF attachment, decrypted from private storage. Only the shopper who placed the order: someone else's order or package, the checkout record, or no invoice yet is 404. 20 a minute per visitor.",
         "security": [
           {
             "publishableKey": [],
@@ -18657,6 +19149,185 @@
           },
           "can_decline": {
             "type": "boolean"
+          }
+        }
+      },
+      "SellerPack": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/SellerOrder"
+          },
+          "packing": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "method": {
+                "type": "string",
+                "enum": [
+                  "platform",
+                  "self_ship"
+                ]
+              },
+              "weight": {
+                "type": "integer"
+              },
+              "length": {
+                "type": "integer"
+              },
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "chargeable_weight": {
+                "type": "integer"
+              },
+              "packed_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "suggested": {
+            "type": "object",
+            "properties": {
+              "weight": {
+                "type": "integer",
+                "nullable": true
+              },
+              "length": {
+                "type": "integer",
+                "nullable": true
+              },
+              "width": {
+                "type": "integer",
+                "nullable": true
+              },
+              "height": {
+                "type": "integer",
+                "nullable": true
+              }
+            }
+          },
+          "expected_weight": {
+            "type": "integer",
+            "description": "Grams the delivery charge was worked out on at checkout sizes."
+          },
+          "volumetric_divisor": {
+            "type": "number"
+          },
+          "max_weight": {
+            "type": "integer"
+          },
+          "can_self_ship": {
+            "type": "boolean"
+          },
+          "can_pack": {
+            "type": "boolean"
+          },
+          "can_ship": {
+            "type": "boolean"
+          },
+          "cancel_requested": {
+            "type": "boolean"
+          },
+          "ship_to": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "company": {
+                "type": "string",
+                "nullable": true
+              },
+              "address_1": {
+                "type": "string",
+                "nullable": true
+              },
+              "address_2": {
+                "type": "string",
+                "nullable": true
+              },
+              "city": {
+                "type": "string",
+                "nullable": true
+              },
+              "state": {
+                "type": "string",
+                "nullable": true
+              },
+              "postal_code": {
+                "type": "string",
+                "nullable": true
+              },
+              "phone": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "address_prints": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "False when the label font can't print part of the address."
+          },
+          "has_gstin": {
+            "type": "boolean"
+          },
+          "shipment": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "courier_name": {
+                "type": "string"
+              },
+              "awb": {
+                "type": "string"
+              },
+              "tracking_url": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "earnings": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sale_price": {
+                "type": "number"
+              },
+              "commission_percent": {
+                "type": "number"
+              },
+              "commission": {
+                "type": "number"
+              },
+              "fixed_fee": {
+                "type": "number"
+              },
+              "fee_gst_percent": {
+                "type": "number"
+              },
+              "fee_gst": {
+                "type": "number"
+              },
+              "you_get": {
+                "type": "number"
+              }
+            }
           }
         }
       }

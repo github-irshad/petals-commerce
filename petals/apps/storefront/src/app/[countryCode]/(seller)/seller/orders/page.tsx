@@ -26,6 +26,13 @@ function pill(o: SellerOrder): QueueCard["pill"] {
   return { text: o.label, tone: "plain" }
 }
 
+function open(o: SellerOrder): QueueCard["open"] {
+  const href = `/seller/orders/${o.order_id}`
+  if (o.status === "accepted") return { href, label: "Pack and ship", primary: true }
+  if (o.status === "packed") return { href, label: "Label and shipping", primary: true }
+  return o.status === "placed" || o.status === "cancelled" ? null : { href, label: "View", primary: false }
+}
+
 function card(o: SellerOrder): QueueCard {
   const place = [o.customer.first_name, [o.customer.city, o.customer.postal_code].filter(Boolean).join(" ")].filter(Boolean).join(", ")
   return {
@@ -37,6 +44,7 @@ function card(o: SellerOrder): QueueCard {
     pill: pill(o),
     canAccept: o.can_accept,
     canDecline: o.can_decline,
+    open: open(o),
   }
 }
 

@@ -1,7 +1,7 @@
-import { Button, Container, Heading, Input, Label, Table, Text, Textarea, toast } from "@medusajs/ui"
+import { Badge, Button, Container, Heading, Input, Label, Table, Text, Textarea, toast } from "@medusajs/ui"
 import { FormEvent, useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
-import { DELIVERY_ZONES, useBrandConfig, useUpdateBrandConfig, type DeliveryRules, type DeliveryZone, type ZoneRate } from "../../../../../lib/brand-configs"
+import { DELIVERY_ZONES, useBrandConfig, usePincodeReport, useUpdateBrandConfig, type DeliveryRules, type DeliveryZone, type ZoneRate } from "../../../../../lib/brand-configs"
 
 // Shown when the brand has no rules saved yet; same values as DEFAULT_SHIPPING_RULES (lib/delivery/rules.ts).
 const STARTING_RULES: DeliveryRules = {
@@ -29,6 +29,9 @@ type Form = {
   zones: Record<DeliveryZone, Record<keyof ZoneRate, string>>
   blocked_pincodes: string
   blocked_prefixes: string
+  cod_blocked_pincodes: string
+  cod_blocked_prefixes: string
+  avoid_couriers: string
 }
 
 const toForm = (r: DeliveryRules): Form => ({
@@ -41,6 +44,9 @@ const toForm = (r: DeliveryRules): Form => ({
   ) as Form["zones"],
   blocked_pincodes: r.blocked_pincodes.join("\n"),
   blocked_prefixes: r.blocked_prefixes.join("\n"),
+  cod_blocked_pincodes: (r.cod_blocked_pincodes ?? []).join("\n"),
+  cod_blocked_prefixes: (r.cod_blocked_prefixes ?? []).join("\n"),
+  avoid_couriers: (r.avoid_couriers ?? []).map((a) => `${a.pincode} ${a.courier}`).join("\n"),
 })
 
 const list = (s: string) => s.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean)
@@ -69,14 +75,97 @@ function check(f: Form): { errors: Record<string, string>; rules?: Omit<Delivery
     }
     if (!errors[`${z}_transit_days_max`] && zones[z].transit_days_min > zones[z].transit_days_max) errors[`${z}_transit_days_max`] = "Can't be less than the minimum."
   }
-  const blocked_pincodes = list(f.blocked_pincodes)
-  const badPin = blocked_pincodes.find((p) => !PIN.test(p))
-  if (badPin) errors.blocked_pincodes = `"${badPin}" isn't a 6-digit PIN code.`
-  const blocked_prefixes = list(f.blocked_prefixes)
-  const badPrefix = blocked_prefixes.find((p) => !PREFIX.test(p))
-  if (badPrefix) errors.blocked_prefixes = `"${badPrefix}" isn't a 2 to 5 digit prefix.`
+  const pins = (k: "blocked_pincodes" | "cod_blocked_pincodes") => {
+    const all = list(f[k])
+    const bad = all.find((p) => !PIN.test(p))
+    if (bad) errors[k] = `"${bad}" isn't a 6-digit PIN code.`
+    return all
+  }
+  const prefixes = (k: "blocked_prefixes" | "cod_blocked_prefixes") => {
+    const all = list(f[k])
+    const bad = all.find((p) => !PREFIX.test(p))
+    if (bad) errors[k] = `"${bad}" isn't a 2 to 5 digit prefix.`
+    return all
+  }
+  const blocked_pincodes = pins("blocked_pincodes")
+  const blocked_prefixes = prefixes("blocked_prefixes")
+  const cod_blocked_pincodes = pins("cod_blocked_pincodes")
+  const cod_blocked_prefixes = prefixes("cod_blocked_prefixes")
+  const avoid_couriers = f.avoid_couriers.split("\n").map((l) => l.trim()).filter(Boolean).map((line) => {
+    const m = /^([1-8]\d{1,5})[\s,:]+([^<>]{2,60})$/.exec(line)
+    if (!m || !/[A-Za-z0-9]/.test(m[2])) errors.avoid_couriers = `"${line}": write a PIN code or prefix, a space, then the courier's name.`
+    return { pincode: m?.[1] ?? "", courier: m?.[2].trim() ?? "" }
+  })
   if (Object.keys(errors).length) return { errors }
-  return { errors, rules: { slab_g, default_item_weight_g, max_package_g, fallback_origin_pincode: f.fallback_origin_pincode.trim(), zones, blocked_pincodes, blocked_prefixes } }
+  return { errors, rules: { slab_g, default_item_weight_g, max_package_g, fallback_origin_pincode: f.fallback_origin_pincode.trim(), zones, blocked_pincodes, blocked_prefixes, cod_blocked_pincodes, cod_blocked_prefixes, avoid_couriers } }
+}
+
+/** Where parcels come back from (#117): flagged PIN codes can be added to the no cash on delivery list. */
+const PincodeReportSection = ({ id, codOff, onCodOff }: { id: string; codOff: string[]; onCodOff: (pin: string) => void }) => {
+  const [offset, setOffset] = useState(0)
+  const { data, isLoading, isError, error } = usePincodeReport(id, offset)
+  return (
+    <Container className="flex flex-col gap-y-4 px-6 py-4">
+      <Heading level="h2">Parcels sent back</Heading>
+      {isLoading ? (
+        <Text size="small" className="text-ui-fg-subtle">Loading…</Text>
+      ) : isError || !data ? (
+        <Text size="small" className="text-ui-fg-error">{(error as Error)?.message ?? "Couldn't load this."}</Text>
+      ) : (
+        <>
+          <Text size="small" className="text-ui-fg-subtle">
+            Last {data.rules.lookback_days} days, worst first. Marked &quot;High&quot; from {data.rules.min_finished} finished parcels with {Math.round(data.rules.rto_rate * 100)}% or more sent back. Nothing is turned off by itself.
+          </Text>
+          {data.count === 0 ? (
+            <Text size="small">No parcels were sent back.</Text>
+          ) : (
+            <Table>
+              <Table.Header>
+                <Table.Row>
+                  <Table.HeaderCell>PIN code</Table.HeaderCell>
+                  <Table.HeaderCell>Sent back</Table.HeaderCell>
+                  <Table.HeaderCell>Of these, cash on delivery</Table.HeaderCell>
+                  <Table.HeaderCell>Cash on delivery</Table.HeaderCell>
+                </Table.Row>
+              </Table.Header>
+              <Table.Body>
+                {data.pincodes.map((p) => (
+                  <Table.Row key={p.pincode}>
+                    <Table.Cell>
+                      {p.pincode} {p.flagged && <Badge size="2xsmall" color="red">High</Badge>}
+                    </Table.Cell>
+                    <Table.Cell>{p.returned} of {p.finished} ({Math.round(p.rto_rate * 100)}%)</Table.Cell>
+                    <Table.Cell>{p.cod_returned} of {p.cod_finished}</Table.Cell>
+                    <Table.Cell>
+                      {codOff.includes(p.pincode) ? "Off" : (
+                        <Button type="button" size="small" variant="secondary" onClick={() => onCodOff(p.pincode)}>Turn off</Button>
+                      )}
+                    </Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table>
+          )}
+          {data.count > data.limit && (
+            <div className="flex items-center gap-x-2">
+              <Button type="button" size="small" variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - data.limit))}>Previous</Button>
+              <Button type="button" size="small" variant="secondary" disabled={offset + data.limit >= data.count} onClick={() => setOffset(offset + data.limit)}>Next</Button>
+            </div>
+          )}
+          {data.couriers.length > 0 && (
+            <div className="flex flex-col gap-y-1">
+              <Text size="small" weight="plus">Couriers that wouldn&apos;t deliver to the door</Text>
+              {data.couriers.map((c) => (
+                <Text key={`${c.pincode}-${c.courier}`} size="small" className="text-ui-fg-subtle">
+                  {c.pincode} · {c.courier} · {c.refusals} {c.refusals === 1 ? "parcel" : "parcels"}{c.avoided ? " · avoided automatically" : ""}
+                </Text>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </Container>
+  )
 }
 
 /** Settings → Brands → one brand → Delivery charges (board #87, PRD §5 Delivery). */
@@ -130,6 +219,13 @@ const DeliveryRulesPage = () => {
         {label}
       </Label>
       <Input id={k} inputMode="numeric" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `${k}-error` : undefined} />
+      {err(k) ?? <Text size="small" className="text-ui-fg-subtle">{hint}</Text>}
+    </div>
+  )
+  const area = (k: "cod_blocked_pincodes" | "cod_blocked_prefixes" | "avoid_couriers", label: string, hint: string) => (
+    <div className="flex flex-col gap-y-1">
+      <Label htmlFor={k} size="small" weight="plus">{label}</Label>
+      <Textarea id={k} rows={3} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `${k}-error` : undefined} />
       {err(k) ?? <Text size="small" className="text-ui-fg-subtle">{hint}</Text>}
     </div>
   )
@@ -202,6 +298,26 @@ const DeliveryRulesPage = () => {
           </div>
         ))}
       </Container>
+
+      <Container className="flex flex-col gap-y-4 px-6 py-4">
+        <Heading level="h2">No cash on delivery</Heading>
+        {area("cod_blocked_pincodes", "PIN codes", "One per line or separated by commas. Shoppers there can still pay online.")}
+        {area("cod_blocked_prefixes", "PIN prefixes (2 to 5 digits)", "For example 7441 turns cash on delivery off for every PIN code starting 7441.")}
+      </Container>
+
+      <Container className="flex flex-col gap-y-4 px-6 py-4">
+        <Heading level="h2">Couriers to avoid</Heading>
+        {area("avoid_couriers", "PIN code or prefix, then the courier", "One per line, for example: 560034 Delhivery. Our team is stopped from booking it there. A seller's own courier isn't affected.")}
+      </Container>
+
+      <PincodeReportSection
+        id={id}
+        codOff={list(form.cod_blocked_pincodes)}
+        onCodOff={(pin) => {
+          setForm({ ...form, cod_blocked_pincodes: [...list(form.cod_blocked_pincodes), pin].join("\n") })
+          toast.info(`${pin} added to No cash on delivery. Save to apply it.`)
+        }}
+      />
 
       <div className="flex justify-end gap-x-2">
         <Button type="button" variant="secondary" onClick={() => { setForm(toForm(base)); setErrors({}) }}>

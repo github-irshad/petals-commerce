@@ -11,7 +11,7 @@ import { clean, type DocumentContent, type Party } from "./content"
 
 const money = (n: number) => Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 // Helvetica has no rupee sign; amounts are labelled INR.
-const ascii = (v: unknown) => clean(v, 300).replace(/\u00b7/g, "-").replace(/[^\x20-\x7e]/g, "?")
+export const ascii = (v: unknown) => clean(v, 300).replace(/\u00b7/g, "-").replace(/[^\x20-\x7e]/g, "?")
 
 const MARGIN = 40
 const WIDTH = 595.28 - MARGIN * 2
@@ -27,15 +27,26 @@ function party(doc: PDFKit.PDFDocument, title: string, p: Party, x: number, y: n
   return doc.y
 }
 
-export async function renderDocumentPdf(c: DocumentContent): Promise<Buffer> {
-  const doc = new PDFDocument({ size: "A4", margin: MARGIN, info: { Title: `${c.title} ${c.number}`, Author: ascii(c.supplier.name), Subject: c.texts.sold_via, CreationDate: new Date(`${c.date}T00:00:00Z`) } })
+/** Runs `draw` on a new A4 PDF and returns its bytes. */
+export async function pdfBytes(info: PDFKit.DocumentInfo, draw: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
+  const doc = new PDFDocument({ size: "A4", margin: MARGIN, info })
   const chunks: Buffer[] = []
   const done = new Promise<Buffer>((resolve, reject) => {
     doc.on("data", (b: Buffer) => chunks.push(b))
     doc.on("end", () => resolve(Buffer.concat(chunks)))
     doc.on("error", reject)
   })
+  draw(doc)
+  doc.end()
+  return done
+}
 
+export async function renderDocumentPdf(c: DocumentContent): Promise<Buffer> {
+  return pdfBytes({ Title: `${c.title} ${c.number}`, Author: ascii(c.supplier.name), Subject: c.texts.sold_via, CreationDate: new Date(`${c.date}T00:00:00Z`) }, (doc) => drawDocument(doc, c))
+}
+
+/** Draws the invoice or credit note from the top of the current page. */
+export function drawDocument(doc: PDFKit.PDFDocument, c: DocumentContent) {
   doc.fillColor("#1A1714").font("Helvetica-Bold").fontSize(16).text(c.title, MARGIN, MARGIN)
   doc.font("Helvetica").fontSize(8).fillColor("#555555").text(c.texts.original)
   doc.fillColor("#1A1714").fontSize(9)
@@ -123,7 +134,4 @@ export async function renderDocumentPdf(c: DocumentContent): Promise<Buffer> {
   y += 18
   doc.font("Helvetica-Bold").text(ascii(c.texts.signatory), MARGIN, y, { width: WIDTH, align: "right" })
   doc.font("Helvetica").fontSize(7.5).fillColor("#555555").text(ascii(c.texts.footer), MARGIN, doc.y + 6, { width: WIDTH, align: "right" })
-
-  doc.end()
-  return done
 }

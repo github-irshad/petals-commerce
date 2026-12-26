@@ -1,0 +1,34 @@
+import "server-only"
+import type { SellerOrder } from "./orders"
+import type { PackageField } from "./package-size"
+import { backend, getSellerToken } from "./session"
+
+/** Shape of GET /seller/v1/orders/:id (docs/api/openapi.json, #115). */
+export type ShipMethod = "platform" | "self_ship"
+export type SellerPack = {
+  order: SellerOrder
+  packing: (Record<PackageField, number> & { method: ShipMethod; chargeable_weight: number; packed_at: string }) | null
+  suggested: Record<PackageField, number | null>
+  expected_weight: number
+  volumetric_divisor: number
+  max_weight: number
+  can_self_ship: boolean
+  can_pack: boolean
+  can_ship: boolean
+  cancel_requested: boolean
+  ship_to: { name: string; company: string | null; address_1: string | null; address_2: string | null; city: string | null; state: string | null; postal_code: string | null; phone: string | null } | null
+  address_prints: boolean | null
+  has_gstin: boolean
+  shipment: { courier_name: string; awb: string; tracking_url: string | null } | null
+  earnings: { sale_price: number; commission_percent: number; commission: number; fixed_fee: number; fee_gst_percent: number; fee_gst: number; you_get: number } | null
+}
+
+export async function getSellerPack(orderId: string): Promise<{ state: "ok"; data: SellerPack } | { state: "expired" } | { state: "not-found" } | { state: "error"; message: string }> {
+  if (!/^order_[A-Za-z0-9]{1,60}$/.test(orderId)) return { state: "not-found" }
+  const token = await getSellerToken()
+  if (!token) return { state: "expired" }
+  const res = await backend<SellerPack>(`/seller/v1/orders/${orderId}`, { token })
+  if (res.ok) return { state: "ok", data: res.data }
+  if (res.status === 401) return { state: "expired" }
+  return res.status === 404 ? { state: "not-found" } : { state: "error", message: res.message }
+}

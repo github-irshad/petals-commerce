@@ -39,6 +39,9 @@ export function isServiceable(pin: string, rules: ShippingRulesType): boolean {
   return !rules.blocked_prefixes.some((p) => pin.startsWith(p))
 }
 
+/** Whether cash on delivery is offered at a PIN code we deliver to (#117). */
+export const takesCod = (pin: string, rules: ShippingRulesType) => !rules.cod_blocked_pincodes.includes(pin) && !rules.cod_blocked_prefixes.some((p) => pin.startsWith(p))
+
 export function zoneFor(fromPin: string, toPin: string): Zone {
   // Into or out of a special area (Kochi → Lakshadweep shares "682" but is an island).
   if (isSpecialArea(fromPin) !== isSpecialArea(toPin)) return "special"

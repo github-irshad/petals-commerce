@@ -2,6 +2,8 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { getBrandConfigForSalesChannels } from "./brand-config"
+import { parseShippingRules } from "./delivery/rules"
+import { takesCod } from "./delivery/zones"
 import { returnRisk } from "./order-care/risk"
 
 /*
@@ -17,8 +19,9 @@ import { returnRisk } from "./order-care/risk"
  *   categories' metadata `cod_allowed`, and its seller's `cod_allowed`
  *   (all allowed unless set to false in admin);
  * - the bag total WITH the COD fee is within the brand's limit;
- * - delivery is chosen and every package can be delivered.
- * Courier COD support per PIN code comes with #117.
+ * - delivery is chosen and every package can be delivered;
+ * - the PIN code takes it: not on the brand's cash on delivery blocklist
+ *   (shipping_rules.cod_blocked_*, #117).
  *
  * The fee (decided 22 Dec 2026) is charged inside the Standard delivery
  * price while the bag is on COD, so the order split shares it across seller
@@ -55,7 +58,7 @@ export const isOnCod = (metadata: Record<string, unknown> | null | undefined) =>
 const isFalse = (v: unknown) => v === false || (typeof v === "string" && v.trim().toLowerCase() === "false")
 const isTrue = (v: unknown) => v === true || (typeof v === "string" && v.trim().toLowerCase() === "true")
 
-export type CodReason = { code: "not_offered" | "signed_out" | "account" | "items" | "over_limit" | "no_delivery"; message: string }
+export type CodReason = { code: "not_offered" | "signed_out" | "account" | "items" | "over_limit" | "no_delivery" | "pincode"; message: string }
 export type CodEligibility = {
   available: boolean
   /** The bag is on COD now. */
@@ -76,6 +79,7 @@ type CartRow = {
   total?: unknown
   metadata?: Record<string, unknown> | null
   shipping_methods?: ({ id: string } | null)[]
+  shipping_address?: { postal_code?: string | null } | null
   items?: ({ id: string; title?: string | null; product_title?: string | null; product_id?: string | null } | null)[]
 }
 type ProductRow = {
@@ -111,11 +115,11 @@ export async function codEligibility(container: MedusaContainer, cartId: string,
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({
     entity: "cart",
-    fields: ["id", "customer_id", "sales_channel_id", "total", "metadata", "shipping_methods.id", "items.id", "items.title", "items.product_title", "items.product_id"],
+    fields: ["id", "customer_id", "sales_channel_id", "total", "metadata", "shipping_methods.id", "shipping_address.postal_code", "items.id", "items.title", "items.product_title", "items.product_id"],
     filters: { id: cartId },
   })
   const cart = data[0] as unknown as CartRow
-  const brand = await getBrandConfigForSalesChannels(container, cart.sales_channel_id ? [cart.sales_channel_id] : [], ["id", "cod_enabled", "cod_rules"])
+  const brand = await getBrandConfigForSalesChannels(container, cart.sales_channel_id ? [cart.sales_channel_id] : [], ["id", "cod_enabled", "cod_rules", "shipping_rules"])
   const rules = codRulesOf((brand as { cod_rules?: unknown } | null)?.cod_rules)
   const selected = isOnCod(cart.metadata)
   const total = Number(cart.total ?? 0)
@@ -154,6 +158,11 @@ export async function codEligibility(container: MedusaContainer, cartId: string,
     reasons.push({ code: "no_delivery", message: "Choose delivery first." })
   } else if (totalWithFee > rules.max_order_total) {
     reasons.push({ code: "over_limit", message: `Cash on delivery is for orders up to ${rupees(rules.max_order_total)}. Please pay online.` })
+  }
+
+  const pin = cart.shipping_address?.postal_code?.trim()
+  if (pin && !takesCod(pin, parseShippingRules(brand?.shipping_rules).rules)) {
+    reasons.push({ code: "pincode", message: `Cash on delivery isn't available at ${pin}. Please pay online.` })
   }
 
   return { available: reasons.length === 0, selected, fee: rules.fee, max_order_total: rules.max_order_total, total_with_fee: totalWithFee, reasons, blocking_items: blocking }

@@ -2,8 +2,8 @@ name: CI
 
 # Runs on pull requests only: develop gets the same code through a PR, so a
 # second run after the merge would only spend Actions minutes. A newer push
-# to the same PR cancels the older run. Docs-only PRs still start the job
-# (branch protection requires it) but skip the work inside it. "Docs" means
+# to the same PR cancels the older run. Docs-only PRs still run the
+# required check (branch protection needs it) but skip the jobs behind it. "Docs" means
 # Markdown under docs/ or at the top level, and brand/ files; renames count both paths.
 on:
   pull_request:
@@ -18,12 +18,79 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    # One job for all checks: one checkout and one npm install instead of two.
-    name: Lint, typecheck, tests
+  scope:
+    name: What changed
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Anything besides docs changed?
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -z "$BASE" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --no-renames --name-only "$BASE"...HEAD | grep -qvE '^(docs/.*\.md|[^/]+\.md|brand/.*)$'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "Only docs changed: skipping the checks."
+          fi
+
+  static:
+    name: Lint, typecheck, unit tests
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: petals
+    env:
+      MEDUSA_DISABLE_TELEMETRY: "true"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.x"
+          cache: npm
+          cache-dependency-path: petals/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: API spec covers every custom route
+        run: npm run check:openapi -w @dtc/backend
+
+  integration:
+    # One spec file at a time took over 25 minutes in a single job. Jest gives each
+    # shard its own share of the files, and each shard has its own database.
+    # To add a shard, extend the list: the total follows it.
+    name: Integration tests (${{ matrix.shard }})
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false # show every failing spec, not only the first shard's
+      matrix:
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: petals
@@ -59,54 +126,43 @@ jobs:
       MEDUSA_DISABLE_TELEMETRY: "true"
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Anything besides docs changed?
-        id: scope
-        working-directory: .
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ -z "$BASE" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if git diff --no-renames --name-only "$BASE"...HEAD | grep -qvE '^(docs/.*\.md|[^/]+\.md|brand/.*)$'; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "Only docs changed: skipping the checks."
-          fi
 
       - uses: actions/setup-node@v7
-        if: steps.scope.outputs.code == 'true'
         with:
           node-version: "22.x"
           cache: npm
           cache-dependency-path: petals/package-lock.json
 
       - name: Install dependencies
-        if: steps.scope.outputs.code == 'true'
         run: npm ci --prefer-offline --no-audit --no-fund
 
-      - name: Lint
-        if: steps.scope.outputs.code == 'true'
-        run: npm run lint
-
-      - name: Typecheck
-        if: steps.scope.outputs.code == 'true'
-        run: npm run typecheck
-
-      - name: Unit tests
-        if: steps.scope.outputs.code == 'true'
-        run: npm run test
-
-      - name: API spec covers every custom route
-        if: steps.scope.outputs.code == 'true'
-        run: npm run check:openapi -w @dtc/backend
-
       - name: Throwaway encryption key for tests
-        if: steps.scope.outputs.code == 'true'
         run: echo "SELLER_DATA_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
 
-      - name: Integration tests (HTTP + modules)
-        if: steps.scope.outputs.code == 'true'
-        run: npm run test:integration
+      - name: Integration tests (HTTP)
+        run: npm run test:integration:http -w @dtc/backend -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+      - name: Integration tests (modules)
+        if: matrix.shard == 1
+        run: npm run test:integration:modules -w @dtc/backend -- --passWithNoTests
+
+  checks:
+    # The check that branch protection requires: keep this name. It passes only when
+    # every job above passed, or when only docs changed and they were skipped.
+    name: Lint, typecheck, tests
+    needs: [scope, static, integration]
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every check passed
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          CODE: ${{ needs.scope.outputs.code }}
+          STATIC: ${{ needs.static.result }}
+          INTEGRATION: ${{ needs.integration.result }}
+        run: |
+          echo "scope=$SCOPE code=$CODE static=$STATIC integration=$INTEGRATION"
+          [ "$SCOPE" = success ] || exit 1
+          if [ "$CODE" = false ]; then echo "Only docs changed."; exit 0; fi
+          [ "$STATIC" = success ] && [ "$INTEGRATION" = success ]

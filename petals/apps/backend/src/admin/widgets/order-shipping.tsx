@@ -29,6 +29,7 @@ const OrderShipping = ({ data }: DetailWidgetProps<AdminOrder>) => {
   const [form, setForm] = useState({ courier_name: "", awb: "", tracking_url: "", note: "" })
   const [ndr, setNdr] = useState("not_home")
   const [note, setNote] = useState("")
+  const [confirmed, setConfirmed] = useState(false)
   const [pending, setPending] = useState<ManualStep | null>(null)
 
   if (isLoading) return <Container className="px-6 py-4"><Text size="small" className="text-ui-fg-subtle">Loading shipping…</Text></Container>
@@ -39,6 +40,10 @@ const OrderShipping = ({ data }: DetailWidgetProps<AdminOrder>) => {
   const canShip = panel.next_steps.includes("picked_up")
   const later = panel.next_steps.filter((s): s is Exclude<ManualStep, "picked_up"> => s !== "picked_up")
   const s = panel.shipment
+  const p = panel.packing
+  const plain = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "")
+  // The server checks this again (lib/shipping/pincode-rules.ts).
+  const avoided = panel.avoid_couriers.find((a) => plain(form.courier_name).includes(plain(a.courier)))
 
   return (
     <Container className="flex flex-col gap-y-3 px-6 py-4">
@@ -60,12 +65,29 @@ const OrderShipping = ({ data }: DetailWidgetProps<AdminOrder>) => {
         </Text>
       )}
 
+      {p && (
+        <Text size="small">
+          Box {p.length_cm} × {p.width_cm} × {p.height_cm} cm, {p.weight_g} g (charged as {p.chargeable_g} g) · {p.method === "self_ship" ? "The seller ships it with their own courier and adds the tracking." : "Book our courier for this box."}
+        </Text>
+      )}
+
       {canShip && (
         <div className="flex flex-col gap-y-2 rounded-md border p-3">
           <Text size="small" weight="plus">Mark shipped</Text>
           <Text size="small" className="text-ui-fg-subtle">When the courier has picked it up. The shopper gets an email that it has shipped.</Text>
+          {panel.avoid_couriers.length > 0 && (
+            <Text size="small" className="text-ui-fg-error">
+              Don&apos;t book for {panel.pincode}: {panel.avoid_couriers.map((a) => `${a.courier}${a.why === "doorstep" ? " (keeps refusing doorstep delivery)" : ""}`).join(", ")}.
+            </Text>
+          )}
           <Label size="small" htmlFor="ship-courier">Courier</Label>
-          <Input id="ship-courier" maxLength={60} value={form.courier_name} placeholder="e.g. Delhivery" onChange={(e) => setForm({ ...form, courier_name: e.target.value })} />
+          <Input id="ship-courier" maxLength={60} value={form.courier_name} placeholder="e.g. Delhivery" onChange={(e) => { setForm({ ...form, courier_name: e.target.value }); setConfirmed(false) }} />
+          {avoided && (
+            <label className="flex items-center gap-x-2 text-small">
+              <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+              {avoided.courier} already has this parcel
+            </label>
+          )}
           <Label size="small" htmlFor="ship-awb">AWB (tracking number)</Label>
           <Input id="ship-awb" maxLength={40} value={form.awb} onChange={(e) => setForm({ ...form, awb: e.target.value })} />
           <Label size="small" htmlFor="ship-url">Tracking link (https)</Label>
@@ -75,8 +97,8 @@ const OrderShipping = ({ data }: DetailWidgetProps<AdminOrder>) => {
             size="small"
             className="self-start"
             isLoading={ship.isPending}
-            disabled={!form.courier_name.trim() || !form.awb.trim() || !form.tracking_url.trim()}
-            onClick={() => ship.mutate({ courier_name: form.courier_name.trim(), awb: form.awb.trim(), tracking_url: form.tracking_url.trim(), ...(form.note.trim() ? { note: form.note.trim() } : {}) }, done("Package marked shipped."))}
+            disabled={!form.courier_name.trim() || !form.awb.trim() || !form.tracking_url.trim() || (!!avoided && !confirmed)}
+            onClick={() => ship.mutate({ courier_name: form.courier_name.trim(), awb: form.awb.trim(), tracking_url: form.tracking_url.trim(), ...(form.note.trim() ? { note: form.note.trim() } : {}), ...(avoided && confirmed ? { ignore_courier_rule: true as const } : {}) }, done("Package marked shipped."))}
           >
             Mark shipped
           </Button>

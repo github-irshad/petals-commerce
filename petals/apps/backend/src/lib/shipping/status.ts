@@ -71,9 +71,9 @@ export const ALLOWED_MOVES: Record<TrackedStatus, TrackedStatus[]> = {
 }
 
 /**
- * Until sellers accept (#113) and pack (#114) in the Seller Centre, our
- * team's "Shipped" step also covers those two steps: a placed or accepted
- * package can be marked shipped directly. Remove these when #113/#114 land.
+ * Sellers accept (#113) and pack (#115) in the Seller Centre. Our team's
+ * "Shipped" step in admin can still cover both, for a seller who can't use
+ * it. Sellers themselves never skip a step (`assertSellerCanShip`).
  */
 export const INTERIM_MOVES: Partial<Record<TrackedStatus, TrackedStatus[]>> = {
   placed: ["shipped"],
@@ -139,6 +139,7 @@ export const NDR_REASONS = {
   unreachable: "Shopper's phone not reachable",
   rescheduled: "Shopper asked for another day",
   cod_not_ready: "Cash not ready (COD)",
+  courier_refused: "Courier wouldn't deliver to the door",
   other: "Other reason",
 } as const
 export type NdrReason = keyof typeof NDR_REASONS

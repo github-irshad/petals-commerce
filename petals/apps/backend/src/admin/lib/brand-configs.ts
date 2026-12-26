@@ -48,6 +48,20 @@ export type DeliveryRules = {
   zones: Record<DeliveryZone, ZoneRate>
   blocked_pincodes: string[]
   blocked_prefixes: string[]
+  // Missing on rules saved before #117.
+  cod_blocked_pincodes?: string[]
+  cod_blocked_prefixes?: string[]
+  avoid_couriers?: { pincode: string; courier: string }[]
+}
+
+/** Parcels sent back by PIN code, and couriers that refused the door, in the last `lookback_days` (#117). */
+export type PincodeReport = {
+  pincodes: { pincode: string; finished: number; returned: number; cod_finished: number; cod_returned: number; rto_rate: number; flagged: boolean }[]
+  count: number
+  limit: number
+  offset: number
+  couriers: { pincode: string; courier: string; refusals: number; avoided: boolean }[]
+  rules: { lookback_days: number; min_finished: number; rto_rate: number; doorstep_refusals: number }
 }
 
 /** Homepage words and photos (#94). Empty = the shop's default copy. [key, label, max length] */
@@ -81,6 +95,9 @@ export const useBrandConfigs = () =>
 
 export const useBrandConfig = (id: string) =>
   useQuery({ queryKey: ["sbm-brand-config", id], queryFn: () => call<{ brand_config: BrandConfig }>(`/admin/v1/brand-configs/${id}`) })
+
+export const usePincodeReport = (id: string, offset: number) =>
+  useQuery({ queryKey: ["sbm-pincodes", id, offset], queryFn: () => call<PincodeReport>(`/admin/v1/brand-configs/${id}/pincodes?limit=20&offset=${offset}`) })
 
 export function useUpdateBrandConfig(id: string) {
   const client = useQueryClient()
