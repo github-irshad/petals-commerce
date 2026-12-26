@@ -90,7 +90,7 @@ cp apps/backend/.env.template apps/backend/.env
 DATABASE_URL=postgres://postgres:@localhost:5432/medusa-dtc-starter
 ```
 
-4. Run migrations (this also seeds initial store data):
+4. Run migrations (this also sets up the store, the India region and the brand; no demo products):
 
 ```bash
 cd apps/backend
