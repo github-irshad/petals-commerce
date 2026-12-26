@@ -134,6 +134,8 @@ module.exports = defineConfig({
       authCors: process.env.AUTH_CORS!,
       jwtSecret: process.env.JWT_SECRET,
       cookieSecret: process.env.COOKIE_SECRET,
+      // Ours are stricter and cover every answer: src/lib/http-security.ts (#50).
+      securityHeaders: { enabled: false },
     }
   },
   modules: [

@@ -1,4 +1,5 @@
 const checkEnvVariables = require("./check-env-variables")
+const { commonHeaders, shopCsp } = require("./src/lib/security/headers")
 
 checkEnvVariables()
 
@@ -13,11 +14,17 @@ const S3_PATHNAME = process.env.MEDUSA_CLOUD_S3_PATHNAME
  */
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
   async headers() {
     return [
       {
         source: "/:path*",
-        headers: [{ key: "Link", value: '</.well-known/ucp>; rel="ucp"' }],
+        headers: [{ key: "Link", value: '</.well-known/ucp>; rel="ucp"' }, ...commonHeaders],
+      },
+      {
+        // Seller Centre gets a stricter one per request in src/middleware.ts (#50).
+        source: "/:path((?![a-zA-Z]{2}/seller(?:/|$)).*)",
+        headers: [{ key: "Content-Security-Policy", value: shopCsp }],
       },
       {
         source: "/:countryCode/products/:handle",

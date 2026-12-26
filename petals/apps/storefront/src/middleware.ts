@@ -1,5 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { NextRequest, NextResponse } from "next/server"
+import { sellerCsp } from "@lib/security/headers"
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL
 const PUBLISHABLE_API_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
@@ -102,6 +103,18 @@ function renewSession(request: NextRequest, response: NextResponse) {
   return response
 }
 
+const SELLER_CENTRE = /^\/[a-z]{2}\/seller(\/|$)/i
+
+/** Seller Centre pages (#50): Next puts the nonce it finds in the request's policy on its own scripts. */
+function withNonce(request: NextRequest) {
+  const csp = sellerCsp(btoa(crypto.randomUUID()))
+  const headers = new Headers(request.headers)
+  headers.set("Content-Security-Policy", csp)
+  const response = NextResponse.next({ request: { headers } })
+  response.headers.set("Content-Security-Policy", csp)
+  return response
+}
+
 /**
  * Middleware to handle region selection and onboarding status.
  */
@@ -111,7 +124,7 @@ export async function middleware(request: NextRequest) {
 
 async function route(request: NextRequest): Promise<NextResponse> {
   if (request.nextUrl.pathname.includes(".")) {
-    return NextResponse.next()
+    return SELLER_CENTRE.test(request.nextUrl.pathname) ? withNonce(request) : NextResponse.next()
   }
 
   const cacheIdCookie = request.cookies.get("_medusa_cache_id")
@@ -128,7 +141,10 @@ async function route(request: NextRequest): Promise<NextResponse> {
   // Serve the default region at "/" instead of redirecting, so agents and
   // crawlers get the storefront content directly from the root URL.
   if (urlHasCountry || request.nextUrl.pathname === "/") {
-    const response = urlHasCountry
+    const seller = urlHasCountry && SELLER_CENTRE.test(request.nextUrl.pathname)
+    const response = seller
+      ? withNonce(request)
+      : urlHasCountry
       ? NextResponse.next()
       : NextResponse.rewrite(new URL(`/${country}`, request.url))
     if (!cacheIdCookie) {
