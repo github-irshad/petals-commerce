@@ -1,3 +1,4 @@
+import { safeCell } from "./csv"
 import { z } from "@medusajs/framework/zod"
 import { buildAttributeSchema, type AttributeDef, type ResolvedAttributeSet } from "./attributes"
 import { SaveDeclaration } from "./declaration-validator"
@@ -49,12 +50,6 @@ export function importColumns(set: Pick<ResolvedAttributeSet, "attributes">): st
     ...attrs.filter((a) => !a.is_variant_axis).map((a) => a.label),
     ...LEGAL,
   ]
-}
-
-/** A CSV cell that a spreadsheet can't run as a formula. */
-const safeCell = (v: string) => {
-  const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
 /** The template file: a byte-order mark (so Excel reads UTF-8) and the header row. */

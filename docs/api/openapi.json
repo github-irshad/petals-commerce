@@ -16999,6 +16999,254 @@
           }
         }
       }
+    },
+    "/seller/v1/reports/gstr1": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "GSTR-1 for a month: totals, checks and which tables have rows (#124)",
+        "operationId": "sellerGstr1",
+        "description": "Worked out from the seller's own issued invoices and credit notes dated in the month. checks: the HSN summary (table 12) equals the sales tables (4A, 5, 7, 8 and 9B) for B2B and for B2C. missing_hsn counts sold lines whose product had no HSN code. 30 a minute.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "description": "A month in India time, not a future one.",
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d{2}-(0[1-9]|1[0-2])$",
+              "example": "2026-12"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The month's summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "report": {
+                      "type": "object",
+                      "properties": {
+                        "month": {
+                          "type": "string"
+                        },
+                        "totals": {
+                          "type": "object",
+                          "description": "Net of credit notes. sgst includes UTGST.",
+                          "properties": {
+                            "taxable_value": {
+                              "type": "number"
+                            },
+                            "igst": {
+                              "type": "number"
+                            },
+                            "cgst": {
+                              "type": "number"
+                            },
+                            "sgst": {
+                              "type": "number"
+                            },
+                            "invoices": {
+                              "type": "integer"
+                            },
+                            "credit_notes": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "rows": {
+                          "type": "object",
+                          "description": "Rows in each downloadable table",
+                          "properties": {
+                            "lines": {
+                              "type": "integer"
+                            },
+                            "b2b": {
+                              "type": "integer"
+                            },
+                            "b2cl": {
+                              "type": "integer"
+                            },
+                            "b2cs": {
+                              "type": "integer"
+                            },
+                            "exemp": {
+                              "type": "integer"
+                            },
+                            "cdnr": {
+                              "type": "integer"
+                            },
+                            "cdnur": {
+                              "type": "integer"
+                            },
+                            "hsn_b2b": {
+                              "type": "integer"
+                            },
+                            "hsn_b2c": {
+                              "type": "integer"
+                            },
+                            "docs": {
+                              "type": "integer"
+                            },
+                            "eco": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "checks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "enum": [
+                                  "b2b",
+                                  "b2c"
+                                ]
+                              },
+                              "tables": {
+                                "type": "object",
+                                "properties": {
+                                  "taxable_value": {
+                                    "type": "number"
+                                  },
+                                  "igst": {
+                                    "type": "number"
+                                  },
+                                  "cgst": {
+                                    "type": "number"
+                                  },
+                                  "sgst": {
+                                    "type": "number"
+                                  }
+                                }
+                              },
+                              "hsn": {
+                                "type": "object",
+                                "properties": {
+                                  "taxable_value": {
+                                    "type": "number"
+                                  },
+                                  "igst": {
+                                    "type": "number"
+                                  },
+                                  "cgst": {
+                                    "type": "number"
+                                  },
+                                  "sgst": {
+                                    "type": "number"
+                                  }
+                                }
+                              },
+                              "ok": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "missing_hsn": {
+                          "type": "integer"
+                        },
+                        "operator_gstin": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The marketplace's GSTIN (PLATFORM_GSTIN); null until it is registered"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          }
+        }
+      }
+    },
+    "/seller/v1/reports/gstr1/file": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "One GSTR-1 table as CSV (#124)",
+        "operationId": "sellerGstr1File",
+        "description": "Column names follow the GST portal's Returns Offline Tool. lines = every invoice and credit note line; b2b = 4A; b2cl = 5; b2cs = 7; exemp = 8; cdnr and cdnur = 9B; hsn_b2b and hsn_b2c = 12; docs = 13; eco = 14. Shoppers without a GSTIN are never named. 30 a minute.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "description": "A month in India time, not a future one.",
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d{2}-(0[1-9]|1[0-2])$",
+              "example": "2026-12"
+            }
+          },
+          {
+            "name": "table",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "lines",
+                "b2b",
+                "b2cl",
+                "b2cs",
+                "exemp",
+                "cdnr",
+                "cdnur",
+                "hsn_b2b",
+                "hsn_b2c",
+                "docs",
+                "eco"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV with a byte-order mark",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          }
+        }
+      }
     }
   },
   "components": {
