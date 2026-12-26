@@ -197,7 +197,7 @@ No canvas frames yet. These are built on the Medusa admin, with custom routes an
 | **Shipping** (order page panel, #91) | On each seller order: **Mark shipped** with courier, AWB and https tracking link (the shopper gets the shipped email); then only the next allowed steps: Out for delivery, Delivered, Delivery failed (reason from a list), Send back to seller (RTO), Back with the seller, Lost or Damaged in transit, each with an optional team note; the delivery event log below. Medusa's own mark shipped / delivered is refused on grouped orders. | Sprint 5 (built) |
 | **Returns** | Return-abuse flags, rejected returns for a second look, seller claims. | Sprint 5, Seller S5 |
 | **Shipping rules** | Settings → Brands → Delivery charges: rate card, PIN codes we don't deliver to, **No cash on delivery** and **Couriers to avoid** by PIN code or prefix, and **Parcels sent back** (RTO rate per PIN code over 90 days, high ones marked, with Turn off cash on delivery) (built in #117). Platform holidays: Settings → Brands → Holidays (#116). | Seller S3 |
-| **Fees and payouts** | Commission rules, payout runs, fee invoices, TCS and GSTR reports. | Seller S4 |
+| **Fees and payouts** | **Seller fees** (`/app/seller-fees`, built in #119): commission and fixed fee for all categories or one category, by price band; start now or on a date; every version kept; planned ones can be removed. Then payout runs, fee invoices, TCS and GSTR reports. | Seller S4 |
 | **Seller health** | Metrics, warnings, restrictions, appeals, repeat-account flags. | Seller S5 |
 | **Help content** | Help tips, per-page FAQs, announcements. Stored centrally so Malayalam can be added later. | Seller S2 |
 | **Support** | Tickets, escalations to the grievance officer. | Sprint 5 |

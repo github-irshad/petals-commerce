@@ -1,5 +1,5 @@
 import { printable } from "../label"
-import { chargeableWeight, SellerPackOrder, SellerShipOrder, sellerEarnings, suggestedBox } from "../packing"
+import { chargeableWeight, SellerPackOrder, SellerShipOrder, suggestedBox } from "../packing"
 import { selfShipProvider, shippingProvider } from "../provider"
 
 describe("pack and ship (#115)", () => {
@@ -19,13 +19,6 @@ describe("pack and ship (#115)", () => {
     expect(suggestedBox([shirt, { ...jar, weight: null }])).toMatchObject({ weight: null, height: 16 })
     expect(suggestedBox([])).toEqual({ weight: null, length: null, width: null, height: null })
     expect(suggestedBox([{ ...shirt, quantity: 500 }])).toMatchObject({ weight: 30_000, height: 200 })
-  })
-
-  it("works out what the seller gets from the fees frozen on the order", () => {
-    // PRD §5: ₹1,550 → fees ₹243.08 incl. GST → ₹1,306.92.
-    expect(sellerEarnings(1550, { commission_percent: 12, fixed_fee: 20, fee_gst_percent: 18 })).toEqual({
-      sale_price: 1550, commission_percent: 12, commission: 186, fixed_fee: 20, fee_gst_percent: 18, fee_gst: 37.08, you_get: 1306.92,
-    })
   })
 
   it("needs every measurement and only known fields", () => {

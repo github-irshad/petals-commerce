@@ -14,8 +14,11 @@ const OrderTerms = model
     order_group_id: model.text(),
     seller_id: model.text().nullable(),
     fee_rule: model.text(),
+    // Whole percent, for reading at a glance; the exact rate of each item is in fee_lines (#119).
     commission_percent: model.number(),
     fixed_fee: model.bigNumber(),
+    // The commission rate each item was sold at (FeeLine[] in src/lib/fees.ts); null on orders placed before #119.
+    fee_lines: model.json().nullable(),
     fee_gst_percent: model.number(),
     delivery_zone: model.text().nullable(),
     weight_slab_g: model.number().nullable(),

@@ -235,7 +235,7 @@ export function PackAndShip({ data }: { data: SellerPack }) {
               {(
                 [
                   ["Sale price", "Including GST", rupees(earnings.sale_price)],
-                  ["Commission", `${earnings.commission_percent}% of the sale price`, `−${rupees(earnings.commission)}`],
+                  ["Commission", earnings.commission_percent === null ? "Each item at its category's rate" : `${earnings.commission_percent}% of the sale price`, `−${rupees(earnings.commission)}`],
                   ["Fixed fee", "Per package", `−${rupees(earnings.fixed_fee)}`],
                   ["GST on our fees", `${earnings.fee_gst_percent}%`, `−${rupees(earnings.fee_gst)}`],
                 ] as const

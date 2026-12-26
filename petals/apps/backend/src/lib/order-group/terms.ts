@@ -1,8 +1,8 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { getBrandConfigForSalesChannels } from "../brand-config"
-import { LAUNCH_FEES } from "../fee-preview"
 import type { CartDeliveryQuote } from "../delivery/cart"
+import { categoryParents, FEE_GST_PERCENT, feeTableAt, orderFeeTerms } from "../fees"
 import { acceptBy, dispatchCalendar, parseDispatchRules, parseDispatchSettings } from "../dispatch"
 import { shareOut } from "./split"
 import { ORDER_GROUP_MODULE } from "../../modules/order-group"
@@ -14,13 +14,34 @@ import type SellerModuleService from "../../modules/seller/service"
 
 /*
  * Order terms (#202): what each seller order was sold under, captured once
- * when the checkout is grouped. The fee rule is the launch rule (PRD §5 Seller
- * fees) until the commission engine (#119) stores rules per category.
+ * when the checkout is grouped. Fees come from the fee version in force when
+ * the order was placed (#119), item by item.
  */
-export const FEE_RULE = "launch-2026-12"
 const DEFAULT_RETURN_WINDOW_DAYS = 3
 
 export type TermsFor = { order_id: string; seller_id: string | null }
+
+type Row = Record<string, any>
+
+/** Each order's items as the fee table needs them: what was paid, and the product's categories. */
+async function feeItems(container: MedusaContainer, orderIds: string[]) {
+  const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+    entity: "order",
+    fields: ["id", "item_total", "items.id", "items.quantity", "items.total", "items.product.categories.id"],
+    filters: { id: orderIds },
+  })
+  return new Map(
+    (data as Row[]).map((o) => [
+      o.id as string,
+      ((o.items ?? []) as Row[]).filter(Boolean).map((i) => ({
+        id: i.id as string,
+        quantity: Number(i.quantity),
+        total: Number(i.total),
+        category_ids: ((i.product?.categories ?? []) as (Row | null)[]).map((c) => c?.id).filter((id): id is string => !!id),
+      })),
+    ])
+  )
+}
 
 export async function writeOrderTerms(
   container: MedusaContainer,
@@ -52,6 +73,7 @@ export async function writeOrderTerms(
     ? await (container.resolve(SELLER_MODULE) as SellerModuleService).listSellers({ id: sellerIds }, { select: ["id", "dispatch_settings"], take: sellerIds.length })
     : []
   const acceptByOf = new Map(sellerRows.map((s) => [s.id, acceptBy(now, rules.accept_hours, dispatchCalendar(parseDispatchSettings(s.dispatch_settings), rules))]))
+  const [fees, parents, itemsOf] = await Promise.all([feeTableAt(container, input.placed_at), categoryParents(container), feeItems(container, input.orders.map((o) => o.order_id))])
   const packageOf = new Map((input.quote?.packages ?? []).map((p) => [p.seller_id ?? "none", p]))
   // The COD fee (#89) is inside the delivery price, shared like it: by each package's charge (ADR-007).
   const codFee = input.cod && input.quote?.deliverable ? input.quote.cod_fee : 0
@@ -65,14 +87,16 @@ export async function writeOrderTerms(
     input.orders.map((o, n) => {
       const p = packageOf.get(o.seller_id ?? "none")
       const priced = p && p.deliverable ? p : null
+      const feeTerms = orderFeeTerms(fees.rules, parents, itemsOf.get(o.order_id) ?? [])
       return {
         order_id: o.order_id,
         order_group_id: input.group_id,
         seller_id: o.seller_id,
-        fee_rule: FEE_RULE,
-        commission_percent: LAUNCH_FEES.commission_rate * 100,
-        fixed_fee: LAUNCH_FEES.fixed_fee,
-        fee_gst_percent: LAUNCH_FEES.gst_on_fees * 100,
+        fee_rule: fees.version,
+        commission_percent: feeTerms.commission_percent,
+        fixed_fee: feeTerms.fixed_fee,
+        fee_lines: feeTerms.fee_lines as unknown as Record<string, unknown>,
+        fee_gst_percent: FEE_GST_PERCENT,
         delivery_zone: priced?.zone ?? null,
         weight_slab_g: priced?.chargeable_weight_g ?? null,
         delivery_charge: priced?.amount ?? 0,
