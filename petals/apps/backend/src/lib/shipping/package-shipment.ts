@@ -6,6 +6,7 @@ import type OrderCareModuleService from "../../modules/order-care/service"
 import { PACKAGE_TRACKING_MODULE } from "../../modules/package-tracking"
 import type PackageTrackingModuleService from "../../modules/package-tracking/service"
 import { loadPackage, type PackageInfo } from "../order-care/package"
+import { assertCourierAllowed, avoidedCouriersFor } from "./pincode-rules"
 import { ManualShipmentDetails, shippingProvider, type ShipmentDetails } from "./provider"
 import { manualStepsFrom, NDR_REASONS, nextStatus, type ManualStep, type ShipmentEventCode, type TrackedStatus } from "./status"
 
@@ -23,7 +24,12 @@ const note = z.string().trim().max(300).refine((v) => !/[<>]/.test(v), "Use plai
 const when = z.string().datetime({ offset: true }).optional()
 
 /** POST /admin/v1/packages/:id/shipment: our team marks the package shipped with the courier's details. */
-export const AdminShipPackage = ManualShipmentDetails.extend({ occurred_at: when, note }).strict()
+export const AdminShipPackage = ManualShipmentDetails.extend({
+  occurred_at: when,
+  note,
+  /** The parcel is already with a courier the PIN-code rules avoid (#117). */
+  ignore_courier_rule: z.literal(true).optional(),
+}).strict()
 
 /** POST /admin/v1/packages/:id/shipment/events: the next step, by hand. */
 export const AdminShipmentStep = z
@@ -50,6 +56,8 @@ export type ShipmentEventInput = {
   occurred_at?: string | null
   actor_type: "admin" | "provider" | "seller"
   actor_id: string | null
+  /** Our team confirmed a courier the PIN-code rules avoid (#117). */
+  ignore_courier_rule?: boolean
   /** Required when the actor is a seller: the package must be theirs. */
   seller_id?: string
 }
@@ -124,6 +132,8 @@ export async function planShipmentEvent(container: MedusaContainer, input: Shipm
     details = { courier_name: shipment.courier_name, awb: shipment.awb, tracking_url: shipment.tracking_url ?? "" }
   } else if (input.event === "picked_up") {
     details = await provider.book({ order_id: pkg.order_id, details: input.details })
+    // A courier we book follows the PIN-code rules (#117); a seller's own courier is their choice.
+    if (input.actor_type !== "seller" && !input.ignore_courier_rule) await assertCourierAllowed(container, pkg.order_id, details.courier_name)
   } else {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Mark the package shipped first, with the courier and AWB.")
   }
@@ -248,6 +258,7 @@ export async function adminShipmentView(container: MedusaContainer, orderId: str
   } catch {
     status = null
   }
+  const avoid = steps.includes("picked_up") ? await avoidedCouriersFor(container, orderId) : { pincode: null, couriers: [] }
   return {
     order_id: orderId,
     status,
@@ -290,5 +301,7 @@ export async function adminShipmentView(container: MedusaContainer, orderId: str
       actor_id: e.actor_id,
     })),
     next_steps: steps,
+    pincode: avoid.pincode,
+    avoid_couriers: avoid.couriers,
   }
 }

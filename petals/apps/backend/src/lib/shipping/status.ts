@@ -139,6 +139,7 @@ export const NDR_REASONS = {
   unreachable: "Shopper's phone not reachable",
   rescheduled: "Shopper asked for another day",
   cod_not_ready: "Cash not ready (COD)",
+  courier_refused: "Courier wouldn't deliver to the door",
   other: "Other reason",
 } as const
 export type NdrReason = keyof typeof NDR_REASONS
