@@ -1,0 +1,45 @@
+import { addToBag, expect, test } from "./helpers"
+
+test("the home page opens and leads to the shop", async ({ page }) => {
+  const errors: string[] = []
+  page.on("pageerror", (e) => errors.push(e.message))
+  await page.goto("/")
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await page.goto("/in/store")
+  await expect(page.getByRole("link", { name: /Leather belt/ }).first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test("a product shows a resized photo, its price and its sizes", async ({ page }) => {
+  await page.goto("/in/products/sbm-demo-handloom-cotton-kurta")
+  await expect(page.getByRole("heading", { level: 1, name: "Handloom cotton kurta" })).toBeVisible()
+  await expect(page.getByText("₹2,100").filter({ visible: true }).first()).toBeVisible()
+  const photo = page.locator('main img[src*="/_next/image"]').filter({ visible: true }).first()
+  await expect.poll(() => photo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+
+  await page.getByRole("button", { name: "Add to bag" }).filter({ visible: true }).click()
+  await expect(page.getByText("Pick a size first.")).toBeVisible()
+})
+
+test("the bag: add, change quantity, remove", async ({ page }) => {
+  await addToBag(page, "sbm-demo-linen-overshirt", "Size M")
+  await page.getByTestId("mini-bag-view").click()
+  const row = page.getByTestId("product-row")
+  await expect(row).toHaveCount(1)
+  await expect(row).toContainText("Linen overshirt")
+  await row.getByTestId("quantity-increase").filter({ visible: true }).click()
+  await expect(row.getByTestId("product-quantity").filter({ visible: true })).toHaveText("2")
+  await expect(page.getByTestId("cart-subtotal").filter({ visible: true }).first()).toContainText("6,980")
+  await page.reload()
+  await expect(row.getByTestId("product-quantity").filter({ visible: true })).toHaveText("2")
+  await row.getByTestId("product-delete-button").filter({ visible: true }).click()
+  await expect(page.getByText("Your bag is empty.")).toBeVisible()
+})
+
+test("an unknown page and an unknown product say so", async ({ page }) => {
+  for (const path of ["/in/nothing-here", "/in/products/no-such-thing"]) {
+    const r = await page.goto(path)
+    expect(r?.status(), path).toBe(404)
+    await expect(page.getByText("This page isn't here.")).toBeVisible()
+  }
+})

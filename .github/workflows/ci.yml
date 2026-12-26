@@ -166,11 +166,69 @@ jobs:
         if: matrix.shard == 1
         run: npm run test:integration:modules -w @dtc/backend -- --passWithNoTests
 
+  browser:
+    # Real browsers against the built shop, backend and admin (#66): the paths that must never break.
+    name: Browser tests
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: petals
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres # throwaway CI-only database
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      mailpit:
+        image: ghcr.io/axllent/mailpit:v1.35.1
+        ports:
+          - 1025:1025
+          - 8025:8025
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.x"
+          cache: npm
+          cache-dependency-path: petals/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium firefox
+
+      - name: Browser tests
+        run: npm run test:e2e -w @dtc/storefront
+        env:
+          E2E_POSTGRES_URL: postgres://postgres:postgres@localhost:5432/postgres
+
+      # Screenshots and traces of what failed; the shop is a throwaway with made-up people.
+      - name: Keep the report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-tests
+          path: petals/apps/storefront/e2e/.results
+          include-hidden-files: true
+          retention-days: 7
+
   checks:
     # The check that branch protection requires: keep this name. It passes only when
     # every job above passed, or when only docs changed and they were skipped.
     name: Lint, typecheck, tests
-    needs: [scope, static, integration]
+    needs: [scope, static, integration, browser]
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -181,8 +239,9 @@ jobs:
           CODE: ${{ needs.scope.outputs.code }}
           STATIC: ${{ needs.static.result }}
           INTEGRATION: ${{ needs.integration.result }}
+          BROWSER: ${{ needs.browser.result }}
         run: |
-          echo "scope=$SCOPE code=$CODE static=$STATIC integration=$INTEGRATION"
+          echo "scope=$SCOPE code=$CODE static=$STATIC integration=$INTEGRATION browser=$BROWSER"
           [ "$SCOPE" = success ] || exit 1
           if [ "$CODE" = false ]; then echo "Only docs changed."; exit 0; fi
-          [ "$STATIC" = success ] && [ "$INTEGRATION" = success ]
+          [ "$STATIC" = success ] && [ "$INTEGRATION" = success ] && [ "$BROWSER" = success ]
