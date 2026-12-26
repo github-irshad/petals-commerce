@@ -1,7 +1,10 @@
+import { getBrandConfig } from "@lib/data/brand-config"
 import { listProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
+import { getProductExtras } from "@lib/data/shop"
 import { renderProductMarkdown } from "@lib/util/product-markdown"
 import { getRequestOrigin } from "@lib/util/site"
+import { returnDays } from "@lib/util/store-policies"
 
 const HEADERS = {
   "Content-Type": "text/markdown; charset=utf-8",
@@ -26,12 +29,16 @@ export async function GET(
     return new Response("# Product not found\n", { status: 404, headers: HEADERS })
   }
 
+  const [extras, brand] = await Promise.all([getProductExtras(product.id), getBrandConfig()])
   return new Response(
     renderProductMarkdown({
       product,
       region,
       origin: getRequestOrigin(request),
       countryCode,
+      brandName: extras?.brand?.name ?? null,
+      sellerName: extras?.seller?.name ?? null,
+      returnWithin: returnDays(extras?.curation.returnable, brand?.return_window_days),
     }),
     { headers: HEADERS }
   )

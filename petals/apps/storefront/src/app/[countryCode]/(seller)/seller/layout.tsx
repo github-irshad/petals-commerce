@@ -1,7 +1,8 @@
 import { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Seller Centre · Selected by Mike",
+  // Pages below name themselves in full ("Orders · Seller Centre").
+  title: { absolute: "Seller Centre · Selected by Mike", template: "%s" },
   // Private, signed-in pages: keep them out of search.
   robots: { index: false, follow: false },
 }

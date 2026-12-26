@@ -1,11 +1,12 @@
-import type { Metadata } from "next"
+import { metadataFor } from "@lib/util/seo"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { buttonClasses, Signature } from "@modules/ui"
 
-export const metadata: Metadata = {
+export const generateMetadata = metadataFor({
   title: "How Mike selects",
-  description: "How every product and seller on Selected by Mike is checked before it goes live.",
-}
+  description: "Every seller is verified and every product is hand-picked by Mike before it goes live. Skin and hair care is lab tested.",
+  path: "/how-mike-selects",
+})
 
 const STEPS: { title: string; text: string }[] = [
   {

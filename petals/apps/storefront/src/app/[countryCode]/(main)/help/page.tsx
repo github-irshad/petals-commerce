@@ -1,17 +1,19 @@
-import { Metadata } from "next"
+import { metadataFor } from "@lib/util/seo"
 import { getBrandConfig } from "@lib/data/brand-config"
 import { getAuthHeaders } from "@lib/data/cookies"
 import { getHelpFaqs, HELP_TOPICS, searchHelpFaqs, type HelpTopic } from "@lib/data/help"
+import { buildFaqPage, toJsonLd } from "@lib/util/product-structured-data"
 import { recentOrders } from "@modules/help/order-choices"
 import { GrievanceOfficer } from "@modules/help/grievance-officer"
 import { HelpSearch, Questions, RecentOrders, StillNeedHelp, TOPIC_TILES, Topics } from "@modules/help/help-home"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { ErrorState, StatePanel } from "@modules/ui"
 
-export const metadata: Metadata = {
+export const generateMetadata = metadataFor({
   title: "Help centre",
-  description: "Orders, delivery, returns, payments and your account: answers, and how to reach us or our grievance officer.",
-}
+  description: "Answers about orders, delivery, returns, refunds, payments and your account, and how to reach a person or our grievance officer.",
+  path: "/help",
+})
 
 /**
  * Help centre (#184, design canvas "Help" home). Server-rendered: search
@@ -35,8 +37,12 @@ export default async function HelpPage(props: { searchParams: Promise<{ q?: stri
   const inTopic = topic ? (faqs ?? []).filter((f) => f.pages.includes(topic)) : []
   const topicTitle = TOPIC_TILES.find((t) => t.key === topic)?.title
 
+  // Only the questions this page shows; a search result isn't a page of its own.
+  const shown = q ? [] : topic ? inTopic : common
+
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-10 px-4 pb-14 pt-4 sm:gap-14 sm:px-8 sm:pb-16 sm:pt-6 lg:px-12 lg:pb-24 lg:pt-8">
+      {shown.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(buildFaqPage(shown)) }} />}
       <HelpSearch q={q} />
 
       {q &&

@@ -1,4 +1,4 @@
-import { Metadata } from "next"
+import { metadataFor } from "@lib/util/seo"
 import { getBrandConfig } from "@lib/data/brand-config"
 import { retrieveCustomer } from "@lib/data/customer"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -6,10 +6,11 @@ import { GrievanceForm } from "@modules/help/grievance-form"
 import { GrievanceOfficer } from "@modules/help/grievance-officer"
 import { orderMeta, recentOrders } from "@modules/help/order-choices"
 
-export const metadata: Metadata = {
+export const generateMetadata = metadataFor({
   title: "Write to the grievance officer",
   description: "Complaints to our grievance officer are acknowledged within 48 hours and resolved within one month.",
-}
+  path: "/help/grievance",
+})
 
 /**
  * Grievance form (#47, Consumer Protection (E-Commerce) Rules 2020). Open to

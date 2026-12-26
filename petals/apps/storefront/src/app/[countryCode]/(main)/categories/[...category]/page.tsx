@@ -2,7 +2,9 @@ import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { sdk } from "@lib/config"
 import { listShopProducts } from "@lib/data/shop"
-import { STORE_NAME } from "@lib/util/site"
+import { buildBreadcrumbs, toJsonLd } from "@lib/util/product-structured-data"
+import { metaDescription, pageMetadata } from "@lib/util/seo"
+import { getSiteOrigin } from "@lib/util/site"
 import { Listing, PAGE_SIZE, parsePage, parseSort } from "@modules/catalogue/listing"
 import { buildFilters } from "@modules/catalogue/build-filters"
 
@@ -36,12 +38,13 @@ async function getCategory(handle: string): Promise<Category | null> {
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { category, countryCode } = await props.params
   const c = await getCategory(category[category.length - 1])
-  if (!c) return { title: `Not found · ${STORE_NAME}` }
-  return {
-    title: `${c.name} · ${STORE_NAME}`,
-    description: c.description ?? `${c.name}, hand-picked by Mike from brands we trust.`,
-    alternates: { canonical: `/${countryCode}/categories/${c.handle}` },
-  }
+  if (!c) return { title: "Page not found" }
+  return pageMetadata({
+    title: c.name,
+    description: metaDescription(c.description, `${c.name}, hand-picked by Mike from brands we trust and sold by verified sellers.`),
+    countryCode,
+    path: `/categories/${c.handle}`,
+  })
 }
 
 /** Category page (board #144, design canvas "Listing"). Server-rendered. */
@@ -63,20 +66,27 @@ export default async function CategoryPage(props: Props) {
   const cards = results.flatMap((r) => r!.cards)
 
   const parents = [c.parent_category?.parent_category, c.parent_category].filter((p): p is { name: string; handle: string } => !!p)
+  const breadcrumbs = buildBreadcrumbs(await getSiteOrigin(), [
+    { name: "Home", path: `/${countryCode}` },
+    ...[...parents, c].map((p) => ({ name: p.name, path: `/${countryCode}/categories/${p.handle}` })),
+  ])
   return (
-    <Listing
-      basePath={`/categories/${c.handle}`}
-      crumbs={[{ label: "Home", href: "/" }, ...parents.map((p) => ({ label: p.name, href: `/categories/${p.handle}` })), { label: c.name }]}
-      kicker={`Shop · ${count} ${count === 1 ? "product" : "products"}`}
-      title={c.name}
-      intro={c.description}
-      cards={cards}
-      count={count}
-      sort={sort}
-      page={page}
-      filters={{ groups: filters.groups, chips: filters.chips, active: filters.active }}
-      query={filters.query}
-      emptyAction={{ label: "See what's new", href: `/${countryCode}` }}
-    />
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbs) }} />
+      <Listing
+        basePath={`/categories/${c.handle}`}
+        crumbs={[{ label: "Home", href: "/" }, ...parents.map((p) => ({ label: p.name, href: `/categories/${p.handle}` })), { label: c.name }]}
+        kicker={`Shop · ${count} ${count === 1 ? "product" : "products"}`}
+        title={c.name}
+        intro={c.description}
+        cards={cards}
+        count={count}
+        sort={sort}
+        page={page}
+        filters={{ groups: filters.groups, chips: filters.chips, active: filters.active }}
+        query={filters.query}
+        emptyAction={{ label: "See what's new", href: `/${countryCode}` }}
+      />
+    </>
   )
 }
