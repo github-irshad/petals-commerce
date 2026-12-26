@@ -18,6 +18,7 @@ import {
 import {
   SellerAcceptAgreement,
   SellerCreateProduct,
+  SellerFeePreview,
   SellerEmailVerify,
   SellerListQuery,
   SellerDispatchSettings,
@@ -25,6 +26,7 @@ import {
   SellerUpdateProduct,
   SellerUpdateVariant,
 } from './seller/v1/validators'
+import { AdminCreateFeeVersion, AdminFeeVersionsQuery } from './admin/v1/fee-versions/validators'
 import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policies/validators'
 import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
@@ -374,6 +376,12 @@ export default defineMiddlewares({
       matcher: '/seller/v1/orders/:id/decline',
       middlewares: [rateLimit({ name: 'seller-order-decline', windowMs: 60 * 1000, max: 30 }), validateAndTransformBody(SellerDeclineOrder)],
     },
+    // "You get" while a price is typed (board #120)
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/fees/preview',
+      middlewares: [rateLimit({ name: 'seller-fee-preview', windowMs: 60 * 1000, max: 120 }), validateAndTransformBody(SellerFeePreview)],
+    },
     // Pack and ship (board #115)
     {
       method: ['POST'],
@@ -409,6 +417,17 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/admin/v1/policies',
       middlewares: [validateAndTransformBody(AdminCreatePolicyVersion)],
+    },
+    // Seller fees (board #119)
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/fee-versions',
+      middlewares: [validateAndTransformQuery(AdminFeeVersionsQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/fee-versions',
+      middlewares: [validateAndTransformBody(AdminCreateFeeVersion)],
     },
     // Email confirmation by code (board #201)
     {

@@ -1,10 +1,11 @@
 "use client"
 
 import { useParams, useRouter } from "next/navigation"
-import { ReactNode, useMemo, useState } from "react"
+import { ReactNode, useEffect, useMemo, useState } from "react"
 import { Button, Field } from "@modules/ui"
 import { createProductDraft, type NewProduct } from "@lib/seller/add-product"
 import { PACKAGE_FIELDS, PACKAGE_LABEL, readPackage, type PackageText } from "@lib/seller/package-size"
+import { previewFees, type FeePreview } from "@lib/seller/fees"
 import { moveProduct } from "@lib/seller/product-actions"
 import type { Catalogue, CatalogueAttribute, CatalogueCategory } from "@lib/seller/catalogue"
 import { Chips, FormFeedback, Note, SelectField } from "./form-bits"
@@ -45,6 +46,28 @@ const NO_SIZE: PackageText = { weight: "", length: "", width: "", height: "" }
 const emptyRow = (axes: number, size = NO_SIZE): Row => ({ values: Array(axes).fill(""), sku: "", price: "", mrp: "", stock: "", size })
 const int = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s.trim()) : NaN)
 
+const money = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(n)
+
+/** "You get" for the typed prices (#120), asked from the server once typing settles; the fees live there. */
+function useYouGet(categoryId: string, prices: number[]) {
+  const [seen, setSeen] = useState<{ category: string; byPrice: Record<number, FeePreview>; failed: boolean }>({ category: "", byPrice: {}, failed: false })
+  const wanted = Array.from(new Set(prices.filter((p) => p >= 1 && p <= 10_000_000))).sort((a, b) => a - b).join(",")
+  useEffect(() => {
+    if (!categoryId || !wanted) return
+    let stale = false
+    const timer = setTimeout(async () => {
+      const rows = await previewFees(categoryId, wanted.split(",").map(Number)).catch(() => null)
+      if (stale) return
+      setSeen({ category: categoryId, byPrice: Object.fromEntries((rows ?? []).map((r) => [r.price, r])), failed: !rows })
+    }, 400)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  }, [categoryId, wanted])
+  return (price: number) => (seen.category === categoryId ? { preview: seen.byPrice[price], failed: seen.failed } : { preview: undefined, failed: false })
+}
+
 function Section({ n, title, children, help }: { n: number; title: string; help?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-4 border border-line bg-surface-0 p-4 sm:p-6" aria-labelledby={`sec-${n}`}>
@@ -76,6 +99,21 @@ function TextArea({ id, label, value, onChange, max, rows = 4, error, hint }: { 
       />
       {error ? <p className="text-body-s text-error">{error}</p> : hint && <p className="text-body-s text-ink-muted">{hint}</p>}
     </div>
+  )
+}
+
+function YouGet({ price, preview, failed }: { price: number; preview?: FeePreview; failed: boolean }) {
+  if (!(price >= 1)) return null
+  return (
+    <p className="col-span-full text-body-s" aria-live="polite">
+      {preview ? (
+        <>
+          <strong className="font-semibold tabular-nums">You get {money(preview.you_get)}</strong> <span className="text-ink-muted">after {money(preview.fees)} in fees, GST on them included.</span>
+        </>
+      ) : (
+        <span className="text-ink-muted">{failed ? "Couldn't work out what you get just now. You can still save the product." : "Working out what you get…"}</span>
+      )}
+    </p>
   )
 }
 
@@ -140,6 +178,8 @@ export function AddProductForm({ catalogue, prefill, tips = {} }: { catalogue: C
   const [message, setMessage] = useState<string | null>(null)
   const [pending, setPending] = useState<"draft" | "send" | null>(null)
   const [progress, setProgress] = useState<string | null>(null)
+
+  const youGet = useYouGet(catId, rows.map((r) => int(r.price)))
 
   const pickCategory = (id: string) => {
     const c = categories.find((x) => x.id === id)
@@ -348,6 +388,7 @@ export function AddProductForm({ catalogue, prefill, tips = {} }: { catalogue: C
                       Remove
                     </button>
                   )}
+                  <YouGet price={int(r.price)} {...youGet(int(r.price))} />
                   <div className="col-span-full grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {PACKAGE_FIELDS.map((k) => (
                       <Field key={k} id={`v-${i}-${k}`} label={PACKAGE_LABEL[k]} inputMode="numeric" maxLength={6} value={r.size[k]} onChange={(e) => setRow(i, { size: { ...r.size, [k]: e.target.value } })} error={err(`v-${i}-${k}`)} />
@@ -356,6 +397,9 @@ export function AddProductForm({ catalogue, prefill, tips = {} }: { catalogue: C
                 </fieldset>
               ))}
             </div>
+            <p className="text-body-s text-ink-muted">
+              &quot;You get&quot; is for one item sold on its own, before TCS. <HelpTip tip={tips.fee} />
+            </p>
             <p className="text-body-s text-ink-muted">Weight and size: one item packed and ready to ship. The delivery charge uses them.</p>
             {rows.length < 100 && (
               <button type="button" onClick={() => setRows([...rows, emptyRow(usedAxes.length, rows[rows.length - 1]?.size)])} className="self-start border border-ink px-4 py-2.5 text-button uppercase">

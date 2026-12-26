@@ -114,3 +114,12 @@ export const SellerUpdateVariant = z
 export type SellerCreateProductType = z.infer<typeof SellerCreateProduct>
 export type SellerUpdateProductType = z.infer<typeof SellerUpdateProduct>
 export type SellerUpdateVariantType = z.infer<typeof SellerUpdateVariant>
+
+/** "You get" for prices typed in the add-product form (#120). */
+export const SellerFeePreview = z
+  .object({
+    category_id: z.string().trim().min(1).max(60),
+    prices: z.array(z.number().min(1).max(10_000_000)).min(1).max(100),
+  })
+  .strict()
+export type SellerFeePreviewType = z.infer<typeof SellerFeePreview>

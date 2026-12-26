@@ -4,7 +4,7 @@ import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { FormEvent, ReactNode, useState } from "react"
 import { packOrder, shipOrder } from "@lib/seller/order-actions"
-import type { SellerPack, ShipMethod } from "@lib/seller/pack"
+import type { SellerEarnings, SellerPack, ShipMethod } from "@lib/seller/pack"
 import { PACKAGE_FIELDS, PACKAGE_LABEL, readPackage, type PackageField, type PackageText } from "@lib/seller/package-size"
 import { Button, Field } from "@modules/ui"
 import { buttonClasses } from "@modules/ui/components/button"
@@ -43,6 +43,21 @@ function Charged({ box, divisor }: { box: PackageText; divisor: number }) {
   )
 }
 
+/** Every line between the sale price and what the seller gets (#120): label, note, amount. */
+function earningRows(e: SellerEarnings, method: ShipMethod): [string, string, string][] {
+  const minus = (n: number) => (n > 0 ? `−${rupees(n)}` : rupees(0))
+  return [
+    ["Sale price", "Including GST", rupees(e.sale_price)],
+    ...(method === "self_ship" && e.delivery_charge > 0 ? [["Delivery charge", "Paid by the shopper; yours because you ship it", `+${rupees(e.delivery_charge)}`] as [string, string, string]] : []),
+    ...(e.commission_percent === null
+      ? e.items.map((i, n): [string, string, string] => ["Commission", `${n + 1}. ${i.title}: ${i.percent}% of ${rupees(i.total)}`, minus(i.commission)])
+      : [["Commission", `${e.commission_percent}% of the sale price`, minus(e.commission)] as [string, string, string]]),
+    ["Fixed fee", "Per order", minus(e.fixed_fee)],
+    ["GST on our fees", `${e.fee_gst_percent}%`, minus(e.fee_gst)],
+    ...(e.tcs_percent > 0 ? [["TCS", `${e.tcs_percent}% of ${rupees(e.taxable_value)}, the value before GST on your invoice. You claim it back in your GST return.`, minus(e.tcs)] as [string, string, string]] : []),
+  ]
+}
+
 /** Pack and ship (#115, design canvas "Seller-ship"): box, who ships it, label with invoice, then tracking. */
 export function PackAndShip({ data }: { data: SellerPack }) {
   const { order: o, packing, earnings } = data
@@ -56,6 +71,7 @@ export function PackAndShip({ data }: { data: SellerPack }) {
   const [done, setDone] = useState<string | null>(null)
   const packed = o.status === "packed"
   const form = data.can_pack && (!packed || editing || !packing)
+  const shipsWith: ShipMethod = form ? method : (packing?.method ?? "platform")
 
   const pack = (e: FormEvent) => {
     e.preventDefault()
@@ -232,16 +248,9 @@ export function PackAndShip({ data }: { data: SellerPack }) {
               What you get from this order
             </h2>
             <dl>
-              {(
-                [
-                  ["Sale price", "Including GST", rupees(earnings.sale_price)],
-                  ["Commission", `${earnings.commission_percent}% of the sale price`, `−${rupees(earnings.commission)}`],
-                  ["Fixed fee", "Per package", `−${rupees(earnings.fixed_fee)}`],
-                  ["GST on our fees", `${earnings.fee_gst_percent}%`, `−${rupees(earnings.fee_gst)}`],
-                ] as const
-              ).map(([label, note, value]) => (
-                <div key={label} className="flex justify-between gap-3 border-t border-line py-2.5">
-                  <dt className="text-[14px] leading-5">
+              {earningRows(earnings, shipsWith).map(([label, note, value]) => (
+                <div key={label + note} className="flex justify-between gap-3 border-t border-line py-2.5">
+                  <dt className="min-w-0 break-words text-[14px] leading-5">
                     {label}
                     <span className="block text-[12px] leading-[18px] text-ink-muted">{note}</span>
                   </dt>
@@ -250,11 +259,16 @@ export function PackAndShip({ data }: { data: SellerPack }) {
               ))}
               <div className="flex justify-between gap-3 border-t border-ink py-2.5 font-semibold">
                 <dt className="text-[14px] leading-6">You get</dt>
-                <dd className="whitespace-nowrap text-[18px] leading-6 tabular-nums">{rupees(earnings.you_get)}</dd>
+                <dd className="whitespace-nowrap text-[18px] leading-6 tabular-nums">{rupees(earnings.net[shipsWith] ?? earnings.net.platform)}</dd>
               </div>
             </dl>
             <p className="text-[12px] leading-[18px] text-ink-muted">
-              Before TCS, which is taken from your payout.{(packing?.method ?? method) === "self_ship" ? " You also pay your own courier." : ""}
+              {shipsWith === "self_ship"
+                ? "You pay your own courier from this. "
+                : earnings.delivery_charge > 0
+                  ? `The ${rupees(earnings.delivery_charge)} delivery charge the shopper paid covers our courier. `
+                  : ""}
+              If the order is delivered and kept. Income-tax TDS, where it applies, is also taken from your payout.
             </p>
           </aside>
         )}

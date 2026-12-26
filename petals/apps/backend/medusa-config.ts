@@ -156,6 +156,9 @@ module.exports = defineConfig({
       resolve: './src/modules/policy',
     },
     {
+      resolve: './src/modules/commission',
+    },
+    {
       resolve: './src/modules/compliance',
     },
     {

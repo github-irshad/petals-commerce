@@ -16655,6 +16655,350 @@
           }
         }
       }
+    },
+    "/admin/v1/fee-versions": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Seller fees in force and every version (#119)",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "current.version is launch-2026-12 with a null effective_from until a version is published.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versions, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "current": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "effective_from": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "rules": {
+                          "$ref": "#/components/schemas/FeeRules"
+                        }
+                      }
+                    },
+                    "gst_percent": {
+                      "type": "number"
+                    },
+                    "versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "effective_from": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "rules": {
+                            "$ref": "#/components/schemas/FeeRules"
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_by": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Publish new seller fees (#119)",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Applies to orders placed from effective_from (default: now); earlier orders keep the fees frozen in their terms. Never edits an old version, never starts in the past or before the latest version.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "effective_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "rules": {
+                    "$ref": "#/components/schemas/FeeRules"
+                  }
+                },
+                "required": [
+                  "rules"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "effective_from": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "rules": {
+                          "$ref": "#/components/schemas/FeeRules"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "created_by": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/fee-versions/{id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Remove planned seller fees (#119)",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Only before they start; fees that have applied stay on record.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "No such version."
+          }
+        }
+      }
+    },
+    "/seller/v1/fees/preview": {
+      "post": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "\"You get\" for prices in a category (#120)",
+        "operationId": "sellerFeePreview",
+        "description": "One item sold on its own at each price, by the fees in force now; the same calculation as the products table and the order. Before TCS. 120 a minute.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "category_id",
+                  "prices"
+                ],
+                "properties": {
+                  "category_id": {
+                    "type": "string"
+                  },
+                  "prices": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "number",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "In the order asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "previews": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "price": {
+                            "type": "number"
+                          },
+                          "fees": {
+                            "type": "number"
+                          },
+                          "you_get": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -19310,7 +19654,11 @@
                 "type": "number"
               },
               "commission_percent": {
-                "type": "number"
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "null when the items were sold at different rates (items[].percent)."
               },
               "commission": {
                 "type": "number"
@@ -19325,11 +19673,144 @@
                 "type": "number"
               },
               "you_get": {
+                "type": "number",
+                "description": "Sale price less our fees and GST on them, before TCS."
+              },
+              "fees": {
                 "type": "number"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "percent": {
+                      "type": "number"
+                    },
+                    "commission": {
+                      "type": "number"
+                    }
+                  }
+                }
+              },
+              "delivery_charge": {
+                "type": "number",
+                "description": "What the shopper paid for this package's delivery, GST included. The seller keeps it when they ship the order themselves."
+              },
+              "taxable_value": {
+                "type": "number",
+                "description": "Value before GST on the seller's invoice: goods and delivery."
+              },
+              "tcs_percent": {
+                "type": "number",
+                "description": "0 without a GSTIN."
+              },
+              "tcs": {
+                "type": "number"
+              },
+              "net": {
+                "type": "object",
+                "description": "After TCS, by who ships.",
+                "properties": {
+                  "platform": {
+                    "type": "number"
+                  },
+                  "self_ship": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "null for cash on delivery."
+                  }
+                }
               }
-            }
+            },
+            "description": "What the seller gets if the order is delivered and kept, from the fees frozen on it. Null for a cancelled order."
           }
         }
+      },
+      "FeeBand": {
+        "type": "object",
+        "properties": {
+          "up_to": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Item price in ₹ this band goes up to, included; null on the last band (any price above)."
+          },
+          "percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "fixed_fee": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "₹"
+          }
+        },
+        "required": [
+          "up_to",
+          "percent",
+          "fixed_fee"
+        ],
+        "additionalProperties": false
+      },
+      "FeeRules": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/FeeBand"
+            },
+            "description": "For every category without its own fees."
+          },
+          "categories": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "properties": {
+                "category_id": {
+                  "type": "string"
+                },
+                "bands": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "items": {
+                    "$ref": "#/components/schemas/FeeBand"
+                  }
+                }
+              },
+              "required": [
+                "category_id",
+                "bands"
+              ],
+              "additionalProperties": false
+            },
+            "description": "A category's own fees, which also cover its sub-categories that have none."
+          }
+        },
+        "required": [
+          "base",
+          "categories"
+        ],
+        "additionalProperties": false
       }
     }
   }

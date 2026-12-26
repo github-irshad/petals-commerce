@@ -1,6 +1,6 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { feePreview } from "../../../../../../../lib/fee-preview"
+import { feePreviewer } from "../../../../../../../lib/fees"
 import { priceChangedTooMuch, type PriceSnapshot } from "../../../../../../../lib/listing"
 import { packageOf } from "../../../../../../../lib/package-size"
 import { getSellerContext } from "../../../../../../../lib/seller-context"
@@ -20,12 +20,14 @@ export async function POST(req: AuthenticatedMedusaRequest<SellerUpdateVariantTy
   await assertSellerOwnsProduct(req.scope, sellerId, req.params.id)
   // Read before saving: the guard may move the listing as soon as the price changes.
   let backToReview = false
+  let categoryIds: string[] = []
   if (body.price !== undefined) {
     const { data } = await req.scope.resolve(ContainerRegistrationKeys.QUERY).graph({
       entity: "product",
-      fields: ["listing.status", "listing.approved_price_snapshot"],
+      fields: ["listing.status", "listing.approved_price_snapshot", "categories.id"],
       filters: { id: req.params.id },
     })
+    categoryIds = ((data[0] as { categories?: ({ id: string } | null)[] })?.categories ?? []).flatMap((c) => (c ? [c.id] : []))
     const listing = (data[0] as { listing?: { status: string; approved_price_snapshot: PriceSnapshot | null } | null })?.listing
     backToReview =
       listing?.status === "live" && priceChangedTooMuch(listing.approved_price_snapshot, { [req.params.variantId]: { inr: body.price } })
@@ -42,7 +44,7 @@ export async function POST(req: AuthenticatedMedusaRequest<SellerUpdateVariantTy
   res.json({
     variant: {
       id: req.params.variantId,
-      ...(body.price !== undefined ? { price: body.price, ...feePreview(body.price) } : {}),
+      ...(body.price !== undefined ? { price: body.price, ...(await feePreviewer(req.scope))(body.price, categoryIds) } : {}),
       ...(body.quantity !== undefined ? { stock: body.quantity } : {}),
       ...packageOf(body),
     },

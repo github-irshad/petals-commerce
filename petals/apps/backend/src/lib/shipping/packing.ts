@@ -9,6 +9,7 @@ import { PACKAGE_TRACKING_MODULE } from "../../modules/package-tracking"
 import type PackageTrackingModuleService from "../../modules/package-tracking/service"
 import { deliveryRulesFor } from "../delivery"
 import { packageWeight, type PackageItem } from "../delivery/provider"
+import { feesFromTerms, payoutFor } from "../fees"
 import { drawDocument, pdfBytes } from "../invoicing/pdf"
 import { issuePackageInvoice, packageDocuments } from "../invoicing/issue"
 import { loadPackage } from "../order-care/package"
@@ -65,24 +66,6 @@ export function suggestedBox(items: PackageItem[]) {
   }
 }
 
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
-
-/** What the seller gets for the order, from the fees frozen when it was placed (#202). TCS is taken at payout. */
-export function sellerEarnings(itemTotal: number, t: { commission_percent: number; fixed_fee: number; fee_gst_percent: number }) {
-  const commission = round2((itemTotal * t.commission_percent) / 100)
-  const fixed = round2(t.fixed_fee)
-  const gst = round2(((commission + fixed) * t.fee_gst_percent) / 100)
-  return {
-    sale_price: round2(itemTotal),
-    commission_percent: t.commission_percent,
-    commission,
-    fixed_fee: fixed,
-    fee_gst_percent: t.fee_gst_percent,
-    fee_gst: gst,
-    you_get: round2(itemTotal - commission - fixed - gst),
-  }
-}
-
 /** The address is the seller's to see only while the parcel is on its way. */
 const ADDRESS_VISIBLE: PackageStatus[] = ["packed", "shipped", "out_for_delivery", "delivery_failed"]
 
@@ -100,8 +83,15 @@ const ORDER_FIELDS = [
   "shipping_address.province",
   "shipping_address.postal_code",
   "shipping_address.phone",
+  // Order totals asked for so Medusa works out each line's and method's totals.
+  "item_total",
+  "shipping_total",
   "items.id",
   "items.quantity",
+  "items.total",
+  "items.tax_total",
+  "shipping_methods.total",
+  "shipping_methods.tax_total",
   "items.variant.weight",
   "items.variant.length",
   "items.variant.width",
@@ -169,6 +159,19 @@ async function loadSellerPack(container: MedusaContainer, sellerId: string, orde
   return { order, row, packing, pkg, terms, shipTo }
 }
 
+const taxed = (rows: unknown) => ((rows ?? []) as Row[]).filter(Boolean).map((r) => ({ total: Number(r.total ?? 0), tax_total: Number(r.tax_total ?? 0) }))
+
+/** What the seller gets for the order if it is delivered and kept (#120), line by line. Null once it is cancelled. */
+function earningsOf(row: Row, items: { id: string; title: string; quantity: number; total: number }[], terms: Row, order: { status: PackageStatus; cod: boolean }) {
+  if (order.status === "cancelled") return null
+  const { line_commissions, line_percents, ...fees } = feesFromTerms(items, { ...terms, commission_percent: Number(terms.commission_percent), fixed_fee: terms.fixed_fee, fee_gst_percent: Number(terms.fee_gst_percent) })
+  return {
+    ...fees,
+    items: items.map((i, n) => ({ title: i.title, quantity: i.quantity, total: i.total, percent: line_percents[n], commission: line_commissions[n] })),
+    ...payoutFor(fees.you_get, taxed(row.items), taxed(row.shipping_methods), { has_gstin: !!row.seller?.gstin_encrypted, can_self_ship: !order.cod }),
+  }
+}
+
 /** GET /seller/v1/orders/:id: everything the pack and ship page shows. */
 export async function sellerPackView(container: MedusaContainer, sellerId: string, orderId: string) {
   const { order, row, packing, pkg, terms, shipTo } = await loadSellerPack(container, sellerId, orderId)
@@ -197,9 +200,7 @@ export async function sellerPackView(container: MedusaContainer, sellerId: strin
     address_prints: shipTo ? Object.values(shipTo).every((v) => !v || printable(v)) : null,
     has_gstin: !!row.seller?.gstin_encrypted,
     shipment: shipment ? { courier_name: shipment.courier_name as string, awb: shipment.awb as string, tracking_url: (shipment.tracking_url as string | null) || null } : null,
-    earnings: terms
-      ? sellerEarnings(pkg.items.reduce((s, i) => s + i.total, 0), { commission_percent: Number(terms.commission_percent), fixed_fee: Number(terms.fixed_fee), fee_gst_percent: Number(terms.fee_gst_percent) })
-      : null,
+    earnings: terms ? earningsOf(row, pkg.items, terms, order) : null,
   }
 }
 

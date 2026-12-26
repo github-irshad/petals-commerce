@@ -350,7 +350,7 @@ Customer profile extras (birthday, sizes, consent, 18+ confirmation) go in Medus
 
 ## 6. Seller S3–S5: fees, payouts and health
 
-**`commission`** (board #119): `fee_rule` (prefix `fee`): `category_handle` (nullable), `price_min`, `price_max`, `percent`, `fixed_fee`, `valid_from`, `valid_to`. GST on fees (18%) is calculated, not stored on the rule. Launch rule (D3, 13 Dec 2026): one row per category at 12% + ₹20, no price slabs; fees come off the payout after the return window. A rate change ends the old row (`valid_to`) and adds a new one; orders keep the rule recorded in their `order_terms`. Delivery slabs (D4) are versioned the same way in the brand's shipping rules.
+**`commission`** (board #119, built): `fee_version` (prefix `feev`): `effective_from` (unique), `rules` (JSON: `base` price bands and `categories` with their own bands; each band `up_to`, `percent`, `fixed_fee`), `note`, `created_by`. One row is the whole fee table, so a change is one new row and never an edit; a planned version can be removed until it starts. No row yet means the launch fees (D3, 13 Dec 2026: 12% + ₹20, no price bands) in `src/lib/fees.ts`. The closest category with its own fees wins, then its parents, then `base`; the band goes by what the shopper paid for one unit. A package has one fixed fee, the highest among its items. GST on fees (18%) is a constant, as tax follows the law. Orders freeze `fee_rule` (the version), `fixed_fee` and `fee_lines` (`line_item_id`, `percent`) in `order_terms`; `commission_percent` there is the rounded average, exact only for orders from before `fee_lines`. Fees come off the payout after the return window. Delivery slabs (D4) are versioned the same way in the brand's shipping rules.
 
 **`payout`** (board #121–#124)
 
