@@ -30,7 +30,7 @@ Run on the server, with `DEPLOY_HOME` set to the environment's folder (`/opt/pet
 
 **Production is deployed by hand**, with a tag: leave `DEPLOY_REF` empty there.
 
-**Staging and production don't share a machine.** Whatever is merged to `develop` runs on the staging machine by itself, with Docker's full rights there, so it could read anything else on it, production's customer data and keys included. Oracle's free A1 allowance can be split into two VMs. If they must share one, give each its own Unix user with its own rootless Docker, and neither may read the other's folder.
+**Staging and production don't share a machine.** Whatever is merged to `develop` runs on the staging machine by itself, with Docker's full rights there, so it could read anything else on it, production's customer data and keys included. Each gets its own free Oracle A1 instance with 1 core and 6 GB (decided 27 Dec 2026): the free allowance is 2 cores and 12 GB in total, for at most two instances.
 
 The timer uses the copy of `deploy.sh` in `/opt/petals/repo`, not the one in the new commit. It also stops when a commit changes `deploy/compose.yml`, which decides what containers may reach on the machine. After a change to `deploy/`, look at it and run `git pull` there.
 

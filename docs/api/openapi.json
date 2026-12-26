@@ -9464,7 +9464,7 @@
             "publishableKey": []
           }
         ],
-        "description": "Texts a 6-digit code (valid 5 minutes) through the configured sender (OTP_PROVIDER; only 'dev' exists, which runs only in development and tests). Same reply for new and known numbers. Per number: a new code at most every 30 seconds, 5 an hour and 10 a day. Per visitor (IPv6 counted by /64): 10 an hour and 30 a day. All numbers together: OTP_MAX_SENDS_PER_HOUR (default 300); past it, for the rest of the hour, only numbers with an account get a code (new numbers get the same 202 reply without one). Turnstile where configured.",
+        "description": "Texts a 6-digit code (valid 5 minutes) through the configured sender (OTP_PROVIDER; only 'dev' exists, which runs only in development and tests). Same reply for new and known numbers. Per number: a new code at most every 30 seconds, 5 an hour and 10 a day. Per visitor (IPv6 counted by /64): 60 an hour and 300 a day. All numbers together: OTP_MAX_SENDS_PER_HOUR (default 300); past it, for the rest of the hour, only numbers with an account get a code (new numbers get the same 202 reply without one). Turnstile where configured.",
         "requestBody": {
           "required": true,
           "content": {

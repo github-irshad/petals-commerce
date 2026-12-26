@@ -626,13 +626,14 @@ export default defineMiddlewares({
       middlewares: [noCustomerPasswords],
     },
     // Shopper sign-in with mobile + one-time code (board #33): Turnstile on send, limits per visitor
-    // per hour and per day (#36); per-number and all-numbers caps are in lib/otp/limits.
+    // per hour and per day (#36); per-number and all-numbers caps are in lib/otp/limits. One mobile
+    // network or office can put many shoppers behind one address, hence 60 and 300 (decided 27 Dec 2026).
     {
       method: ['POST'],
       matcher: '/store/v1/auth/otp/send',
       middlewares: [
-        rateLimit({ name: 'store-otp-send', windowMs: HOUR, max: 10 }),
-        rateLimit({ name: 'store-otp-send-day', windowMs: 24 * HOUR, max: 30 }),
+        rateLimit({ name: 'store-otp-send', windowMs: HOUR, max: 60 }),
+        rateLimit({ name: 'store-otp-send-day', windowMs: 24 * HOUR, max: 300 }),
         humanCheck,
         validateAndTransformBody(SendOtp),
       ],
@@ -645,7 +646,7 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/store/v1/auth/otp/signup',
-      middlewares: [rateLimit({ name: 'store-otp-signup', windowMs: 60 * 60 * 1000, max: 10 }), validateAndTransformBody(CompleteSignup)],
+      middlewares: [rateLimit({ name: 'store-otp-signup', windowMs: HOUR, max: 60 }), validateAndTransformBody(CompleteSignup)],
     },
     // Download my data and delete my account (board #39): signed-in shopper, own account only
     {

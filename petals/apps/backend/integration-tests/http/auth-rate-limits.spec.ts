@@ -1,3 +1,4 @@
+import { createApiKeysWorkflow } from "@medusajs/medusa/core-flows"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
 jest.setTimeout(3 * 60 * 1000)
@@ -8,7 +9,7 @@ const settle = (p: Promise<Res>) => p.catch((error: { response: Res }) => error.
 // Rate limits on auth routes (board #36). Limits are off in other test files
 // (they share one IP); this file turns them on to check each route is covered.
 medusaIntegrationTestRunner({
-  testSuite: ({ api }) => {
+  testSuite: ({ api, getContainer }) => {
     beforeAll(() => {
       process.env.RATE_LIMIT_IN_TESTS = "1"
     })
@@ -46,6 +47,17 @@ medusaIntegrationTestRunner({
     it("limits verification code tries", async () => {
       for (let i = 0; i < 10; i++) expect((await post("/auth/verification/confirm", { code: "000000" })).status).not.toBe(429)
       expect((await post("/auth/verification/confirm", { code: "000000" })).status).toBe(429)
+    })
+
+    // Many shoppers can share one address, so 60 an hour. Refused bodies count too, and send nothing.
+    it.each(["send", "signup"])("lets one address ask 60 times an hour for sign-in %s", async (step) => {
+      const { result } = await createApiKeysWorkflow(getContainer()).run({
+        input: { api_keys: [{ title: "Limits", type: "publishable", created_by: "" }] },
+      })
+      const ask = () => settle(api.post(`/store/v1/auth/otp/${step}`, {}, { headers: { "x-publishable-api-key": result[0].token } }))
+      const statuses = await Promise.all(Array.from({ length: 60 }, ask))
+      expect(statuses.filter((r) => r.status === 429)).toHaveLength(0)
+      expect((await ask()).status).toBe(429)
     })
 
     it("counts every auth request per visitor", async () => {
