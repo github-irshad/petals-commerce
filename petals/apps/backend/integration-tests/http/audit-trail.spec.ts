@@ -102,7 +102,7 @@ medusaIntegrationTestRunner({
       const audit: AuditLogModuleService = getContainer().resolve(AUDIT_LOG_MODULE)
       const at = (ms: number) => new Date(Date.UTC(2026, 11, 26) + ms)
       const step = (who: string, amount: number, ms: number) =>
-        audit.recordPrices("pset_late", async () => ({ prices: [{ price_id: `price_${amount}`, slot: "inr", value: { amount, currency_code: "inr" } }], taken_at: at(ms) }), { actor_type: "admin", actor_id: who, entity_type: "price_set", entity_id: "pset_late", occurred_at: at(ms) }, `req_${who}`)
+        audit.recordPrices("pset_late", async () => ({ prices: [{ price_id: `price_${amount}`, slot: "inr", value: { amount, currency_code: "inr" } }], taken_at: at(ms) }), { actor_type: "admin", actor_id: who, entity_type: "price_set", entity_id: "pset_late", occurred_at: at(ms) }, { request: `req_${who}`, own: [`price_${amount}`] })
       await step("user_0", 100, 0)
       await step("user_b", 300, 2)
       await step("user_a", 200, 1)

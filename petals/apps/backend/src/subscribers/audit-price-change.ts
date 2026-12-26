@@ -8,7 +8,7 @@ export default async function auditPriceChange({ event, container }: SubscriberA
   const ids = [event.data.id].flat().filter(Boolean)
   if (!ids.length) return
   const meta = (event.metadata ?? {}) as { created_at?: string | Date; audit_request?: string; audit_prices?: CapturedPrices[] }
-  const about = { request: meta.audit_request, at: meta.created_at ? new Date(meta.created_at) : new Date() }
+  const about = { request: meta.audit_request, own: ids, at: meta.created_at ? new Date(meta.created_at) : new Date() }
   if (meta.audit_prices?.length) {
     for (const captured of meta.audit_prices) await recordPriceSet(container, captured.set, eventActor(event.metadata), { ...about, captured })
     return

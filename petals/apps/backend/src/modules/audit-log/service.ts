@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { InjectManager, InjectTransactionManager, MedusaContext, MedusaService } from "@medusajs/framework/utils"
 import type { Context } from "@medusajs/framework/types"
 import type { EntityManager } from "@medusajs/framework/mikro-orm/knex"
-import { diffPrices, type SeenPrice } from "../../lib/audit/prices"
+import { planPrices, type RememberedPrice, type SeenPrice } from "../../lib/audit/prices"
 import AuditEvent from "./models/audit-event"
 import AuditPrice from "./models/audit-price"
 
@@ -38,25 +38,22 @@ class AuditLogModuleService extends MedusaService({ AuditEvent, AuditPrice }) {
    * Compares a price set with what was last seen, logs each difference and
    * remembers the new prices, all or nothing. A set seen for the first time
    * is only remembered: a new product's first price isn't a change. `load`
-   * runs under the set's lock. Prices taken before the ones last seen (two
-   * changes whose events arrived the wrong way round) are logged without a
-   * "before" and don't replace what is remembered.
+   * runs under the set's lock. `own` are the price ids the event is about;
+   * only those are logged under its name (planPrices).
    */
   @InjectManager()
-  async recordPrices(priceSetId: string, load: LoadPrices, event: PriceEvent, request?: string, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<number> {
-    return this.recordPrices_(priceSetId, load, event, request, ctx)
+  async recordPrices(priceSetId: string, load: LoadPrices, event: PriceEvent, { request, own }: { request?: string; own?: string[] } = {}, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<number> {
+    return this.recordPrices_(priceSetId, load, event, { request, own }, ctx)
   }
 
   @InjectTransactionManager()
-  protected async recordPrices_(priceSetId: string, load: LoadPrices, event: PriceEvent, request?: string, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<number> {
+  protected async recordPrices_(priceSetId: string, load: LoadPrices, event: PriceEvent, { request, own }: { request?: string; own?: string[] } = {}, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<number> {
     // One at a time per price set, or two events would log the same change.
     await ctx.transactionManager!.execute("select pg_advisory_xact_lock(hashtext(?))", [`sbm-audit-price:${priceSetId}`], "all")
     const { prices: now, taken_at } = await load()
     const seen = await this.listAuditPrices({ price_set_id: priceSetId }, { take: null as never }, ctx)
-    const late = seen.some((s) => new Date(s.seen_at).getTime() > taken_at.getTime())
-    const diff = seen.length ? diffPrices(seen as unknown as SeenPrice[], now) : []
-    // Late: only what this request itself set is certain.
-    let changes = (late ? diff.filter((c) => c.after).map((c) => ({ ...c, before: null })) : diff).map((c) => ({
+    const plan = planPrices(seen as unknown as RememberedPrice[], now, taken_at, own ?? null)
+    let changes = plan.changes.map((c) => ({
       ...event,
       kind: "price" as const,
       ...c,
@@ -68,11 +65,10 @@ class AuditLogModuleService extends MedusaService({ AuditEvent, AuditPrice }) {
       changes = changes.filter((c) => !known.some((k) => k.dedupe_key === c.dedupe_key))
     }
     if (changes.length) await this.createAuditEvents(changes as never, ctx)
-    if (late) return changes.length
     if (seen.length) await this.deleteAuditPrices(seen.map((s) => s.id), ctx)
     // An emptied set keeps a marker, so a price added later still counts as a change.
-    const keep = now.length ? now : [{ price_id: "", slot: "", value: {} }]
-    await this.createAuditPrices(keep.map((p) => ({ price_set_id: priceSetId, price_id: p.price_id, slot: p.slot, value: p.value, seen_at: taken_at })) as never, ctx)
+    const keep: RememberedPrice[] = plan.remember.length ? plan.remember : [{ price_id: "", slot: "", value: {}, seen_at: taken_at }]
+    await this.createAuditPrices(keep.map((p) => ({ price_set_id: priceSetId, price_id: p.price_id, slot: p.slot, value: p.value, seen_at: p.seen_at })) as never, ctx)
     return changes.length
   }
 }
