@@ -19,6 +19,11 @@ updates:
       # PDFKit 0.18+ ships ESM-only dependencies that Jest can't load (#90).
       - dependency-name: "pdfkit"
         versions: [">=0.18.0"]
+      # The admin must share Medusa's own copies of these two: a second copy
+      # breaks every custom admin page ("No QueryClient set"). They move by
+      # hand with Medusa (@medusajs/dashboard's version) or the override.
+      - dependency-name: "@tanstack/react-query"
+      - dependency-name: "react-router-dom"
     groups:
       medusa:
         patterns: ["@medusajs/*"]
