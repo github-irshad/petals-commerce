@@ -9,7 +9,6 @@ import { SignOutButton } from "@modules/seller/components/sign-out-button"
 const SOON: Record<string, string> = {
   products: "Your product list with stock and prices, and the add-product form, are coming in the next update.",
   returns: "Return requests from shoppers, with photos and your reply, will be here once orders start.",
-  payouts: "Payouts after each return window, with fees, GST and TCS, will be here once you have orders.",
   performance: "Late dispatch, cancellations and customer replies will be tracked here once orders start.",
 }
 

@@ -1,4 +1,5 @@
 import { z } from "@medusajs/framework/zod"
+import { GSTR1_FILES } from "../../../lib/gst-reports/files"
 import { PackageFields, sizeTogether } from "../../../lib/package-size"
 
 // Every list is paginated: 20 by default, 50 at most.
@@ -123,3 +124,10 @@ export const SellerFeePreview = z
   })
   .strict()
 export type SellerFeePreviewType = z.infer<typeof SellerFeePreview>
+
+// GSTR-1 sales reports (board #124)
+const MONTH = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, "Choose a month, like 2026-12.")
+export const SellerGstr1Query = z.object({ month: MONTH }).strict()
+export type SellerGstr1QueryType = z.infer<typeof SellerGstr1Query>
+export const SellerGstr1FileQuery = z.object({ month: MONTH, table: z.enum(GSTR1_FILES) }).strict()
+export type SellerGstr1FileQueryType = z.infer<typeof SellerGstr1FileQuery>
