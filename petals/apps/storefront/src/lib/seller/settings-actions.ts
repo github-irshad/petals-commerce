@@ -3,7 +3,7 @@
 import { revalidateTag } from "next/cache"
 import { cleanAddress, cleanBank, str, type AddressInput, type BankInput } from "./clean"
 import { GSTIN, passwordProblem, upperNoSpace } from "./rules"
-import { backend, getSellerToken } from "./session"
+import { backend, getSellerToken, setSellerToken } from "./session"
 import type { ActionResult } from "./types"
 
 /*
@@ -15,8 +15,12 @@ import type { ActionResult } from "./types"
 async function send(path: string, body: unknown, passwordField?: string): Promise<ActionResult> {
   const token = await getSellerToken()
   if (!token) return { ok: false, sessionExpired: true }
-  const res = await backend(`/seller/v1/settings/${path}`, { token, body })
-  if (res.ok) return { ok: true }
+  const res = await backend<{ token?: string }>(`/seller/v1/settings/${path}`, { token, body })
+  if (res.ok) {
+    // A new password ends every session; this browser goes on with the new token.
+    if (path === "password" && res.data.token) await setSellerToken(res.data.token)
+    return { ok: true }
+  }
   if (passwordField && /^That password isn't right/.test(res.message)) return { ok: false, errors: { [passwordField]: res.message } }
   return { ok: false, sessionExpired: res.status === 401, message: res.message }
 }
@@ -41,12 +45,14 @@ export async function changeBank(input: BankInput & { current_password: string }
   return failed(errors) ?? send("bank", { ...v, current_password }, "current_password")
 }
 
-export async function changePickup(input: AddressInput): Promise<ActionResult> {
+export async function changePickup(input: AddressInput & { current_password: string }): Promise<ActionResult> {
   const errors: Record<string, string> = {}
   const pickup = cleanAddress(input, "pickup_", errors)
+  const current_password = raw(input.current_password)
+  if (!current_password) errors.current_password = "Enter your password."
   const bad = failed(errors)
   if (bad) return bad
-  const result = await send("pickup-address", { pickup })
+  const result = await send("pickup-address", { pickup, current_password }, "current_password")
   // Product pages show where an item ships from.
   if (result.ok) revalidateTag("products", { expire: 0 })
   return result

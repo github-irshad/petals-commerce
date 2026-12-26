@@ -63,7 +63,7 @@ import { AdminSellerChangeDecision, AdminSellerChangesQuery, SellerBusinessChang
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { AdminAppealDecision, AdminSellerHealthAction, AdminSellerHealthQuery, HealthRulesInput, SellerAppeal } from '../lib/seller-health/rules'
 import { loginKey, rateLimit, visitorKey } from '../lib/rate-limit'
-import { humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
+import { endSessionsAfterReset, humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
 import { documentUpload, productPhotosUpload, ticketUpload } from './uploads'
 import { saleWithinMrp } from './sale-price-guard'
 import { requireAdminMfa } from './admin-mfa'
@@ -304,7 +304,7 @@ export default defineMiddlewares({
       // Password change after a reset link: same strength rule.
       method: ['POST'],
       matcher: `/auth/${SELLER_ACTOR}/emailpass/update`,
-      middlewares: [rateLimit({ name: 'seller-auth-update', windowMs: 60 * 60 * 1000, max: 10 }), sellerPasswordRule],
+      middlewares: [rateLimit({ name: 'seller-auth-update', windowMs: 60 * 60 * 1000, max: 10 }), sellerPasswordRule, endSessionsAfterReset],
     },
     {
       method: ['POST'],
@@ -493,6 +493,7 @@ export default defineMiddlewares({
     ...(
       [
         ['/seller/v1/settings/bank', SellerBankChange],
+        ['/seller/v1/settings/pickup-address', SellerPickupChange],
         ['/seller/v1/settings/password', SellerChangePassword],
         ['/seller/v1/settings/close', SellerCloseAccount],
       ] as const
@@ -505,11 +506,6 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/seller/v1/settings/business',
       middlewares: [rateLimit({ name: 'seller-settings-change', windowMs: 60 * 60 * 1000, max: 30 }), validateAndTransformBody(SellerBusinessChange)],
-    },
-    {
-      method: ['POST'],
-      matcher: '/seller/v1/settings/pickup-address',
-      middlewares: [rateLimit({ name: 'seller-settings-change', windowMs: 60 * 60 * 1000, max: 30 }), validateAndTransformBody(SellerPickupChange)],
     },
     {
       method: ['POST'],
@@ -816,7 +812,7 @@ export default defineMiddlewares({
       matcher: '/store/customers/me/addresses/:address_id',
       middlewares: [rateLimit({ name: 'store-addresses', windowMs: HOUR, max: 60 }), changedIndianAddress],
     },
-    // Ended sessions (#166): any store request or token refresh with an older shopper token is refused.
+    // Ended sessions (#166): any store request or token refresh with an older shopper token is refused, and refresh with an older seller one (#131).
     {
       matcher: '/store*',
       middlewares: [requireCurrentSession],

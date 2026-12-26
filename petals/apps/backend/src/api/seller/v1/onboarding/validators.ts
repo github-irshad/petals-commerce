@@ -61,8 +61,8 @@ export const SellerPickupStep = z
   })
   .strict()
 
-// Settings (#131): the pickup address on its own.
-export const SellerPickupChange = z.object({ pickup: Address }).strict()
+// Settings (#131): the pickup address on its own, with the password again: goods are collected from there.
+export const SellerPickupChange = z.object({ pickup: Address, current_password: z.string().min(1, "Enter your password.").max(200) }).strict()
 
 const BankFields = z
   .object({
