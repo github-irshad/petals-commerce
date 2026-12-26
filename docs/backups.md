@@ -4,11 +4,13 @@ Scripts are in `petals/apps/backend/scripts/` (#51). Run the commands from `peta
 
 | Command | What it does |
 |---|---|
-| `npm run db:backup` | Dumps the database, encrypts it (AES-256-GCM) and stores it in the backup bucket as `db/<day>/<time>.dump.enc`, with a `.json` beside it listing the rows in each table |
+| `npm run db:backup` | Dumps the database, encrypts it (AES-256-GCM) and stores it in the backup bucket as `db/<day>/<time>.dump.enc`, with an encrypted `.manifest.enc` beside it listing the rows in each table |
 | `npm run db:restore-check` | Restores the newest backup into a new database, compares every table's row count, then drops that database. The live database isn't touched |
 | `npm run db:restore-check -- <name> --keep` | The same for the backup you name, and keeps the restored database |
 
-Both exit with 1 when anything fails: a wrong key, a changed file, a missing row, or a newest backup older than `BACKUP_MAX_AGE_HOURS`.
+Both exit with 1 when anything fails: a wrong key, a changed or renamed file, a missing row, or a newest backup older than `BACKUP_MAX_AGE_HOURS`.
+
+Without `BACKUP_PG_CONTAINER`, a database on another machine is always reached over TLS. Add `sslmode=verify-full&sslrootcert=...` to `DATABASE_URL` to check its certificate too.
 
 ## On the server
 
@@ -34,4 +36,4 @@ Everything ordered after the backup was made is missing from it. With nightly ba
 
 ## Last check
 
-26 Dec 2026, local database: 222 tables and 2,313 rows matched; restored in about 2 seconds. A wrong key, a changed file, a wrong row count and an old backup were each refused. Repeat on staging with the real bucket before launch.
+26 Dec 2026, local database: 222 tables and 2,313 rows matched; restored in about 2 seconds. A wrong key, a changed file, a renamed file and an old backup were each refused. Repeat on staging with the real bucket before launch.

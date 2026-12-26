@@ -41,10 +41,10 @@ export function storage() {
 /** Uploads and downloads give up after 15 minutes. */
 export const timeout = () => ({ abortSignal: AbortSignal.timeout(15 * 60 * 1000) })
 
-/** AES-256-GCM, streamed: magic, IV, ciphertext, tag. */
-export async function encryptTo(file, source, key) {
+/** AES-256-GCM, streamed: magic, IV, ciphertext, tag. The stored name is authenticated too, so one backup can't be passed off as another. */
+export async function encryptTo(file, source, key, name) {
   const iv = randomBytes(IV)
-  const cipher = createCipheriv("aes-256-gcm", key, iv)
+  const cipher = createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from(name))
   await pipeline(
     source,
     cipher,
@@ -57,8 +57,8 @@ export async function encryptTo(file, source, key) {
   )
 }
 
-/** Fails if the file was changed or the key is wrong; use `out` only after this resolves. */
-export async function decryptTo(file, out, key) {
+/** Fails if the file was changed or renamed, or the key is wrong; use `out` only after this resolves. */
+export async function decryptTo(file, out, key, name) {
   const { size } = await stat(file)
   const start = MAGIC.length + IV
   if (size <= start + TAG) throw new Error("The backup file is too short.")
@@ -72,8 +72,29 @@ export async function decryptTo(file, out, key) {
     await handle.close()
   }
   if (!head.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error("Not a backup file made by db-backup.")
-  const decipher = createDecipheriv("aes-256-gcm", key, head.subarray(MAGIC.length)).setAuthTag(tag)
-  await pipeline(createReadStream(file, { start, end: size - TAG - 1 }), decipher, createWriteStream(out, { mode: 0o600 }))
+  const decipher = createDecipheriv("aes-256-gcm", key, head.subarray(MAGIC.length)).setAAD(Buffer.from(name)).setAuthTag(tag)
+  try {
+    await pipeline(createReadStream(file, { start, end: size - TAG - 1 }), decipher, createWriteStream(out, { mode: 0o600 }))
+  } catch (e) {
+    if (/authenticate/.test(e.message)) throw new Error("The backup was changed or renamed, or BACKUP_ENCRYPTION_KEY is not the key it was made with.")
+    throw e
+  }
+}
+
+const LOCAL = ["localhost", "127.0.0.1", "[::1]"]
+const SSL_PARAMS = { sslrootcert: "PGSSLROOTCERT", sslcert: "PGSSLCERT", sslkey: "PGSSLKEY" }
+
+/** TLS settings of DATABASE_URL for the Postgres tools. Another machine is always reached over TLS unless the URL itself says sslmode=disable. */
+function tls(url) {
+  const env = {}
+  for (const [name, value] of url.searchParams) {
+    if (SSL_PARAMS[name]) env[SSL_PARAMS[name]] = value
+    else if (name.startsWith("ssl") && name !== "ssl" && name !== "sslmode") throw new Error(`DATABASE_URL: ${name} is not supported by the backup scripts.`)
+  }
+  const mode = url.searchParams.get("sslmode")
+  if (mode) env.PGSSLMODE = mode === "prefer" || mode === "allow" ? "require" : mode
+  else if (!LOCAL.includes(url.hostname) || url.searchParams.get("ssl") === "true") env.PGSSLMODE = "require"
+  return env
 }
 
 /**
@@ -90,7 +111,8 @@ export function pg(tool, args, { database, stdin } = {}) {
     PGDATABASE: database ?? decodeURIComponent(url.pathname.slice(1)),
     PGHOST: container ? "127.0.0.1" : url.hostname,
     PGPORT: container ? "5432" : url.port || "5432",
-    ...(url.searchParams.get("sslmode") ? { PGSSLMODE: url.searchParams.get("sslmode") } : {}),
+    // Inside the container it is a loopback connection.
+    ...(container ? {} : tls(url)),
   }
   const [command, full] = container ? ["docker", ["exec", "-i", ...Object.keys(env).flatMap((k) => ["-e", k]), container, tool, ...args]] : [tool, args]
   const child = spawn(command, full, { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"] })
