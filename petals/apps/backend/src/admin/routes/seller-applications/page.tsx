@@ -37,7 +37,7 @@ const SellerApplicationsPage = () => {
                   <Table.Cell><Link to={`/seller-applications/${r.id}`} onClick={(e) => e.stopPropagation()}>{r.display_name}</Link></Table.Cell>
                   <Table.Cell>{r.legal_name ?? "–"}</Table.Cell>
                   <Table.Cell>{[r.city, r.state].filter(Boolean).join(", ") || "–"}</Table.Cell>
-                  <Table.Cell>{r.repeat_account.length > 0 && <StatusBadge color="red">Matches a suspended seller</StatusBadge>}</Table.Cell>
+                  <Table.Cell>{r.repeat_account.length > 0 && <StatusBadge color="red">Matches an earlier account</StatusBadge>}</Table.Cell>
                 </Table.Row>
               ))}
             </Table.Body>

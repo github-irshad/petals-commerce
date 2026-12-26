@@ -111,7 +111,7 @@ const Decision = ({ app }: { app: Application }) => {
     <Container className="flex flex-col gap-y-3 px-6 py-4">
       <Heading level="h2">Decision</Heading>
       <Textarea aria-label="Note to the seller" placeholder="Note to the seller (needed to ask for changes or reject; they see it)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
-      {app.repeat_account.length > 0 && <Text size="small" className="text-ui-fg-subtle">Don't mention the match with a suspended seller in the note.</Text>}
+      {app.repeat_account.length > 0 && <Text size="small" className="text-ui-fg-subtle">Don't mention the match with an earlier account in the note.</Text>}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="small" isLoading={decide.isPending} disabled={!app.can_approve} onClick={() => act("approve")}>Approve</Button>
         <Button size="small" variant="secondary" isLoading={decide.isPending} disabled={!note.trim()} onClick={() => act("request_changes")}>Ask for changes</Button>
@@ -140,7 +140,7 @@ const SellerApplicationPage = () => {
           <StatusBadge color={status.color}>{status.label}</StatusBadge>
         </div>
         {app.repeat_account.map((m) => (
-          <Text key={m.seller_id} size="small" className="text-ui-fg-error">Same {sharedDetails(m)} as {m.display_name}{m.legal_name ? ` (${m.legal_name})` : ""}, a suspended seller. Look into it before approving.</Text>
+          <Text key={m.seller_id} size="small" className="text-ui-fg-error">Same {sharedDetails(m)} as {m.display_name}{m.legal_name ? ` (${m.legal_name})` : ""}{m.status === "suspended" ? ", a suspended seller" : ", an application we rejected"}. Look into it before approving.</Text>
         ))}
         {s.status === "needs_changes" && s.review_note && <Text size="small">Waiting for the seller to fix: “{s.review_note}”</Text>}
         <div className="flex flex-col gap-y-1">

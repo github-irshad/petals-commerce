@@ -22407,7 +22407,7 @@
       },
       "RepeatAccountMatches": {
         "type": "array",
-        "description": "Suspended sellers this one shares details with (#130), most shared details first. A flag for our team; empty when none.",
+        "description": "Suspended sellers and rejected applicants this one shares details with (#130, EC-260), most shared details first. A flag for our team; empty when none.",
         "items": {
           "type": "object",
           "properties": {
@@ -22436,6 +22436,13 @@
                   "device"
                 ]
               }
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "suspended",
+                "rejected"
+              ]
             }
           }
         }
