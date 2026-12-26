@@ -5,8 +5,8 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import { arrivalText } from "@lib/util/arrival"
 import { STATES } from "@lib/seller/rules"
 import { formatInr } from "@modules/ui"
-import { BADGE, dateIn, dayIn } from "./order-status"
-import { CancelPackage, cancelNote } from "./cancel-package"
+import { BADGE, cancelNote, dateIn, dayIn } from "./order-status"
+import { CancelPackage } from "./cancel-package"
 import { PackageReturnBlock } from "./package-return"
 
 /*
