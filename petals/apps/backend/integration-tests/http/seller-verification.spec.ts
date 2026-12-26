@@ -186,6 +186,17 @@ medusaIntegrationTestRunner({
       expect((await decide({ action: "reject", note: "Again" })).status).toBe(400)
     })
 
+    it("takes only one of two decisions made at the same moment", async () => {
+      const [one, two] = [await adminToken("ops6@verify.test"), await adminToken("ops7@verify.test")]
+      const { sellerId } = await submittedSeller()
+      const decide = (action: string, headers: object) => api.post(`/admin/v1/sellers/${sellerId}/verification/decision`, { action, note: "Decided." }, headers).catch(fail)
+      const results = await Promise.all([decide("reject", one.headers), decide("request_changes", two.headers), decide("reject", two.headers)])
+      expect(results.map((r) => r.status).sort()).toEqual([200, 400, 400])
+      const view = await api.get(`/admin/v1/sellers/${sellerId}/verification`, one.headers)
+      expect(view.data.history.filter((h: { type: string }) => h.type === "decision")).toHaveLength(1)
+      expect(view.data.seller.status).toBe(results.find((r) => r.status === 200)!.data.status)
+    })
+
     it("refuses documents of another seller, and non-admins", async () => {
       const admin = await adminToken("ops3@verify.test")
       const a = await submittedSeller()
