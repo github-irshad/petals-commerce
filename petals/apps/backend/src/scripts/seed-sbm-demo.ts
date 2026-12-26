@@ -7,6 +7,7 @@
  * structure) to have run. Products belong to the "Demo seller", carry
  * metadata.demo = true and use handles starting with "sbm-demo-", so they are
  * easy to find and delete. Re-running skips products that already exist.
+ * DEMO_COPIES=35 makes 35 of each (about 500 products) for the load test (#51).
  */
 import type { ExecArgs } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, ProductStatus } from "@medusajs/framework/utils"
@@ -53,6 +54,11 @@ const DEMO: DemoProduct[] = [
   { handle: "bhringraj-hair-oil", title: "Bhringraj hair oil", category: "hair-care", price: 650, axis: { title: "Size", values: ["100 ml"] }, attributes: { hair_type: ["Straight", "Wavy", "Curly"], concern: ["Hair fall", "Dryness"], key_ingredients: "Bhringraj, amla, coconut oil" }, description: "Warm a little and massage into the scalp before washing." },
 ]
 
+const COPIES = Math.min(Math.max(Number(process.env.DEMO_COPIES) || 1, 1), 200)
+const ALL: DemoProduct[] = Array.from({ length: COPIES }, (_, i) =>
+  DEMO.map((p) => (i ? { ...p, handle: `${p.handle}-${i + 1}`, title: `${p.title} ${i + 1}` } : p))
+).flat()
+
 export default async function seedSbmDemo({ container }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
@@ -63,7 +69,7 @@ export default async function seedSbmDemo({ container }: ExecArgs) {
       query.graph({ entity: "product_category", fields: ["id", "handle"], filters: { handle: [...new Set(DEMO.map((p) => p.category))] } }),
       query.graph({ entity: "product_type", fields: ["id", "value"], filters: { value: ["Apparel", "Footwear", "Fabrics"] } }),
       query.graph({ entity: "shipping_profile", fields: ["id"], filters: { type: "default" } }),
-      query.graph({ entity: "product", fields: ["handle"], filters: { handle: DEMO.map((p) => `sbm-demo-${p.handle}`) } }),
+      query.graph({ entity: "product", fields: ["handle"], filters: { handle: ALL.map((p) => `sbm-demo-${p.handle}`) } }),
     ])
 
   if (!channels[0] || !categories.length || !profiles[0]) {
@@ -74,7 +80,7 @@ export default async function seedSbmDemo({ container }: ExecArgs) {
   const categoryId = new Map(categories.map((c) => [c.handle, c.id]))
   const typeId = new Map(types.map((t) => [t.value, t.id]))
   const done = new Set(existing.map((p) => p.handle))
-  const todo = DEMO.filter((p) => !done.has(`sbm-demo-${p.handle}`))
+  const todo = ALL.filter((p) => !done.has(`sbm-demo-${p.handle}`))
 
   for (const demo of todo) {
     const { result } = await createProductsWorkflow(container).run({
@@ -122,5 +128,5 @@ export default async function seedSbmDemo({ container }: ExecArgs) {
     picked++
   }
 
-  logger.info(`Demo catalogue: created ${todo.length}, skipped ${DEMO.length - todo.length}, Mike's picks set on ${picked}.`)
+  logger.info(`Demo catalogue: created ${todo.length}, skipped ${ALL.length - todo.length}, Mike's picks set on ${picked}.`)
 }
