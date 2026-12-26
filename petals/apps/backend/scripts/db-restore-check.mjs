@@ -7,7 +7,7 @@
  * recovery (docs/backups.md).
  */
 import { createReadStream, createWriteStream } from "node:fs"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pipeline } from "node:stream/promises"
@@ -20,11 +20,11 @@ async function newest(client, bucket) {
   do {
     const page = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: "db/", ContinuationToken: token }), timeout())
     // Names start with the date and time, so the last one is the newest.
-    for (const o of page.Contents ?? []) if (o.Key.endsWith(".json") && (!last || o.Key > last)) last = o.Key
+    for (const o of page.Contents ?? []) if (o.Key.endsWith(".manifest.enc") && (!last || o.Key > last)) last = o.Key
     token = page.NextContinuationToken
   } while (token)
   if (!last) throw new Error("No finished backup found.")
-  return last.replace(/\.json$/, "")
+  return last.replace(/\.manifest\.enc$/, "")
 }
 
 const args = process.argv.slice(2)
@@ -34,25 +34,34 @@ const chosen = args.find((a) => !a.startsWith("--"))
 async function main() {
   const key = backupKey()
   const { client, bucket } = storage()
-  const name = chosen?.replace(/\.(dump\.enc|json)$/, "") ?? (await newest(client, bucket))
-  const get = (suffix) => client.send(new GetObjectCommand({ Bucket: bucket, Key: `${name}${suffix}` }), timeout())
-  const manifest = JSON.parse(await (await get(".json")).Body.transformToString())
+  const name = chosen?.replace(/\.(dump|manifest)\.enc$/, "") ?? (await newest(client, bucket))
   const maxAge = Number(process.env.BACKUP_MAX_AGE_HOURS || 26)
-  const ageHours = (Date.now() - new Date(manifest.at).getTime()) / 3_600_000
-  if (!chosen && ageHours > maxAge) throw new Error(`The newest backup is ${ageHours.toFixed(0)} hours old (limit ${maxAge}).`)
-
+  if (!(maxAge > 0)) throw new Error("BACKUP_MAX_AGE_HOURS must be a number above 0.")
   const dir = await mkdtemp(join(tmpdir(), "db-restore-"))
+  /** Downloads and decrypts one file of the backup; its name is checked by the decryption. */
+  const fetchFile = async (kind) => {
+    const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: `${name}.${kind}.enc` }), timeout())
+    await pipeline(object.Body, createWriteStream(join(dir, `${kind}.enc`), { mode: 0o600 }))
+    await decryptTo(join(dir, `${kind}.enc`), join(dir, kind), key, `${name}.${kind}.enc`)
+    return join(dir, kind)
+  }
   const database = `restore_check_${Date.now()}`
   let drop = false
   try {
+    const manifest = JSON.parse(await readFile(await fetchFile("manifest"), "utf8"))
+    const ageHours = (Date.now() - new Date(manifest.at).getTime()) / 3_600_000
+    // Clocks may differ a little; a backup from the future is wrong.
+    if (!Number.isFinite(ageHours) || ageHours < -0.1) throw new Error("The backup's time is not valid.")
+    if (!chosen && ageHours > maxAge) throw new Error(`The newest backup is ${ageHours.toFixed(1)} hours old (limit ${maxAge}).`)
+
     const started = Date.now()
-    await pipeline((await get(".dump.enc")).Body, createWriteStream(join(dir, "dump.enc"), { mode: 0o600 }))
-    await decryptTo(join(dir, "dump.enc"), join(dir, "dump"), key)
+    const dump = await fetchFile("dump")
     await query(`create database ${database};`)
     drop = true
-    const restore = pg("pg_restore", ["--no-owner", "--no-privileges", "--exit-on-error", `--dbname=${database}`], { database, stdin: createReadStream(join(dir, "dump")) })
+    const restore = pg("pg_restore", ["--no-owner", "--no-privileges", "--exit-on-error", `--dbname=${database}`], { database, stdin: createReadStream(dump) })
     restore.stdout.resume()
     await restore.done
+    await rm(dump)
     const seconds = ((Date.now() - started) / 1000).toFixed(1)
 
     const restored = parseCounts(await query(COUNT_ROWS, database))
@@ -65,8 +74,9 @@ async function main() {
       console.log(`Kept as database "${database}".`)
     }
   } finally {
-    if (drop) await query(`drop database ${database};`)
+    // The readable copy goes first, whatever happens to the database.
     await rm(dir, { recursive: true, force: true })
+    if (drop) await query(`drop database ${database} with (force);`)
   }
 }
 
