@@ -28,8 +28,8 @@ export function DeliveryStep({ delivery, itemNames }: { delivery: BagDelivery; i
     start(async () => {
       const r = await chooseDelivery()
       if (!r.ok) return setError(r.message)
+      // The page for the next step is always loaded fresh; refreshing as well would load it twice.
       router.push(`/${countryCode}/checkout?step=payment`)
-      router.refresh()
     })
   }
 

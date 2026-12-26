@@ -17,7 +17,7 @@ const CartTemplate = ({
 }) => {
   const units = (cart?.items ?? []).reduce((n, i) => n + Number(i.quantity), 0)
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-12 pt-6 sm:px-8 sm:pb-16 sm:pt-8 lg:px-12 lg:pb-24 lg:pt-10" data-testid="cart-container">
+    <div className="mx-auto min-h-screen w-full max-w-[1440px] px-4 pb-12 pt-6 sm:px-8 sm:pb-16 sm:pt-8 lg:px-12 lg:pb-24 lg:pt-10" data-testid="cart-container">
       <div className="flex flex-col gap-2 pb-5 sm:pb-8">
         {units > 0 && <p className="m-0 text-label uppercase text-ink-muted">{units === 1 ? "1 item" : `${units} items`}</p>}
         <h1 className="m-0 font-display text-[40px] font-semibold leading-[1.05] sm:text-[56px]">Your bag</h1>

@@ -73,6 +73,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: No unused files or packages
+        run: npm run check:unused
+
       - name: Typecheck
         run: npm run typecheck
 
