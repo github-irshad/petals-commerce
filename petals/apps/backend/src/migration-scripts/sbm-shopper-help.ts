@@ -14,7 +14,7 @@ export default async function sbmShopperHelp({ container }: ExecArgs) {
   const help: HelpModuleService = container.resolve(HELP_MODULE)
   const existing = await help.listHelpEntries({ audience: "shopper", locale: "en", kind: "faq" }, { select: ["title"], take: 1000, withDeleted: true })
   const have = new Set(existing.map((e) => e.title))
-  const add = SHOPPER_HELP.map((h, i) => ({ ...h, rank: i * 10 })).filter((h) => !have.has(h.title))
+  const add = SHOPPER_HELP.filter((h) => !have.has(h.title))
   if (add.length) {
     await help.createHelpEntries(
       add.map((h) => ({ kind: "faq" as const, audience: "shopper" as const, locale: "en", key: null, pages: h.pages, title: h.title, body: h.body, rank: h.rank })) as never
