@@ -5,7 +5,8 @@ import type { ReturnStatus } from "../../../../../../lib/order-care/returns"
 
 /**
  * POST /admin/v1/returns/:id/status (#45): our team moves a return one step
- * (lifecycles §6) until courier events (#91) and seller review (#127) exist.
+ * (lifecycles §6): a return the seller rejected or didn't answer (#127), then
+ * pickup and refund.
  * Moves not allowed from the current status: 400. accepted / claim_raised
  * refund the returned items (online at once; COD as a UPI payout for ops).
  */

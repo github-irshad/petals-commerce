@@ -6,7 +6,7 @@ import { Link } from "react-router-dom"
 import { MOVE_LABEL, NOTE_MOVES, PAGE, REFUND_COLOR, REFUND_LABEL, revealUpi, RISK_COLOR, RISK_LABEL, rupees, useMarkPaid, useMoveReturn, useReturn, useReturns } from "../../lib/order-care"
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-const STATUSES = ["all", "team_review", "approved", "pickup_scheduled", "picked_up", "received", "accepted", "claim_raised", "refunded", "rejected", "cancelled"]
+const STATUSES = ["all", "requested", "team_review", "approved", "pickup_scheduled", "picked_up", "received", "accepted", "claim_raised", "refunded", "rejected", "cancelled", "closed"]
 
 /** One return: items, photos, pickup, risk, refund; the team's next steps. */
 const ReturnDrawer = ({ id, onClose }: { id: string | null; onClose: () => void }) => {
@@ -49,6 +49,9 @@ const ReturnDrawer = ({ id, onClose }: { id: string | null; onClose: () => void 
                 <Text size="small">Pickup: {[r.pickup_address.first_name, r.pickup_address.last_name].filter(Boolean).join(" ")}, {[r.pickup_address.address_1, r.pickup_address.address_2, r.pickup_address.city, r.pickup_address.postal_code].filter(Boolean).join(", ")}{r.pickup_address.phone ? ` · ${r.pickup_address.phone}` : ""}</Text>
               )}
               <Text size="small">Refund to: {r.refund_method === "upi" ? `UPI ••••${r.upi_last4 ?? ""}` : "original payment method"}</Text>
+              {r.status === "requested" && r.reply_by && <Text size="small">Waiting for the seller until {when(r.reply_by)}, then it comes to team review.</Text>}
+              {r.seller_decision && <Text size="small">Seller {r.seller_decision}{r.seller_note ? `: “${r.seller_note}”` : ""}</Text>}
+              {r.appeal_note && <Text size="small">The shopper asked us to look again: “{r.appeal_note}” Approve it, or close it to uphold the rejection.</Text>}
               {r.decision_note && <Text size="small" className="text-ui-fg-subtle">Note: {r.decision_note}</Text>}
               {r.refund && (
                 <div className="flex flex-col gap-y-2 rounded-md border p-3">
@@ -65,7 +68,7 @@ const ReturnDrawer = ({ id, onClose }: { id: string | null; onClose: () => void 
               {r.moves.length > 0 && (
                 <div className="flex flex-col gap-y-2 border-t pt-3">
                   <Text size="small" weight="plus">Next step</Text>
-                  <Textarea placeholder="Reason (needed to reject, close, cancel or raise a claim; the shopper sees a rejection)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+                  <Textarea placeholder="Reason (needed to reject, close, cancel or raise a claim; the shopper sees it for a rejection or an upheld one)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
                   <div className="flex flex-wrap gap-2">
                     {r.moves.map((to) => (
                       <Button key={to} size="small" variant={to === "rejected" || to === "cancelled" ? "danger" : "secondary"} disabled={NOTE_MOVES.includes(to) && !note.trim()} isLoading={move.isPending} onClick={() => move.mutate({ id: r.id, to, ...(note.trim() ? { note: note.trim() } : {}) }, done(`${MOVE_LABEL[to] ?? to}: done.`))}>
@@ -84,7 +87,7 @@ const ReturnDrawer = ({ id, onClose }: { id: string | null; onClose: () => void 
   )
 }
 
-/** /app/returns: every return with its risk flag (#45). Our team moves the steps until courier events and seller review exist. */
+/** /app/returns: every return with its risk flag (#45). Sellers answer requests blaming the item (#127); our team moves the rest. */
 const ReturnsPage = () => {
   const [status, setStatus] = useState("all")
   const [risk, setRisk] = useState("all")
@@ -97,7 +100,7 @@ const ReturnsPage = () => {
     <Container className="divide-y p-0">
       <div className="flex flex-col gap-y-1 px-6 py-4">
         <Heading level="h1">Returns</Heading>
-        <Text size="small" className="text-ui-fg-subtle">Low-risk returns are approved at once; medium and high risk wait in team review. Move each return as the courier and seller report back. Accepting (or raising a claim) refunds the shopper: online at once, cash on delivery as a UPI payout you mark paid.</Text>
+        <Text size="small" className="text-ui-fg-subtle">Low-risk returns are approved at once, except damaged, wrong or not-as-shown items: the seller has 24 hours to answer those. Medium and high risk, and returns a seller rejected or didn't answer, wait in team review. Move each return as the courier and seller report back. Accepting (or raising a claim) refunds the shopper: online at once, cash on delivery as a UPI payout you mark paid.</Text>
       </div>
       <div className="flex flex-wrap gap-4 px-6 py-4">
         <Tabs value={risk} onValueChange={(v) => { setRisk(v); setPage(0) }}>

@@ -5,8 +5,8 @@ import ReturnItem from "./return-item"
  * A shopper's return of items from one delivered package (#45, lifecycles
  * §6). Status follows §6 (moves outside it are refused); Medusa's own return
  * (`medusa_return_id`) is created with it so Medusa's return events, stock
- * and emails work. Until sellers review returns (#127) and couriers report
- * pickups (#91), our team moves the steps in admin.
+ * and emails work. Sellers answer `requested` returns by `reply_by` (#127);
+ * our team moves the other steps in admin until couriers report pickups.
  *
  * The pickup address is a snapshot (the delivery address or a saved one).
  * COD orders are refunded to the shopper's UPI ID, stored encrypted
@@ -30,6 +30,14 @@ const ReturnRequest = model
     risk_reasons: model.json().nullable(),
     // Why it was rejected, closed or a claim raised (shown to the shopper for rejected).
     decision_note: model.text().nullable(),
+    // The seller's answer (#127): due by reply_by, else our team decides. A rejection is checked by our team; its note is shown to the shopper.
+    reply_by: model.dateTime().nullable(),
+    seller_decision: model.enum(["approved", "rejected"]).nullable(),
+    seller_note: model.text().nullable(),
+    seller_decided_at: model.dateTime().nullable(),
+    // The shopper asked us once to look again at a rejection.
+    appeal_note: model.text().nullable(),
+    appealed_at: model.dateTime().nullable(),
     // Status moves: [{ status, at, by }], append-only.
     history: model.json().nullable(),
     items: model.hasMany(() => ReturnItem, { mappedBy: "return_request" }),
@@ -40,6 +48,7 @@ const ReturnRequest = model
     { on: ["customer_id", "created_at"] },
     { on: ["status", "created_at"] },
     { on: ["risk_level"] },
+    { on: ["seller_id", "status", "created_at"] },
   ])
 
 export default ReturnRequest

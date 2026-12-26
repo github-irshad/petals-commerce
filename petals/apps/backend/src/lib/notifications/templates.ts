@@ -11,6 +11,7 @@ export const SELLER_TEMPLATES = [
   "seller-product-price-review",
   "seller-new-order",
   "seller-order-cancelled",
+  "seller-return-request",
   "seller-email-code",
   "newsletter-confirm",
   "shopper-otp-dev",
@@ -227,6 +228,12 @@ export function renderTemplate(template: string, data: Record<string, unknown>):
         { label: "Open your orders", path: "/orders?tab=cancelled" }
       )
     }
+    case "seller-return-request":
+      return message(
+        `Return request on order ${str(data.order_number, 40)}`,
+        [`A shopper wants to return something from order ${str(data.order_number, 40)}. ${data.reply_by ? `Reply by ${whenIn(new Date(str(data.reply_by, 40)).toISOString(), true)}` : "Reply within 24 hours"}, or our team decides for you.`],
+        { label: "Review the return", path: `/returns${/^rreq_[A-Za-z0-9]{1,60}$/.test(str(data.return_id, 80)) ? `/${str(data.return_id, 80)}` : ""}` }
+      )
     case "seller-email-code": {
       const code = str(data.code, 6)
       return message(
