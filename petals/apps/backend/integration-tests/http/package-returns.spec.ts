@@ -192,7 +192,9 @@ medusaIntegrationTestRunner({
       expect(detail.return).toMatchObject({ refund_method: "upi", upi_last4: "icici".slice(-4) })
       expect(JSON.stringify(detail)).not.toMatch(/okicici/i)
 
-      for (const to of ["pickup_scheduled", "picked_up", "received"]) await move(second.id, to)
+      // Damaged: the seller answers first (#127); our team can answer for them.
+      expect(second.status).toBe("requested")
+      for (const to of ["approved", "pickup_scheduled", "picked_up", "received"]) await move(second.id, to)
       const accepted = (await move(second.id, "accepted")).data.return
       expect(accepted).toMatchObject({ status: "accepted", refund: { status: "pending_payout" } })
       expect(rzp.refunds).toEqual([])

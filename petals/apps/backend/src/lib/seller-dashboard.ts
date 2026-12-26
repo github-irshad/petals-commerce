@@ -4,6 +4,7 @@ import { POLICY_MODULE } from "../modules/policy"
 import type PolicyModuleService from "../modules/policy/service"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
+import { sellerReturnCounts } from "./order-care/seller-returns"
 import { sellerOrderCounts } from "./seller-orders"
 import { findSellerStockLocation } from "./seller-stock-location"
 
@@ -11,7 +12,7 @@ import { findSellerStockLocation } from "./seller-stock-location"
 export const SELLER_LOW_STOCK_AT = 3
 
 export type DashboardTodo = {
-  kind: "agreement" | "new_orders" | "to_ship" | "sent_back" | "low_stock" | "package_size" | "drafts"
+  kind: "agreement" | "new_orders" | "returns" | "to_ship" | "sent_back" | "low_stock" | "package_size" | "drafts"
   title: string
   text: string
   product_id?: string
@@ -54,7 +55,7 @@ const NO_PACKAGE = `
 /**
  * Seller Centre home (board #107): the seller's catalogue numbers and what
  * needs them today. Every query filters by the signed-in seller and is
- * parameterised. Returns, payouts and standards arrive with their
+ * parameterised. Payouts and standards arrive with their
  * sprints (Seller S3 to S5); until then they are null and the page says so.
  */
 export async function getSellerDashboard(container: MedusaContainer, sellerId: string) {
@@ -63,7 +64,7 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
   const policies: PolicyModuleService = container.resolve(POLICY_MODULE)
   const locationId = await findSellerStockLocation(container, sellerId)
 
-  const [seller, counts, sentBack, low, current, signed, orders, noPackage] = await Promise.all([
+  const [seller, counts, sentBack, low, current, signed, orders, noPackage, returns] = await Promise.all([
     sellers.retrieveSeller(sellerId, { select: ["display_name", "city", "status"] }),
     knex.raw(`select coalesce(l.status, 'draft') as status, count(*)::int as n ${OWN} group by 1`, [sellerId]),
     knex.raw(`select p.id, p.title, l.sent_back_reason ${OWN} and l.status = 'sent_back' order by l.reviewed_at desc nulls last limit 5`, [sellerId]),
@@ -72,6 +73,7 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
     sellers.listSellerAgreements({ seller_id: sellerId }, { order: { signed_at: "DESC" }, take: 1, select: ["version"] }),
     sellerOrderCounts(container, sellerId),
     knex.raw(NO_PACKAGE, [sellerId]),
+    sellerReturnCounts(container, sellerId),
   ])
 
   const products = { draft: 0, pending: 0, live: 0, sent_back: 0, inactive: 0 } as Record<string, number>
@@ -84,6 +86,9 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
   }
   if (orders.new > 0) {
     todos.push({ kind: "new_orders", title: `Accept ${orders.new} new order${orders.new === 1 ? "" : "s"}`, text: "Orders you don't accept in time are cancelled and refunded.", urgent: true })
+  }
+  if (returns.to_review > 0) {
+    todos.push({ kind: "returns", title: `Answer ${returns.to_review} return request${returns.to_review === 1 ? "" : "s"}`, text: "Reply within 24 hours, or our team decides.", urgent: true })
   }
   const toShip = orders.to_pack + orders.ready_to_ship
   if (toShip > 0) {
@@ -115,8 +120,8 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
     products: { ...products, total },
     orders,
     todos,
+    returns,
     // Not built yet; each arrives with its sprint.
-    returns: null,
     next_payout: null,
     standards: null,
   }

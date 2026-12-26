@@ -131,3 +131,7 @@ export const SellerGstr1Query = z.object({ month: MONTH }).strict()
 export type SellerGstr1QueryType = z.infer<typeof SellerGstr1Query>
 export const SellerGstr1FileQuery = z.object({ month: MONTH, table: z.enum(GSTR1_FILES) }).strict()
 export type SellerGstr1FileQueryType = z.infer<typeof SellerGstr1FileQuery>
+
+// Return review (board #127)
+export { SellerReturnDecision } from "../../../lib/order-care/returns"
+export { SellerReturnsQuery } from "../../../lib/order-care/seller-returns"

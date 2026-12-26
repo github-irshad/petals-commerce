@@ -2,7 +2,7 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { ORDER_CARE_MODULE } from "../../../../../modules/order-care"
 import type OrderCareModuleService from "../../../../../modules/order-care/service"
-import { RETURN_LABEL, RETURN_REASONS, TEAM_MOVES, type ReturnStatus } from "../../../../../lib/order-care/returns"
+import { RETURN_LABEL, RETURN_REASONS, teamMoves, type ReturnStatus } from "../../../../../lib/order-care/returns"
 
 /** GET /admin/v1/returns/:id (#45): one return with items, photos (ids), pickup address, risk, refund and history; the moves allowed now. UPI only as last 4. */
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
@@ -20,7 +20,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     return: {
       ...safe,
       label: RETURN_LABEL[r.status as ReturnStatus],
-      moves: TEAM_MOVES[r.status as ReturnStatus] ?? [],
+      moves: teamMoves(r as { status: ReturnStatus; appealed_at?: unknown }),
       items: (r.items ?? []).map((i) => ({ ...i, amount: Number(i.amount), title: titleOf.get(i.line_item_id) ?? "Item", reason_label: RETURN_REASONS[i.reason as keyof typeof RETURN_REASONS] ?? i.reason, photo_ids: photos.filter((p) => p.return_item_id === i.id).map((p) => p.id) })),
       refund: refunds[0] ?? null,
     },

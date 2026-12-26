@@ -6287,7 +6287,7 @@
           "Seller Centre"
         ],
         "summary": "Seller Centre home (#107)",
-        "description": "Approved sellers only (approved, restricted, paused). The seller's own product counts by review status and what needs them: an updated agreement to sign, new orders to accept, orders to ship, listings Mike sent back, live variants with 3 or fewer in stock at their location, live products with no packed weight or size (#207), drafts not sent for review. orders counts their orders per queue tab (#113). returns, next_payout and standards are null until those sprints ship.",
+        "description": "Approved sellers only (approved, restricted, paused). The seller's own product counts by review status and what needs them: an updated agreement to sign, new orders to accept, returns to answer, orders to ship, listings Mike sent back, live variants with 3 or fewer in stock at their location, live products with no packed weight or size (#207), drafts not sent for review. orders counts their orders per queue tab (#113). returns counts their returns per tab (#127). next_payout and standards are null until those sprints ship.",
         "operationId": "sellerGetDashboard",
         "security": [
           {
@@ -6353,6 +6353,7 @@
                                 "enum": [
                                   "agreement",
                                   "new_orders",
+                                  "returns",
                                   "to_ship",
                                   "sent_back",
                                   "low_stock",
@@ -6379,7 +6380,7 @@
                           "$ref": "#/components/schemas/SellerOrderCounts"
                         },
                         "returns": {
-                          "nullable": true
+                          "$ref": "#/components/schemas/SellerReturnCounts"
                         },
                         "next_payout": {
                           "nullable": true
@@ -13972,7 +13973,7 @@
         ],
         "summary": "Move a return one step (#45)",
         "operationId": "adminMoveReturn",
-        "description": "lifecycles §6, our team until courier events (#91) and seller review (#127): requested → approved / team_review / rejected; team_review → approved / rejected; approved → pickup_scheduled / cancelled; pickup_scheduled → picked_up / cancelled; picked_up → received (Medusa receives the items); received → accepted / claim_raised (refund: online at once on the checkout payment, idempotent, capped by the package's share; COD as pending_payout); rejected → closed. Rejected, claim_raised, closed and cancelled need a note. Other moves: 400.",
+        "description": "lifecycles §6, our team: requested → approved / team_review / rejected; team_review → approved / rejected, or after an appeal approved / closed (#127); approved → pickup_scheduled / cancelled; pickup_scheduled → picked_up / cancelled; picked_up → received (Medusa receives the items); received → accepted / claim_raised (refund: online at once on the checkout payment, idempotent, capped by the package's share; COD as pending_payout); rejected → closed. Rejected, claim_raised, closed and cancelled need a note. Other moves: 400.",
         "security": [
           {
             "adminBearer": []
@@ -17247,6 +17248,386 @@
           }
         }
       }
+    },
+    "/seller/v1/returns": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "The seller's returns, by tab (#127)",
+        "operationId": "sellerListReturns",
+        "description": "to_review: waiting for the seller's answer, soonest deadline first. in_progress and closed: newest first.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tab",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "to_review",
+                "in_progress",
+                "closed"
+              ],
+              "default": "to_review"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "returns": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SellerReturn"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "counts": {
+                      "$ref": "#/components/schemas/SellerReturnCounts"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or the return can't be answered any more."
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          }
+        }
+      }
+    },
+    "/seller/v1/returns/{id}": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "One of the seller's returns (#127)",
+        "operationId": "sellerGetReturn",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The return",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "return": {
+                      "$ref": "#/components/schemas/SellerReturnDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          },
+          "404": {
+            "description": "Not this seller's return."
+          }
+        }
+      }
+    },
+    "/seller/v1/returns/{id}/photos/{photoId}": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "A photo on the seller's own return (#127)",
+        "operationId": "sellerGetReturnPhoto",
+        "description": "Never cached. 120 a minute.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The photo.",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          },
+          "404": {
+            "description": "Not this seller's return."
+          },
+          "429": {
+            "description": "Too many tries."
+          }
+        }
+      }
+    },
+    "/seller/v1/returns/{id}/decision": {
+      "post": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Approve or reject a return request (#127)",
+        "operationId": "sellerDecideReturn",
+        "description": "Only while requested and before reply_by. approve: requested → approved. reject: needs a note the shopper sees; our team takes a second look (team_review). 30 a minute.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "decision"
+                    ],
+                    "properties": {
+                      "decision": {
+                        "type": "string",
+                        "const": "approve"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "decision",
+                      "note"
+                    ],
+                    "properties": {
+                      "decision": {
+                        "type": "string",
+                        "const": "reject"
+                      },
+                      "note": {
+                        "type": "string",
+                        "minLength": 10,
+                        "maxLength": 500
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The return now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "return": {
+                      "$ref": "#/components/schemas/SellerReturnDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or the return can't be answered any more."
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          },
+          "404": {
+            "description": "Not this seller's return."
+          },
+          "429": {
+            "description": "Too many tries."
+          }
+        }
+      }
+    },
+    "/store/v1/returns/{id}/appeal": {
+      "post": {
+        "tags": [
+          "Store"
+        ],
+        "summary": "Ask us to look again at a rejected return (#127)",
+        "operationId": "storeAppealReturn",
+        "description": "Owner only (404 otherwise). Once, within 7 days of our team's rejection, unless the package has a newer return: rejected → team_review. 5 a minute.",
+        "security": [
+          {
+            "publishableKey": [],
+            "customerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "note"
+                ],
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "return": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "team_review"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "description": "Too many tries."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -20059,6 +20440,177 @@
           "categories"
         ],
         "additionalProperties": false
+      },
+      "SellerReturnCounts": {
+        "type": "object",
+        "required": [
+          "to_review",
+          "in_progress",
+          "closed"
+        ],
+        "properties": {
+          "to_review": {
+            "type": "integer"
+          },
+          "in_progress": {
+            "type": "integer"
+          },
+          "closed": {
+            "type": "integer"
+          }
+        }
+      },
+      "SellerReturn": {
+        "type": "object",
+        "description": "A return on one of the seller's orders (#127). Never the shopper's name, contact details, address or UPI ID.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "requested_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "reply_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "While waiting for the seller; after it our team decides."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sku": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "thumbnail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Detail only"
+                },
+                "photo_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Detail only"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SellerReturnDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SellerReturn"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "can_decide": {
+                "type": "boolean"
+              },
+              "seller_decision": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "approved",
+                  "rejected",
+                  null
+                ]
+              },
+              "seller_note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "team_note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "customer": {
+                "type": "object",
+                "properties": {
+                  "since": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Month, e.g. 2026-03"
+                  },
+                  "orders": {
+                    "type": "integer"
+                  },
+                  "other_returns": {
+                    "type": "integer"
+                  },
+                  "risk": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   }

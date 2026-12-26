@@ -1,10 +1,11 @@
 import "server-only"
 import type { OrderTab } from "./orders"
+import type { ReturnTab } from "./returns"
 import { backend, getSellerToken } from "./session"
 
 /** Shape of GET /seller/v1/dashboard (docs/api/openapi.json). */
 export type DashboardTodo = {
-  kind: "agreement" | "new_orders" | "to_ship" | "sent_back" | "low_stock" | "package_size" | "drafts"
+  kind: "agreement" | "new_orders" | "returns" | "to_ship" | "sent_back" | "low_stock" | "package_size" | "drafts"
   title: string
   text: string
   product_id?: string
@@ -16,8 +17,8 @@ export type Dashboard = {
   products: { total: number; draft: number; pending: number; live: number; sent_back: number; inactive: number }
   todos: DashboardTodo[]
   orders: Record<OrderTab, number>
-  // Arrive with Seller S3–S5; null until then.
-  returns: null
+  returns: Record<ReturnTab, number>
+  // Arrive with Seller S4–S5; null until then.
   next_payout: null
   standards: null
 }

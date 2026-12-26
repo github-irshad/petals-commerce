@@ -15,8 +15,10 @@ import { todayIst } from "./shopper-view"
  * returnable (curation) or that are skin or hair care (hygiene: damage is
  * reported within 48 hours through Report a problem instead) can't be
  * returned. A reason per item; some reasons need photos. Eligible returns
- * are approved at once unless the shopper's return-abuse risk is medium or
- * high (then team review, photos required).
+ * are approved at once, except that a return blaming the item (damaged, wrong,
+ * not like the photos) goes to the seller, who has 24 hours to answer (#127),
+ * and one from a shopper whose return-abuse risk is medium or high goes to
+ * team review (photos required).
  */
 
 export const RETURN_RULES = {
@@ -25,6 +27,10 @@ export const RETURN_RULES = {
   max_photos: 3,
   // Design: "Add at least 2 photos: the whole item, and the problem up close."
   min_proof_photos: 2,
+  // The seller answers within this time, or our team decides (#127).
+  seller_reply_hours: 24,
+  // The shopper can ask us once to look again at a rejection, for this many days.
+  appeal_days: 7,
 }
 
 export const RETURN_REASONS = {
@@ -58,10 +64,10 @@ export const RETURN_LABEL: Record<ReturnStatus, string> = {
   closed: "Return closed",
 }
 
-/** Moves the team makes in admin (lifecycles §6) until courier events (#91) and seller review (#127). */
+/** Moves the team makes in admin (lifecycles §6). */
 export const TEAM_MOVES: Partial<Record<ReturnStatus, ReturnStatus[]>> = {
   requested: ["approved", "team_review", "rejected"],
-  team_review: ["approved", "rejected"],
+  team_review: ["approved", "rejected", "closed"],
   approved: ["pickup_scheduled", "cancelled"],
   pickup_scheduled: ["picked_up", "cancelled"],
   picked_up: ["received"],
@@ -74,7 +80,24 @@ export const OPEN_RETURN: ReturnStatus[] = ["requested", "approved", "team_revie
 /** These moves need a note (shown to the shopper for rejected). */
 export const NOTE_REQUIRED: ReturnStatus[] = ["rejected", "claim_raised", "closed", "cancelled"]
 
-export const canTeamMove = (from: ReturnStatus, to: ReturnStatus) => !!TEAM_MOVES[from]?.includes(to)
+/** The moves open to the team now. A rejection can be appealed once: after that, upholding it closes the return. */
+export const teamMoves = (r: { status: ReturnStatus; appealed_at?: unknown }): ReturnStatus[] =>
+  (TEAM_MOVES[r.status] ?? []).filter((to) => r.status !== "team_review" || to !== (r.appealed_at ? "rejected" : "closed"))
+
+/** Who looks at a new return first (#127): nobody, the seller, or our team. */
+export function firstReturnStatus(risk: "low" | "medium" | "high", reasons: string[], hasSeller: boolean): "approved" | "requested" | "team_review" {
+  if (risk !== "low") return "team_review"
+  if (!reasons.some((r) => PHOTO_REASONS.includes(r as ReturnReason))) return "approved"
+  return hasSeller ? "requested" : "team_review"
+}
+export const replyBy = (from: Date) => new Date(from.getTime() + RETURN_RULES.seller_reply_hours * 3_600_000)
+
+/** When the return was last rejected and whether the shopper can still ask us to look again. */
+export function canAppeal(r: Pick<ReturnRow, "status" | "history" | "appealed_at">, now = new Date()) {
+  if (r.status !== "rejected" || r.appealed_at) return false
+  const at = (r.history ?? []).filter((h) => h.status === "rejected").at(-1)?.at
+  return !!at && now.getTime() - new Date(at).getTime() <= RETURN_RULES.appeal_days * 86_400_000
+}
 
 // UPI IDs: handle@provider (NPCI VPA format).
 export const UPI_ID = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,255}@[a-zA-Z][a-zA-Z0-9]{1,63}$/
@@ -110,6 +133,15 @@ export const MoveReturn = z
   .object({ to: z.enum(["approved", "team_review", "rejected", "pickup_scheduled", "picked_up", "received", "accepted", "claim_raised", "cancelled", "closed"]), note: z.string().trim().max(500).optional() })
   .strict()
   .refine((v) => !NOTE_REQUIRED.includes(v.to) || !!v.note, { message: "Add a reason; the shopper sees it for a rejection.", path: ["note"] })
+
+const plainNote = z.string().trim().min(10, "Write at least a few words.").max(500).refine((v) => !/[<>]/.test(v), "Use plain text: no < or > characters.")
+
+/** POST /store/v1/returns/:id/appeal body (#127). */
+export const AppealReturn = z.object({ note: plainNote }).strict()
+
+/** POST /seller/v1/returns/:id/decision body (#127). A rejection needs a reason; the shopper sees it. */
+export const SellerReturnDecision = z.discriminatedUnion("decision", [z.object({ decision: z.literal("approve") }).strict(), z.object({ decision: z.literal("reject"), note: plainNote }).strict()])
+export type SellerReturnDecisionType = z.infer<typeof SellerReturnDecision>
 
 /** GET /admin/v1/returns query. */
 export const ListReturns = z
@@ -161,6 +193,11 @@ export type ReturnRow = {
   risk_level: "low" | "medium" | "high"
   risk_reasons: string[] | null
   decision_note: string | null
+  seller_id?: string | null
+  reply_by?: string | Date | null
+  seller_decision?: "approved" | "rejected" | null
+  seller_note?: string | null
+  appealed_at?: string | Date | null
   history: { status: ReturnStatus; at: string; by: string }[] | null
   pickup_address: Record<string, unknown> | null
   items?: { id: string; line_item_id: string; quantity: number; reason: string; note: string | null; amount: unknown }[]
@@ -296,7 +333,10 @@ export function shopperReturnView(r: ReturnRow, refund: { status: string; amount
     id: r.id,
     status: r.status,
     label: RETURN_LABEL[r.status],
-    note: r.status === "rejected" ? r.decision_note : null,
+    // Why it was rejected; while we check a seller's rejection, what the seller said.
+    note: r.status === "rejected" || (r.status === "closed" && r.appealed_at) ? r.decision_note : r.status === "team_review" && r.seller_decision === "rejected" && !r.appealed_at ? r.seller_note ?? null : null,
+    seller_rejected: r.status === "team_review" && r.seller_decision === "rejected" && !r.appealed_at,
+    can_appeal: canAppeal(r),
     can_cancel: SHOPPER_CANCELLABLE.includes(r.status),
     refund_method: r.refund_method,
     upi_last4: r.upi_last4,

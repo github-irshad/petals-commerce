@@ -11,15 +11,15 @@ function greeting(now = new Date()) {
 const TODO_HREF: Partial<Record<DashboardTodo["kind"], string>> = {
   agreement: "/seller/onboarding/agreement",
   new_orders: "/seller/orders",
+  returns: "/seller/returns",
   to_ship: "/seller/orders?tab=to_pack",
 }
 const todoHref = (t: DashboardTodo) => TODO_HREF[t.kind] ?? "/seller/products"
 
 /**
  * Seller Centre home (board #107, design canvas "Seller Centre · Dashboard"):
- * today's numbers, what needs attention, and the seller's standards. Return
- * and payout numbers arrive with their sprints; until then the page
- * says so plainly instead of showing made-up zeros.
+ * today's numbers, what needs attention, and the seller's standards. Payout
+ * numbers arrive with their sprint; until then the page says so plainly instead of showing made-up zeros.
  */
 export function SellerDashboard({ d }: { d: Dashboard }) {
   const p = d.products
