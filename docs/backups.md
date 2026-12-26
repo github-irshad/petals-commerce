@@ -1,6 +1,6 @@
 # Database backups and recovery
 
-Scripts are in `petals/apps/backend/scripts/` (#51). Run the commands from `petals/apps/backend`. Settings are the `BACKUP_*` variables in `.env.template`.
+Scripts are in `petals/apps/backend/scripts/` (#51). On the server, `deploy/deploy.sh backup` and `restore-check` run them ([deploy.md](deploy.md)). Run the commands from `petals/apps/backend`. Settings are the `BACKUP_*` variables in `.env.template`.
 
 | Command | What it does |
 |---|---|

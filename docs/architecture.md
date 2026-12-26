@@ -206,14 +206,14 @@ flowchart LR
 
 | | Local | Staging (Sprint 7) | Production (pre-launch) |
 |---|---|---|---|
-| Where | Laptop, `docker compose up` + `npm run dev` | Oracle A1 VM (Mumbai or Hyderabad), arm64 Docker | Same VM to start |
-| Storefront | `localhost:8000` | Cloudflare Workers/Pages | Cloudflare Workers/Pages, live domain |
+| Where | Laptop, `docker compose up` + `npm run dev` | Oracle A1 VM (Mumbai or Hyderabad), arm64 Docker | A second A1 VM: staging runs merged code by itself, so it must not reach production's data ([deploy.md](deploy.md)) |
+| Storefront | `localhost:8000` | Docker on the VM, behind Cloudflare Tunnel | Docker on its VM, live domain |
 | Backend | `localhost:9000` | Behind Cloudflare Tunnel | Behind Cloudflare Tunnel |
 | Admin | `localhost:9000/app` | Cloudflare Access + 2FA | Cloudflare Access + 2FA |
 | Payments | Providers in test mode | Providers in test mode | Providers live |
 | Files | MinIO | R2 (staging bucket) | R2 |
 
-**Deploy:** merging to `develop` deploys to staging; a tagged release deploys to production. Builds run on the server or a self-hosted runner to save Actions minutes. Smoke tests run after each deploy, and there is a written rollback procedure.
+**Deploy (#55):** merging to `develop` deploys to staging; a tagged release is deployed to production by hand. The server fetches and builds the commit itself, backs up the database, migrates, starts the release, runs smoke tests and puts the previous release back if they fail: [deploy.md](deploy.md). No self-hosted GitHub runner: the repository is public, so a stranger's pull request could run code on it.
 
 ---
 
@@ -268,6 +268,7 @@ petals-commerce/
 ├── .github/            CI, OSV-Scanner, Dependabot, PR template
 ├── docs/               PRD, app flow, architecture, ADRs, guidelines
 ├── docker-compose.yml  Postgres, Valkey, MinIO for local dev
+├── deploy/             Server set-up, deploy and rollback script
 ├── brand/              Brand master files (logos, favicons, social image)
 └── petals/             Turborepo (npm workspaces)
     ├── apps/backend/      Medusa server, worker and admin extensions
@@ -284,4 +285,4 @@ petals-commerce/
 | Postgres and Valkey: on the VM or managed free tiers | Compose mirrors the VM setup; Neon and Upstash are fallbacks. |
 | Which payment, shipping and messaging vendors to start with | Code never depends on one vendor (ADR-003); pick per environment and add more later. |
 | KYC vendor for automatic GSTIN/PAN lookup and penny drop | Later enhancement; manual verification at launch (12 Dec 2026). |
-| Storefront hosting: Next.js on Cloudflare Workers | Netlify is the fallback if Cloudflare has trouble with this Next.js version. |
+| Storefront hosting: the VM or Cloudflare Workers | Built for the VM (#55): one place to deploy and roll back, the shop reaches the backend without leaving the machine, and pages and photos are cached by Cloudflare in front. Workers can take over if the VM gets busy. |
