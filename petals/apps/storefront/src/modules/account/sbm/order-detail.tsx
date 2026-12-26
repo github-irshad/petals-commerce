@@ -131,6 +131,7 @@ export function OrderDetailView({ order, tickets = [] }: { order: OrderDetail; t
                   })}
                 </ul>
                 {p.tracking?.url && (
+                  <>
                   <a
                     href={p.tracking.url}
                     target="_blank"
@@ -139,6 +140,9 @@ export function OrderDetailView({ order, tickets = [] }: { order: OrderDetail; t
                   >
                     Track on courier site<span className="sr-only"> (opens in a new tab)</span>
                   </a>
+                  {/* Where it goes: a seller's own courier link is typed by the seller. */}
+                  {URL.canParse(p.tracking.url) && <p className="m-0 break-all text-[12px] leading-[18px] text-ink-muted">Opens {new URL(p.tracking.url).hostname}</p>}
+                  </>
                 )}
                 {/* GST invoice (#90): a plain link to our own download route (the session cookie stays HTTP-only) */}
                 {p.invoice ? (

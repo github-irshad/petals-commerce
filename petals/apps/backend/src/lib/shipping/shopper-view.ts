@@ -34,6 +34,7 @@ export const SHOPPER_NDR_TEXT: Record<string, string> = {
   unreachable: "The courier couldn't reach your phone",
   rescheduled: "Delivery moved to another day",
   cod_not_ready: "Cash wasn't ready",
+  courier_refused: "The courier couldn't reach your door",
   other: "The courier couldn't deliver",
 }
 

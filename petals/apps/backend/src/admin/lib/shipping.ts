@@ -12,6 +12,9 @@ export type ShipmentPanel = {
   shipment: { id: string; provider: string; courier_name: string; awb: string; tracking_url: string | null; package_status: ShipmentStatus; attempts: number; ndr_reason: string | null; shipped_at: string | null; delivered_at: string | null } | null
   events: ShipmentEventRow[]
   next_steps: ManualStep[]
+  /** Where it goes, and couriers not to book there (#117). */
+  pincode: string | null
+  avoid_couriers: { courier: string; why: "team" | "doorstep" }[]
 }
 
 export const STATUS_LABEL: Record<ShipmentStatus, string> = {
@@ -44,6 +47,7 @@ export const NDR_REASONS: [string, string][] = [
   ["unreachable", "Shopper's phone not reachable"],
   ["rescheduled", "Shopper asked for another day"],
   ["cod_not_ready", "Cash not ready (COD)"],
+  ["courier_refused", "Courier wouldn't deliver to the door"],
   ["other", "Other reason"],
 ]
 
@@ -73,7 +77,7 @@ export const useShipment = (orderId: string) =>
 export const useShipPackage = (orderId: string) => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (b: { courier_name: string; awb: string; tracking_url: string; note?: string }) => call(`/admin/v1/packages/${orderId}/shipment`, { method: "POST", body: JSON.stringify(b) }),
+    mutationFn: (b: { courier_name: string; awb: string; tracking_url: string; note?: string; ignore_courier_rule?: true }) => call(`/admin/v1/packages/${orderId}/shipment`, { method: "POST", body: JSON.stringify(b) }),
     onSuccess: () => qc.invalidateQueries(),
   })
 }

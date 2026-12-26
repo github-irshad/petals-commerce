@@ -46,6 +46,7 @@ import { invoiceRoutes } from './invoice-routes'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { SellerOrdersQuery } from '../lib/seller-orders'
 import { SellerDeclineOrder } from '../lib/order-care/cancel'
+import { PincodeReportQuery } from '../lib/shipping/pincode-rules'
 import { SellerPackOrder, SellerShipOrder } from '../lib/shipping/packing'
 import { StoreListingQuery } from '../lib/store-listing'
 import { SellerProductsQuery } from '../lib/seller-product-list'
@@ -122,6 +123,12 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/admin/v1/brand-configs/:id',
       middlewares: [validateAndTransformBody(AdminUpdateBrandConfig)],
+    },
+    // Parcels sent back by PIN code (board #117)
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/brand-configs/:id/pincodes',
+      middlewares: [validateAndTransformQuery(PincodeReportQuery, {})],
     },
     // Every product belongs to a seller: the admin product API accepts
     // additional_data.seller_id (enforced in workflows/hooks/product-seller.ts).

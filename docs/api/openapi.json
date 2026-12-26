@@ -588,6 +588,148 @@
         "description": "Only the listed fields can change; `handle` is fixed. Runs updateBrandConfigWorkflow."
       }
     },
+    "/admin/v1/brand-configs/{id}/pincodes": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Parcels sent back by PIN code (#117)",
+        "operationId": "adminGetBrandPincodes",
+        "description": "For the last 90 days in the brand's sales channel: PIN codes with parcels sent back (RTO), worst first, flagged from 5 finished parcels with 30% or more sent back; and couriers that wouldn't deliver to the door, avoided at that PIN code from 2 parcels. The rules set by hand are in shipping_rules (cod_blocked_pincodes, cod_blocked_prefixes, avoid_couriers).",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pincodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "pincode": {
+                            "type": "string"
+                          },
+                          "finished": {
+                            "type": "integer"
+                          },
+                          "returned": {
+                            "type": "integer"
+                          },
+                          "cod_finished": {
+                            "type": "integer"
+                          },
+                          "cod_returned": {
+                            "type": "integer"
+                          },
+                          "rto_rate": {
+                            "type": "number"
+                          },
+                          "flagged": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "couriers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "pincode": {
+                            "type": "string"
+                          },
+                          "courier": {
+                            "type": "string"
+                          },
+                          "refusals": {
+                            "type": "integer"
+                          },
+                          "avoided": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "rules": {
+                      "type": "object",
+                      "properties": {
+                        "lookback_days": {
+                          "type": "integer"
+                        },
+                        "min_finished": {
+                          "type": "integer"
+                        },
+                        "rto_rate": {
+                          "type": "number"
+                        },
+                        "doorstep_refusals": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/admin/v1/attribute-sets": {
       "get": {
         "summary": "List attribute sets",
@@ -10466,7 +10608,8 @@
                                   "account",
                                   "items",
                                   "over_limit",
-                                  "no_delivery"
+                                  "no_delivery",
+                                  "pincode"
                                 ]
                               },
                               "message": {
@@ -10616,7 +10759,8 @@
                                   "account",
                                   "items",
                                   "over_limit",
-                                  "no_delivery"
+                                  "no_delivery",
+                                  "pincode"
                                 ]
                               },
                               "message": {
@@ -14440,6 +14584,29 @@
                               "format": "date-time"
                             }
                           }
+                        },
+                        "pincode": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "The delivery PIN code, before it ships."
+                        },
+                        "avoid_couriers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "courier": {
+                                "type": "string"
+                              },
+                              "why": {
+                                "type": "string",
+                                "enum": [
+                                  "team",
+                                  "doorstep"
+                                ]
+                              }
+                            }
+                          }
                         }
                       }
                     }
@@ -14520,6 +14687,13 @@
                     "type": "string",
                     "maxLength": 300,
                     "description": "For the team only; never shown to the shopper."
+                  },
+                  "ignore_courier_rule": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ],
+                    "description": "The parcel is already with a courier the PIN-code rules avoid (#117); without it that courier is refused."
                   }
                 }
               }
@@ -14796,6 +14970,7 @@
                       "unreachable",
                       "rescheduled",
                       "cod_not_ready",
+                      "courier_refused",
                       "other"
                     ],
                     "description": "Required for delivery_attempted, refused otherwise."

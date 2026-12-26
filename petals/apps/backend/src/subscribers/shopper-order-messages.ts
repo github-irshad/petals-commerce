@@ -53,7 +53,9 @@ export default async function shopperOrderMessages({ event, container }: Subscri
         const pkg = { package_order_id: d.order_id }
         const tracking = container.resolve(PACKAGE_TRACKING_MODULE) as PackageTrackingModuleService
         const [s] = (await tracking.listPackageShipments({ id: d.shipment_id }, { take: 1 })) as unknown as Record<string, any>[]
-        if (d.status === "shipped") await sendOrderMessage(container, "order-shipped", pkg, `order-shipped:${d.shipment_id}`, { courier: s?.courier_name ?? null, tracking_url: s?.tracking_url ?? null })
+        // What a seller typed for their own courier never goes out in our name (phishing): the message links to our order page.
+        const ours = !!s && s.provider !== "self_ship"
+        if (d.status === "shipped") await sendOrderMessage(container, "order-shipped", pkg, `order-shipped:${d.shipment_id}`, { courier: ours ? s.courier_name : null, tracking_url: ours ? s.tracking_url : null })
         else if (d.event === "out_for_delivery") await sendOrderMessage(container, "order-out-for-delivery", pkg, `order-out-for-delivery:${d.event_id ?? d.shipment_id}`)
         else if (d.event === "delivery_attempted") await sendOrderMessage(container, "order-delivery-failed", pkg, `order-delivery-failed:${d.event_id ?? d.shipment_id}`, { reason: s?.ndr_reason ?? null })
         else if (d.event === "delivered") await sendOrderMessage(container, "order-delivered", pkg, `order-delivered:${d.shipment_id}`)

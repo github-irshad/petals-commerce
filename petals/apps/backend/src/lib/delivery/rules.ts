@@ -19,6 +19,8 @@ export const Pincode = z.string().trim().regex(/^[1-8]\d{5}$/, "Enter a 6-digit 
 const amount = z.number().min(0).max(10_000)
 const days = z.number().int().min(0).max(30)
 
+const Prefix = z.string().trim().regex(/^[1-8]\d{1,4}$/, "A prefix is 2 to 5 digits.")
+
 const ZoneRate = z
   .object({
     /** Charge for a package up to one slab. */
@@ -48,7 +50,22 @@ export const ShippingRules = z
     zones: z.object({ local: ZoneRate, regional: ZoneRate, national: ZoneRate, special: ZoneRate }).strict(),
     /** Single PIN codes and PIN prefixes (2–5 digits) we don't deliver to. */
     blocked_pincodes: z.array(Pincode).max(5_000).default([]),
-    blocked_prefixes: z.array(z.string().trim().regex(/^[1-8]\d{1,4}$/, "A prefix is 2 to 5 digits.")).max(500).default([]),
+    blocked_prefixes: z.array(Prefix).max(500).default([]),
+    /** Where we deliver but only prepaid: no cash on delivery (#117). */
+    cod_blocked_pincodes: z.array(Pincode).max(5_000).default([]),
+    cod_blocked_prefixes: z.array(Prefix).max(500).default([]),
+    /** Couriers not to book for a PIN code or prefix (#117). */
+    avoid_couriers: z
+      .array(
+        z
+          .object({
+            pincode: z.string().trim().regex(/^[1-8]\d{1,5}$/, "Use a PIN code or its first 2 to 5 digits."),
+            courier: z.string().trim().min(2).max(60).regex(/^[^<>]*[A-Za-z0-9][^<>]*$/, "Enter the courier's name."),
+          })
+          .strict()
+      )
+      .max(2_000)
+      .default([]),
   })
   .strict()
 
@@ -73,6 +90,9 @@ export const DEFAULT_SHIPPING_RULES: ShippingRulesType = {
   },
   blocked_pincodes: [],
   blocked_prefixes: [],
+  cod_blocked_pincodes: [],
+  cod_blocked_prefixes: [],
+  avoid_couriers: [],
 }
 
 /** The brand's saved rules, or the defaults when none are saved or they no longer parse. */

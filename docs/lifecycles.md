@@ -139,7 +139,7 @@ Defaults, all editable in admin (`brand_config` fee rules). Principle: sellers p
 | Seller cancels or can't fulfil | Nothing charged; counts against cancellation rate (target under 2%); penalty only for repeat offenders | None |
 | Shopper cancels after dispatch, or refuses the parcel | Fee refunded to the seller | Seller pays forward and return shipping (as a return) |
 | RTO from a fake address or COD refusal | Fee refunded | **Platform pays**; feeds fraud scoring and the COD blocklist |
-| RTO because the courier failed (refused doorstep, fake "unavailable" attempts) | Fee refunded | **Platform pays** and claims it from the shipping provider; courier and pincode get auto-restricted |
+| RTO because the courier failed (refused doorstep, fake "unavailable" attempts) | Fee refunded | **Platform pays** and claims it from the shipping provider; the courier is avoided at that pincode automatically (#117) |
 | Return, shopper's choice (size, changed mind) | Fee refunded in full: **no processing fee for now** (setting can switch one on) | Seller pays return shipping |
 | Return, seller's fault (wrong, damaged, expired item) | Fee kept | Seller pays both ways; counts toward defect rate |
 
