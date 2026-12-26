@@ -35,6 +35,9 @@ describe("seller performance rules (#129)", () => {
 
   it("lifts a warning or restriction once the numbers recover, but not a pause or our team's own step", () => {
     expect(step(late(0, 20), active({ level: "restricted" }))).toMatchObject({ type: "end" })
+    // Fewer orders isn't recovery: still out of target, or nothing left to count, keeps the step.
+    expect(step(late(1, 9), active({ level: "restricted" }))).toBeNull()
+    expect(step(noNumbers(), active({ level: "restricted" }))).toBeNull()
     expect(step(late(0, 20), active({ level: "paused" }))).toBeNull()
     expect(step(late(0, 20), active({ started_by: "user_1" }))).toBeNull()
     expect(step(late(5, 20), active({ started_by: "user_1", starts_at: ago(90) }))).toBeNull()
