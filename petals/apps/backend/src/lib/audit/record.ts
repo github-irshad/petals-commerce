@@ -20,14 +20,9 @@ async function entityOf(container: MedusaContainer, priceSetId: string) {
 
 /** Logs what changed in a price set: from the prices captured with the event, or as they are now. */
 export async function recordPriceSet(container: MedusaContainer, priceSetId: string, actor: AuditActor, { captured, request, own, at = new Date() }: { captured?: CapturedPrices; request?: string; own?: string[]; at?: Date } = {}) {
-  const entity = await entityOf(container, priceSetId)
-  const load = captured
-    ? async () => ({ prices: captured.prices, taken_at: new Date(captured.taken_at) })
-    : async () => {
-        const taken_at = new Date()
-        return { prices: (await pricesOf(container, { price_set_id: priceSetId })).map(seenPrice), taken_at }
-      }
-  return audit(container).recordPrices(priceSetId, load, { ...actor, ...entity, occurred_at: at }, { request, own })
+  const taken_at = captured ? new Date(captured.taken_at) : new Date()
+  const [entity, prices] = await Promise.all([entityOf(container, priceSetId), captured ? captured.prices : pricesOf(container, { price_set_id: priceSetId }).then((rows) => rows.map(seenPrice))])
+  return audit(container).recordPrices(priceSetId, { prices, taken_at }, { ...actor, ...entity, occurred_at: at }, { request, own })
 }
 
 /** A change this recent may still have its event on the way; the next daily run looks again. */

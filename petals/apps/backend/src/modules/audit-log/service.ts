@@ -22,7 +22,7 @@ export type NewAuditEvent = {
 }
 
 type PriceEvent = Omit<NewAuditEvent, "kind" | "action" | "before" | "after" | "dedupe_key">
-type LoadPrices = () => Promise<{ prices: SeenPrice[]; taken_at: Date }>
+type TakenPrices = { prices: SeenPrice[]; taken_at: Date }
 
 class AuditLogModuleService extends MedusaService({ AuditEvent, AuditPrice }) {
   /** Writes one event; a second delivery of the same one is ignored. */
@@ -37,20 +37,22 @@ class AuditLogModuleService extends MedusaService({ AuditEvent, AuditPrice }) {
   /**
    * Compares a price set with what was last seen, logs each difference and
    * remembers the new prices, all or nothing. A set seen for the first time
-   * is only remembered: a new product's first price isn't a change. `load`
-   * runs under the set's lock. `own` are the price ids the event is about;
+   * is only remembered: a new product's first price isn't a change. The
+   * prices are read before this, never inside it: a second connection taken
+   * while holding this one runs the pool dry when many prices change at once.
+   * `own` are the price ids the event is about;
    * only those are logged under its name (planPrices).
    */
   @InjectManager()
-  async recordPrices(priceSetId: string, load: LoadPrices, event: PriceEvent, { request, own }: { request?: string; own?: string[] } = {}, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<number> {
-    return this.recordPrices_(priceSetId, load, event, { request, own }, ctx)
+  async recordPrices(priceSetId: string, taken: TakenPrices, event: PriceEvent, { request, own }: { request?: string; own?: string[] } = {}, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<number> {
+    return this.recordPrices_(priceSetId, taken, event, { request, own }, ctx)
   }
 
   @InjectTransactionManager()
-  protected async recordPrices_(priceSetId: string, load: LoadPrices, event: PriceEvent, { request, own }: { request?: string; own?: string[] } = {}, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<number> {
+  protected async recordPrices_(priceSetId: string, taken: TakenPrices, event: PriceEvent, { request, own }: { request?: string; own?: string[] } = {}, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<number> {
     // One at a time per price set, or two events would log the same change.
     await ctx.transactionManager!.execute("select pg_advisory_xact_lock(hashtext(?))", [`sbm-audit-price:${priceSetId}`], "all")
-    const { prices: now, taken_at } = await load()
+    const { prices: now, taken_at } = taken
     const seen = await this.listAuditPrices({ price_set_id: priceSetId }, { take: null as never }, ctx)
     const plan = planPrices(seen as unknown as RememberedPrice[], now, taken_at, own ?? null)
     let changes = plan.changes.map((c) => ({
