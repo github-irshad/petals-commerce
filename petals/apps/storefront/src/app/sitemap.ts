@@ -14,6 +14,10 @@ const STATIC_PATHS = [
 ]
 const PAGE_SIZE = 200
 
+// Made on request, not at build time: a build must not need the backend, and
+// new products show up without a deploy.
+export const dynamic = "force-dynamic"
+
 type Page<T> = { items: T[]; count: number }
 
 async function listAll<T>(fetchPage: (offset: number) => Promise<Page<T>>) {
