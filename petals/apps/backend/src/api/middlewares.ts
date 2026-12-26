@@ -62,6 +62,7 @@ import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } f
 import { AdminSellerChangeDecision, AdminSellerChangesQuery, SellerBusinessChange, SellerChangePassword, SellerCloseAccount } from '../lib/seller-changes'
 import { SELLER_ACTOR } from '../lib/seller-context'
 import { AdminAppealDecision, AdminSellerHealthAction, AdminSellerHealthQuery, HealthRulesInput, SellerAppeal } from '../lib/seller-health/rules'
+import { assertSafeConfig, startSecurityHeaders } from '../lib/http-security'
 import { loginKey, rateLimit, visitorKey } from '../lib/rate-limit'
 import { endSessionsAfterReset, humanCheck, noCustomerPasswords, loginStepUp, releaseUnverifiedSellerEmail, sellerAuth, sellerPasswordRule } from './auth-guards'
 import { documentUpload, productPhotosUpload, ticketUpload } from './uploads'
@@ -111,6 +112,10 @@ const customerKey = (req: Parameters<typeof visitorKey>[0]) => {
 
 // The product index declares filterable `status` and `sales_channel_ids`, so
 // the route narrows it to published products in the key's sales channels.
+// This file loads whenever the server serves HTTP (#50).
+assertSafeConfig()
+startSecurityHeaders()
+
 export default defineMiddlewares({
   routes: [
     // Admin two-step sign-in is required (board #37); runs after Medusa's admin auth.
