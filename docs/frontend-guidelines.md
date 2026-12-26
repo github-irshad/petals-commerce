@@ -49,7 +49,7 @@ The logo files use ink `#1A1714` and ivory `#F7F5F0` only.
 
 | Family | Token | Weights | Role |
 |---|---|---|---|
-| Cormorant Garamond | `font-display` | 600, italic 500 | Headlines, product name on the product page, category tiles |
+| Cormorant Garamond | `font-display` | 600 | Headlines, product name on the product page, category tiles |
 | Inter | `font-sans` | 400, 500, 600 | Everything else: navigation, body, prices, buttons, labels |
 | Caveat | `font-script` | 700 | Mike's signature only (placeholder until the real signature SVG exists) |
 
@@ -240,7 +240,7 @@ The admin keeps Medusa's own UI (`@medusajs/ui`). Don't restyle it with our toke
 - **Tokens in code:** add the colour, spacing, radius, shadow and font tokens to `petals/apps/storefront/tailwind.config.js` (`theme.extend`) with the exact names above (`bg-surface-100`, `text-ink-muted`, `p-space-4` or the matching Tailwind step), and expose them as CSS variables in `src/styles/globals.css` for non-Tailwind CSS. One source; no hex values in components.
 - **Breakpoints in Tailwind:** replace the starter's `screens` with the ranges in 3.1 (`sm: 600px`, `md: 768px`, `lg: 1024px`, `xl: 1440px`), mobile first.
 - **Starter code:** the Medusa starter ships its own grey palette, rounded corners and components. Replace them as each screen is rebuilt; don't mix starter styles and ours on one screen.
-- **Fonts:** `next/font/google` for Cormorant Garamond (600, 500 italic), Inter (400, 500, 600) and Caveat (700), exposed as `--font-display`, `--font-sans`, `--font-script`. Caveat loads only on pages that show the signature.
+- **Fonts:** `next/font/google` for Cormorant Garamond (500, 600) and Inter (400, 500, 600), exposed as `--font-display` and `--font-sans`. Two small files in `src/styles/fonts/` (#67): the ₹ sign of Inter (`--font-rupee`), and the letters of "— Mike" in Caveat (`--font-script`), so any other text in that font needs a new file. Caveat loads only on pages that show the signature.
 - **Shared states:** one folder for state components; every data-fetching screen uses them.
 - **Seller rich text** is sanitised before render (see CLAUDE.md).
 - **Checks before a UI PR:** the ten widths in 3.2, keyboard-only pass, all ten states reachable, no raw hex, `npm run lint && npm run typecheck`.
