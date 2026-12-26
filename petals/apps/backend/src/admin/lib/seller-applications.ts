@@ -10,7 +10,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export type CheckType = "identity_call" | "email" | "gstin" | "pan" | "bank_account" | "document"
-export type RepeatMatch = { seller_id: string; display_name: string; legal_name: string | null; on: string[] }
+export type RepeatMatch = { seller_id: string; display_name: string; legal_name: string | null; status: "suspended" | "rejected"; on: string[] }
 export type ApplicationRow = {
   id: string
   display_name: string

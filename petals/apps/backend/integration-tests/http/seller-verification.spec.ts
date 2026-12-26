@@ -233,7 +233,15 @@ medusaIntegrationTestRunner({
 
       // Suspended later: only now does the shared PAN count.
       await sellers.updateSellers({ id: old.sellerId, status: "suspended" })
-      expect(await flags(id)).toEqual([{ seller_id: old.sellerId, display_name: "Kochi Looms", legal_name: BUSINESS.legal_name, on: ["pan"] }])
+      expect(await flags(id)).toEqual([{ seller_id: old.sellerId, display_name: "Kochi Looms", legal_name: BUSINESS.legal_name, status: "suspended", on: ["pan"] }])
+
+      // A seller who closed their own account isn't flagged; a rejected applicant is.
+      await sellers.updateSellers({ id: old.sellerId, status: "closed" })
+      expect(await flags(id)).toEqual([])
+      await sellers.updateSellers({ id: old.sellerId, status: "in_review" })
+      await api.post(`/admin/v1/sellers/${old.sellerId}/verification/decision`, { action: "reject", note: "Not a fit." }, admin.headers)
+      expect(await flags(id)).toMatchObject([{ seller_id: old.sellerId, status: "rejected", on: ["pan"] }])
+      await sellers.updateSellers({ id: old.sellerId, status: "suspended" })
 
       // The same bank account, phone (written differently), inbox and browser.
       await sellers.updateSellers({ id, status: "draft" })

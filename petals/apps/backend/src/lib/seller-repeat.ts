@@ -6,15 +6,15 @@ import type SellerModuleService from "../modules/seller/service"
 import { lookupHash } from "./sensitive-data"
 
 /*
- * Repeat accounts (board #130): which suspended sellers an application
- * shares details with. Worked out when an admin looks, so a seller
- * suspended later counts too. It only flags: people share phones and
+ * Repeat accounts (board #130): which suspended sellers and rejected
+ * applicants (EC-260) an application shares details with. Worked out when an
+ * admin looks, so a seller suspended later counts too. It only flags: people share phones and
  * computers, so our team decides, and the applicant is never told.
  */
 
 export const REPEAT_SIGNALS = ["pan", "gstin", "bank_account", "phone", "email", "device"] as const
 export type RepeatSignal = (typeof REPEAT_SIGNALS)[number]
-export type RepeatMatch = { seller_id: string; display_name: string; legal_name: string | null; on: RepeatSignal[] }
+export type RepeatMatch = { seller_id: string; display_name: string; legal_name: string | null; status: "suspended" | "rejected"; on: RepeatSignal[] }
 
 /** GSTIN or PAN refused at sign-up because another seller has it (one seller per GSTIN and PAN). */
 export type IdClash = { seller_id: string; on: "gstin" | "pan"; at: string }
@@ -47,19 +47,26 @@ const MATCHES = `
     union
     select s.id, c->>'seller_id', c->>'on' from seller s, jsonb_array_elements(s.id_clashes) c where s.id = any(?)
   )
-  select hit.seller_id, hit.kind, o.id as other_id, o.display_name, o.legal_name
-  from hit join seller o on o.id = hit.other_id and o.status = 'suspended'
+  select hit.seller_id, hit.kind, o.id as other_id, o.display_name, o.legal_name,
+    case when o.status = 'suspended' then 'suspended' else 'rejected' end as status
+  from hit join seller o on o.id = hit.other_id and (
+    o.status = 'suspended'
+    -- A seller who closed their own account is 'closed' too, but has no rejection.
+    or (o.status = 'closed' and exists (
+      select 1 from seller_check k where k.seller_id = o.id and k.type = 'decision' and k.status = 'rejected' and k.deleted_at is null
+    ))
+  )
   order by o.id`
 
-/** Suspended sellers each of these sellers shares details with (one query for the whole page). */
+/** Suspended sellers and rejected applicants each of these sellers shares details with (one query for the whole page). */
 export async function repeatMatches(container: MedusaContainer, sellerIds: string[]): Promise<Map<string, RepeatMatch[]>> {
   const out = new Map<string, RepeatMatch[]>(sellerIds.map((id) => [id, []]))
   if (!sellerIds.length) return out
   const { rows } = await container.resolve(ContainerRegistrationKeys.PG_CONNECTION).raw(MATCHES, [sellerIds, sellerIds])
-  for (const r of rows as { seller_id: string; kind: RepeatSignal; other_id: string; display_name: string; legal_name: string | null }[]) {
+  for (const r of rows as { seller_id: string; kind: RepeatSignal; other_id: string; display_name: string; legal_name: string | null; status: RepeatMatch["status"] }[]) {
     const list = out.get(r.seller_id)!
     let m = list.find((x) => x.seller_id === r.other_id)
-    if (!m) list.push((m = { seller_id: r.other_id, display_name: r.display_name, legal_name: r.legal_name, on: [] }))
+    if (!m) list.push((m = { seller_id: r.other_id, display_name: r.display_name, legal_name: r.legal_name, status: r.status, on: [] }))
     m.on.push(r.kind)
   }
   for (const list of out.values()) {

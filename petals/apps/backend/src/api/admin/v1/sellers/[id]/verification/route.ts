@@ -57,7 +57,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       .filter((d) => d && d.status !== "replaced")
       .map((d) => ({ id: d!.id, type: d!.type, label: DOCUMENT_LABELS[d!.type], status: d!.status, mime_type: d!.mime_type, uploaded_at: d!.created_at })),
     requirements,
-    // Suspended sellers sharing a detail with this one (#130): look before approving.
+    // Suspended sellers and rejected applicants sharing a detail with this one (#130): look before approving.
     repeat_account: repeats.get(s.id) ?? [],
     agreements: (s.agreements ?? [])
       .filter(Boolean)
