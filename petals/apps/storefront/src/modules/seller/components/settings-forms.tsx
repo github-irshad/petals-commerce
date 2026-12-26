@@ -217,9 +217,10 @@ export function PickupSettings({ account }: { account: AccountSettings }) {
   const e = useEditor()
   const p = account.pickup_address
   const [v, setV] = useState(fromSaved(p))
+  const [password, setPassword] = useState("")
   const submit = (ev: FormEvent) => {
     ev.preventDefault()
-    e.run(() => changePickup(v), () => e.saved("Saved. Couriers use this address from your next pickup."))
+    e.run(() => changePickup({ ...v, current_password: password }), () => { setPassword(""); e.saved("Saved. Couriers use this address from your next pickup.") })
   }
   return (
     <SettingsCard title="Pickup address">
@@ -236,7 +237,8 @@ export function PickupSettings({ account }: { account: AccountSettings }) {
         <form onSubmit={submit} noValidate className="flex flex-col gap-4 border-t border-line pt-4">
           <FormFeedback errors={e.errors} message={e.message} />
           <AddressFields prefix="pickup_" value={v} onChange={setV} errors={e.errors} />
-          <Actions pending={e.pending} label="Save address" onCancel={e.close} />
+          <Field id="current_password" label="Your password" type="password" autoComplete="current-password" value={password} onChange={(ev) => setPassword(ev.target.value)} error={e.errors.current_password} />
+          <Actions pending={e.pending} label="Save address" onCancel={() => { setPassword(""); e.close() }} />
         </form>
       )}
     </SettingsCard>
@@ -285,7 +287,7 @@ export function LoginSettings({ account }: { account: AccountSettings }) {
   const { login } = account
   const submit = (ev: FormEvent) => {
     ev.preventDefault()
-    e.run(() => changePassword(v), () => { setV(start); e.saved("Your password is changed. Use the new one next time you sign in.") })
+    e.run(() => changePassword(v), () => { setV(start); e.saved("Your password is changed. Any other device was signed out.") })
   }
   return (
     <SettingsCard title="Your login">

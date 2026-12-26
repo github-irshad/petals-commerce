@@ -17840,7 +17840,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "Owner only. In use at once, also as the stock location's address. If the seller has no registered address, the old pickup address is kept as the registered one, which invoices print.",
+        "description": "Owner only, with the password again. In use at once, also as the stock location's address. If the seller has no registered address, the old pickup address is kept as the registered one, which invoices print.",
         "requestBody": {
           "required": true,
           "content": {
@@ -17849,11 +17849,17 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "pickup"
+                  "pickup",
+                  "current_password"
                 ],
                 "properties": {
                   "pickup": {
                     "$ref": "#/components/schemas/SellerAddressInput"
+                  },
+                  "current_password": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The signed-in person's password. 10 tries per 15 minutes per login, shared with the other routes that ask for it."
                   }
                 }
               }
@@ -17899,7 +17905,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "Owner or staff. At least 12 characters with letters and numbers, without the email name. The owner is emailed when theirs changes.",
+        "description": "Owner or staff. At least 12 characters with letters and numbers, without the email name. The owner is emailed when theirs changes. Every other session of this login ends, and older tokens get 401; go on with the token in the answer.",
         "requestBody": {
           "required": true,
           "content": {
@@ -17937,6 +17943,10 @@
                   "properties": {
                     "changed": {
                       "type": "boolean"
+                    },
+                    "token": {
+                      "type": "string",
+                      "description": "New seller token for this browser."
                     }
                   }
                 }

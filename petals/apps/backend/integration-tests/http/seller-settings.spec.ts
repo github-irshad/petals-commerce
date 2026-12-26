@@ -123,10 +123,12 @@ medusaIntegrationTestRunner({
 
     it("changes the pickup address at once and keeps the old one for invoices", async () => {
       const pickup = { contact_name: "Ravi", phone: "9811111111", address_1: "9 New Road", address_2: null, landmark: null, city: "Aluva", state: "KL", pincode: "683101" }
-      expect((await api.post(`${base}/pickup-address`, { pickup }, staff).catch(fail)).status).toBe(403)
-      expect((await api.post(`${base}/pickup-address`, { pickup: { ...pickup, pincode: "1" } }, owner).catch(fail)).status).toBe(400)
-      expect((await api.post(`${base}/pickup-address`, { pickup }, owner)).data.account.pickup_address).toEqual(pickup)
-      await api.post(`${base}/pickup-address`, { pickup: { ...pickup, address_1: "10 New Road" } }, owner)
+      expect((await api.post(`${base}/pickup-address`, { pickup, current_password: PASSWORD }, staff).catch(fail)).status).toBe(403)
+      expect((await api.post(`${base}/pickup-address`, { pickup }, owner).catch(fail)).status).toBe(400)
+      expect((await api.post(`${base}/pickup-address`, { pickup, current_password: "nope-nope-1234" }, owner).catch(fail)).data.message).toMatch(/password isn't right/)
+      expect((await api.post(`${base}/pickup-address`, { pickup: { ...pickup, pincode: "1" }, current_password: PASSWORD }, owner).catch(fail)).status).toBe(400)
+      expect((await api.post(`${base}/pickup-address`, { pickup, current_password: PASSWORD }, owner)).data.account.pickup_address).toEqual(pickup)
+      await api.post(`${base}/pickup-address`, { pickup: { ...pickup, address_1: "10 New Road" }, current_password: PASSWORD }, owner)
       const rows: Row[] = await sellersOf().listSellerAddresses({ seller_id: shop.sellers.kochi })
       expect(rows.map((r) => [r.type, r.address_1]).sort()).toEqual([["pickup", "10 New Road"], ["registered", "1 Road"]])
       expect(await sellersOf().listSellerAddresses({ seller_id: shop.sellers.blr })).toHaveLength(1)
@@ -136,11 +138,39 @@ medusaIntegrationTestRunner({
       const next = "new-weaver-pass-77"
       expect((await api.post(`${base}/password`, { current_password: "nope-nope-1234", new_password: next }, owner).catch(fail)).status).toBe(400)
       expect((await api.post(`${base}/password`, { current_password: PASSWORD, new_password: "short1" }, owner).catch(fail)).data.message).toMatch(/at least 12/)
-      expect((await api.post(`${base}/password`, { current_password: PASSWORD, new_password: next }, owner)).data).toEqual({ changed: true })
+      const second = { headers: { authorization: `Bearer ${(await api.post("/auth/seller_user/emailpass", { email: "owner@kochi.test", password: PASSWORD })).data.token}` } }
+      expect((await account(second)).login.role).toBe("owner")
+      const changed = (await api.post(`${base}/password`, { current_password: PASSWORD, new_password: next }, owner)).data
+      expect(changed).toEqual({ changed: true, token: expect.any(String) })
+      // Every older session is over, also for a refresh; the browser that changed it goes on.
+      for (const old of [owner, second]) {
+        expect((await api.get(`${base}/account`, old).catch(fail)).status).toBe(401)
+        expect((await api.post("/auth/token/refresh", {}, old).catch(fail)).status).toBe(401)
+      }
+      const now = { headers: { authorization: `Bearer ${changed.token}` } }
+      expect((await account(now)).login.role).toBe("owner")
+      expect((await api.post("/auth/token/refresh", {}, now)).status).toBe(200)
+      expect((await account(staff)).login.role).toBe("staff")
       expect((await api.post("/auth/seller_user/emailpass", { email: "owner@kochi.test", password: PASSWORD }).catch(fail)).status).toBe(401)
       const { data } = await api.post("/auth/seller_user/emailpass", { email: "owner@kochi.test", password: next })
       expect((await account({ headers: { authorization: `Bearer ${data.token}` } })).login.email).toBe("owner@kochi.test")
       expect(await until(() => sent.some((n) => n.template === "seller-account-notice" && n.channel === "email"))).toBe(true)
+    })
+
+    it("ends every session when the password is reset by email link", async () => {
+      const bus = getContainer().resolve(Modules.EVENT_BUS)
+      let link = ""
+      const emit = bus.emit.bind(bus)
+      const seen = (e: any) => { for (const x of [e].flat()) if (x?.name === "auth.password_reset") link = x.data.token }
+      jest.spyOn(bus, "emit").mockImplementation(async (e: any, o: any) => { seen(e); return emit(e, o) })
+      await api.post("/auth/seller_user/emailpass/reset-password", { identifier: "owner@kochi.test" })
+      expect(await until(() => !!link)).toBe(true)
+      const next = "reset-weaver-pass-88"
+      const reset = await api.post("/auth/seller_user/emailpass/update", { password: next }, { headers: { authorization: `Bearer ${link}` } })
+      expect(reset.data).toEqual({ success: true })
+      expect((await api.get(`${base}/account`, owner).catch(fail)).status).toBe(401)
+      const { data } = await api.post("/auth/seller_user/emailpass", { email: "owner@kochi.test", password: next })
+      expect((await account({ headers: { authorization: `Bearer ${data.token}` } })).login.role).toBe("owner")
     })
 
     it("closes the account only when nothing is open, and keeps the records", async () => {
