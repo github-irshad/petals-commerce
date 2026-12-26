@@ -1,6 +1,7 @@
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { buttonClasses, CapsLabel } from "@modules/ui"
 import type { Dashboard, DashboardTodo } from "@lib/seller/dashboard"
+import { MetricBar, rateText, targetText } from "./metric-bar"
 
 /** Greeting by the time in India. */
 function greeting(now = new Date()) {
@@ -13,6 +14,7 @@ const TODO_HREF: Partial<Record<DashboardTodo["kind"], string>> = {
   new_orders: "/seller/orders",
   returns: "/seller/returns",
   to_ship: "/seller/orders?tab=to_pack",
+  health: "/seller/performance",
 }
 const todoHref = (t: DashboardTodo) => TODO_HREF[t.kind] ?? "/seller/products"
 
@@ -110,11 +112,29 @@ export function SellerDashboard({ d }: { d: Dashboard }) {
               </div>
             ))}
           </dl>
-          <div className="flex flex-col gap-2 border border-line bg-surface-0 p-4">
+          <div className="mt-3.5 flex items-baseline justify-between gap-3">
+            <h2 className="text-label uppercase">Your standards</h2>
+            <LocalizedClientLink href="/seller/performance" className="text-body-s text-ink underline underline-offset-4">
+              See performance
+            </LocalizedClientLink>
+          </div>
+          <ul className="flex flex-col gap-4 border border-line bg-surface-0 p-4">
+            {d.standards.map((m) => (
+              <li key={m.key} className="flex flex-col gap-1.5">
+                <span className="flex items-baseline justify-between gap-3 text-body-s">
+                  <span>
+                    {m.label} <span className="text-ink-muted">· {m.days} days</span>
+                  </span>
+                  <span className={`shrink-0 tabular-nums ${m.state === "slipped" ? "font-semibold text-error" : m.rate === null ? "text-ink-muted" : "font-semibold"}`}>{rateText(m)}</span>
+                </span>
+                <MetricBar m={m} />
+                <span className="text-[12px] leading-[18px] text-ink-muted">{targetText(m)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3.5 flex flex-col gap-2 border border-line bg-surface-0 p-4">
             <CapsLabel>Coming soon</CapsLabel>
-            <p className="text-body-s text-ink-muted">
-              Returns, your next payout and your seller standards will show here.
-            </p>
+            <p className="text-body-s text-ink-muted">Your next payout will show here.</p>
           </div>
         </section>
       </div>

@@ -15,6 +15,7 @@ export const SELLER_TEMPLATES = [
   "seller-change-requested",
   "seller-change-decided",
   "seller-account-notice",
+  "seller-health-action",
   "seller-email-code",
   "newsletter-confirm",
   "shopper-otp-dev",
@@ -39,6 +40,16 @@ const centre = () => (process.env.SELLER_CENTRE_URL || "http://localhost:8000/in
 
 /** What a seller asked to change (#131), in words. */
 const CHANGE_WORDS: Record<string, string> = { bank: "bank account", business: "business", close: "account" }
+
+/** Seller performance steps (#129): subject, and what it means. */
+const HEALTH_WORDS: Record<string, [string, string]> = {
+  warning: ["A warning about your seller account", ""],
+  restricted: ["You can't add new products for now", "Your live products stay on sale. You can appeal in Performance."],
+  paused: ["Your seller account is paused", "Orders you already have must still ship on time. You can appeal in Performance."],
+  suspended: ["Your seller account is suspended", "Your products are off sale and Seller Centre is closed to you. Reply to seller support if you think this is a mistake."],
+  lifted: ["Your seller account is back to normal", ""],
+  appeal_rejected: ["Our answer to your appeal", "The step on your account stays."],
+}
 
 type Rendered = { subject: string; text: string; html: string; short: string }
 
@@ -271,6 +282,10 @@ export function renderTemplate(template: string, data: Record<string, unknown>):
         [closed ? "Your account stays open." : `Your current ${what} details stay in use.`, ...(data.note ? [`Reason: ${str(data.note, 1000)}`] : [])],
         { label: "Open Settings", path: "/settings" }
       )
+    }
+    case "seller-health-action": {
+      const [subject, next] = HEALTH_WORDS[str(data.kind, 30)] ?? ["An update on your seller account", ""]
+      return message(subject, [str(data.reason, 1000), ...(next ? [next] : [])], { label: "Open Performance", path: "/performance" })
     }
     case "seller-account-notice": {
       const pickup = data.what === "pickup"

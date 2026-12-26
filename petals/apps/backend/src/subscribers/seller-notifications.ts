@@ -9,6 +9,7 @@ type ListingMoved = { product_id: string; move: string; status: string; review_i
 
 type ChangeRequested = { seller_id: string; change_id: string; kind: string; last4: string | null }
 type ChangeDecided = { seller_id: string; change_id: string; kind: string; status: string; note: string | null }
+type HealthAction = { seller_id: string | null; action_id: string; kind: string; reason: string }
 type AccountNotice = { seller_id: string; what: "pickup" | "password"; key: string }
 
 /**
@@ -16,7 +17,7 @@ type AccountNotice = { seller_id: string; what: "pickup" | "password"; key: stri
  * #106). Runs in the background (subscribers run on the worker), so the
  * admin's click never waits for an email or WhatsApp provider.
  */
-export default async function sellerNotifications({ event, container }: SubscriberArgs<ApplicationDecided | ListingMoved | ChangeRequested | ChangeDecided | AccountNotice>) {
+export default async function sellerNotifications({ event, container }: SubscriberArgs<ApplicationDecided | ListingMoved | ChangeRequested | ChangeDecided | AccountNotice | HealthAction>) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   try {
     if (event.name === "seller.application_decided") {
@@ -41,6 +42,12 @@ export default async function sellerNotifications({ event, container }: Subscrib
       const { seller_id, change_id, kind, status, note } = event.data as ChangeDecided
       if (status === "cancelled") return
       await notifySellerWorkflow(container).run({ input: { seller_id, template: "seller-change-decided", data: { kind, approved: status === "approved", note }, key: `change-decided:${change_id}`, always_email: true } })
+      return
+    }
+    if (event.name === "seller.health_action") {
+      const { seller_id, action_id, kind, reason } = event.data as HealthAction
+      if (!seller_id) return
+      await notifySellerWorkflow(container).run({ input: { seller_id, template: "seller-health-action", data: { kind, reason }, key: `health:${action_id}:${kind}`, always_email: true } })
       return
     }
     if (event.name === "seller.account_notice") {
@@ -73,5 +80,5 @@ export default async function sellerNotifications({ event, container }: Subscrib
 }
 
 export const config: SubscriberConfig = {
-  event: ["seller.application_decided", "listing.moved", "seller.change_requested", "seller.change_decided", "seller.account_notice"],
+  event: ["seller.application_decided", "listing.moved", "seller.change_requested", "seller.change_decided", "seller.account_notice", "seller.health_action"],
 }

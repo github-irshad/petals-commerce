@@ -26,7 +26,7 @@ export type NotificationSettings = { channels: string[]; available: string[] }
 
 export type Loaded<T> = { state: "ok"; data: T } | { state: "expired" } | { state: "error"; message: string }
 
-async function load<T, R>(path: string, pick: (r: R) => T): Promise<Loaded<T>> {
+export async function load<T, R>(path: string, pick: (r: R) => T): Promise<Loaded<T>> {
   const token = await getSellerToken()
   if (!token) return { state: "expired" }
   const res = await backend<R>(path, { token })

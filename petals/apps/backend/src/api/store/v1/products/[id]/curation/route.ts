@@ -46,6 +46,7 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
       "seller.display_name",
       "seller.city",
       "seller.dispatch_settings",
+      "seller.status",
       "seller.vacation_from",
       "seller.vacation_until",
       "variants.id",
@@ -74,7 +75,7 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
       ? query
           .graph({
             entity: "product",
-            fields: ["id", "handle", "title", "thumbnail", "sales_channels.id", "product_brand.name", "categories.name", "categories.is_active", "categories.is_internal", "product_curation.why_picked", "seller.vacation_from", "seller.vacation_until", "variants.id", ...BASE_PRICE_FIELDS],
+            fields: ["id", "handle", "title", "thumbnail", "sales_channels.id", "product_brand.name", "categories.name", "categories.is_active", "categories.is_internal", "product_curation.why_picked", "seller.status", "seller.vacation_from", "seller.vacation_until", "variants.id", ...BASE_PRICE_FIELDS],
             filters: { id: pairIds, status: "published" },
           })
           .then((r) => r.data)
@@ -85,7 +86,7 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
   for (const [variantId, a] of Object.entries(availability as Record<string, { availability: number | null }>)) {
     if (a.availability !== null && a.availability > 0 && a.availability <= LOW_STOCK_AT) low_stock[variantId] = a.availability
   }
-  const seller = (product as { seller?: { display_name: string; city: string | null; dispatch_settings?: unknown; vacation_from?: string | null; vacation_until?: string | null } | null }).seller
+  const seller = (product as { seller?: { display_name: string; city: string | null; dispatch_settings?: unknown; status?: string | null; vacation_from?: string | null; vacation_until?: string | null } | null }).seller
   const brand = (product as { product_brand?: { name: string; handle: string } | null }).product_brand
   res.json({
     // "Ships in" is the slower of the product and the seller's packing time, as at checkout (#116).

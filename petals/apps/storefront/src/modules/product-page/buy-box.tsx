@@ -3,7 +3,7 @@
 import { useParams, useRouter } from "next/navigation"
 import { useMemo, useState, useTransition } from "react"
 import { addToBag } from "@lib/data/cart"
-import { awayText } from "@lib/util/arrival"
+import { awayText, noDateBack } from "@lib/util/arrival"
 import { BAG_CHANGED } from "@modules/layout/components/bag-link"
 import { BAG_ADDED } from "@modules/layout/components/mini-bag"
 import { Icon, Price } from "@modules/ui"
@@ -98,7 +98,7 @@ export default function BuyBox({
       }
     })
   }
-  const label = awayUntil ? "Seller away" : !chosen ? "Add to bag" : !chosen.in_stock ? "Out of stock" : state === "added" ? "Added to bag" : "Add to bag"
+  const label = awayUntil ? (noDateBack(awayUntil) ? "Not available" : "Seller away") : !chosen ? "Add to bag" : !chosen.in_stock ? "Out of stock" : state === "added" ? "Added to bag" : "Add to bag"
   const firstMissing = options.find((o) => !picked[o.title])?.title.toLowerCase() ?? "size"
 
   const price = shown?.price ?? null
