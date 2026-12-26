@@ -190,7 +190,7 @@ A COD fee applies.
 
 - **Commission:** 12% of the item price for every category at launch. The rate is stored per category, so the admin can change one category later without a code change.
 - **Fixed fee:** ₹20 per order (per seller package).
-- **No price slabs at launch:** the same 12% at every price.
+- **No price slabs at launch:** the same 12% at every price. The fee table (#119) can hold price bands per category when we want them; in a package of several items the fixed fee is charged once, the highest among them.
 - **GST on our fees:** 18% GST is added to the commission and fixed fee and shown as "fee + GST"; sellers can usually claim it back as input tax credit. A CA to confirm.
 - **When:** fees are deducted from the seller's payout, once the return window has closed.
 - Shipping charged to sellers (post-dispatch cancels, shopper-choice and seller-fault returns) follows § Returns and docs/lifecycles.md §4.1.

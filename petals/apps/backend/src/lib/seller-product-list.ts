@@ -3,7 +3,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { BASE_PRICE_FIELDS, isBasePrice } from "./listing"
-import { feePreview } from "./fee-preview"
+import { feePreviewer } from "./fees"
 import { packageView } from "./package-size"
 import { findSellerStockLocation } from "./seller-stock-location"
 
@@ -64,7 +64,7 @@ export async function listSellerProducts(container: MedusaContainer, sellerId: s
   if (!ids.length) return { products: [], count, tabs, limit: q.limit, offset: q.offset }
 
   const locationId = await findSellerStockLocation(container, sellerId)
-  const [{ data }, stock] = await Promise.all([
+  const [{ data }, stock, youGet] = await Promise.all([
     query.graph({
       entity: "product",
       fields: [
@@ -107,6 +107,7 @@ export async function listSellerProducts(container: MedusaContainer, sellerId: s
           [locationId, ids]
         )
       : Promise.resolve({ rows: [] }),
+    feePreviewer(container),
   ])
   // Which products count stock by batch (#110): one lookup per category, not per product.
   const categoryIds = [...new Set((data as any[]).flatMap((p) => (p.categories ?? []).map((c: { id: string }) => c?.id)).filter(Boolean))] as string[]
@@ -118,6 +119,7 @@ export async function listSellerProducts(container: MedusaContainer, sellerId: s
     .map((id) => byId.get(id))
     .filter(Boolean)
     .map((p) => {
+      const categories = ((p.categories ?? []) as ({ id: string } | null)[]).map((c) => c?.id).filter((id): id is string => !!id)
       const mrp = (p.product_declaration?.mrp ?? {}) as Record<string, number>
       return {
         id: p.id,
@@ -147,7 +149,7 @@ export async function listSellerProducts(container: MedusaContainer, sellerId: s
             stock: v.manage_inventory ? (available.get(v.id) ?? 0) : null,
             // Packed weight and size; package_missing asks the seller to fill them in (#207).
             ...packageView(v),
-            ...(price !== null ? feePreview(price) : { fees: null, you_get: null }),
+            ...(price !== null ? youGet(price, categories) : { fees: null, you_get: null }),
           }
         }),
       }

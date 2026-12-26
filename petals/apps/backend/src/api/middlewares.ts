@@ -25,6 +25,7 @@ import {
   SellerUpdateProduct,
   SellerUpdateVariant,
 } from './seller/v1/validators'
+import { AdminCreateFeeVersion, AdminFeeVersionsQuery } from './admin/v1/fee-versions/validators'
 import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policies/validators'
 import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
@@ -409,6 +410,17 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/admin/v1/policies',
       middlewares: [validateAndTransformBody(AdminCreatePolicyVersion)],
+    },
+    // Seller fees (board #119)
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/fee-versions',
+      middlewares: [validateAndTransformQuery(AdminFeeVersionsQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/fee-versions',
+      middlewares: [validateAndTransformBody(AdminCreateFeeVersion)],
     },
     // Email confirmation by code (board #201)
     {

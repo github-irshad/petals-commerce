@@ -20,7 +20,7 @@ export type SellerPack = {
   address_prints: boolean | null
   has_gstin: boolean
   shipment: { courier_name: string; awb: string; tracking_url: string | null } | null
-  earnings: { sale_price: number; commission_percent: number; commission: number; fixed_fee: number; fee_gst_percent: number; fee_gst: number; you_get: number } | null
+  earnings: { sale_price: number; commission_percent: number | null; commission: number; fixed_fee: number; fee_gst_percent: number; fee_gst: number; you_get: number } | null
 }
 
 export async function getSellerPack(orderId: string): Promise<{ state: "ok"; data: SellerPack } | { state: "expired" } | { state: "not-found" } | { state: "error"; message: string }> {
