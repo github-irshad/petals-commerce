@@ -2588,7 +2588,7 @@
     },
     "/admin/v1/sellers/{id}/verification/decision": {
       "post": {
-        "summary": "Approve the seller, or send the application back",
+        "summary": "Approve the seller, send the application back, or reject it",
         "tags": [
           "Admin"
         ],
@@ -2600,7 +2600,7 @@
             "adminSession": []
           }
         ],
-        "description": "approve needs every requirement verified. request_changes needs a note for the seller and moves the application to needs_changes.",
+        "description": "approve needs every requirement verified. request_changes and reject need a note, which the seller sees: request_changes moves the application to needs_changes, reject closes the account (closed) and emails the owner. Only submitted and in-review applications can be decided.",
         "parameters": [
           {
             "name": "id",
@@ -2626,7 +2626,8 @@
                     "type": "string",
                     "enum": [
                       "approve",
-                      "request_changes"
+                      "request_changes",
+                      "reject"
                     ]
                   },
                   "note": {
@@ -2650,7 +2651,8 @@
                       "type": "string",
                       "enum": [
                         "approved",
-                        "needs_changes"
+                        "needs_changes",
+                        "closed"
                       ]
                     }
                   }
@@ -20947,6 +20949,13 @@
           "checked_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "checked_by_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email of the team member; only in the verification view's history."
           }
         }
       },
@@ -22398,7 +22407,7 @@
       },
       "RepeatAccountMatches": {
         "type": "array",
-        "description": "Suspended sellers this one shares details with (#130), most shared details first. A flag for our team; empty when none.",
+        "description": "Suspended sellers and rejected applicants this one shares details with (#130, EC-260), most shared details first. A flag for our team; empty when none.",
         "items": {
           "type": "object",
           "properties": {
@@ -22427,6 +22436,13 @@
                   "device"
                 ]
               }
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "suspended",
+                "rejected"
+              ]
             }
           }
         }

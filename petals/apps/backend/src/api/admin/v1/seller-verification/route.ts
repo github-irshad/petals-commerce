@@ -7,8 +7,8 @@ import type { AdminVerificationQueueQueryType } from "../sellers/validators"
 /**
  * GET /admin/v1/seller-verification: applications waiting for review
  * (oldest submitted first). Defaults to submitted, in review and needs
- * changes. repeat_account lists suspended sellers the application shares
- * details with (#130).
+ * changes. repeat_account lists suspended sellers and rejected
+ * applicants the application shares details with (#130).
  */
 export async function GET(req: AuthenticatedMedusaRequest<unknown, AdminVerificationQueueQueryType>, res: MedusaResponse) {
   const { status, limit, offset } = req.validatedQuery as AdminVerificationQueueQueryType

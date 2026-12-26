@@ -46,7 +46,7 @@ Medusa DTC Starter — a Turborepo workspace monorepo containing a Medusa backen
 │   │       ├── links/            # Module links between modules
 │   │       ├── migration-scripts/# Data migrations run by db:migrate (e.g. initial-data-seed.ts)
 │   │       ├── modules/          # Custom modules (service + models + migrations)
-│   │       ├── scripts/          # medusa exec scripts (e.g. seed-demo-products.ts)
+│   │       ├── scripts/          # medusa exec scripts (e.g. seed-sbm-demo.ts)
 │   │       ├── search/           # Product search index definition
 │   │       ├── subscribers/      # Event subscribers
 │   │       └── workflows/        # Workflows and workflow steps
@@ -126,9 +126,9 @@ cd apps/backend && <pm> run test:unit -- -t "returns the cart"
 ```bash
 cd apps/backend
 <pm> exec medusa db:generate <module-name>   # generate migrations for a custom module
-<pm> exec medusa db:migrate                  # run migrations + migration-scripts (initial data seed)
+<pm> exec medusa db:migrate                  # run migrations + migration-scripts (store, India, brand setup; no demo data)
 <pm> exec medusa user -e admin@test.com -p supersecret
-<pm> exec medusa exec ./src/scripts/seed-demo-products.ts   # optional demo products
+<pm> exec medusa exec ./src/scripts/seed-sbm-demo.ts        # optional demo products, never in production
 ```
 
 ## Medusa Package Docs (`node_modules`)

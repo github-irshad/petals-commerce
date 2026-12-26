@@ -14,6 +14,8 @@ Private repository. Not yet public: release happens after the multi-vendor and i
 | [docs/backend-schema.md](docs/backend-schema.md) | Custom modules, entities, links, indexes and the ERD |
 | [docs/lifecycles.md](docs/lifecycles.md) | Order, package, delivery, payment, return, refund, claim and stock statuses |
 | [docs/api/openapi.json](docs/api/openapi.json) | OpenAPI spec for our custom `/store/v1`, `/admin/v1` and `/seller/v1` routes |
+| [docs/backups.md](docs/backups.md) | Database backups, the restore check and real recovery |
+| [docs/load-test.md](docs/load-test.md) | Load test, response-time budget and results |
 | [docs/frontend-guidelines.md](docs/frontend-guidelines.md) | Design tokens, components, breakpoints, UI states |
 | [docs/plan.md](docs/plan.md) | Sprint plan (copy of the Notion board) |
 | [CLAUDE.md](CLAUDE.md) | Working rules: security, backend, performance, UI |
@@ -55,7 +57,7 @@ cd petals
 npm run test:integration
 ```
 
-Demo catalogue (14 products across the launch categories, owned by a "Demo seller"):
+A new database starts with no products or sellers. Demo catalogue for local work (14 products across the launch categories, owned by a "Demo seller"; refused when `NODE_ENV=production`):
 
 ```bash
 cd petals/apps/backend
