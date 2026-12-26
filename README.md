@@ -55,7 +55,7 @@ cd petals
 npm run test:integration
 ```
 
-Demo catalogue (14 products across the launch categories, owned by a "Demo seller"):
+A new database starts with no products or sellers. Demo catalogue for local work (14 products across the launch categories, owned by a "Demo seller"; refused when `NODE_ENV=production`):
 
 ```bash
 cd petals/apps/backend
