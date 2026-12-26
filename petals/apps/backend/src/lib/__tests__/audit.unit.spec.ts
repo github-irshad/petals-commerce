@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events"
 import { auditAdminActions } from "../audit/context"
 import { describeAdminAction, isAudited } from "../audit/admin-action"
-import { diffPrices, seenPrice } from "../audit/prices"
+import { diffPrices, planPrices, seenPrice } from "../audit/prices"
 import { auditFilters, AuditEventsQuery } from "../audit/view"
 
 describe("admin actions in the audit trail (#49)", () => {
@@ -62,6 +62,23 @@ describe("price changes in the audit trail (#49)", () => {
       { action: "price.changed", before: { amount: 2490, currency_code: "inr" }, after: { amount: 1990, currency_code: "inr" } },
     ])
     expect(diffPrices([p("price_1", 2490)], [p("price_2", 2490)])).toEqual([])
+  })
+
+  it("logs only the event's own prices and leaves the others for the event that owns them", () => {
+    const t = (n: number) => new Date(1_000 * n)
+    const usd = (id: string, amount: number) => seenPrice({ id, amount, currency_code: "usd" })
+    const seen = [p("inr_1", 100), usd("usd_1", 10)].map((x) => ({ ...x, seen_at: t(1) }))
+    // Someone else changed the dollar price before this event's snapshot was taken.
+    const first = planPrices(seen, [p("inr_2", 90), usd("usd_2", 9)], t(2), ["inr_2"])
+    expect(first.changes).toEqual([{ action: "price.changed", before: { amount: 100, currency_code: "inr" }, after: { amount: 90, currency_code: "inr" } }])
+    expect(first.remember.map((r) => r.price_id)).toEqual(["inr_2", "usd_1"])
+    expect(planPrices(first.remember, [p("inr_2", 90), usd("usd_2", 9)], t(3), ["usd_2"]).changes).toMatchObject([{ before: { amount: 10 }, after: { amount: 9 } }])
+    // The old row's own "deleted" event says nothing about its replacement.
+    expect(planPrices(seen, [p("inr_2", 90), usd("usd_1", 10)], t(2), ["inr_1"]).changes).toEqual([])
+    // A removal is logged by its own event only.
+    expect(planPrices(seen, [p("inr_1", 100)], t(2), ["inr_1"]).changes).toEqual([])
+    expect(planPrices(seen, [p("inr_1", 100)], t(2), ["usd_1"]).changes).toMatchObject([{ action: "price.removed", before: { amount: 10 } }])
+    expect(planPrices(seen, [p("inr_2", 90)], t(2), null).changes).toHaveLength(2)
   })
 
   it("keeps sale prices and rules apart from the normal price", () => {
