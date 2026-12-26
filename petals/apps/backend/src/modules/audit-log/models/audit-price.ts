@@ -13,6 +13,7 @@ const AuditPrice = model
     // What the price is for: currency, price list, quantities and rules.
     slot: model.text(),
     value: model.json(),
+    seen_at: model.dateTime(),
   })
   .indexes([{ on: ["price_set_id"] }, { on: ["price_id"] }])
 

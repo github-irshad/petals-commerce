@@ -2,20 +2,13 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { AUDIT_LOG_MODULE } from "../../modules/audit-log"
 import type AuditLogModuleService from "../../modules/audit-log/service"
-import { SYSTEM_ACTOR, type AuditActor } from "./context"
+import { SYSTEM_ACTOR, type AuditActor, type CapturedPrices } from "./context"
+import { pricesOf } from "./price-snapshot"
 import { diffPrices, seenPrice, type SeenPrice } from "./prices"
 
 /* Writes price changes and refunds to the audit trail (#49). Used by the subscribers and the daily catch-up. */
 
 const audit = (container: MedusaContainer) => container.resolve(AUDIT_LOG_MODULE) as AuditLogModuleService
-type Raw = Parameters<typeof seenPrice>[0] & { price_set_id: string }
-const PRICE_FIELDS = ["id", "price_set_id", "amount", "currency_code", "min_quantity", "max_quantity", "price_list_id", "price_rules.attribute", "price_rules.operator", "price_rules.value"]
-
-async function pricesOf(container: MedusaContainer, filters: Record<string, unknown>): Promise<Raw[]> {
-  const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "price", fields: PRICE_FIELDS, filters })
-  return data as unknown as Raw[]
-}
-
 /** The variant a price set belongs to; otherwise (delivery, a removed variant) the set itself. */
 async function entityOf(container: MedusaContainer, priceSetId: string) {
   const { data } = await container
@@ -25,23 +18,27 @@ async function entityOf(container: MedusaContainer, priceSetId: string) {
   return variant ? { entity_type: "variant", entity_id: variant } : { entity_type: "price_set", entity_id: priceSetId }
 }
 
-export async function recordPriceSet(container: MedusaContainer, priceSetId: string, actor: AuditActor, at = new Date()) {
-  const [prices, entity] = await Promise.all([pricesOf(container, { price_set_id: priceSetId }), entityOf(container, priceSetId)])
-  return audit(container).recordPrices(priceSetId, prices.map(seenPrice), { ...actor, ...entity, occurred_at: at })
+/** Logs what changed in a price set: from the prices captured with the event, or as they are now. */
+export async function recordPriceSet(container: MedusaContainer, priceSetId: string, actor: AuditActor, { captured, request, at = new Date() }: { captured?: CapturedPrices; request?: string; at?: Date } = {}) {
+  const entity = await entityOf(container, priceSetId)
+  const load = captured
+    ? async () => ({ prices: captured.prices, taken_at: new Date(captured.taken_at) })
+    : async () => {
+        const taken_at = new Date()
+        return { prices: (await pricesOf(container, { price_set_id: priceSetId })).map(seenPrice), taken_at }
+      }
+  return audit(container).recordPrices(priceSetId, load, { ...actor, ...entity, occurred_at: at }, request)
 }
 
-/** The price sets behind price ids; a deleted price is found through the copy we kept. */
-export async function priceSetsOf(container: MedusaContainer, priceIds: string[]): Promise<string[]> {
-  const [live, seen] = await Promise.all([pricesOf(container, { id: priceIds }), audit(container).listAuditPrices({ price_id: priceIds }, { select: ["price_set_id"], take: priceIds.length })])
-  return Array.from(new Set([...live, ...seen].map((p) => p.price_set_id)))
-}
+/** A change this recent may still have its event on the way; the next daily run looks again. */
+const EVENT_GRACE_MS = 15 * 60_000
 
 /**
  * Compares every price with what was last seen. The first run remembers
  * today's prices; the daily run logs any change whose event was lost or
  * never sent, as "system".
  */
-export async function syncAllPrices(container: MedusaContainer, page = 200) {
+export async function syncAllPrices(container: MedusaContainer, { page = 200, grace = EVENT_GRACE_MS } = {}) {
   const pricing = container.resolve(Modules.PRICING)
   let changed = 0
   let after = ""
@@ -53,6 +50,7 @@ export async function syncAllPrices(container: MedusaContainer, page = 200) {
     const [prices, seen] = await Promise.all([pricesOf(container, { price_set_id: ids }), audit(container).listAuditPrices({ price_set_id: ids }, { take: null as never })])
     for (const id of ids) {
       const now = prices.filter((p) => p.price_set_id === id).map(seenPrice)
+      if (prices.some((p) => p.price_set_id === id && p.updated_at && Date.now() - new Date(p.updated_at).getTime() < grace)) continue
       const before = seen.filter((p) => p.price_set_id === id) as unknown as SeenPrice[]
       if (before.length ? diffPrices(before, now).length : now.length) changed += await recordPriceSet(container, id, SYSTEM_ACTOR)
     }

@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, generateJwtToken, Modules } from "@medusajs/
 import { rzp, stubRazorpay } from "../helpers/razorpay-stub"
 import { adminHeaders, placeOrder, setUpShop, shopper, type Who } from "../helpers/shop"
 import auditCatchUp from "../../src/jobs/audit-catch-up"
+import { syncAllPrices } from "../../src/lib/audit/record"
 import { AUDIT_LOG_MODULE } from "../../src/modules/audit-log"
 import type AuditLogModuleService from "../../src/modules/audit-log/service"
 
@@ -67,7 +68,7 @@ medusaIntegrationTestRunner({
       const audit: AuditLogModuleService = getContainer().resolve(AUDIT_LOG_MODULE)
       // The first price of a product is remembered, not logged.
       for (let i = 0; i < 40 && !(await audit.listAuditPrices({})).length; i++) await new Promise((r) => setTimeout(r, 100))
-      await auditCatchUp(getContainer())
+      await syncAllPrices(getContainer(), { grace: 0 })
       expect(await events(`kind=price&id=${id}`)).toHaveLength(0)
 
       await api.post(`/admin/products/${product}/variants/${id}`, { prices: [{ currency_code: "inr", amount: 1800 }] }, admin)
@@ -76,6 +77,11 @@ medusaIntegrationTestRunner({
       expect(rows[0]).toMatchObject({ actor_type: "admin", action: "price.changed", entity_type: "variant", before: { amount: 2000, currency_code: "inr" }, after: { amount: 1800, currency_code: "inr" } })
       expect(rows[0].actor_id).toBeTruthy()
 
+      // Two changes at once: each logged as its own step.
+      for (const amount of [1750, 1800]) await api.post(`/admin/products/${product}/variants/${id}`, { prices: [{ currency_code: "inr", amount }] }, admin)
+      const steps = await until(`kind=price&id=${id}`, (r) => r.length >= 3)
+      expect(steps.map((r) => [r.before.amount, r.after.amount])).toEqual([[1750, 1800], [1800, 1750], [2000, 1800]])
+
       // A change that sent no event is found by the daily run, as "system".
       const bus = getContainer().resolve(Modules.EVENT_BUS)
       const quiet = jest.spyOn(bus, "emit").mockResolvedValue(undefined as never)
@@ -83,11 +89,28 @@ medusaIntegrationTestRunner({
       const { data } = await query.graph({ entity: "variant", fields: ["price_set.id"], filters: { id } })
       await getContainer().resolve(Modules.PRICING).updatePriceSets((data[0] as Row).price_set.id, { prices: [{ currency_code: "inr", amount: 1700 }] })
       quiet.mockRestore()
-      await auditCatchUp(getContainer())
-      await auditCatchUp(getContainer())
+      // Just changed: its event may still be on the way.
+      expect(await syncAllPrices(getContainer())).toBe(0)
+      expect(await syncAllPrices(getContainer(), { grace: 0 })).toBe(1)
+      expect(await syncAllPrices(getContainer(), { grace: 0 })).toBe(0)
       const after = await events(`kind=price&id=${id}`)
-      expect(after).toHaveLength(2)
+      expect(after).toHaveLength(4)
       expect(after[0]).toMatchObject({ actor_type: "system", actor_id: null, before: { amount: 1800 }, after: { amount: 1700 } })
+    })
+
+    it("keeps each person's change apart when events arrive late", async () => {
+      const audit: AuditLogModuleService = getContainer().resolve(AUDIT_LOG_MODULE)
+      const at = (ms: number) => new Date(Date.UTC(2026, 11, 26) + ms)
+      const step = (who: string, amount: number, ms: number) =>
+        audit.recordPrices("pset_late", async () => ({ prices: [{ price_id: `price_${amount}`, slot: "inr", value: { amount, currency_code: "inr" } }], taken_at: at(ms) }), { actor_type: "admin", actor_id: who, entity_type: "price_set", entity_id: "pset_late", occurred_at: at(ms) }, `req_${who}`)
+      await step("user_0", 100, 0)
+      await step("user_b", 300, 2)
+      await step("user_a", 200, 1)
+      await step("user_a", 200, 1)
+      const rows = await events("id=pset_late")
+      expect(rows.map((r) => [r.actor_id, r.before?.amount ?? null, r.after.amount])).toEqual([["user_b", 100, 300], ["user_a", null, 200]])
+      // What is remembered stays the latest price.
+      expect((await audit.listAuditPrices({ price_set_id: "pset_late" }))[0].value).toMatchObject({ amount: 300 })
     })
 
     it("logs a refund once, with the shopper who cancelled", async () => {
