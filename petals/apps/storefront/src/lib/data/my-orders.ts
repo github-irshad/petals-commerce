@@ -43,6 +43,9 @@ export type PackageReturn = {
   status: string
   label: string
   note: string | null
+  /** `note` is the seller's reason and our team is checking it (#127) */
+  seller_rejected?: boolean
+  can_appeal?: boolean
   can_cancel: boolean
   refund_method: "original" | "upi"
   upi_last4: string | null

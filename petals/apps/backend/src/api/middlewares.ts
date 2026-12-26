@@ -25,6 +25,10 @@ import {
   SellerNotificationSettings,
   SellerUpdateProduct,
   SellerUpdateVariant,
+  SellerGstr1FileQuery,
+  SellerGstr1Query,
+  SellerReturnDecision,
+  SellerReturnsQuery,
 } from './seller/v1/validators'
 import { AdminCreateFeeVersion, AdminFeeVersionsQuery } from './admin/v1/fee-versions/validators'
 import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policies/validators'
@@ -397,6 +401,33 @@ export default defineMiddlewares({
       method: ['GET'],
       matcher: '/seller/v1/orders/:id/documents',
       middlewares: [rateLimit({ name: 'seller-order-documents', windowMs: 60 * 1000, max: 30 })],
+    },
+    // GSTR-1 sales reports (board #124)
+    {
+      method: ['GET'],
+      matcher: '/seller/v1/reports/gstr1',
+      middlewares: [rateLimit({ name: 'seller-gstr1', windowMs: 60 * 1000, max: 30 }), validateAndTransformQuery(SellerGstr1Query, {})],
+    },
+    {
+      method: ['GET'],
+      matcher: '/seller/v1/reports/gstr1/file',
+      middlewares: [rateLimit({ name: 'seller-gstr1-file', windowMs: 60 * 1000, max: 30 }), validateAndTransformQuery(SellerGstr1FileQuery, {})],
+    },
+    // Return review (board #127)
+    {
+      method: ['GET'],
+      matcher: '/seller/v1/returns',
+      middlewares: [validateAndTransformQuery(SellerReturnsQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/returns/:id/decision',
+      middlewares: [rateLimit({ name: 'seller-return-decision', windowMs: 60 * 1000, max: 30 }), validateAndTransformBody(SellerReturnDecision)],
+    },
+    {
+      method: ['GET'],
+      matcher: '/seller/v1/returns/:id/photos/:photoId',
+      middlewares: [rateLimit({ name: 'seller-return-photo', windowMs: 60 * 1000, max: 120 })],
     },
     // Seller agreement (board #103)
     {

@@ -6,7 +6,7 @@ import { getAuthHeaders } from "./cookies"
 
 /*
  * Returns (#183, #45; API /store/v1/orders/:id/packages/:packageId/return-options
- * and /returns, /store/v1/returns/:id/cancel). The backend checks the
+ * and /returns, /store/v1/returns/:id/cancel and /appeal). The backend checks the
  * package is the signed-in shopper's, the window, every item and photo.
  */
 const BASE = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
@@ -85,5 +85,19 @@ export async function cancelReturn(returnId: string): Promise<ReturnResult> {
     return failure(r.status, r.data, "We couldn't cancel the return. Please try again.")
   } catch {
     return { ok: false, message: "We couldn't cancel the return. Check your connection and try again." }
+  }
+}
+
+/** Asks our team, once, to look again at a rejected return (#127). */
+export async function appealReturn(returnId: string, note: string): Promise<ReturnResult> {
+  if (!/^rreq_[A-Za-z0-9]{1,60}$/.test(returnId)) return { ok: false, message: "We couldn't find this in your account." }
+  const text = String(note ?? "").trim()
+  if (text.length < 10) return { ok: false, message: "Tell us why, in at least a few words." }
+  try {
+    const r = await post(`/store/v1/returns/${returnId}/appeal`, { note: text.slice(0, 500) })
+    if (r.status === 200) return { ok: true, status: "team_review", label: "We're reviewing your return" }
+    return failure(r.status, r.data, "We couldn't send this. Please try again.")
+  } catch {
+    return { ok: false, message: "We couldn't send this. Check your connection and try again." }
   }
 }

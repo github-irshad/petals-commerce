@@ -3,7 +3,7 @@ import { authenticate, validateAndTransformBody, validateAndTransformQuery } fro
 import { ContainerRegistrationKeys, MedusaError } from '@medusajs/framework/utils'
 import { AdminCancelPackage, DecideCancellation, ListCancellations, ShopperCancelPackage } from '../lib/order-care/cancel'
 import { ListPackageRefunds } from '../lib/order-care/refunds'
-import { CreateReturn, ListReturns, MarkPayoutPaid, MoveReturn } from '../lib/order-care/returns'
+import { AppealReturn, CreateReturn, ListReturns, MarkPayoutPaid, MoveReturn } from '../lib/order-care/returns'
 import { documentUpload } from './uploads'
 import { rateLimit } from '../lib/rate-limit'
 import { ORDER_GROUP_MODULE } from '../modules/order-group'
@@ -121,6 +121,11 @@ export const orderCareRoutes: MiddlewareRoute[] = [
     method: ['POST'],
     matcher: '/store/v1/returns/:id/cancel',
     middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-return-cancel', windowMs: MIN, max: 10 })],
+  },
+  {
+    method: ['POST'],
+    matcher: '/store/v1/returns/:id/appeal',
+    middlewares: [authenticate('customer', ['session', 'bearer']), rateLimit({ name: 'store-return-appeal', windowMs: MIN, max: 5 }), validateAndTransformBody(AppealReturn)],
   },
   {
     method: ['POST'],

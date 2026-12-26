@@ -35,6 +35,8 @@ const Seller = model
     pan_encrypted: model.text().nullable(),
     pan_hash: model.text().nullable(),
     pan_last4: model.text().nullable(),
+    // [{ seller_id, on, at }]: GSTIN or PAN refused because another seller has it (#130); admin only
+    id_clashes: model.json().nullable(),
     // Highest sign-up step completed (0 = none), for save and resume
     onboarding_step: model.number().default(0),
     submitted_at: model.dateTime().nullable(),

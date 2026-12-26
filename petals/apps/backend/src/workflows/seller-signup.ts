@@ -10,6 +10,7 @@ import { randomBytes } from "node:crypto"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 import { SELLER_ACTOR } from "../lib/seller-context"
+import type { IdClash } from "../lib/seller-repeat"
 import { encrypt, last4, lookupHash } from "../lib/sensitive-data"
 
 // ---------------------------------------------------------------------------
@@ -148,8 +149,14 @@ const saveStep = createStep(
       const d = input.data
       const gstinHash = lookupHash(d.gstin)
       const panHash = lookupHash(d.pan)
-      const clash = await sellers.listSellers({ $or: [{ gstin_hash: gstinHash }, { pan_hash: panHash }] }, { select: ["id"] })
-      if (clash.some((s) => s.id !== input.seller_id)) {
+      const clash = await sellers.listSellers({ $or: [{ gstin_hash: gstinHash }, { pan_hash: panHash }] }, { select: ["id", "gstin_hash", "pan_hash"] })
+      const others = clash.filter((s) => s.id !== input.seller_id)
+      if (others.length) {
+        // Kept for our team even though the step is refused (#130): the applicant may come back with other numbers.
+        const known = ((before.id_clashes as IdClash[] | null) ?? []).slice(-50)
+        const tried = others.flatMap((s) => [...(s.gstin_hash === gstinHash ? ["gstin" as const] : []), ...(s.pan_hash === panHash ? ["pan" as const] : [])].map((on) => ({ seller_id: s.id, on, at: new Date().toISOString() })))
+        const fresh = tried.filter((t) => !known.some((k) => k.seller_id === t.seller_id && k.on === t.on))
+        if (fresh.length) await sellers.updateSellers({ id: input.seller_id, id_clashes: [...known, ...fresh] as never })
         throw new MedusaError(
           MedusaError.Types.DUPLICATE_ERROR,
           "We couldn't accept these GSTIN and PAN details online. Please contact seller support and we'll check them with you."

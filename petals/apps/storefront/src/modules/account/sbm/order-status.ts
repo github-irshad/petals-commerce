@@ -1,4 +1,5 @@
-import type { PackageStatus } from "@lib/data/my-orders"
+import type { PackageCancel, PackageStatus } from "@lib/data/my-orders"
+import { formatInr } from "@modules/ui"
 
 /** Badge colours per package status (design canvas "Account" orders). */
 export const BADGE: Record<PackageStatus, string> = {
@@ -25,3 +26,13 @@ export const dateIn = (iso: string | null | undefined, year = true) =>
 /** "26 Dec" from an IST calendar date (yyyy-mm-dd). */
 export const dayIn = (ymd: string | null | undefined) =>
   ymd ? new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : ""
+
+/** What the shopper is told about a cancellation and its refund, or null. */
+export function cancelNote(cancel: PackageCancel | null | undefined, cod: boolean): string | null {
+  if (!cancel?.status) return null
+  if (cancel.status === "requested") return "You asked us to cancel this package. We'll let you know once it's decided."
+  if (cancel.status === "rejected") return `We couldn't cancel this package${cancel.note ? `: ${cancel.note}` : "."} You can refuse the delivery or return it after it arrives.`
+  const why = cancel.reason ? ` · ${cancel.reason}` : ""
+  if (cod || !cancel.refund) return `Cancelled${why}. Nothing to pay.`
+  return `Cancelled${why}. ${cancel.refund.label}: ${formatInr(cancel.refund.amount)} to your original payment method.`
+}

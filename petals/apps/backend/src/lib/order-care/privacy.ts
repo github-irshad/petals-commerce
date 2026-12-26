@@ -51,6 +51,7 @@ export async function exportShopperCare(container: MedusaContainer, customerId: 
       pickup_address: r.pickup_address,
       refund_to: r.refund_method === "upi" ? (r.upi_last4 ? `UPI ending ${r.upi_last4}` : "UPI") : "Original payment method",
       items: (r.items ?? []).map((i) => ({ quantity: Number(i.quantity), reason: RETURN_REASONS[i.reason as keyof typeof RETURN_REASONS] ?? i.reason, note: i.note, amount: Number(i.amount) })),
+      asked_us_to_review: (r as { appeal_note?: string | null }).appeal_note ?? null,
       photos: photos.filter((p) => p.return_request_id === r.id).length,
     })),
   }
@@ -60,7 +61,7 @@ export async function eraseShopperCare(container: MedusaContainer, customerId: s
   const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
   const returns = (await care.listReturnRequests({ customer_id: customerId }, { relations: ["items"] })) as unknown as ReturnRow[]
   if (returns.length) {
-    await care.updateReturnRequests(returns.map((r) => ({ id: r.id, customer_id: null, pickup_address: null, upi_encrypted: null })))
+    await care.updateReturnRequests(returns.map((r) => ({ id: r.id, customer_id: null, pickup_address: null, upi_encrypted: null, appeal_note: null })))
     const items = returns.flatMap((r) => (r.items ?? []).filter((i) => i.note))
     if (items.length) await care.updateReturnItems(items.map((i) => ({ id: i.id, note: null })))
   }

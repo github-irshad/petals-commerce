@@ -4,18 +4,15 @@ import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, createWorkflow, StepResponse, transform, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import {
   acquireLockStep,
-  beginReturnOrderWorkflow,
-  cancelReturnRequestWorkflow,
   cancelReturnWorkflow,
-  confirmReturnRequestWorkflow,
   emitEventStep,
   releaseLockStep,
-  requestItemReturnWorkflow,
 } from "@medusajs/medusa/core-flows"
 import { ORDER_CARE_MODULE } from "../modules/order-care"
 import type OrderCareModuleService from "../modules/order-care/service"
+import { createMedusaReturn } from "../lib/order-care/medusa-return"
 import { loadPackage } from "../lib/order-care/package"
-import { checkReturnRequest, historyEntry, pickupAddress, returnOptions, type CreateReturnInput, type ReturnStatus } from "../lib/order-care/returns"
+import { checkReturnRequest, firstReturnStatus, historyEntry, pickupAddress, replyBy, returnOptions, type CreateReturnInput, type ReturnStatus } from "../lib/order-care/returns"
 import { returnRisk } from "../lib/order-care/risk"
 import { RETURN_STATUS_CHANGED } from "../lib/order-care/return-moves"
 
@@ -27,8 +24,9 @@ import { RETURN_STATUS_CHANGED } from "../lib/order-care/return-moves"
  * 2. our return_request with its items, photos attached;
  * 3. Medusa's return for the seller order (begin, items, confirm), so
  *    Medusa's return status, events and the "return requested" email work.
- * Low risk: approved at once. Medium or high: team review (photos were
- * required on every item). Any failure undoes the earlier steps.
+ * Low risk: approved at once, or sent to the seller (24 hours to answer, #127)
+ * when the shopper says the item is wrong or damaged. Medium or high: team
+ * review (photos were required on every item). Any failure undoes the earlier steps.
  */
 
 type Input = { order_id: string; customer_id: string; input: CreateReturnInput }
@@ -75,7 +73,7 @@ const returnPlanStep = createStep("return-plan", async (input: Input, { containe
     seller_id: pkg.seller_id,
     customer_id: input.customer_id,
     location_id: pkg.fulfillments.find((f) => f.location_id)?.location_id ?? null,
-    status: risk.level === "low" ? "approved" : "team_review",
+    status: firstReturnStatus(risk.level, lines.map((l) => l.reason), !!pkg.seller_id),
     risk: { level: risk.level, reasons: risk.reasons },
     pickup,
     refund_method: options.refund_method,
@@ -89,13 +87,14 @@ const returnRecordStep = createStep(
   "return-record",
   async (plan: Plan, { container }) => {
     const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
-    const history = [historyEntry("requested", "shopper"), ...(plan.status === "approved" ? [historyEntry("approved", "rule")] : [historyEntry("team_review", "rule")])]
+    const history = [historyEntry("requested", "shopper"), ...(plan.status === "requested" ? [] : [historyEntry(plan.status, "rule")])]
     const row = await care.createReturnRequests({
       order_id: plan.order_id,
       order_group_id: plan.group_id,
       customer_id: plan.customer_id,
       seller_id: plan.seller_id,
       status: plan.status,
+      reply_by: plan.status === "requested" ? replyBy(new Date()) : null,
       pickup_address: plan.pickup,
       refund_method: plan.refund_method,
       upi_encrypted: plan.upi?.encrypted ?? null,
@@ -122,15 +121,7 @@ const returnRecordStep = createStep(
 const returnMedusaStep = createStep(
   "return-medusa",
   async ({ plan, return_request_id }: { plan: Plan; return_request_id: string }, { container }) => {
-    const { result: change } = await beginReturnOrderWorkflow(container).run({ input: { order_id: plan.order_id, ...(plan.location_id ? { location_id: plan.location_id } : {}), created_by: plan.customer_id } })
-    const returnId = (change as { return_id?: string }).return_id as string
-    try {
-      await requestItemReturnWorkflow(container).run({ input: { return_id: returnId, items: plan.lines.map((l) => ({ id: l.line_item_id, quantity: l.quantity, description: l.reason })) } })
-      await confirmReturnRequestWorkflow(container).run({ input: { return_id: returnId, confirmed_by: plan.customer_id } })
-    } catch (e) {
-      await cancelReturnRequestWorkflow(container).run({ input: { return_id: returnId } }).catch(() => undefined)
-      throw e
-    }
+    const returnId = await createMedusaReturn(container as MedusaContainer, { order_id: plan.order_id, location_id: plan.location_id, by: plan.customer_id, items: plan.lines })
     const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
     await care.updateReturnRequests({ id: return_request_id, medusa_return_id: returnId })
     return new StepResponse(returnId, returnId)

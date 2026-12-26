@@ -74,6 +74,10 @@ export type ReturnListRow = { id: string; order_id: string; status: string; labe
 export type ReturnDetail = ReturnListRow & {
   moves: string[]
   decision_note: string | null
+  reply_by: string | null
+  seller_decision: "approved" | "rejected" | null
+  seller_note: string | null
+  appeal_note: string | null
   upi_last4: string | null
   pickup_address: Record<string, string | null> | null
   history: { status: string; at: string; by: string }[] | null

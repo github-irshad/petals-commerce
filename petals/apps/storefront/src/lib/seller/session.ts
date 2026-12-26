@@ -1,4 +1,5 @@
 import "server-only"
+import { randomUUID } from "node:crypto"
 import { cookies } from "next/headers"
 import { forwardedClient } from "@lib/forwarded-client"
 import type { AgreementView, Onboarding } from "./types"
@@ -10,6 +11,9 @@ import type { AgreementView, Onboarding } from "./types"
  * Next.js server to the backend with it as a Bearer token.
  */
 const COOKIE = "_sbm_seller_jwt"
+/** A random id for this browser, so our team can spot a suspended seller signing up again (#130). Nothing about the device itself. */
+const DEVICE_COOKIE = "_sbm_seller_device"
+const DEVICE_ID = /^[0-9a-f-]{36}$/
 const BACKEND = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
 const TIMEOUT_MS = 15_000
 
@@ -27,6 +31,13 @@ export async function setSellerToken(token: string) {
     path: "/",
     maxAge: 60 * 60 * 24,
   })
+}
+
+/** Set when someone signs up or in to Seller Centre (server actions only); kept after signing out. */
+export async function ensureSellerDevice() {
+  const jar = await cookies()
+  if (DEVICE_ID.test(jar.get(DEVICE_COOKIE)?.value ?? "")) return
+  jar.set(DEVICE_COOKIE, randomUUID(), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 60 * 60 * 24 * 365 })
 }
 
 export async function clearSellerToken() {
@@ -55,6 +66,8 @@ export async function backend<T>(
   init: { method?: string; body?: unknown; token?: string | null; headers?: Record<string, string>; form?: FormData; timeoutMs?: number } = {}
 ): Promise<BackendResult<T>> {
   const headers: Record<string, string> = { ...(init.headers ?? {}), ...(await forwardedClient()) }
+  const device = (await cookies()).get(DEVICE_COOKIE)?.value
+  if (init.token && device && DEVICE_ID.test(device)) headers["x-sbm-device"] = device
   if (init.token) headers.authorization = `Bearer ${init.token}`
   if (init.body !== undefined) headers["content-type"] = "application/json"
   try {
