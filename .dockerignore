@@ -1,0 +1,15 @@
+# Only what the two images are built from (deploy/, docs/deploy.md). Never an .env file.
+*
+!petals
+!docs
+docs/*
+!docs/api
+petals/graphify-out
+**/node_modules
+**/.next
+**/.medusa
+**/.turbo
+**/.env*
+**/*.log
+petals/apps/backend/static
+petals/apps/storefront/e2e

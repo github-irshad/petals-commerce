@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.scope.outputs.code }}
+      deploy: ${{ steps.scope.outputs.deploy }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,7 +36,13 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ -z "$BASE" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$BASE" ]; then printf 'code=true\ndeploy=true\n' >> "$GITHUB_OUTPUT"; exit 0; fi
+          # What can break an image or the way it is started (#55).
+          if git diff --no-renames --name-only "$BASE"...HEAD | grep -qE '^(deploy/|\.dockerignore$|\.github/workflows/ci\.yml$|petals/package(-lock)?\.json$|petals/apps/[^/]+/(Dockerfile|package\.json|next\.config\.js|medusa-config\.ts|scripts/))'; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
           if git diff --no-renames --name-only "$BASE"...HEAD | grep -qvE '^(docs/.*\.md|[^/]+\.md|brand/.*)$'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
@@ -227,11 +234,25 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
+  deploy:
+    # The server's own script, for real (#55): both images, first set-up, a second release, a broken one
+    # that is taken back, rollback, and a backup that restores.
+    name: Deploy rehearsal
+    needs: scope
+    if: needs.scope.outputs.code == 'true' && needs.scope.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Deploy, break, roll back, restore
+        run: deploy/test.sh
+
   checks:
     # The check that branch protection requires: keep this name. It passes only when
     # every job above passed, or when only docs changed and they were skipped.
     name: Lint, typecheck, tests
-    needs: [scope, static, integration, browser]
+    needs: [scope, static, integration, browser, deploy]
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -243,8 +264,11 @@ jobs:
           STATIC: ${{ needs.static.result }}
           INTEGRATION: ${{ needs.integration.result }}
           BROWSER: ${{ needs.browser.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+          DEPLOY_NEEDED: ${{ needs.scope.outputs.deploy }}
         run: |
-          echo "scope=$SCOPE code=$CODE static=$STATIC integration=$INTEGRATION browser=$BROWSER"
+          echo "scope=$SCOPE code=$CODE static=$STATIC integration=$INTEGRATION browser=$BROWSER deploy=$DEPLOY"
           [ "$SCOPE" = success ] || exit 1
           if [ "$CODE" = false ]; then echo "Only docs changed."; exit 0; fi
+          [ "$DEPLOY" = success ] || { [ "$DEPLOY" = skipped ] && [ "$DEPLOY_NEEDED" = false ]; } || exit 1
           [ "$STATIC" = success ] && [ "$INTEGRATION" = success ] && [ "$BROWSER" = success ]

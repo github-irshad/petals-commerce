@@ -1,0 +1,147 @@
+# One environment (staging or production) on the server. Started by deploy/deploy.sh, never by hand:
+# the script sets IMAGE_TAG and reads the settings from the environment's own folder (docs/deploy.md).
+# No port is opened on the machine: visitors come in through the Cloudflare Tunnel.
+x-app: &app
+  restart: unless-stopped
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-backend: &backend
+  <<: *app
+  image: ${COMPOSE_PROJECT_NAME}-backend:${IMAGE_TAG}
+  env_file: [backend.env]
+  networks: [data, web]
+
+x-backend-env: &backend-env
+  # The password goes into an address: letters and digits only (openssl rand -hex 32).
+  DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+  REDIS_URL: redis://valkey:6379
+  # Keeps staging's Razorpay checks away from production's payments (#208).
+  PAYMENT_DEPLOYMENT_TAG: ${COMPOSE_PROJECT_NAME}
+  MANUAL_PAYMENTS: "false"
+  API_DOCS_SPEC_PATH: /app/openapi.json
+
+x-backend-health: &backend-health
+  test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 90s
+  start_interval: 2s
+
+services:
+  postgres:
+    image: mirror.gcr.io/library/postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    networks: [data]
+    shm_size: 256m
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  valkey:
+    image: mirror.gcr.io/valkey/valkey:8-alpine
+    restart: unless-stopped
+    logging: *logging
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes: ["valkeydata:/data"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  server:
+    <<: *backend
+    environment: { <<: *backend-env, MEDUSA_WORKER_MODE: server }
+    stop_grace_period: 30s
+    healthcheck: *backend-health
+
+  worker:
+    <<: *backend
+    environment: { <<: *backend-env, MEDUSA_WORKER_MODE: worker }
+    stop_grace_period: 1m
+    healthcheck: *backend-health
+
+  shop:
+    <<: *app
+    image: ${COMPOSE_PROJECT_NAME}-shop:${IMAGE_TAG}
+    env_file: [shop.env]
+    networks: [web] # never the database
+    # The old shop keeps answering until the new backend is ready, and the new one never keeps a page made without it.
+    depends_on: { server: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/llms.txt').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+      start_interval: 2s
+
+  # Brings in visitors without an open port. On when COMPOSE_PROFILES=tunnel in compose.env.
+  # In Cloudflare: the shop's address goes to http://shop:8000, the backend's to http://server:9000.
+  tunnel:
+    <<: *app
+    profiles: [tunnel]
+    image: mirror.gcr.io/cloudflare/cloudflared:2026.12.2
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks: [web]
+
+  # One-off jobs, run by the script.
+  migrate:
+    <<: *backend
+    profiles: [jobs]
+    restart: "no"
+    environment: *backend-env
+    # Only safe changes: a dropped link or search index stops here instead of losing data.
+    command: ["medusa", "db:migrate", "--execute-safe-links", "--execute-safe-search"]
+
+  backup:
+    <<: *backend
+    profiles: [jobs]
+    restart: "no"
+    env_file: [backup.env] # its own keys, which the server and worker don't have
+    environment: *backend-env
+    command: ["node", "/app/apps/backend/scripts/db-backup.mjs"]
+
+  restore-check:
+    <<: *backend
+    profiles: [jobs]
+    restart: "no"
+    env_file: [backup.env]
+    environment: *backend-env
+    command: ["node", "/app/apps/backend/scripts/db-restore-check.mjs"]
+
+  smoke:
+    <<: *app
+    profiles: [jobs]
+    restart: "no"
+    image: ${COMPOSE_PROJECT_NAME}-backend:${IMAGE_TAG}
+    env_file: [shop.env]
+    networks: [web]
+    command: ["node", "/app/apps/backend/scripts/smoke.mjs"]
+
+networks:
+  data:
+    internal: true # no way in or out to the internet
+  web:
+
+volumes:
+  pgdata:
+  valkeydata:

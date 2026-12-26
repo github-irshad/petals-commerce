@@ -1,4 +1,5 @@
 const checkEnvVariables = require("./check-env-variables")
+const { join } = require("path")
 const { commonHeaders, shopCsp } = require("./src/lib/security/headers")
 
 checkEnvVariables()
@@ -22,6 +23,8 @@ if (!localPhotos && !process.env.NEXT_PUBLIC_MEDIA_HOSTNAME && !S3_HOSTNAME) {
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // The shop's Docker image (#55) holds only the files the server needs, packages from the workspace root included.
+  ...(process.env.BUILD_STANDALONE === "true" ? { output: "standalone", outputFileTracingRoot: join(__dirname, "../..") } : {}),
   async headers() {
     return [
       {

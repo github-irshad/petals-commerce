@@ -1,0 +1,12 @@
+[Unit]
+Description=Petals %i: encrypted database backup, then prove it restores
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=petals
+Environment=DEPLOY_HOME=/opt/petals/%i
+ExecStart=/opt/petals/repo/deploy/deploy.sh backup
+ExecStart=/opt/petals/repo/deploy/deploy.sh restore-check
+TimeoutStartSec=1h

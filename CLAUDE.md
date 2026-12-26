@@ -7,6 +7,7 @@ Curated fashion and beauty marketplace on Medusa 2.x and Next.js. Read these fir
 - [docs/architecture.md](docs/architecture.md): system design, modules, environments
 - [docs/frontend-guidelines.md](docs/frontend-guidelines.md): design tokens, components, breakpoints, UI states
 - [docs/lifecycles.md](docs/lifecycles.md): every status and allowed move (order, package, delivery, payment, return, refund, claim, stock)
+- [docs/deploy.md](docs/deploy.md): how a release reaches the server, and how to go back
 - [docs/api/openapi.json](docs/api/openapi.json): spec for our custom API routes
 - [petals/AGENTS.md](petals/AGENTS.md): Medusa monorepo layout, commands, where code goes, off-limits paths. **Follow it for all code under `petals/`.**
 
