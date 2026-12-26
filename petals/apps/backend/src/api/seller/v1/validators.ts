@@ -1,4 +1,5 @@
 import { z } from "@medusajs/framework/zod"
+import { PackageFields, sizeTogether } from "../../../lib/package-size"
 
 // Every list is paginated: 20 by default, 50 at most.
 export const SellerListQuery = z
@@ -16,6 +17,9 @@ export const SellerNotificationSettings = z
   .strict()
 
 export type SellerNotificationSettingsType = z.infer<typeof SellerNotificationSettings>
+
+// Working days, cut-off, packing time, holidays and vacation (board #116)
+export { SaveDispatchSettings as SellerDispatchSettings, type SaveDispatchSettingsType as SellerDispatchSettingsType } from "../../../lib/dispatch"
 
 // Email confirmation code (board #201)
 export const SellerEmailVerify = z.object({ code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code.") }).strict()
@@ -47,8 +51,11 @@ const SellerVariant = z
     options: z.record(z.string().max(40), z.string().max(40)),
     price: PRICE,
     quantity: QTY,
+    // Packed weight (g) and size (cm), #207
+    ...PackageFields,
   })
   .strict()
+  .superRefine(sizeTogether)
 
 export const SellerCreateProduct = z
   .object({
@@ -98,8 +105,10 @@ export const SellerUpdateVariant = z
     price: PRICE.optional(),
     quantity: QTY.optional(),
     sku: SKU.optional(),
+    ...PackageFields,
   })
   .strict()
+  .superRefine(sizeTogether)
   .refine((b) => Object.keys(b).length > 0, "Nothing to change.")
 
 export type SellerCreateProductType = z.infer<typeof SellerCreateProduct>

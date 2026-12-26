@@ -447,6 +447,38 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "dispatch_by": {
+          "name": "dispatch_by",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "accept_by": {
+          "name": "accept_by",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "return_window_days": {
           "name": "return_window_days",
           "type": "integer",
@@ -710,6 +742,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_order_terms_seller_id\" ON \"order_terms\" (\"seller_id\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_order_terms_accept_by",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_order_terms_accept_by\" ON \"order_terms\" (\"accept_by\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "order_terms_pkey",

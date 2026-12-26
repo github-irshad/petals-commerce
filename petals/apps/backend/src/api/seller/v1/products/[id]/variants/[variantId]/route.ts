@@ -2,14 +2,15 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { feePreview } from "../../../../../../../lib/fee-preview"
 import { priceChangedTooMuch, type PriceSnapshot } from "../../../../../../../lib/listing"
+import { packageOf } from "../../../../../../../lib/package-size"
 import { getSellerContext } from "../../../../../../../lib/seller-context"
 import { ensureSellerStockLocation } from "../../../../../../../lib/seller-stock-location"
 import { assertSellerOwnsProduct, updateSellerVariantWorkflow } from "../../../../../../../workflows/seller-product"
 import type { SellerUpdateVariantType } from "../../../../validators"
 
 /**
- * POST /seller/v1/products/:id/variants/:variantId: price, SKU or stock (#28,
- * edited in place from the products table, #108). A price move over 30% on
+ * POST /seller/v1/products/:id/variants/:variantId: price, SKU, stock or
+ * package weight and size (#28, #207, edited in place from the products table, #108). A price move over 30% on
  * a live product sends it back to review (listing-guard); `back_to_review`
  * says so straight away so the table can show it.
  */
@@ -43,6 +44,7 @@ export async function POST(req: AuthenticatedMedusaRequest<SellerUpdateVariantTy
       id: req.params.variantId,
       ...(body.price !== undefined ? { price: body.price, ...feePreview(body.price) } : {}),
       ...(body.quantity !== undefined ? { stock: body.quantity } : {}),
+      ...packageOf(body),
     },
     back_to_review: backToReview,
   })

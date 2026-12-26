@@ -76,7 +76,7 @@
           "Delivery"
         ],
         "summary": "The bag's delivery per seller package (#40, #88)",
-        "description": "One package per seller: zone, weight, charge and arrival dates, and the total that the calculated 'Standard delivery' shipping option charges (Medusa's /store/shipping-options and /store/carts/:id/shipping-methods use the same server-side quote, so nothing the shopper sends changes the price). Packages are listed even before there is an address (seller name and city, the lines in each, brand and whether each line is returnable), with reason no_address and no price. Query pincode prices a bag that has no address yet (e.g. the PIN code checked on a product page); the cart's own address always wins. Not deliverable: reason no_address (no Indian delivery address or PIN code yet), empty, not_serviced (a PIN code we don't deliver to) or too_heavy; total is 0 and the shipping method is dropped from the cart. Anyone holding the cart id, like Medusa's cart routes, except a cart that belongs to a shopper is shown only to that shopper. Requires a publishable key; the cart must be in its sales channel. 60 a minute per visitor.",
+        "description": "One package per seller: zone, weight, charge and arrival dates, and the total that the calculated 'Standard delivery' shipping option charges (Medusa's /store/shipping-options and /store/carts/:id/shipping-methods use the same server-side quote, so nothing the shopper sends changes the price). Packages are listed even before there is an address (seller name and city, the lines in each, brand and whether each line is returnable), with reason no_address and no price. Query pincode prices a bag that has no address yet (e.g. the PIN code checked on a product page); the cart's own address always wins. Not deliverable: reason no_address (no Indian delivery address or PIN code yet), empty, not_serviced (a PIN code we don't deliver to) or too_heavy or seller_away (a seller is on vacation; back_on is their first day back, #116); total is 0 and the shipping method is dropped from the cart. Anyone holding the cart id, like Medusa's cart routes, except a cart that belongs to a shopper is shown only to that shopper. Requires a publishable key; the cart must be in its sales channel. 60 a minute per visitor.",
         "operationId": "storeGetCartDelivery",
         "parameters": [
           {
@@ -124,7 +124,8 @@
                             "no_address",
                             "empty",
                             "not_serviced",
-                            "too_heavy"
+                            "too_heavy",
+                            "seller_away"
                           ]
                         },
                         "total": {
@@ -219,8 +220,18 @@
                                 "enum": [
                                   "no_address",
                                   "not_serviced",
-                                  "too_heavy"
+                                  "too_heavy",
+                                  "seller_away"
                                 ]
+                              },
+                              "back_on": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "dispatch_by": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "When the seller must dispatch by if ordered now (#116)."
                               }
                             }
                           }
@@ -904,7 +915,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Seller id (sel_\u2026)"
+            "description": "Seller id (sel_…)"
           }
         ]
       }
@@ -1049,7 +1060,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Seller id (sel_\u2026)"
+            "description": "Seller id (sel_…)"
           }
         ],
         "requestBody": {
@@ -1204,6 +1215,30 @@
                                 "you_get": {
                                   "type": "number",
                                   "nullable": true
+                                },
+                                "weight": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Packed weight in grams."
+                                },
+                                "length": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Packed length in cm."
+                                },
+                                "width": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Packed width in cm."
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Packed height in cm."
+                                },
+                                "package_missing": {
+                                  "type": "boolean",
+                                  "description": "True when the packed weight or size isn't complete (#207)."
                                 }
                               }
                             }
@@ -1293,7 +1328,7 @@
             "description": "Start position."
           }
         ],
-        "description": "Own products only. Status tab, name or SKU search, paginated (max 50). Each variant has its base INR price, MRP, stock at the seller's location and a fee preview (12% + \u20b920, plus 18% GST on fees; PRD \u00a75) until the commission engine (#119). `tabs` counts every status for the same search."
+        "description": "Own products only. Status tab, name or SKU search, paginated (max 50). Each variant has its base INR price, MRP, stock at the seller's location and a fee preview (12% + ₹20, plus 18% GST on fees; PRD §5) until the commission engine (#119). `tabs` counts every status for the same search."
       },
       "post": {
         "summary": "Create a draft product with variants, prices and stock",
@@ -1305,7 +1340,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "Stock is kept at the seller's own stock location (made from the pickup address on first use). The product is a draft until it is sent for review and approved (#104). Every variant must use the option values given; no two variants may share the same options.",
+        "description": "Stock is kept at the seller's own stock location (made from the pickup address on first use). The product is a draft until it is sent for review and approved (#104). Every variant must use the option values given; no two variants may share the same options. Packed weight (g) and size (cm) are optional when saving; delivery uses them, and variants without them are flagged to the seller (#207).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1393,12 +1428,36 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 1000000,
-                          "description": "\u20b9, GST included"
+                          "description": "₹, GST included"
                         },
                         "quantity": {
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 100000
+                        },
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 30000,
+                          "description": "Packed weight of one item, in grams (#207)."
+                        },
+                        "length": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 200,
+                          "description": "Packed length in cm. Length, width and height go together."
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 200,
+                          "description": "Packed width in cm."
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 200,
+                          "description": "Packed height in cm."
                         }
                       }
                     }
@@ -1505,7 +1564,7 @@
             "description": "Product id"
           }
         ],
-        "description": "Another seller's product is 404, never 403."
+        "description": "Another seller's product is 404, never 403. Each variant includes its packed weight (g) and length, width and height (cm)."
       },
       "post": {
         "summary": "Change a product's name, subtitle, description or category",
@@ -2330,7 +2389,7 @@
             "adminSession": []
           }
         ],
-        "description": "Adds an append-only check row. Documents need subject_id (a current document of this seller) and become accepted/rejected; a verified email sets the owner's email_verified_at. Moves submitted \u2192 in_review. Rejections need notes, which the seller sees.",
+        "description": "Adds an append-only check row. Documents need subject_id (a current document of this seller) and become accepted/rejected; a verified email sets the owner's email_verified_at. Moves submitted → in_review. Rejections need notes, which the seller sees.",
         "parameters": [
           {
             "name": "id",
@@ -2474,7 +2533,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "draft, sent_back or inactive \u2192 pending. The seller account must be approved. Another seller's product is a 404.",
+        "description": "draft, sent_back or inactive → pending. The seller account must be approved. Another seller's product is a 404.",
         "parameters": [
           {
             "name": "id",
@@ -2532,7 +2591,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "live or pending \u2192 inactive.",
+        "description": "live or pending → inactive.",
         "parameters": [
           {
             "name": "id",
@@ -2725,7 +2784,7 @@
             "adminSession": []
           }
         ],
-        "description": "approve: pending \u2192 live (prices recorded). send_back: pending or live \u2192 sent_back, reason required and shown to the seller. deactivate: live or pending \u2192 inactive.",
+        "description": "approve: pending → live (prices recorded). send_back: pending or live → sent_back, reason required and shown to the seller. deactivate: live or pending → inactive.",
         "parameters": [
           {
             "name": "id",
@@ -3285,7 +3344,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "Owner only. version must be the one in force. Records signer, typed name, time, IP, user agent and the text's SHA-256. If the seller is draft or needs_changes and steps 1\u20134 are done, the status moves to submitted.",
+        "description": "Owner only. version must be the one in force. Records signer, typed name, time, IP, user agent and the text's SHA-256. If the seller is draft or needs_changes and steps 1–4 are done, the status moves to submitted.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3553,7 +3612,7 @@
     },
     "/seller/v1/products/{id}/variants/{variantId}": {
       "post": {
-        "summary": "Change a variant's price, SKU or stock",
+        "summary": "Change a variant's price, SKU, stock or package size",
         "tags": [
           "Seller Centre"
         ],
@@ -3562,7 +3621,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "A price move over 30% on a live product sends it back to review.",
+        "description": "A price move over 30% on a live product sends it back to review. Packed weight and size (#207) save without a new review; like price and SKU they can't change while the product waits for review.",
         "parameters": [
           {
             "name": "id",
@@ -3599,6 +3658,30 @@
                   "quantity": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "weight": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30000,
+                    "description": "Packed weight of one item, in grams (#207)."
+                  },
+                  "length": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Packed length in cm. Length, width and height go together."
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Packed width in cm."
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Packed height in cm."
                   }
                 }
               }
@@ -3630,6 +3713,18 @@
                         },
                         "you_get": {
                           "type": "number"
+                        },
+                        "weight": {
+                          "type": "integer"
+                        },
+                        "length": {
+                          "type": "integer"
+                        },
+                        "width": {
+                          "type": "integer"
+                        },
+                        "height": {
+                          "type": "integer"
                         }
                       }
                     },
@@ -3842,7 +3937,7 @@
                       "type": "integer",
                       "minimum": 1
                     },
-                    "description": "{ variant_id: MRP in \u20b9 }; never below the selling price"
+                    "description": "{ variant_id: MRP in ₹ }; never below the selling price"
                   },
                   "consumer_care": {
                     "type": "object",
@@ -4132,7 +4227,7 @@
                       "type": "integer",
                       "minimum": 1
                     },
-                    "description": "{ variant_id: MRP in \u20b9 }; never below the selling price"
+                    "description": "{ variant_id: MRP in ₹ }; never below the selling price"
                   },
                   "consumer_care": {
                     "type": "object",
@@ -4241,7 +4336,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "Multipart field `files`, up to 8 per request and 10 per product, 10 MB each. JPG, PNG, WebP or AVIF, checked by their bytes; each is re-encoded to WebP (metadata dropped, fitted to 2000\u00d72500, at least 600 px on the longer side) and stored under a generated name. SVG is refused. Locked while under review; a live product goes back to review.",
+        "description": "Multipart field `files`, up to 8 per request and 10 per product, 10 MB each. JPG, PNG, WebP or AVIF, checked by their bytes; each is re-encoded to WebP (metadata dropped, fitted to 2000×2500, at least 600 px on the longer side) and stored under a generated name. SVG is refused. Locked while under review; a live product goes back to review.",
         "parameters": [
           {
             "name": "id",
@@ -4758,8 +4853,9 @@
                         },
                         "ships_in_days": {
                           "type": "integer",
-                          "minimum": 1,
-                          "maximum": 15
+                          "minimum": 0,
+                          "maximum": 15,
+                          "description": "The slower of the product's days and the seller's packing time (#116); 0 is the same day."
                         }
                       }
                     },
@@ -4773,6 +4869,14 @@
                         "city": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "away_until": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date",
+                          "description": "First day back while the seller is on vacation."
                         }
                       }
                     },
@@ -4781,7 +4885,7 @@
                       "additionalProperties": {
                         "type": "integer"
                       },
-                      "description": "variant id \u2192 units left"
+                      "description": "variant id → units left"
                     },
                     "pairs_with": {
                       "type": "array",
@@ -5009,7 +5113,7 @@
           "Delivery"
         ],
         "summary": "Check delivery to a PIN code (#87)",
-        "description": "The product page's 'Check delivery'. Whether one of this product (its heaviest variant) can reach the PIN code, and the earliest and latest arrival dates: the seller's ships-in days, then the zone's transit days (working days Monday to Saturday, India time). Zone comes from the seller's pickup PIN code and the delivery PIN code (local, regional, national, special areas); rules are the brand's delivery charges in admin. Published products in the key's sales channels only. Requires a publishable key. 30 a minute per visitor.",
+        "description": "The product page's 'Check delivery'. Whether one of this product (its heaviest variant) can reach the PIN code, and the earliest and latest arrival dates: the seller's dispatch day (working days, cut-off, packing time and holidays, #116), then the zone's transit days (working days Monday to Saturday, India time). Zone comes from the seller's pickup PIN code and the delivery PIN code (local, regional, national, special areas); rules are the brand's delivery charges in admin. Published products in the key's sales channels only. Requires a publishable key. 30 a minute per visitor.",
         "operationId": "storeCheckProductDelivery",
         "parameters": [
           {
@@ -5087,8 +5191,13 @@
                           "type": "string",
                           "enum": [
                             "not_serviced",
-                            "too_heavy"
+                            "too_heavy",
+                            "seller_away"
                           ]
+                        },
+                        "back_on": {
+                          "type": "string",
+                          "format": "date"
                         }
                       }
                     }
@@ -5802,7 +5911,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Category id (pcat_\u2026)."
+            "description": "Category id (pcat_…)."
           },
           {
             "name": "q",
@@ -5823,7 +5932,7 @@
               "type": "integer",
               "minimum": 0
             },
-            "description": "\u20b9, inclusive."
+            "description": "₹, inclusive."
           },
           {
             "name": "max_price",
@@ -5833,7 +5942,7 @@
               "type": "integer",
               "minimum": 0
             },
-            "description": "\u20b9, inclusive."
+            "description": "₹, inclusive."
           },
           {
             "name": "mikes_pick",
@@ -5975,12 +6084,12 @@
                           "price": {
                             "type": "number",
                             "nullable": true,
-                            "description": "\u20b9, lowest current price across variants (sale price when on sale)."
+                            "description": "₹, lowest current price across variants (sale price when on sale)."
                           },
                           "original_price": {
                             "type": "number",
                             "nullable": true,
-                            "description": "\u20b9, lowest regular price, only when higher than price."
+                            "description": "₹, lowest regular price, only when higher than price."
                           },
                           "brand": {
                             "type": "string",
@@ -6036,7 +6145,7 @@
           "Seller Centre"
         ],
         "summary": "Seller Centre home (#107)",
-        "description": "Approved sellers only (approved, restricted, paused). The seller's own product counts by review status and what needs them: an updated agreement to sign, listings Mike sent back, live variants with 3 or fewer in stock at their location, drafts not sent for review. orders, returns, next_payout and standards are null until those sprints ship.",
+        "description": "Approved sellers only (approved, restricted, paused). The seller's own product counts by review status and what needs them: an updated agreement to sign, new orders to accept, orders to ship, listings Mike sent back, live variants with 3 or fewer in stock at their location, live products with no packed weight or size (#207), drafts not sent for review. orders counts their orders per queue tab (#113). returns, next_payout and standards are null until those sprints ship.",
         "operationId": "sellerGetDashboard",
         "security": [
           {
@@ -6101,8 +6210,11 @@
                                 "type": "string",
                                 "enum": [
                                   "agreement",
+                                  "new_orders",
+                                  "to_ship",
                                   "sent_back",
                                   "low_stock",
+                                  "package_size",
                                   "drafts"
                                 ]
                               },
@@ -6122,7 +6234,7 @@
                           }
                         },
                         "orders": {
-                          "nullable": true
+                          "$ref": "#/components/schemas/SellerOrderCounts"
                         },
                         "returns": {
                           "nullable": true
@@ -6145,6 +6257,245 @@
           },
           "403": {
             "description": "Seller not approved yet, suspended, or email not confirmed."
+          }
+        }
+      }
+    },
+    "/seller/v1/orders": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "The seller's order queue (#113)",
+        "operationId": "sellerListOrders",
+        "description": "The signed-in seller's own orders, one tab at a time, with the count of every tab. New orders come soonest accept_by first, orders to pack soonest dispatch_by first, the rest newest first.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tab",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "to_pack",
+                "ready_to_ship",
+                "shipped",
+                "returns",
+                "cancelled"
+              ],
+              "default": "new"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Orders",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SellerOrder"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "counts": {
+                      "$ref": "#/components/schemas/SellerOrderCounts"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown tab or page size."
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          }
+        }
+      }
+    },
+    "/seller/v1/orders/{id}/accept": {
+      "post": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Accept a new order (#113)",
+        "operationId": "sellerAcceptOrder",
+        "description": "placed → accepted. Accepting twice is harmless. A late accept works until the order is cancelled.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The order now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "order": {
+                      "$ref": "#/components/schemas/SellerOrder"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cancelled, or already packed or shipped."
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          },
+          "404": {
+            "description": "Not this seller's order."
+          },
+          "429": {
+            "description": "Too many tries."
+          }
+        }
+      }
+    },
+    "/seller/v1/orders/{id}/decline": {
+      "post": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Can't fulfil an order (#113)",
+        "operationId": "sellerDeclineOrder",
+        "description": "Cancels a placed or accepted order: stock released, the package's share refunded in full, the shopper told with the reason. The note is only for our team.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "out_of_stock",
+                      "damaged_stock",
+                      "cannot_ship_in_time",
+                      "listing_error",
+                      "other"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "Required when reason is other."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The order now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "order": {
+                      "$ref": "#/components/schemas/SellerOrder"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No reason, or already packed, shipped or cancelled."
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          },
+          "404": {
+            "description": "Not this seller's order."
+          },
+          "429": {
+            "description": "Too many tries."
           }
         }
       }
@@ -7240,7 +7591,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "The header row for the category's bulk upload: product columns, its option columns (size, colour\u2026), variant columns, its attribute columns and the legal label columns. Cells that a spreadsheet could run as formulas are escaped. With format=json, the columns and the attribute rules instead.",
+        "description": "The header row for the category's bulk upload: product columns, its option columns (size, colour…), variant columns (sku, price, mrp, stock and the optional weight_g, length_cm, width_cm, height_cm), its attribute columns and the legal label columns. Cells that a spreadsheet could run as formulas are escaped. With format=json, the columns and the attribute rules instead.",
         "parameters": [
           {
             "name": "category_id",
@@ -8688,7 +9039,7 @@
                 "properties": {
                   "phone": {
                     "type": "string",
-                    "description": "Indian mobile number: 10 digits starting 6\u20139, with or without +91 or 0. Stored as +91XXXXXXXXXX."
+                    "description": "Indian mobile number: 10 digits starting 6–9, with or without +91 or 0. Stored as +91XXXXXXXXXX."
                   }
                 }
               }
@@ -8748,7 +9099,7 @@
                 "properties": {
                   "phone": {
                     "type": "string",
-                    "description": "Indian mobile number: 10 digits starting 6\u20139, with or without +91 or 0. Stored as +91XXXXXXXXXX."
+                    "description": "Indian mobile number: 10 digits starting 6–9, with or without +91 or 0. Stored as +91XXXXXXXXXX."
                   },
                   "code": {
                     "type": "string",
@@ -10034,7 +10385,7 @@
           "Store"
         ],
         "summary": "Your orders (#181)",
-        "description": "The signed-in shopper's own orders, newest first: one per checkout (the order group, SBM-1001) with each seller package's status. Package status comes from Medusa's own fields until seller accept, courier events, returns and cancellation are built: cancelled, return requested/returned, delivered, shipped, packed, else placed. Tabs: in_progress (any package not yet delivered), delivered (every package that wasn't cancelled is delivered), returns (any package with a return). counts gives each tab's total. Medusa's /store/orders lists each seller order separately; the storefront uses this. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles \u00a71); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles \u00a76, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable).",
+        "description": "The signed-in shopper's own orders, newest first: one per checkout (the order group, SBM-1001) with each seller package's status. Package status comes from Medusa's own fields until seller accept, courier events, returns and cancellation are built: cancelled, return requested/returned, delivered, shipped, packed, else placed. Tabs: in_progress (any package not yet delivered), delivered (every package that wasn't cancelled is delivered), returns (any package with a return). counts gives each tab's total. Medusa's /store/orders lists each seller order separately; the storefront uses this. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles §6, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable).",
         "operationId": "storeListMyOrders",
         "security": [
           {
@@ -10107,7 +10458,7 @@
                               "cancelled",
                               "partially_cancelled"
                             ],
-                            "description": "Worked out from the packages (lifecycles \u00a71, #44)."
+                            "description": "Worked out from the packages (lifecycles §1, #44)."
                           },
                           "status_label": {
                             "type": "string",
@@ -10144,6 +10495,7 @@
                                   "type": "string",
                                   "enum": [
                                     "placed",
+                                    "accepted",
                                     "packed",
                                     "shipped",
                                     "delivered",
@@ -10252,7 +10604,7 @@
           "Store"
         ],
         "summary": "One of your orders (#182)",
-        "description": "One checkout for its owner, package by package: status and timeline (Ordered, Packed by seller, Shipped, Delivered; or Ordered, Cancelled), tracking number and https tracking link once Medusa has a shipment label, items with whether they can be returned (product returnable and the order's return window from its order terms), the delivery address and the payment (items, delivery, COD fee shown apart, discount, total; method cod or online). id is the order Medusa placed from the bag, as in the orders list and the confirmation. Someone else's order, or a seller order's own id, is 404. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles \u00a71); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles \u00a76, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable). Courier steps (#91): once our team marks a package shipped, status and timeline follow its shipment (out_for_delivery, delivery_failed with the reason in the shopper's words, rto, rto_delivered, lost_or_damaged), and tracking carries the courier name, AWB and https link.",
+        "description": "One checkout for its owner, package by package: status and timeline (Ordered, Packed by seller, Shipped, Delivered; or Ordered, Cancelled), tracking number and https tracking link once Medusa has a shipment label, items with whether they can be returned (product returnable and the order's return window from its order terms), the delivery address and the payment (items, delivery, COD fee shown apart, discount, total; method cod or online). id is the order Medusa placed from the bag, as in the orders list and the confirmation. Someone else's order, or a seller order's own id, is 404. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles §6, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable). Courier steps (#91): once our team marks a package shipped, status and timeline follow its shipment (out_for_delivery, delivery_failed with the reason in the shopper's words, rto, rto_delivered, lost_or_damaged), and tracking carries the courier name, AWB and https link.",
         "operationId": "storeGetMyOrder",
         "security": [
           {
@@ -10297,7 +10649,7 @@
                             "cancelled",
                             "partially_cancelled"
                           ],
-                          "description": "Worked out from the packages (lifecycles \u00a71, #44)."
+                          "description": "Worked out from the packages (lifecycles §1, #44)."
                         },
                         "status_label": {
                           "type": "string",
@@ -10381,6 +10733,7 @@
                                 "type": "string",
                                 "enum": [
                                   "placed",
+                                  "accepted",
                                   "packed",
                                   "shipped",
                                   "delivered",
@@ -10435,6 +10788,7 @@
                                       "type": "string",
                                       "enum": [
                                         "placed",
+                                        "accepted",
                                         "packed",
                                         "shipped",
                                         "delivered",
@@ -10953,7 +11307,7 @@
             "adminSession": []
           }
         ],
-        "description": "Moves (docs/lifecycles.md \u00a712): new \u2192 acknowledged, new or acknowledged \u2192 resolved. Resolving needs a resolution note (given now or before). A resolved ticket can't move and its resolution note can't change. admin_note is internal.",
+        "description": "Moves (docs/lifecycles.md §12): new → acknowledged, new or acknowledged → resolved. Resolving needs a resolution note (given now or before). A resolved ticket can't move and its resolution note can't change. admin_note is internal.",
         "parameters": [
           {
             "name": "id",
@@ -11505,7 +11859,7 @@
         ],
         "summary": "Cancel a package (#44)",
         "operationId": "storeCancelPackage",
-        "description": "lifecycles \u00a74. id is the checkout order (as in the orders list), packageId one of its packages (seller orders). Placed: cancelled at once; online payments get the package's full share of the payment back to the original method (idempotent refund on the checkout payment, capped by the package's payment allocation), COD needs no refund. Packed and not picked up: recorded as a request the team decides (cancellation = requested). Shipped or later, already cancelled, or already asked: 400 with a message for the shopper. Not the shopper's: 404. 10 a minute.",
+        "description": "lifecycles §4. id is the checkout order (as in the orders list), packageId one of its packages (seller orders). Placed: cancelled at once; online payments get the package's full share of the payment back to the original method (idempotent refund on the checkout payment, capped by the package's payment allocation), COD needs no refund. Packed and not picked up: recorded as a request the team decides (cancellation = requested). Shipped or later, already cancelled, or already asked: 400 with a message for the shopper. Not the shopper's: 404. 10 a minute.",
         "security": [
           {
             "publishableKey": [],
@@ -11723,7 +12077,9 @@
                                 "type": "string",
                                 "enum": [
                                   "shopper",
-                                  "admin"
+                                  "admin",
+                                  "seller",
+                                  "system"
                                 ]
                               },
                               "decision_note": {
@@ -12045,7 +12401,9 @@
                             "type": "string",
                             "enum": [
                               "shopper",
-                              "admin"
+                              "admin",
+                              "seller",
+                              "system"
                             ]
                           },
                           "decision_note": {
@@ -13187,7 +13545,7 @@
         ],
         "summary": "Move a return one step (#45)",
         "operationId": "adminMoveReturn",
-        "description": "lifecycles \u00a76, our team until courier events (#91) and seller review (#127): requested \u2192 approved / team_review / rejected; team_review \u2192 approved / rejected; approved \u2192 pickup_scheduled / cancelled; pickup_scheduled \u2192 picked_up / cancelled; picked_up \u2192 received (Medusa receives the items); received \u2192 accepted / claim_raised (refund: online at once on the checkout payment, idempotent, capped by the package's share; COD as pending_payout); rejected \u2192 closed. Rejected, claim_raised, closed and cancelled need a note. Other moves: 400.",
+        "description": "lifecycles §6, our team until courier events (#91) and seller review (#127): requested → approved / team_review / rejected; team_review → approved / rejected; approved → pickup_scheduled / cancelled; pickup_scheduled → picked_up / cancelled; picked_up → received (Medusa receives the items); received → accepted / claim_raised (refund: online at once on the checkout payment, idempotent, capped by the package's share; COD as pending_payout); rejected → closed. Rejected, claim_raised, closed and cancelled need a note. Other moves: 400.",
         "security": [
           {
             "adminBearer": []
@@ -13554,7 +13912,7 @@
         ],
         "summary": "A package's shipment and delivery events (#91)",
         "operationId": "adminGetPackageShipment",
-        "description": "Courier, AWB, tracking link and package status, its normalised delivery events (newest first, raw provider code kept) and the steps our team can take now (docs/lifecycles.md \u00a72). An ungrouped order or a multi-seller checkout record is 404.",
+        "description": "Courier, AWB, tracking link and package status, its normalised delivery events (newest first, raw provider code kept) and the steps our team can take now (docs/lifecycles.md §2). An ungrouped order or a multi-seller checkout record is 404.",
         "security": [
           {
             "adminBearer": []
@@ -14069,7 +14427,7 @@
         ],
         "summary": "Record the next delivery step by hand (#91)",
         "operationId": "adminRecordShipmentStep",
-        "description": "Out for delivery, delivered (marks the Medusa fulfilment delivered: delivered email), a failed attempt (NDR, reason required), RTO, back with the seller, lost or damaged. Only the moves in docs/lifecycles.md \u00a72 are allowed; anything else, or a package not shipped yet, is 400. Medusa's own mark-shipped and mark-delivered admin routes are refused on grouped orders.",
+        "description": "Out for delivery, delivered (marks the Medusa fulfilment delivered: delivered email), a failed attempt (NDR, reason required), RTO, back with the seller, lost or damaged. Only the moves in docs/lifecycles.md §2 are allowed; anything else, or a package not shipped yet, is 400. Medusa's own mark-shipped and mark-delivered admin routes are refused on grouped orders.",
         "security": [
           {
             "adminBearer": []
@@ -15498,6 +15856,313 @@
           }
         }
       }
+    },
+    "/seller/v1/settings/dispatch": {
+      "get": {
+        "summary": "When the seller works, packs and is away (#116)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "The signed-in seller's own settings, or the defaults (saved false, packing_days null) until they save. platform_holidays are set by the admin.",
+        "responses": {
+          "200": {
+            "description": "Dispatch settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dispatch": {
+                      "type": "object",
+                      "properties": {
+                        "saved": {
+                          "type": "boolean"
+                        },
+                        "working_days": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 7,
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          },
+                          "description": "0 is Sunday."
+                        },
+                        "cut_off": {
+                          "type": "string",
+                          "enum": [
+                            "12:00",
+                            "14:00",
+                            "16:00"
+                          ],
+                          "description": "India time. Orders after this count as the next working day's."
+                        },
+                        "packing_days": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "holidays": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Holiday"
+                          }
+                        },
+                        "vacation": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "from",
+                            "until"
+                          ],
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "until": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "First day back."
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "platform_holidays": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Holiday"
+                      }
+                    },
+                    "default_days": {
+                      "type": "integer"
+                    },
+                    "cut_offs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "can_edit": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "post": {
+        "summary": "Save dispatch settings (owner only)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Saves everything together. Orders already placed keep their deadline. While on vacation the seller's products are hidden and can't be ordered; they return by themselves on the `until` date.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "working_days",
+                  "cut_off",
+                  "packing_days",
+                  "holidays",
+                  "vacation"
+                ],
+                "properties": {
+                  "working_days": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6
+                    },
+                    "description": "0 is Sunday."
+                  },
+                  "cut_off": {
+                    "type": "string",
+                    "enum": [
+                      "12:00",
+                      "14:00",
+                      "16:00"
+                    ],
+                    "description": "India time. Orders after this count as the next working day's."
+                  },
+                  "packing_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "holidays": {
+                    "type": "array",
+                    "maxItems": 40,
+                    "items": {
+                      "$ref": "#/components/schemas/Holiday"
+                    }
+                  },
+                  "vacation": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": false,
+                    "required": [
+                      "from",
+                      "until"
+                    ],
+                    "properties": {
+                      "from": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "until": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "First day back."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dispatch": {
+                      "type": "object",
+                      "properties": {
+                        "saved": {
+                          "type": "boolean"
+                        },
+                        "working_days": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 7,
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          },
+                          "description": "0 is Sunday."
+                        },
+                        "cut_off": {
+                          "type": "string",
+                          "enum": [
+                            "12:00",
+                            "14:00",
+                            "16:00"
+                          ],
+                          "description": "India time. Orders after this count as the next working day's."
+                        },
+                        "packing_days": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "holidays": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Holiday"
+                          }
+                        },
+                        "vacation": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "from",
+                            "until"
+                          ],
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "until": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "First day back."
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "platform_holidays": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Holiday"
+                      }
+                    },
+                    "default_days": {
+                      "type": "integer"
+                    },
+                    "cut_offs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "can_edit": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -15764,6 +16429,33 @@
                     "type": "string"
                   }
                 }
+              },
+              "dispatch_rules": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "required": [
+                  "holidays"
+                ],
+                "description": "Platform holidays (#116): no dispatch deadlines run and couriers don't move on these days. accept_hours is how long sellers have to accept a new order (#113).",
+                "properties": {
+                  "holidays": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "items": {
+                      "$ref": "#/components/schemas/Holiday"
+                    }
+                  },
+                  "accept_hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 24,
+                    "default": 2,
+                    "description": "Working hours a seller has to accept a new order (#113), counted 10:00 to 18:00 India time on their working days. Applies to new orders."
+                  }
+                }
               }
             }
           }
@@ -15903,6 +16595,33 @@
               "null"
             ],
             "description": "An Indian mobile, with or without +91, spaces or dashes; stored as +91 and 10 digits. null hides the link."
+          },
+          "dispatch_rules": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "holidays"
+            ],
+            "description": "Platform holidays (#116): no dispatch deadlines run and couriers don't move on these days. accept_hours is how long sellers have to accept a new order (#113).",
+            "properties": {
+              "holidays": {
+                "type": "array",
+                "maxItems": 60,
+                "items": {
+                  "$ref": "#/components/schemas/Holiday"
+                }
+              },
+              "accept_hours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 24,
+                "default": 2,
+                "description": "Working hours a seller has to accept a new order (#113), counted 10:00 to 18:00 India time on their working days. Applies to new orders."
+              }
+            }
           }
         }
       },
@@ -16495,7 +17214,7 @@
           },
           "account_number": {
             "type": "string",
-            "description": "9\u201318 digits; spaces ignored"
+            "description": "9–18 digits; spaces ignored"
           },
           "confirm_account_number": {
             "type": "string"
@@ -17006,7 +17725,7 @@
           },
           "subject_id": {
             "type": "string",
-            "description": "Document id (sdoc_\u2026); required for type document"
+            "description": "Document id (sdoc_…); required for type document"
           },
           "status": {
             "type": "string",
@@ -17727,6 +18446,217 @@
                 "format": "date-time"
               }
             }
+          }
+        }
+      },
+      "Holiday": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "name"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
+      "SellerOrderCounts": {
+        "type": "object",
+        "description": "The seller's orders per tab.",
+        "required": [
+          "new",
+          "to_pack",
+          "ready_to_ship",
+          "shipped",
+          "returns",
+          "cancelled"
+        ],
+        "properties": {
+          "new": {
+            "type": "integer"
+          },
+          "to_pack": {
+            "type": "integer"
+          },
+          "ready_to_ship": {
+            "type": "integer"
+          },
+          "shipped": {
+            "type": "integer"
+          },
+          "returns": {
+            "type": "integer"
+          },
+          "cancelled": {
+            "type": "integer"
+          }
+        }
+      },
+      "SellerOrder": {
+        "type": "object",
+        "description": "One package (seller order) as its seller sees it. Never the shopper's phone, email, last name or street address.",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "example": "SBM-1001"
+          },
+          "placed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "placed",
+              "accepted",
+              "packed",
+              "shipped",
+              "out_for_delivery",
+              "delivered",
+              "delivery_failed",
+              "rto",
+              "rto_delivered",
+              "lost_or_damaged",
+              "return_requested",
+              "returned",
+              "cancelled"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "accept_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "While placed: cancelled and refunded if not accepted by then. null for orders placed before accept times existed."
+          },
+          "dispatch_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Until it ships (#116)."
+          },
+          "late": {
+            "type": "boolean",
+            "description": "Past dispatch_by and not shipped."
+          },
+          "shipped_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "customer": {
+            "type": "object",
+            "properties": {
+              "first_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "city": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "postal_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "cod": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "number"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sku": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "thumbnail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "cancellation": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "by": {
+                "type": "string",
+                "enum": [
+                  "shopper",
+                  "admin",
+                  "seller",
+                  "system"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          "can_accept": {
+            "type": "boolean"
+          },
+          "can_decline": {
+            "type": "boolean"
           }
         }
       }

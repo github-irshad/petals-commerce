@@ -1,4 +1,4 @@
-import { addWorkingDays, arrivalWindow, isoDate, todayInIndia } from "../delivery/dates"
+import { arrivalWindow, isoDate, todayInIndia } from "../delivery/dates"
 import { manualDeliveryProvider, packageWeight } from "../delivery/provider"
 import { DEFAULT_SHIPPING_RULES as R, parseShippingRules, ShippingRules } from "../delivery/rules"
 import { isServiceable, zoneFor } from "../delivery/zones"
@@ -68,8 +68,6 @@ describe("arrival dates", () => {
   it("counts working days Monday to Saturday in India time", () => {
     // 19:00 UTC Saturday is already Sunday in India
     expect(isoDate(todayInIndia(new Date("2026-12-19T19:00:00Z")))).toBe("2026-12-20")
-    // Saturday + 1 working day skips Sunday
-    expect(isoDate(addWorkingDays(new Date("2026-12-19T00:00:00Z"), 1))).toBe("2026-12-21")
     // Friday 18 Dec: ships in 3 → Tue 22; +3..6 → Fri 25 .. Tue 29
     expect(arrivalWindow(3, 3, 6, new Date("2026-12-18T06:00:00Z"))).toEqual({ arrives_from: "2026-12-25", arrives_to: "2026-12-29" })
   })

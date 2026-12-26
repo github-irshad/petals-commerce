@@ -113,9 +113,11 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
   const states = await sellerStatesForProducts(container, items.map((i) => i.product_id))
   const sellerGroups = groupLinesBySeller(items as (Row & { id: string })[], (pid) => (pid ? states.get(pid) : undefined) ?? { seller_id: null, state: null })
   const total = Number(order.total)
+  const placedAt = new Date(order.created_at ?? Date.now())
   let quote: CartDeliveryQuote | null = null
   try {
-    quote = await cartDeliveryQuote(container, cartId)
+    // Dated from when the order was placed, so a late split keeps the shopper's promise and the seller's deadline.
+    quote = await cartDeliveryQuote(container, cartId, placedAt, { placed: true })
   } catch {
     quote = null
   }
@@ -128,7 +130,7 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
     total,
   })
   const terms = (orders: { order_id: string; seller_id: string | null }[]) =>
-    writeOrderTerms(container, { group_id: group.id, sales_channel_id: order.sales_channel_id ?? null, placed_at: new Date(order.created_at ?? Date.now()), cod, quote, orders })
+    writeOrderTerms(container, { group_id: group.id, sales_channel_id: order.sales_channel_id ?? null, placed_at: placedAt, cod, quote, orders })
   // What has been done so far, so a failure part-way is undone before it is rethrown
   // (Medusa does not run the failing step's own compensation).
   const progress: PlacedGroup = { group_id: group.id, placed_order_id: order.id, seller_order_ids: [], links: [], checkout_order: null, moved_reservations: null }

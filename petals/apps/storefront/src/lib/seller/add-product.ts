@@ -1,5 +1,6 @@
 "use server"
 
+import type { PackageNumbers } from "./package-size"
 import { backend, getSellerToken } from "./session"
 
 /*
@@ -17,7 +18,7 @@ export type NewProduct = {
   hs_code?: string
   pick_note?: string
   axes: string[]
-  variants: { values: string[]; sku?: string; price: number; mrp: number; quantity: number }[]
+  variants: { values: string[]; sku?: string; price: number; mrp: number; quantity: number; size?: PackageNumbers }[]
   attributes: Record<string, string | number | boolean | string[]>
   declaration: {
     generic_name: string
@@ -31,6 +32,10 @@ export type NewProduct = {
 
 export type SaveResult = { ok: boolean; productId?: string; message?: string; sessionExpired?: boolean; partial?: boolean }
 
+const sizeOf = (s: PackageNumbers = {}) => ({
+  ...(s.weight ? { weight: s.weight } : {}),
+  ...(s.length && s.width && s.height ? { length: s.length, width: s.width, height: s.height } : {}),
+})
 const clean = (s: string | undefined, max: number) => (s ?? "").trim().slice(0, max)
 
 export async function createProductDraft(input: NewProduct): Promise<SaveResult> {
@@ -48,6 +53,7 @@ export async function createProductDraft(input: NewProduct): Promise<SaveResult>
     options: Object.fromEntries(input.axes.map((a, i) => [a, v.values[i]])),
     price: v.price,
     quantity: v.quantity,
+    ...sizeOf(v.size),
   }))
   const options = input.axes.map((a, i) => ({ title: a, values: Array.from(new Set(input.variants.map((v) => v.values[i]))) }))
 

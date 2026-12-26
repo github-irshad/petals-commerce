@@ -1,5 +1,6 @@
 "use server"
 
+import { PACKAGE_FIELDS, readPackage, type PackageText } from "./package-size"
 import { backend, getSellerToken } from "./session"
 
 /*
@@ -36,6 +37,18 @@ export async function editVariant(input: { productId: string; variantId: string;
   )
   if (!res.ok) return { ok: false, sessionExpired: res.status === 401, message: res.message }
   return { ok: true, variant: res.data.variant, backToReview: res.data.back_to_review }
+}
+
+/** Saves a variant's packed weight and size (#207). */
+export async function savePackage(input: { productId: string; variantId: string; size: PackageText }): Promise<{ ok: boolean; message?: string; sessionExpired?: boolean }> {
+  if (!ID.test(input.productId) || !ID.test(input.variantId)) return { ok: false, message: "This product couldn't be found." }
+  const { values, errors } = readPackage(input.size, true)
+  const wrong = PACKAGE_FIELDS.find((k) => errors[k])
+  if (wrong) return { ok: false, message: errors[wrong] }
+  const token = await getSellerToken()
+  if (!token) return { ok: false, sessionExpired: true, message: "Your session has ended. Please sign in again." }
+  const res = await backend(`/seller/v1/products/${input.productId}/variants/${input.variantId}`, { token, body: values })
+  return res.ok ? { ok: true } : { ok: false, sessionExpired: res.status === 401, message: res.message }
 }
 
 /** Send for review (draft, sent back, inactive) or take off sale (live, pending). */

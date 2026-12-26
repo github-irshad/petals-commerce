@@ -65,7 +65,8 @@ export async function listCategoryFilters(categoryId: string): Promise<CategoryF
 export type ProductExtras = {
   curation: { is_mikes_pick: boolean; why_picked: string | null; size_fit_note: string | null; size_guide: { columns: string[]; rows: string[][] } | null; returnable: boolean; ships_in_days: number }
   brand: { name: string; handle: string } | null
-  seller: { name: string; city: string | null } | null
+  // away_until: first day back while the seller is on vacation (#116)
+  seller: { name: string; city: string | null; away_until: string | null } | null
   low_stock: Record<string, number>
   pairs_with: { id: string; handle: string; title: string; thumbnail: string | null; brand: string | null; category: string | null; why_picked: string | null; price: number | null }[]
   declaration: {

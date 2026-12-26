@@ -85,7 +85,7 @@ export type ProductPreview = {
   thumbnail: string | null
   images: { id: string; url: string }[]
   categories: { id: string; name: string }[]
-  variants: { id: string; title: string; sku: string | null; prices: { amount: number; currency_code: string }[] }[]
+  variants: { id: string; title: string; sku: string | null; weight: number | null; length: number | null; width: number | null; height: number | null; prices: { amount: number; currency_code: string }[] }[]
 }
 
 export function useProductPreview(productId: string | null) {

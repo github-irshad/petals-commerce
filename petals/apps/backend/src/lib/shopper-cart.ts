@@ -3,6 +3,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { addToCartWorkflow, transferCartCustomerWorkflow } from "@medusajs/medusa/core-flows"
+import { awayUntil, type Vacation } from "./dispatch"
 
 /*
  * Shopper bags (#79). Bags live on the server; a signed-in shopper has one
@@ -10,6 +11,23 @@ import { addToCartWorkflow, transferCartCustomerWorkflow } from "@medusajs/medus
  * moves into the account bag (or becomes it). Stock is never reserved by a
  * bag: Medusa reserves it only when the order is placed.
  */
+
+const DAY_MONTH = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", timeZone: "UTC" })
+
+/** Refuses items whose seller is on vacation today (#116); their products are hidden, but an open page can still try. */
+async function refuseAway(container: MedusaContainer, variantIds: (string | undefined)[]) {
+  const ids = [...new Set(variantIds.filter((v): v is string => typeof v === "string"))]
+  if (!ids.length) return
+  const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+    entity: "product_variant",
+    fields: ["id", "product.seller.vacation_from", "product.seller.vacation_until"],
+    filters: { id: ids },
+  })
+  for (const v of data as unknown as { product?: { seller?: Vacation | null } | null }[]) {
+    const back = awayUntil(v.product?.seller)
+    if (back) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `This seller is away. You can order this again from ${DAY_MONTH.format(new Date(`${back}T00:00:00Z`))}.`)
+  }
+}
 
 /** At most this many different items in a bag. */
 export const MAX_CART_LINES = 30
@@ -119,6 +137,7 @@ export async function cartLimits(req: MedusaRequest, _res: MedusaResponse, next:
       for (const i of body.items ?? []) if (i?.variant_id) sums.set(i.variant_id, (sums.get(i.variant_id) ?? 0) + Number(i.quantity ?? 1))
       if (sums.size > MAX_CART_LINES) throw tooManyLines()
       if ([...sums.values()].some((q) => q > MAX_LINE_QUANTITY)) throw tooMany()
+      await refuseAway(req.scope, [...sums.keys()])
       return next()
     }
 
@@ -138,6 +157,7 @@ export async function cartLimits(req: MedusaRequest, _res: MedusaResponse, next:
     const existing = items.filter((i) => i.variant_id === body.variant_id).reduce((n, i) => n + Number(i.quantity), 0)
     if (existing + Number(body.quantity ?? 1) > MAX_LINE_QUANTITY) throw tooMany()
     if (!variants.has(body.variant_id) && variants.size >= MAX_CART_LINES) throw tooManyLines()
+    await refuseAway(req.scope, [body.variant_id])
     next()
   } catch (e) {
     next(e)

@@ -2,7 +2,8 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { getBrandConfigForSalesChannels } from "../brand-config"
 import { codRulesOf, isOnCod } from "../cod"
-import { DEFAULT_SHIPS_IN_DAYS, deliveryRulesFor, pickupPincode, quotePackages, type PackageQuote, type SellerPackageInput } from "./index"
+import { awayUntil, dispatchCalendar, parseDispatchSettings, readyDays, type DispatchSettingsType } from "../dispatch"
+import { deliveryRulesFor, pickupPincode, quotePackages, type PackageQuote, type SellerPackageInput } from "./index"
 
 /*
  * The bag's delivery (#40, #88, PRD §5 Delivery): items grouped into one
@@ -14,11 +15,15 @@ import { DEFAULT_SHIPS_IN_DAYS, deliveryRulesFor, pickupPincode, quotePackages, 
 /** What the bag shows for each line: who makes it and whether it can be returned. */
 export type PackageLine = { line_item_id: string; brand: string | null; returnable: boolean }
 
-type PackageGroup = { seller_name: string | null; seller_city: string | null; line_item_ids: string[]; lines: PackageLine[] }
+type PackageGroup = { away_until: string | null; settings: DispatchSettingsType | null } & PackageView
+type PackageView = { seller_name: string | null; seller_city: string | null; line_item_ids: string[]; lines: PackageLine[] }
 
-/** A seller's package. Without a PIN code it is not priced yet (reason "no_address"). */
-export type CartPackage = PackageGroup &
-  ({ seller_id: string | null; weight_g?: number } & (PackageQuote | { deliverable: false; reason: "no_address" }))
+/**
+ * A seller's package. Without a PIN code it is not priced yet (reason
+ * "no_address"); while the seller is on vacation it can't be ordered (#116).
+ */
+export type CartPackage = PackageView &
+  ({ seller_id: string | null; weight_g?: number } & (PackageQuote | { deliverable: false; reason: "no_address" } | { deliverable: false; reason: "seller_away"; back_on: string }))
 
 /**
  * `total` is what Standard delivery charges: the packages' sum, plus the
@@ -26,7 +31,7 @@ export type CartPackage = PackageGroup &
  */
 export type CartDeliveryQuote =
   | { deliverable: true; total: number; cod_fee: number; pincode: string; packages: CartPackage[] }
-  | { deliverable: false; reason: "no_address" | "empty" | "not_serviced" | "too_heavy"; total: 0; pincode: string | null; packages: CartPackage[] }
+  | { deliverable: false; reason: "no_address" | "empty" | "not_serviced" | "too_heavy" | "seller_away"; total: 0; pincode: string | null; packages: CartPackage[] }
 
 const PIN = /^[1-8]\d{5}$/
 
@@ -41,7 +46,7 @@ type ProductRow = {
   id: string
   product_curation?: { ships_in_days?: number | null; returnable?: boolean | null } | null
   product_brand?: { name?: string | null } | null
-  seller?: { id: string; display_name?: string | null; city?: string | null; addresses?: ({ type?: string | null; pincode?: string | null; city?: string | null } | null)[] } | null
+  seller?: { id: string; dispatch_settings?: unknown; vacation_from?: string | null; vacation_until?: string | null; display_name?: string | null; city?: string | null; addresses?: ({ type?: string | null; pincode?: string | null; city?: string | null } | null)[] } | null
   variants?: ({ id: string; weight?: number | null; length?: number | null; width?: number | null; height?: number | null } | null)[]
 }
 
@@ -49,8 +54,16 @@ type ProductRow = {
  * `previewPincode` prices a bag that has no delivery address yet (the PIN
  * code the shopper checked on a product page). The cart's own address always
  * wins, so what checkout charges never depends on it.
+ *
+ * `placed` prices a bag that has already become an order: a vacation that
+ * started after the shopper paid must not lose the order its terms.
  */
-export async function cartDeliveryQuote(container: MedusaContainer, cartId: string, now = new Date(), previewPincode?: string | null): Promise<CartDeliveryQuote> {
+export async function cartDeliveryQuote(
+  container: MedusaContainer,
+  cartId: string,
+  now = new Date(),
+  { previewPincode, placed = false }: { previewPincode?: string | null; placed?: boolean } = {}
+): Promise<CartDeliveryQuote> {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data: carts } = await query.graph({
     entity: "cart",
@@ -77,6 +90,9 @@ export async function cartDeliveryQuote(container: MedusaContainer, cartId: stri
           "seller.id",
           "seller.display_name",
           "seller.city",
+          "seller.dispatch_settings",
+          "seller.vacation_from",
+          "seller.vacation_until",
           "seller.addresses.type",
           "seller.addresses.pincode",
           "seller.addresses.city",
@@ -98,11 +114,12 @@ export async function cartDeliveryQuote(container: MedusaContainer, cartId: stri
     const seller = product?.seller ?? null
     const key = seller?.id ?? "none"
     const variant = product?.variants?.find((v) => v?.id === item.variant_id) ?? null
-    const shipsIn = product?.product_curation?.ships_in_days ?? DEFAULT_SHIPS_IN_DAYS
     let group = groups.get(key)
+    const settings = group ? group.settings : parseDispatchSettings(seller?.dispatch_settings)
+    const shipsIn = readyDays(product?.product_curation?.ships_in_days, settings)
     if (!group) {
       const pickupCity = seller?.addresses?.find((a) => a?.type === "pickup")?.city ?? null
-      group = { seller_id: seller?.id ?? null, seller_name: seller?.display_name ?? null, seller_city: pickupCity ?? seller?.city ?? null, origin_pincode: pickupPincode(seller?.addresses), ships_in_days: shipsIn, items: [], line_item_ids: [], lines: [] }
+      group = { settings, away_until: placed ? null : awayUntil(seller, now), seller_id: seller?.id ?? null, seller_name: seller?.display_name ?? null, seller_city: pickupCity ?? seller?.city ?? null, origin_pincode: pickupPincode(seller?.addresses), ships_in_days: shipsIn, items: [], line_item_ids: [], lines: [] }
       groups.set(key, group)
     }
     group.ships_in_days = Math.max(group.ships_in_days, shipsIn)
@@ -112,15 +129,20 @@ export async function cartDeliveryQuote(container: MedusaContainer, cartId: stri
   }
 
   const list = [...groups.values()]
-  const shown = (g: SellerPackageInput & PackageGroup): PackageGroup => ({ seller_name: g.seller_name, seller_city: g.seller_city, line_item_ids: g.line_item_ids, lines: g.lines })
+  const shown = (g: PackageGroup): PackageView => ({ seller_name: g.seller_name, seller_city: g.seller_city, line_item_ids: g.line_item_ids, lines: g.lines })
+  const away = (g: PackageGroup & { seller_id: string | null }): CartPackage | null =>
+    g.away_until ? { seller_id: g.seller_id, ...shown(g), deliverable: false, reason: "seller_away", back_on: g.away_until } : null
+  const anyAway = list.some((g) => g.away_until)
   if (!pincode || abroad) {
-    const packages: CartPackage[] = list.map((g) => ({ seller_id: g.seller_id, ...shown(g), deliverable: false, reason: "no_address" }))
-    return { deliverable: false, reason: "no_address", total: 0, pincode, packages }
+    const packages: CartPackage[] = list.map((g) => away(g) ?? { seller_id: g.seller_id, ...shown(g), deliverable: false, reason: "no_address" })
+    return { deliverable: false, reason: anyAway ? "seller_away" : "no_address", total: 0, pincode, packages }
   }
 
-  const rules = await deliveryRulesFor(container, cart?.sales_channel_id ? [cart.sales_channel_id] : [])
+  const { rules, dispatch } = await deliveryRulesFor(container, cart?.sales_channel_id ? [cart.sales_channel_id] : [])
+  for (const g of list) g.calendar = dispatchCalendar(g.settings, dispatch)
   const result = await quotePackages(rules, pincode, list, now)
-  const packages: CartPackage[] = result.packages.map((q, i) => ({ ...q, ...shown(list[i]) }))
+  const packages: CartPackage[] = result.packages.map((q, i) => away(list[i]) ?? { ...q, ...shown(list[i]) })
+  if (anyAway) return { deliverable: false, reason: "seller_away", total: 0, pincode, packages }
   if (result.deliverable) {
     // Cash on delivery fee (#89), charged inside the delivery price while the bag is on COD (set by our server only).
     let codFee = 0

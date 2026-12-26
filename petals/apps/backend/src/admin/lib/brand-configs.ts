@@ -17,13 +17,17 @@ export type BrandConfig = {
   homepage: Partial<Record<HomeKey, string>> | null
   grievance_officer: { name: string; email: string; address: string } | null
   shipping_rules?: DeliveryRules | null
+  dispatch_rules?: { holidays: PlatformHoliday[]; accept_hours?: number } | null
   sales_channel?: { id: string; name: string } | null
   updated_at?: string
 }
 
 export type BrandConfigUpdate = Partial<
-  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "cod_rules" | "announcement" | "homepage" | "support_email" | "support_phone" | "support_whatsapp" | "grievance_officer" | "shipping_rules">
+  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "cod_rules" | "announcement" | "homepage" | "support_email" | "support_phone" | "support_whatsapp" | "grievance_officer" | "shipping_rules" | "dispatch_rules">
 >
+
+/** No dispatch deadlines run on these days (#116). Date is YYYY-MM-DD. */
+export type PlatformHoliday = { date: string; name: string }
 
 /** Delivery charges and areas (#87, PRD §5 Delivery); the server checks them in full (lib/delivery/rules.ts). */
 export const DELIVERY_ZONES = [

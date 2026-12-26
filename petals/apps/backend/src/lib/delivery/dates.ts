@@ -1,32 +1,15 @@
-/*
- * Arrival dates in India time. Sellers dispatch and couriers deliver
- * Monday to Saturday; platform holidays come with the shipping rules screen
- * (Seller S3).
+import { addCountedDays, DEFAULT_CALENDAR, dispatchDay, isCourierDay, type DispatchCalendar } from "../dispatch"
+import { isoDate } from "./india-date"
+
+export { isoDate, todayInIndia } from "./india-date"
+
+/**
+ * Earliest and latest arrival (#87, #116): dispatched within `days` working
+ * days by the seller's calendar, then the zone's transit days (Monday to
+ * Saturday, not on platform holidays).
  */
-
-const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000
-
-/** Today's date in India, as a UTC-midnight Date (so day arithmetic ignores time zones). */
-export function todayInIndia(now: Date = new Date()): Date {
-  const ist = new Date(now.getTime() + IST_OFFSET_MS)
-  return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()))
-}
-
-/** The date `n` working days (Mon–Sat) after `from`. */
-export function addWorkingDays(from: Date, n: number): Date {
-  const d = new Date(from.getTime())
-  let left = n
-  while (left > 0) {
-    d.setUTCDate(d.getUTCDate() + 1)
-    if (d.getUTCDay() !== 0) left--
-  }
-  return d
-}
-
-export const isoDate = (d: Date) => d.toISOString().slice(0, 10)
-
-/** Earliest and latest arrival: dispatch within `shipsInDays`, then the zone's transit days. */
-export function arrivalWindow(shipsInDays: number, transitMin: number, transitMax: number, now: Date = new Date()) {
-  const dispatched = addWorkingDays(todayInIndia(now), shipsInDays)
-  return { arrives_from: isoDate(addWorkingDays(dispatched, transitMin)), arrives_to: isoDate(addWorkingDays(dispatched, transitMax)) }
+export function arrivalWindow(days: number, transitMin: number, transitMax: number, now: Date = new Date(), calendar: DispatchCalendar = DEFAULT_CALENDAR) {
+  const dispatched = dispatchDay(now, days, calendar)
+  const moves = isCourierDay(calendar)
+  return { arrives_from: isoDate(addCountedDays(dispatched, transitMin, moves)), arrives_to: isoDate(addCountedDays(dispatched, transitMax, moves)) }
 }

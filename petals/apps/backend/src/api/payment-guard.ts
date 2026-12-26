@@ -39,6 +39,11 @@ export async function codSessionsOnlyThroughCheckout(req: MedusaRequest, res: Me
     if (isOnCod((data[0] as { metadata?: Record<string, unknown> | null } | undefined)?.metadata)) {
       return res.status(400).json({ type: "not_allowed", message: "Your bag is set to cash on delivery. Choose online payment first." })
     }
+    // Vacation may have started since delivery was chosen (#116): stop before any money moves. COD re-checks the quote itself.
+    const quote = await cartDeliveryQuote(req.scope, cartId)
+    if (!quote.deliverable && quote.reason === "seller_away") {
+      return res.status(400).json({ type: "not_allowed", message: "A seller in your bag is away. Remove their items to pay for the rest." })
+    }
   }
   next()
 }

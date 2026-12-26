@@ -52,6 +52,11 @@ const Seller = model
     grievance_contact: model.json().nullable(),
     // Admin can turn cash on delivery off for all of this seller's products (#89)
     cod_allowed: model.boolean().default(true),
+    // Working days, order cut-off, packing days and own holidays (#116, schema DispatchSettings); null = defaults
+    dispatch_settings: model.json().nullable(),
+    // Vacation (#116) as India dates: first day away and first day back; products are hidden in between
+    vacation_from: model.text().nullable(),
+    vacation_until: model.text().nullable(),
     users: model.hasMany(() => SellerUser, { mappedBy: "seller" }),
     addresses: model.hasMany(() => SellerAddress, { mappedBy: "seller" }),
     bank_accounts: model.hasMany(() => SellerBankAccount, { mappedBy: "seller" }),

@@ -41,7 +41,8 @@ export async function exportShopperCare(container: MedusaContainer, customerId: 
   const returns = (await care.listReturnRequests({ customer_id: customerId }, { relations: ["items"], order: { created_at: "DESC" } })) as unknown as ReturnRow[]
   const photos = returns.length ? await care.listReturnPhotos({ return_request_id: returns.map((r) => r.id) }, { select: ["return_request_id"] }) : []
   return {
-    cancellations: cancellations.map((c) => ({ ...c, reason: CANCEL_REASON_LABEL[c.reason] ?? c.reason })),
+    // The team's and sellers' notes are internal (#113): only what the shopper wrote is theirs.
+    cancellations: cancellations.map((c) => ({ ...c, note: c.requested_by === "shopper" ? c.note : null, reason: CANCEL_REASON_LABEL[c.reason] ?? c.reason })),
     refunds: refunds.map((r) => ({ ...r, amount: Number(r.amount) })),
     returns: returns.map((r) => ({
       order_id: r.order_id,

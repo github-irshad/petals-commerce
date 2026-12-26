@@ -3,12 +3,14 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { getBrandConfigForSalesChannels } from "../brand-config"
 import { LAUNCH_FEES } from "../fee-preview"
 import type { CartDeliveryQuote } from "../delivery/cart"
+import { acceptBy, dispatchCalendar, parseDispatchRules, parseDispatchSettings } from "../dispatch"
 import { shareOut } from "./split"
 import { ORDER_GROUP_MODULE } from "../../modules/order-group"
 import type OrderGroupModuleService from "../../modules/order-group/service"
 import { POLICY_MODULE } from "../../modules/policy"
 import type PolicyModuleService from "../../modules/policy/service"
 import { SELLER_MODULE } from "../../modules/seller"
+import type SellerModuleService from "../../modules/seller/service"
 
 /*
  * Order terms (#202): what each seller order was sold under, captured once
@@ -26,7 +28,7 @@ export async function writeOrderTerms(
 ) {
   const policy = container.resolve(POLICY_MODULE) as PolicyModuleService
   const [shopperTerms, returns, privacy] = await Promise.all(["shopper_terms", "returns", "privacy"].map((t) => policy.currentVersion(t, input.placed_at)))
-  const brand = await getBrandConfigForSalesChannels(container, input.sales_channel_id ? [input.sales_channel_id] : [], ["id", "return_window_days"])
+  const brand = await getBrandConfigForSalesChannels(container, input.sales_channel_id ? [input.sales_channel_id] : [], ["id", "return_window_days", "dispatch_rules"])
   const returnWindow = Number((brand as { return_window_days?: number } | null)?.return_window_days ?? DEFAULT_RETURN_WINDOW_DAYS)
 
   // The agreement version each seller had signed by then (latest signature).
@@ -42,6 +44,14 @@ export async function writeOrderTerms(
   for (const a of (agreements as { version: string; signed_at: string; seller_id: string }[]).sort((x, y) => (x.signed_at < y.signed_at ? -1 : 1))) {
     agreementOf.set(a.seller_id, a.version)
   }
+  // The accept window (#113) runs in each seller's working hours, counted from now (when the
+  // seller first sees the order), so a late split never leaves them less time.
+  const now = new Date()
+  const rules = parseDispatchRules((brand as { dispatch_rules?: unknown } | null)?.dispatch_rules)
+  const sellerRows = sellerIds.length
+    ? await (container.resolve(SELLER_MODULE) as SellerModuleService).listSellers({ id: sellerIds }, { select: ["id", "dispatch_settings"], take: sellerIds.length })
+    : []
+  const acceptByOf = new Map(sellerRows.map((s) => [s.id, acceptBy(now, rules.accept_hours, dispatchCalendar(parseDispatchSettings(s.dispatch_settings), rules))]))
   const packageOf = new Map((input.quote?.packages ?? []).map((p) => [p.seller_id ?? "none", p]))
   // The COD fee (#89) is inside the delivery price, shared like it: by each package's charge (ADR-007).
   const codFee = input.cod && input.quote?.deliverable ? input.quote.cod_fee : 0
@@ -68,6 +78,8 @@ export async function writeOrderTerms(
         delivery_charge: priced?.amount ?? 0,
         arrives_from: priced?.arrives_from ?? null,
         arrives_to: priced?.arrives_to ?? null,
+        dispatch_by: priced ? new Date(priced.dispatch_by) : null,
+        accept_by: (o.seller_id && acceptByOf.get(o.seller_id)) || null,
         return_window_days: returnWindow,
         cod: input.cod,
         cod_fee: codShares[n] ?? 0,

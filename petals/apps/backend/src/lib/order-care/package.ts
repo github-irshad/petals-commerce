@@ -29,6 +29,8 @@ export type PackageInfo = {
   delivered_at: string | null
   shipped_at: string | null
   packed_at: string | null
+  /** When the seller must have accepted it (#113); null never cancels it. */
+  accept_by: string | null
   cod: boolean
   return_window_days: number
   items: { id: string; title: string; quantity: number; total: number; product_id: string | null; returnable: boolean | null; product_type: string | null; categories: string[] }[]
@@ -103,6 +105,7 @@ export async function loadPackage(container: MedusaContainer, orderId: string): 
         "items.product.categories.handle",
         "items.product.categories.parent_category.handle",
         "seller.id",
+        "package_acceptance.accepted_at",
         // The courier step once it ships (#91), so cancel and return rules see it.
         ...SHIPMENT_STATUS_FIELDS,
         ...(single ? PAYMENT_FIELDS : []),
@@ -130,6 +133,7 @@ export async function loadPackage(container: MedusaContainer, orderId: string): 
     delivered_at: s.delivered_at,
     shipped_at: s.shipped_at,
     packed_at: s.packed_at,
+    accept_by: terms?.accept_by ? new Date(terms.accept_by).toISOString() : null,
     cod: !!terms?.cod || providers.some((p) => /cod/i.test(p)),
     return_window_days: Number(terms?.return_window_days ?? 0),
     items: ((order.items ?? []) as Row[]).filter(Boolean).map((i) => ({

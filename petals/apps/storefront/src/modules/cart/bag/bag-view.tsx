@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState, useTransition } from "
 import { HttpTypes } from "@medusajs/types"
 import { getBagDelivery, type BagDelivery, type BagPackage } from "@lib/data/delivery"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { arrivalText } from "@lib/util/arrival"
+import { arrivalText, awayText } from "@lib/util/arrival"
 import { DeliveryLines, PackagesNote } from "@modules/cart/components/packages/delivery-lines"
 import { buttonClasses, CapsLabel, formatInr, useOnline } from "@modules/ui"
 import { BagLine } from "./bag-line"
@@ -41,6 +41,8 @@ function groupsFor(items: HttpTypes.StoreCartLineItem[], delivery: BagDelivery |
       ? arrivalText(p.arrives_from, p.arrives_to)
       : p.reason === "no_address"
         ? "Add your PIN code to see delivery dates"
+        : p.reason === "seller_away"
+          ? awayText(p.back_on)
         : p.reason === "too_heavy"
           ? "Too heavy for us to ship"
           : "We don't deliver to this PIN code yet"
@@ -126,7 +128,7 @@ export function BagView({
   const discount = Number(cart.discount_total ?? 0)
   const deliveryAmount = cart.shipping_methods?.length ? 0 : delivery?.deliverable ? delivery.total : 0
   const total = Number(cart.total ?? 0) + deliveryAmount
-  const blocked = delivery?.reason === "not_serviced" || delivery?.reason === "too_heavy"
+  const blocked = delivery?.reason === "not_serviced" || delivery?.reason === "too_heavy" || delivery?.reason === "seller_away"
   const href = `/checkout?step=${checkoutStep(cart)}`
   const shownPin = delivery?.pincode ?? null
 
@@ -231,7 +233,9 @@ export function BagView({
           </p>
           {blocked && (
             <p role="alert" className="m-0 text-[13px] leading-5 text-error">
-              {delivery?.reason === "too_heavy"
+              {delivery?.reason === "seller_away"
+                ? "A seller in your bag is away. Remove their items to check out the rest."
+                : delivery?.reason === "too_heavy"
                 ? "One package is too heavy for us to ship. Remove an item to check out."
                 : "We don't deliver to this PIN code yet. Try another address at checkout."}
             </p>

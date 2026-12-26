@@ -11,11 +11,11 @@ import { SHIPMENT_DETAIL_FIELDS, SHIPMENT_STATUS_FIELDS, shipmentTimeline, shipm
  * canvas "Account" orders and detail). What the shopper sees as one order is
  * the order group (SBM-1001); each seller's Medusa order is one package.
  *
- * Package status comes from Medusa's own fields until the marketplace steps
- * exist (seller accepts #113, courier events #91, returns #45, cancel #44):
+ * Package status comes from Medusa's own fields plus the marketplace steps
+ * Medusa doesn't have (seller accepts #113, courier events #91):
  * cancelled → canceled; a return → return requested / returned; fulfilment
- * delivered_at → delivered, shipped_at → shipped, packed_at → packed; else
- * placed. Shoppers see the labels, never the codes.
+ * delivered_at → delivered, shipped_at → shipped, packed_at → packed; the
+ * seller accepted it → accepted; else placed. Shoppers see the labels, never the codes.
  */
 
 export const ORDER_TABS = ["all", "in_progress", "delivered", "returns"] as const
@@ -31,6 +31,7 @@ export const ListMyOrders = z
 
 export type PackageStatus =
   | "placed"
+  | "accepted"
   | "packed"
   | "shipped"
   | "delivered"
@@ -46,6 +47,7 @@ export type PackageStatus =
 
 export const PACKAGE_LABEL: Record<PackageStatus, string> = {
   placed: "Order placed",
+  accepted: "Seller is packing",
   packed: "Packed",
   shipped: "Shipped",
   delivered: "Delivered",
@@ -59,7 +61,7 @@ export const PACKAGE_LABEL: Record<PackageStatus, string> = {
   lost_or_damaged: "We're sorting this out",
 }
 
-const IN_PROGRESS: PackageStatus[] = ["placed", "packed", "shipped", "out_for_delivery", "delivery_failed", "rto"]
+const IN_PROGRESS: PackageStatus[] = ["placed", "accepted", "packed", "shipped", "out_for_delivery", "delivery_failed", "rto"]
 
 type Row = Record<string, any>
 const at = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
@@ -81,6 +83,7 @@ export function packageState(order: Row): { status: PackageStatus; packed_at: st
   if (times.delivered_at) return { status: "delivered", ...times }
   if (times.shipped_at) return { status: "shipped", ...times }
   if (times.packed_at) return { status: "packed", ...times }
+  if (order.package_acceptance?.accepted_at) return { status: "accepted", ...times }
   return { status: "placed", ...times }
 }
 
@@ -112,7 +115,8 @@ export function tabsOf(statuses: PackageStatus[]): OrderTab[] {
   return tabs
 }
 
-const STATUS_FIELDS = ["id", "status", "canceled_at", "fulfillments.packed_at", "fulfillments.shipped_at", "fulfillments.delivered_at", "fulfillments.canceled_at", "returns.status", ...SHIPMENT_STATUS_FIELDS]
+/** Everything `packageState` reads. */
+export const STATUS_FIELDS = ["id", "status", "canceled_at", "fulfillments.packed_at", "fulfillments.shipped_at", "fulfillments.delivered_at", "fulfillments.canceled_at", "returns.status", "package_acceptance.accepted_at", ...SHIPMENT_STATUS_FIELDS]
 
 /** Up to this many orders are considered for the tabs (newest first); pages are 20–50. */
 const MAX_GROUPS = 1000
@@ -286,6 +290,7 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
               ]
             : [
                 { key: "placed", label: "Ordered", at: at(o.created_at), done: true },
+                ...(o.package_acceptance?.accepted_at ? [{ key: "accepted", label: "Accepted by seller", at: at(o.package_acceptance.accepted_at), done: true }] : []),
                 { key: "packed", label: "Packed by seller", at: s.packed_at, done: !!s.packed_at || !!s.shipped_at || !!s.delivered_at },
                 { key: "shipped", label: "Shipped", at: s.shipped_at, done: !!s.shipped_at || !!s.delivered_at },
                 { key: "delivered", label: "Delivered", at: s.delivered_at, done: !!s.delivered_at },

@@ -101,6 +101,41 @@ medusaIntegrationTestRunner({
       expect((await list("?limit=1&offset=1")).products).toHaveLength(1)
     })
 
+    it("saves packed weight and size per variant, flags what is missing, and locks it under review (#207)", async () => {
+      const box = { weight: 400, length: 30, width: 25, height: 5 }
+      const post = (variant: object) =>
+        api.post("/seller/v1/products", { title: "Linen kurta", category_id: catId, options: [{ title: "Size", values: ["S", "M"] }], variants: [{ title: "S", options: { Size: "S" }, price: 1550, quantity: 4, ...variant }, { title: "M", options: { Size: "M" }, price: 1550, quantity: 4 }] }, seller)
+      for (const bad of [{ weight: 0 }, { weight: 1.5 }, { weight: 30_001 }, { weight: -5 }, { length: 30 }, { ...box, height: 201 }, { ...box, weight: "400" }]) {
+        expect((await post(bad).catch(fail)).status).toBe(400)
+      }
+      const id = (await post(box)).data.product.id as string
+      const rows = async () => (await list()).products[0].variants
+      let [s, m] = await rows()
+      expect(s).toMatchObject({ ...box, package_missing: false })
+      expect(m).toMatchObject({ weight: null, length: null, package_missing: true })
+      expect((await api.get(`/seller/v1/products/${id}`, seller)).data.product.variants.find((v: { title: string }) => v.title === "S")).toMatchObject(box)
+
+      await goLive(id)
+      const todo = async () => (await api.get("/seller/v1/dashboard", seller)).data.dashboard.todos.find((t: { kind: string }) => t.kind === "package_size")
+      expect(await todo()).toMatchObject({ title: "Add package weight and size to 1 product" })
+      const edit = (body: object, who = seller) => api.post(`/seller/v1/products/${id}/variants/${m.id}`, body, who)
+      expect((await edit({ length: 30, width: 25 }).catch(fail)).status).toBe(400)
+      expect((await edit(box, other).catch(fail)).status).toBe(404)
+      // Live: saved straight away, no new review.
+      expect((await edit(box)).data).toMatchObject({ variant: box, back_to_review: false })
+      ;[s, m] = await rows()
+      expect(m).toMatchObject({ ...box, price: 1550, stock: 4, package_missing: false })
+      expect((await list()).products[0].listing.status).toBe("live")
+      expect(await todo()).toBeUndefined()
+
+      // Under review nothing Mike looks at may change.
+      const draft = await create("Silk saree", [["Free", "SS-1", 2490, 1]])
+      await declare(api, draft, admin, 3000)
+      await api.post(`/seller/v1/products/${draft}/submit`, {}, seller)
+      const pending = (await list("?status=pending")).products.find((p: { id: string }) => p.id === draft)
+      expect((await api.post(`/seller/v1/products/${draft}/variants/${pending.variants[0].id}`, box, seller).catch(fail)).status).toBe(400)
+    })
+
     it("edits stock and price in place; a big price change goes back to review; a sale stays", async () => {
       const kurta = await create("Linen kurta", [["S", "LK-S", 1550, 4]])
       await goLive(kurta)
