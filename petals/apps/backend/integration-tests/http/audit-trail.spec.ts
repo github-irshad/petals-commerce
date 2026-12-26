@@ -102,7 +102,7 @@ medusaIntegrationTestRunner({
       const audit: AuditLogModuleService = getContainer().resolve(AUDIT_LOG_MODULE)
       const at = (ms: number) => new Date(Date.UTC(2026, 11, 26) + ms)
       const step = (who: string, amount: number, ms: number) =>
-        audit.recordPrices("pset_late", async () => ({ prices: [{ price_id: `price_${amount}`, slot: "inr", value: { amount, currency_code: "inr" } }], taken_at: at(ms) }), { actor_type: "admin", actor_id: who, entity_type: "price_set", entity_id: "pset_late", occurred_at: at(ms) }, { request: `req_${who}`, own: [`price_${amount}`] })
+        audit.recordPrices("pset_late", { prices: [{ price_id: `price_${amount}`, slot: "inr", value: { amount, currency_code: "inr" } }], taken_at: at(ms) }, { actor_type: "admin", actor_id: who, entity_type: "price_set", entity_id: "pset_late", occurred_at: at(ms) }, { request: `req_${who}`, own: [`price_${amount}`] })
       await step("user_0", 100, 0)
       await step("user_b", 300, 2)
       await step("user_a", 200, 1)
@@ -111,6 +111,18 @@ medusaIntegrationTestRunner({
       expect(rows.map((r) => [r.actor_id, r.before?.amount ?? null, r.after.amount])).toEqual([["user_b", 100, 300], ["user_a", null, 200]])
       // What is remembered stays the latest price.
       expect((await audit.listAuditPrices({ price_set_id: "pset_late" }))[0].value).toMatchObject({ amount: 300 })
+    })
+
+    it("copes with many prices changing at once", async () => {
+      const audit: AuditLogModuleService = getContainer().resolve(AUDIT_LOG_MODULE)
+      const sets = await getContainer().resolve(Modules.PRICING).createPriceSets(Array.from({ length: 60 }, (_, i) => ({ prices: [{ currency_code: "inr", amount: 100 + i }] })))
+      const ids = sets.map((s) => s.id)
+      let seen = 0
+      for (let i = 0; i < 100 && seen < 60; i++) {
+        await new Promise((r) => setTimeout(r, 100))
+        seen = (await audit.listAuditPrices({ price_set_id: ids }, { take: 100 })).length
+      }
+      expect(seen).toBe(60)
     })
 
     it("logs a refund once, with the shopper who cancelled", async () => {
