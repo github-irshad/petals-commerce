@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { finishSignup, sendSignInCode, verifySignInCode } from "@lib/data/otp-auth"
+import { normaliseMobile } from "@lib/seller/rules"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Field, Icon } from "@modules/ui"
 import { Turnstile } from "@modules/seller/components/turnstile"
@@ -68,7 +69,7 @@ export default function OtpSignIn({ variant = "page" }: { variant?: "page" | "ch
 
   const send = async () => {
     setError(null)
-    if (!/^[6-9]\d{9}$/.test(phone.replace(/[\s-]/g, "").replace(/^(\+91|91|0)/, ""))) return setError("Enter a 10-digit Indian mobile number.")
+    if (!/^[6-9]\d{9}$/.test(normaliseMobile(phone))) return setError("Enter a 10-digit Indian mobile number.")
     setBusy(true)
     const r = await sendSignInCode(phone, token)
     setBusy(false)
