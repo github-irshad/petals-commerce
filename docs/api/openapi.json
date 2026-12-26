@@ -19078,6 +19078,206 @@
           }
         }
       }
+    },
+    "/admin/v1/audit-events": {
+      "get": {
+        "summary": "Audit trail (#49)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Admin actions, price changes and refunds, newest first. Append-only: no route changes or deletes an event. Never cached.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin_action",
+                "price",
+                "refund"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "Exact id of what was changed or of who did it."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "First day, India time."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Last day, India time."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "admin_action",
+                              "price",
+                              "refund"
+                            ]
+                          },
+                          "actor_type": {
+                            "type": "string",
+                            "enum": [
+                              "admin",
+                              "seller",
+                              "customer",
+                              "system"
+                            ]
+                          },
+                          "actor_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "actor_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Team member's email or the seller's shop name; null for shoppers and automatic changes."
+                          },
+                          "action": {
+                            "type": "string",
+                            "examples": [
+                              "admin.sellers.verification.decision",
+                              "price.changed",
+                              "refund.made"
+                            ]
+                          },
+                          "entity_type": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "entity_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "before": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "additionalProperties": true,
+                            "description": "Old price."
+                          },
+                          "after": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "additionalProperties": true,
+                            "description": "New price, refund amount, or for admin actions the request, the names of the fields sent and short safe values."
+                          },
+                          "ip": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "user_agent": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "occurred_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
     }
   },
   "components": {

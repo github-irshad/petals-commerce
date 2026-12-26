@@ -375,22 +375,26 @@ Indexes: `payout_ledger_entry(seller_id, available_on)`, `payout(seller_id, stat
 
 ---
 
-## 7. Sprint 6: `audit-log` (board #49)
+## 7. Sprint 6: `audit-log` (board #49, built)
 
 **`audit_event`** (prefix `aud`)
 
 | Field | Type | Notes |
 |---|---|---|
 | `id` | id | |
-| `actor_type` | enum | `admin`, `seller`, `customer`, `system` |
-| `actor_id` | text | |
-| `action` | text | `product.price_changed`, `refund.created`, `seller.approved` |
-| `entity_type`, `entity_id` | text | What was changed |
-| `before`, `after` | json, nullable | Changed fields only; no secrets or full bank numbers |
-| `ip`, `user_agent` | text, nullable | |
+| `kind` | enum | `admin_action`, `price`, `refund` |
+| `actor_type` | enum | `admin`, `seller`, `customer`, `system` (jobs and scripts) |
+| `actor_id` | text, nullable | |
+| `action` | text | `admin.sellers.verification.decision`, `price.changed` / `price.added` / `price.removed`, `refund.made` |
+| `entity_type`, `entity_id` | text, nullable | What was changed: `variant`, `refund`, `sellers`… |
+| `before`, `after` | json, nullable | Prices and refund amounts. Admin actions keep the request path, the names of the fields sent and short safe values (status, decision, amount), never free text, contact details or secrets |
+| `ip`, `user_agent` | text, nullable | Team and sellers only, never shoppers |
+| `dedupe_key` | text, unique, nullable | An event delivered twice is kept once |
 | `occurred_at` | dateTime | |
 
-Written by a subscriber on domain events, never by the request handler directly. Append-only: no update or delete routes. Indexes on `(entity_type, entity_id)`, `(actor_id, occurred_at)`. Kept for at least 180 days (CERT-In), longer for refunds and price changes.
+**`audit_price`** (prefix `audp`): `price_set_id`, `price_id`, `slot` (currency, price list, quantities, rules), `value`. The prices last seen: Medusa deletes the old price before a subscriber hears of the change, so "before" comes from here.
+
+Written by subscribers, never by the request handler directly. Append-only: a database trigger refuses updates and deletes of `audit_event`, and no route offers them. Nothing is purged yet; keep at least 180 days (CERT-In), longer for refunds and price changes.
 
 ---
 

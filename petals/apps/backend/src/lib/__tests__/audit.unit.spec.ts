@@ -1,0 +1,60 @@
+import { describeAdminAction, isAudited } from "../audit/admin-action"
+import { diffPrices, seenPrice } from "../audit/prices"
+import { auditFilters, AuditEventsQuery } from "../audit/view"
+
+describe("admin actions in the audit trail (#49)", () => {
+  const sel = "sel_01M9K4DM12DBVFQXJQNVH6FJSF"
+
+  it("skips reads and the admin's own layout", () => {
+    expect(isAudited("GET", "/admin/products")).toBe(false)
+    expect(isAudited("POST", "/admin/layouts/products/configuration")).toBe(false)
+    expect(isAudited("POST", "/admin/products")).toBe(true)
+    expect(isAudited("DELETE", `/admin/v1/sellers/${sel}`)).toBe(true)
+  })
+
+  it("names the action and what it was on", () => {
+    expect(describeAdminAction("POST", `/admin/v1/sellers/${sel}/verification/decision`, { decision: "approve", reason: "Papers fine" })).toEqual({
+      action: "admin.sellers.verification.decision",
+      entity_type: "sellers",
+      entity_id: sel,
+      after: { request: `POST /admin/v1/sellers/${sel}/verification/decision`, fields: ["decision", "reason"], values: { decision: "approve" } },
+    })
+    expect(describeAdminAction("DELETE", "/admin/products/prod_01M9K4DM12DB", undefined)).toMatchObject({ action: "admin.products.deleted", entity_id: "prod_01M9K4DM12DB" })
+    expect(describeAdminAction("POST", "/admin/products", { title: "Saree" })).toMatchObject({ action: "admin.products", entity_type: "products", entity_id: null })
+  })
+
+  it("never keeps text that could be personal or secret", () => {
+    const { after } = describeAdminAction("POST", "/admin/customers/cus_01M9K4DM12DB", { email: "a@example.test", phone: "9811111111", password: "hunter2hunter2", status: { nested: "secret" }, type: "x".repeat(61) })
+    expect(after.fields).toEqual(["email", "phone", "password", "status", "type"])
+    expect(after.values).toBeUndefined()
+    expect(JSON.stringify(after)).not.toMatch(/example\.test|9811111111|hunter2|secret|xxx/)
+  })
+})
+
+describe("price changes in the audit trail (#49)", () => {
+  const p = (id: string, amount: number, more = {}) => seenPrice({ id, amount, currency_code: "inr", ...more })
+
+  it("logs a changed amount even when Medusa replaced the price row", () => {
+    expect(diffPrices([p("price_1", 2490)], [p("price_2", 1990)])).toEqual([
+      { action: "price.changed", before: { amount: 2490, currency_code: "inr" }, after: { amount: 1990, currency_code: "inr" } },
+    ])
+    expect(diffPrices([p("price_1", 2490)], [p("price_2", 2490)])).toEqual([])
+  })
+
+  it("keeps sale prices and rules apart from the normal price", () => {
+    const sale = p("price_3", 999, { price_list_id: "plist_1", price_rules: [{ attribute: "region_id", operator: "eq", value: "reg_1" }] })
+    expect(diffPrices([p("price_1", 2490)], [p("price_1", 2490), sale])).toEqual([
+      { action: "price.added", before: null, after: { amount: 999, currency_code: "inr", price_list_id: "plist_1", rules: ["region_id eq reg_1"] } },
+    ])
+    expect(diffPrices([p("price_1", 2490), sale], [p("price_1", 2490)])[0]).toMatchObject({ action: "price.removed", after: null })
+  })
+})
+
+it("filters by whole days in India", () => {
+  const q = AuditEventsQuery.parse({ from: "2026-12-26", to: "2026-12-26", id: "user_1" })
+  expect(auditFilters(q)).toEqual({
+    $or: [{ entity_id: "user_1" }, { actor_id: "user_1" }],
+    occurred_at: { $gte: new Date("2026-12-25T18:30:00Z"), $lt: new Date("2026-12-26T18:30:00Z") },
+  })
+  expect(AuditEventsQuery.safeParse({ id: "a' or 1=1" }).success).toBe(false)
+})
