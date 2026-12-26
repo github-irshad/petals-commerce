@@ -66,6 +66,10 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
 
+      # npm ci accepted a Dependabot lockfile that still held the old versions.
+      - name: Installed versions match package.json
+        run: npm ls --depth=0
+
       - name: Lint
         run: npm run lint
 
