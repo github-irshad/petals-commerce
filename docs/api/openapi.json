@@ -17633,6 +17633,808 @@
           }
         }
       }
+    },
+    "/seller/v1/settings/account": {
+      "get": {
+        "summary": "Business, bank, pickup address and login (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "The signed-in seller's own details, sensitive ones as last 4, with the latest change requests, whether payouts are on hold and what stops the account from closing. Never cached.",
+        "responses": {
+          "200": {
+            "description": "Account settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/settings/business": {
+      "post": {
+        "summary": "Ask to change business details (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only. Our team checks the request first; current details stay in force until then. A GSTIN with another PAN is refused; the state follows the GSTIN.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "legal_name",
+                  "display_name",
+                  "city"
+                ],
+                "properties": {
+                  "legal_name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "display_name": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "city": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "gstin": {
+                    "type": "string",
+                    "description": "Leave out to keep the current one."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/settings/bank": {
+      "post": {
+        "summary": "Ask to change the payout account (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only, with the password again. Payouts are on hold for 24 hours and until our team approves; the owner is emailed. One waiting request at a time.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "account_holder",
+                  "account_number",
+                  "confirm_account_number",
+                  "ifsc",
+                  "current_password"
+                ],
+                "properties": {
+                  "account_holder": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "account_number": {
+                    "type": "string"
+                  },
+                  "confirm_account_number": {
+                    "type": "string"
+                  },
+                  "ifsc": {
+                    "type": "string"
+                  },
+                  "current_password": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The signed-in person's password. 10 tries per 15 minutes per login, shared with the other routes that ask for it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/settings/pickup-address": {
+      "post": {
+        "summary": "Change the pickup address (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only. In use at once, also as the stock location's address. If the seller has no registered address, the old pickup address is kept as the registered one, which invoices print.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pickup"
+                ],
+                "properties": {
+                  "pickup": {
+                    "$ref": "#/components/schemas/SellerAddressInput"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/settings/password": {
+      "post": {
+        "summary": "Change your own password (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner or staff. At least 12 characters with letters and numbers, without the email name. The owner is emailed when theirs changes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "current_password",
+                  "new_password"
+                ],
+                "properties": {
+                  "current_password": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The signed-in person's password. 10 tries per 15 minutes per login, shared with the other routes that ask for it."
+                  },
+                  "new_password": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 128
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/settings/close": {
+      "post": {
+        "summary": "Ask to close the seller account (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only, with the password again. Refused while orders, return windows, returns, claims or refunds are open. Products come off sale at once; our team closes the account when payouts are settled. Records are kept.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "current_password"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "current_password": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The signed-in person's password. 10 tries per 15 minutes per login, shared with the other routes that ask for it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/settings/changes/{id}/cancel": {
+      "post": {
+        "summary": "Take back a request that is still being checked (#131)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only, own requests only (404 otherwise). A payout hold runs its 24 hours.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/seller-changes": {
+      "get": {
+        "summary": "Settings changes sellers asked for (#131)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Waiting requests oldest first; decided ones newest first.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "approved",
+                "rejected",
+                "cancelled"
+              ],
+              "default": "pending"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/SellerChange"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "seller": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "display_name": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "$ref": "#/components/schemas/SellerStatus"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/seller-changes/{id}": {
+      "get": {
+        "summary": "One request with old and new details in full (#131)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "The account number or GSTIN is shown in full here only, to check it with the seller. Never cached.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "change": {
+                      "allOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/SellerChange"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "seller": {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "display_name": {
+                                      "type": "string"
+                                    },
+                                    "status": {
+                                      "$ref": "#/components/schemas/SellerStatus"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "owner": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "name": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "email": {
+                                  "type": "string"
+                                },
+                                "phone": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            },
+                            "current": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "additionalProperties": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "asked": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "additionalProperties": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "payouts_held_until": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "date-time"
+                            },
+                            "closing_blockers": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "orders",
+                                      "return_windows",
+                                      "returns",
+                                      "refunds"
+                                    ]
+                                  },
+                                  "count": {
+                                    "type": "integer"
+                                  },
+                                  "text": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/seller-changes/{id}/decision": {
+      "post": {
+        "summary": "Approve or refuse a seller's change (#131)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Approving puts the change into force and records a verification check. Refusing needs a reason, which the seller sees. Closing is refused while anything is open.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "New status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "change": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "approved",
+                            "rejected",
+                            "cancelled"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -18312,7 +19114,8 @@
           "approved",
           "restricted",
           "paused",
-          "suspended"
+          "suspended",
+          "closed"
         ]
       },
       "Seller": {
@@ -20649,6 +21452,216 @@
                   "phone",
                   "email",
                   "device"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "SellerChange": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "details",
+          "requested_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "bank",
+              "business",
+              "close"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "cancelled"
+            ]
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "What was asked for, without sensitive values: account number and GSTIN as last 4."
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decided_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decision_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it was refused; shown to the seller."
+          }
+        }
+      },
+      "SellerAccountSettings": {
+        "type": "object",
+        "properties": {
+          "can_edit": {
+            "type": "boolean",
+            "description": "Owner only."
+          },
+          "business": {
+            "type": "object",
+            "properties": {
+              "legal_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "business_type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "gstin_last4": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pan_last4": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "city": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "pickup_address": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SellerAddressInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bank": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "account_holder": {
+                "type": "string"
+              },
+              "account_last4": {
+                "type": "string"
+              },
+              "ifsc": {
+                "type": "string"
+              }
+            }
+          },
+          "payouts": {
+            "type": "object",
+            "properties": {
+              "on_hold": {
+                "type": "boolean"
+              },
+              "held_until": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerChange"
+            },
+            "description": "The latest request of each kind."
+          },
+          "closing_blockers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "orders",
+                    "return_windows",
+                    "returns",
+                    "refunds"
+                  ]
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "login": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "staff"
                 ]
               }
             }

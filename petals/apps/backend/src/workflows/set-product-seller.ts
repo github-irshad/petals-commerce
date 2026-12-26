@@ -21,7 +21,7 @@ const setSellerStep = createStep(
     if (!products[0]) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Product not found.")
     const [seller] = await sellers.listSellers({ id: input.seller_id }, { select: ["id", "status"] })
     if (!seller) throw new MedusaError(MedusaError.Types.INVALID_DATA, "That seller doesn't exist.")
-    if (seller.status === "suspended") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "A suspended seller can't take products.")
+    if (["suspended", "closed"].includes(seller.status)) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "A suspended or closed seller can't take products.")
 
     const { data: current } = await query.graph({
       entity: SellerProductLink.entryPoint,

@@ -1,10 +1,10 @@
 "use client"
 
-import { FormEvent, ReactNode, useState } from "react"
+import { FormEvent, useState } from "react"
 import type { DispatchSettings, Holiday } from "@lib/seller/dispatch"
 import { saveDispatchSettings, type DispatchInput } from "@lib/seller/dispatch-actions"
 import { Button, Field, Icon } from "@modules/ui"
-import { Chips, FormFeedback, Note, SelectField, useSellerForm } from "./form-bits"
+import { Chips, FormFeedback, Note, SelectField, SettingsCard, useSellerForm } from "./form-bits"
 
 const DAYS: [string, string][] = [["1", "Mon"], ["2", "Tue"], ["3", "Wed"], ["4", "Thu"], ["5", "Fri"], ["6", "Sat"], ["0", "Sun"]]
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
@@ -30,15 +30,6 @@ function example(works: number[], cutOff: string, packing: number | null) {
   const why = works.includes(0) ? `after your ${CUT_OFF_LABEL[cutOff] ?? cutOff} cut-off` : `after your ${CUT_OFF_LABEL[cutOff] ?? cutOff} cut-off with Sunday off`
   const dispatch = packing === 0 ? `Dispatch it on ${DAY_NAMES[due]}.` : `Dispatch it by ${DAY_NAMES[due]}.`
   return `For example: an order placed at 8 pm on Saturday, ${why}, counts as ${DAY_NAMES[start]}'s. ${dispatch}`
-}
-
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-4 border border-line bg-surface-0 p-4 sm:p-6">
-      <h2 className="text-[17px] font-semibold leading-6">{title}</h2>
-      {children}
-    </section>
-  )
 }
 
 export function DispatchSettingsForm({ initial }: { initial: DispatchSettings }) {
@@ -90,7 +81,7 @@ export function DispatchSettingsForm({ initial }: { initial: DispatchSettings })
       {locked && <Note>Only the account owner can change these settings.</Note>}
       <FormFeedback errors={errors} message={message} />
       <fieldset disabled={locked || pending} className="flex min-w-0 flex-col gap-5">
-        <Card title="When you work">
+        <SettingsCard title="When you work">
           <Chips id="working_days" legend="Working days" multiple options={DAYS} value={form.working_days.map(String)} onChange={(v) => change({ working_days: v.map(Number) })} error={errors.working_days} />
           <SelectField
             id="cut_off"
@@ -102,16 +93,16 @@ export function DispatchSettingsForm({ initial }: { initial: DispatchSettings })
             hint="Orders after this count as the next working day's."
             error={errors.cut_off}
           />
-        </Card>
+        </SettingsCard>
 
-        <Card title="Time to pack">
+        <SettingsCard title="Time to pack">
           <Chips id="packing_days" legend="Dispatch within" options={PACKING} value={form.packing_days === null ? [] : [String(form.packing_days)]} onChange={([v]) => change({ packing_days: Number(v) })} error={errors.packing_days} />
           <p className="text-body-s text-ink-muted" aria-live="polite">
             {text ?? `Until you choose, shoppers are told your orders leave within ${initial.default_days} working days.`} If a product says it needs longer, its own time is used.
           </p>
-        </Card>
+        </SettingsCard>
 
-        <Card title="Holidays">
+        <SettingsCard title="Holidays">
           <p className="text-body-s text-ink-muted">No dispatch deadlines run on these days.</p>
           {holidays.length > 0 && (
             <ul className="border-t border-line">
@@ -161,9 +152,9 @@ export function DispatchSettingsForm({ initial }: { initial: DispatchSettings })
               + Add a holiday
             </button>
           )}
-        </Card>
+        </SettingsCard>
 
-        <Card title="Vacation mode">
+        <SettingsCard title="Vacation mode">
           <div className="flex items-start justify-between gap-4">
             <p id="vacation-text" className="text-body-s text-ink-muted">
               Hide your products while you&apos;re away, instead of collecting orders you can&apos;t ship.
@@ -194,7 +185,7 @@ export function DispatchSettingsForm({ initial }: { initial: DispatchSettings })
               </p>
             </>
           )}
-        </Card>
+        </SettingsCard>
 
         {!locked && (
           <div className="flex flex-wrap items-center gap-4">

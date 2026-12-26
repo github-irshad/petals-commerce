@@ -27,6 +27,8 @@ export type NotifySellerInput = {
   data: Record<string, unknown>
   /** Unique per event, e.g. "listing:lrev_123" */
   key: string
+  /** Security notices also go to the owner's email, whatever channels the seller chose. */
+  always_email?: boolean
 }
 
 const notifySellerStep = createStep("notify-seller", async (input: NotifySellerInput, { container }) => {
@@ -39,7 +41,8 @@ const notifySellerStep = createStep("notify-seller", async (input: NotifySellerI
 
   const sent: string[] = []
   const failed: string[] = []
-  for (const channel of sellerChannels(seller.notification_channels)) {
+  const chosen = sellerChannels(seller.notification_channels)
+  for (const channel of input.always_email && !chosen.includes("email") ? (["email", ...chosen] as SellerChannel[]) : chosen) {
     const to = channel === "email" ? owner.email : owner.phone ? `+91${owner.phone}` : null
     if (!to) continue
     const text = channel === "email" ? null : renderTemplate(input.template, input.data).short
