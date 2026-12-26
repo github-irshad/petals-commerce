@@ -57,8 +57,8 @@ export function AddressStep({ addresses, selectedId }: { addresses: CheckoutAddr
     start(async () => {
       const r = await deliverHere(picked)
       if (!r.ok) return setError(r.message)
+      // The page for the next step is always loaded fresh; refreshing as well would load it twice.
       router.push(`/${countryCode}/checkout?step=delivery`)
-      router.refresh()
     })
   }
 

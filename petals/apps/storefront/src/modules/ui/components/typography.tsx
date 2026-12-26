@@ -7,8 +7,8 @@ export function CapsLabel({ className, ...props }: HTMLAttributes<HTMLParagraphE
 }
 
 /** Mike's sign-off. Only on the pick area, thank-you card and Meet Mike story. */
-export function Signature({ className, children = "Mike" }: { className?: string; children?: string }) {
+export function Signature({ className }: { className?: string }) {
   return (
-    <span className={clx("font-script text-signature text-cognac", className)}>— {children}</span>
+    <span className={clx("font-script text-signature text-cognac", className)}>— Mike</span>
   )
 }

@@ -15,8 +15,9 @@ const originOf = (url) => {
   }
 }
 
+// Browsers never call the backend themselves; in development it serves photos kept on disk.
 // Written out in full: Next only fills in NEXT_PUBLIC_ names it can see.
-const backend = originOf(process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL)
+const backend = isDev && originOf(process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL)
 const media = process.env.NEXT_PUBLIC_MEDIA_HOSTNAME ? `https://${process.env.NEXT_PUBLIC_MEDIA_HOSTNAME}` : ""
 
 const TURNSTILE = "https://challenges.cloudflare.com"

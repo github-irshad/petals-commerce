@@ -1,0 +1,11 @@
+[Unit]
+Description=Petals %i: deploy the newest commit
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=petals
+Environment=DEPLOY_HOME=/opt/petals/%i
+ExecStart=/opt/petals/repo/deploy/deploy.sh auto
+TimeoutStartSec=1h

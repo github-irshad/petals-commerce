@@ -7,6 +7,7 @@ Curated fashion and beauty marketplace on Medusa 2.x and Next.js. Read these fir
 - [docs/architecture.md](docs/architecture.md): system design, modules, environments
 - [docs/frontend-guidelines.md](docs/frontend-guidelines.md): design tokens, components, breakpoints, UI states
 - [docs/lifecycles.md](docs/lifecycles.md): every status and allowed move (order, package, delivery, payment, return, refund, claim, stock)
+- [docs/deploy.md](docs/deploy.md): how a release reaches the server, and how to go back
 - [docs/api/openapi.json](docs/api/openapi.json): spec for our custom API routes
 - [petals/AGENTS.md](petals/AGENTS.md): Medusa monorepo layout, commands, where code goes, off-limits paths. **Follow it for all code under `petals/`.**
 
@@ -17,7 +18,7 @@ Curated fashion and beauty marketplace on Medusa 2.x and Next.js. Read these fir
 - **Branches:** short-lived branch from `develop` → PR into `develop`. Merge only when CI is green. Nothing is pushed straight to `develop`.
 - **Batches (decided 17 Dec 2026):** to save CI time, 2–4 related cards go in one batch: `batch/<name>` from `develop`; each card on its own branch off it (`feat/ec-<id>-…`), merged back with `git merge --no-ff` so each card stays one revertable merge commit; lint, typecheck, tests and `/security-review` per card; one PR batch → `develop` listing every card, merged with a merge commit (not squash).
 - **Commits and PR titles:** conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `ci:`, `test:`, `refactor:`). Fill in the PR template.
-- **Definition of Done:** CI green (lint, typecheck, tests, OSV-Scanner, gitleaks), integration tests for new endpoints, docs updated, no secrets in code, works with `docker compose up` locally.
+- **Definition of Done:** CI green (lint, typecheck, tests, browser tests, OSV-Scanner, gitleaks), integration tests for new endpoints, docs updated, no secrets in code, works with `docker compose up` locally.
 - **Decisions** that are hard to reverse get an ADR in `docs/adr/`.
 - **Critique every plan before agreeing.** Point out risks, flaws and simpler alternatives.
 - Run `/security-review` after every AI code change, not only before launch.
@@ -30,6 +31,8 @@ docker compose up -d              # Postgres :5433, Valkey :6379, MinIO :9100 (c
 cd petals && npm install
 npm run dev                       # backend :9000 (admin /app), storefront :8000
 npm run lint && npm run typecheck && npm run test
+npm run check:unused              # files and packages nothing uses (Knip)
+npm run test:e2e -w @dtc/storefront   # browser tests, own database and ports
 ```
 
 The package manager is **npm** (see `petals/package.json`). Never add another lockfile.

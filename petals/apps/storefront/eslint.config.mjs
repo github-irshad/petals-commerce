@@ -23,6 +23,7 @@ export default defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "e2e/.results/**",
     "next-env.d.ts",
     "*.config.js",
     "check-env-variables.js",
