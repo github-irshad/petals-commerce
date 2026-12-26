@@ -38,6 +38,12 @@ describe("seller performance rules (#129)", () => {
     // Fewer orders isn't recovery: still out of target, or nothing left to count, keeps the step.
     expect(step(late(1, 9), active({ level: "restricted" }))).toBeNull()
     expect(step(noNumbers(), active({ level: "restricted" }))).toBeNull()
+    expect(step(late(0, 1), active({ level: "restricted" }))).toBeNull()
+    // A cause with too few orders goes along to the next step, and still holds it when the newer one recovers.
+    const tracking = { count: 5, total: 20 }
+    const next = step({ ...late(1, 9), valid_tracking: tracking }, active({}))
+    expect(next).toMatchObject({ level: "restricted", slipped: { late_dispatch: 10, valid_tracking: 25 } })
+    expect(step({ ...late(1, 9), valid_tracking: { count: 20, total: 20 } }, active({ level: "restricted", slipped: (next as { slipped: ActiveAction["slipped"] }).slipped }))).toBeNull()
     expect(step(late(0, 20), active({ level: "paused" }))).toBeNull()
     expect(step(late(0, 20), active({ started_by: "user_1" }))).toBeNull()
     expect(step(late(5, 20), active({ started_by: "user_1", starts_at: ago(90) }))).toBeNull()

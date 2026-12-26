@@ -95,10 +95,10 @@ export function nextStep(numbers: Numbers, rules: HealthRules, active: ActiveAct
     return { type: "start", level: "warning", reason: stepReason("warning", slipped), slipped: rates }
   }
   if (active.started_by !== "system" || active.level === "paused" || active.level === "suspended") return null
+  // What caused the step and isn't settled: only a number inside its target over enough orders is. Fewer orders, or none, settle nothing.
+  const open = views.filter((m) => active.slipped?.[m.key] !== undefined && !(m.state === "ok" && m.total >= rules.min_orders))
   if (!slipped.length) {
-    // Only a number that is really inside its target again ends the step: one with too few orders left to judge, or none, does not.
-    const recovered = views.every((m) => m.state === "ok" || active.slipped?.[m.key] === undefined)
-    return recovered ? { type: "end", reason: "Your numbers are back inside their targets." } : null
+    return !open.length ? { type: "end", reason: "Your numbers are back inside their targets." } : null
   }
   if (active.appeal_status === "open") return null
   const days = active.level === "warning" ? rules.restrict_after_days : rules.pause_after_days
@@ -109,7 +109,9 @@ export function nextStep(numbers: Numbers, rules: HealthRules, active: ActiveAct
   })
   if (!worse.length) return null
   const level = active.level === "warning" ? "restricted" : "paused"
-  return { type: "start", level, reason: stepReason(level, worse), slipped: rates }
+  // Unsettled causes go along to the next step, so it can't end while one is forgotten.
+  const carried = Object.fromEntries(open.map((m) => [m.key, active.slipped![m.key]!])) as Partial<Record<Metric, number>>
+  return { type: "start", level, reason: stepReason(level, worse), slipped: { ...carried, ...rates } }
 }
 
 // ---------------------------------------------------------------------------
