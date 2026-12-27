@@ -147,6 +147,25 @@ medusaIntegrationTestRunner({
       expect((await apply(await bag("Scarf"), "PRIYA10")).status).toBe(200)
     })
 
+    it("checks the smallest bag before paying for a code that only takes money off delivery", async () => {
+      const { data } = await coupon("SHIPFREE", 100, { target_type: "shipping_methods" })
+      await money(data.promotion.id, { influencer: true })
+      const cart = await bag("Saree", "Scarf")
+      await api.post(`/store/carts/${cart}`, { shipping_address: { first_name: "Asha", last_name: "K", address_1: "2 Church St", city: "Bengaluru", province: "in-ka", postal_code: "560034", country_code: "in", phone: "9800000000" } }, who)
+      const { data: opts } = await api.get(`/store/shipping-options?cart_id=${cart}`, who)
+      const chooseDelivery = () => api.post(`/store/carts/${cart}/shipping-methods`, { option_id: opts.shipping_options[0].id }, who)
+      await chooseDelivery()
+      const applied = await apply(cart, "SHIPFREE")
+      expect(applied.status).toBe(200)
+      const { data: pc } = await api.post("/store/payment-collections", { cart_id: cart }, who)
+      const pay = () => api.post(`/store/payment-collections/${pc.payment_collection.id}/payment-sessions`, { provider_id: RAZORPAY_PROVIDER_ID }, who).catch(fail)
+      expect((await pay()).status).toBe(200)
+      const saree = applied.data.cart.items.find((i: Row) => i.variant_id === shop.variants.Saree)
+      await api.delete(`/store/carts/${cart}/line-items/${saree.id}`, who)
+      await chooseDelivery()
+      expect(await pay()).toMatchObject({ status: 400, data: { message: "Coupon SHIPFREE needs a bag of at least ₹999, not counting delivery. Add more or remove the coupon." } })
+    })
+
     it("keeps every version, plans ahead, and is for admins only", async () => {
       const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
       expect((await api.get(url, admin)).data).toMatchObject({ current: { version: "demo-2026-12", effective_from: null }, count: 0 })

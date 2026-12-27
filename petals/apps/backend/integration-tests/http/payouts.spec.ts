@@ -157,5 +157,24 @@ medusaIntegrationTestRunner({
       expect((await page(blr)).payouts[0]).toMatchObject({ status: "paid", reference: "UTR123456" })
       expect((await api.get(`/admin/v1/payouts/${payouts[0].id}/statement`, admin)).data).toContain("Claim accepted")
     })
+
+    it("leaves a correction saved while a payout is being made for the next payout", async () => {
+      const o = await buy(["Saree"])
+      await deliver(getContainer(), o.pkg)
+      const svc = ledger()
+      const createPayouts = svc.createPayouts.bind(svc)
+      let late: Row | undefined
+      const spy = jest.spyOn(svc, "createPayouts").mockImplementation(async (...args: any[]) => {
+        late = await svc.createPayoutLedgerEntries({ seller_id: shop.sellers.blr, type: "adjustment", amount: 100, note: "Saved meanwhile" })
+        return createPayouts(...args)
+      })
+      expect(await runPayouts(getContainer(), later(8))).toMatchObject({ payouts: 1 })
+      spy.mockRestore()
+      expect(late).toBeDefined()
+      expect((await svc.retrievePayoutLedgerEntry(late!.id)).payout_id).toBeNull()
+      expect(await runPayouts(getContainer(), later(9))).toMatchObject({ payouts: 1 })
+      const [next] = await svc.listPayouts({}, { order: { created_at: "DESC" }, take: 1 })
+      expect(Number(next.amount)).toBe(100)
+    })
   },
 })

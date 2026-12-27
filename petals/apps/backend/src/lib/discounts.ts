@@ -104,12 +104,13 @@ async function loadCart(container: MedusaContainer, cartId: string) {
   const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "cart",
     // Item totals asked for so Medusa works out each line's total.
-    fields: ["id", "item_total", "original_item_total", "items.id", "items.quantity", "items.total", "items.original_total", "items.metadata", "items.adjustments.amount", "items.adjustments.promotion_id", "promotions.code"],
+    fields: ["id", "item_total", "original_item_total", "items.id", "items.quantity", "items.total", "items.original_total", "items.metadata", "items.adjustments.amount", "items.adjustments.promotion_id", "promotions.id", "promotions.code"],
     filters: { id: cartId },
   })
   const items = (((data[0] as Row | undefined)?.items ?? []) as Row[]).filter((i) => i && !refusalChargeOf(i))
-  const codes = (((data[0] as Row | undefined)?.promotions ?? []) as (Row | null)[]).map((p) => p?.code as string | undefined).filter((c): c is string => !!c)
-  return { items, codes, value: items.reduce((a, i) => a + Number(i.original_total ?? 0), 0) }
+  const promotions = (((data[0] as Row | undefined)?.promotions ?? []) as (Row | null)[]).filter((p): p is Row => !!p)
+  const codes = promotions.map((p) => p.code as string | undefined).filter((c): c is string => !!c)
+  return { items, codes, promotion_ids: promotions.map((p) => p.id as string), value: items.reduce((a, i) => a + Number(i.original_total ?? 0), 0) }
 }
 
 const tooSmall = (code: string, min: number) => `Coupon ${code} needs a bag of at least ${inr(min)}, not counting delivery.`
@@ -159,7 +160,8 @@ export async function checkCouponsForCart(container: MedusaContainer, cartId: st
 export async function couponProblem(container: MedusaContainer, cartId: string): Promise<string | null> {
   const { rules } = await moneyRulesAt(container)
   const cart = await loadCart(container, cartId)
-  const ids = [...new Set(cart.items.flatMap((i) => ((i.adjustments ?? []) as (Row | null)[]).map((a) => a?.promotion_id)).filter((id): id is string => !!id))]
+  // The bag's own list too: a code that only takes money off delivery is on no item.
+  const ids = [...new Set([...cart.promotion_ids, ...cart.items.flatMap((i) => ((i.adjustments ?? []) as (Row | null)[]).map((a) => a?.promotion_id))].filter((id): id is string => !!id))]
   if (!ids.length) return null
   const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "promotion", fields: PROMOTION_FIELDS, filters: { id: ids } })
   // The shopper can take off a code, not an automatic promotion.

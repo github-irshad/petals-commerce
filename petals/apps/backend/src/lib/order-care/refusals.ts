@@ -1,7 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
-import { addToCartWorkflow, deleteLineItemsWorkflow } from "@medusajs/medusa/core-flows"
+import { addToCartWorkflow, deleteLineItemsWorkflow, deletePaymentSessionsWorkflow } from "@medusajs/medusa/core-flows"
 import { ORDER_CARE_MODULE } from "../../modules/order-care"
 import type OrderCareModuleService from "../../modules/order-care/service"
 import { ORDER_GROUP_MODULE } from "../../modules/order-group"
@@ -134,6 +134,14 @@ export async function syncRefusalCharges(container: MedusaContainer, cartId: str
     })
   }
   return wrong.length > 0 || missing.size > 0
+}
+
+/** Ends the payment started on a bag that moves to a shopper who owes a charge: they pay again, and see the new total first. */
+export async function stopPaymentIfOwed(container: MedusaContainer, cartId: string, customerId: string) {
+  if (!(await owedCharges(container, customerId)).length) return
+  const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "cart", fields: ["id", "payment_collection.payment_sessions.id"], filters: { id: cartId } })
+  const ids = (((data[0] as Row | undefined)?.payment_collection?.payment_sessions ?? []) as (Row | null)[]).map((p) => p?.id as string | undefined).filter((id): id is string => !!id)
+  if (ids.length) await deletePaymentSessionsWorkflow(container).run({ input: { ids } })
 }
 
 /** The checkout with these lines is placed and paid. Returns the charges it paid. */

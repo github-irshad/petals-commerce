@@ -72,6 +72,8 @@ medusaIntegrationTestRunner({
       return { id, deliver, lines, total: async () => (await api.get(`/store/carts/${id}`, who)).data.cart.total as number }
     }
 
+    const cartOfLines = async (id: string) => ((await api.get(`/store/carts/${id}`, asha)).data.cart.items as Row[]).filter((i) => i.metadata?.sbm_refusal_charge).map((i) => i.unit_price)
+
     it("records it once, adds it to the next order as its own line, and gives each side its share back when paid", async () => {
       const container = getContainer()
       expect((await api.get("/store/v1/brand-config", shop.store)).data.refund_terms.refused_cod).toBeUndefined()
@@ -152,6 +154,20 @@ medusaIntegrationTestRunner({
       await cart.deliver()
       expect(await cart.lines()).toEqual([])
       await buy(["Mundu"], asha, "cod")
+    })
+
+    it("ends a payment started while signed out when the bag joins an account that owes one", async () => {
+      await setting(true)
+      const { charge } = await refuse(asha)
+      const guest = await cartOf(shop.store)
+      const { data: pc } = await api.post("/store/payment-collections", { cart_id: guest.id }, shop.store)
+      const pay = (who: Who) => api.post(`/store/payment-collections/${pc.payment_collection.id}/payment-sessions`, { provider_id: "pp_razorpay_razorpay" }, who).catch(fail)
+      expect((await pay(shop.store)).status).toBe(200)
+      expect((await api.post("/store/v1/carts/mine", { cart_id: guest.id }, asha)).data.cart_id).toBe(guest.id)
+      const { data } = await getContainer().resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "cart", fields: ["payment_collection.payment_sessions.id"], filters: { id: guest.id } })
+      expect((data[0] as Row).payment_collection.payment_sessions).toEqual([])
+      expect(await pay(asha)).toMatchObject({ status: 400, data: { message: expect.stringMatching(/total has changed/) } })
+      expect(await cartOfLines(guest.id)).toEqual([Number(charge.amount)])
     })
 
     it("only records it while the setting is off, and never charges someone who wasn't home", async () => {
