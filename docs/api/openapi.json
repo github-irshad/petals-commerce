@@ -16933,6 +16933,382 @@
         }
       }
     },
+    "/admin/v1/money-rules": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Money rules in force and every version (#266)",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "current.version is demo-2026-12 with a null effective_from until a version is published.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versions, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "current": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "effective_from": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "rules": {
+                          "$ref": "#/components/schemas/MoneyRules"
+                        }
+                      }
+                    },
+                    "versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "effective_from": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "rules": {
+                            "$ref": "#/components/schemas/MoneyRules"
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_by": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Publish new money rules (#266)",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Applies to orders placed from effective_from (default: now); earlier orders keep the rules frozen in their terms. Never edits an old version, never starts in the past or before the latest version.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "effective_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "rules": {
+                    "$ref": "#/components/schemas/MoneyRules"
+                  }
+                },
+                "required": [
+                  "rules"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "effective_from": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "rules": {
+                          "$ref": "#/components/schemas/MoneyRules"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "created_by": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/money-rules/{id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Remove planned money rules (#266)",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Only before they start; rules that have applied stay on record.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "No such version."
+          }
+        }
+      }
+    },
+    "/admin/v1/promotions/{id}/money": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Who pays for a coupon, and its minimum bag (#266)",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The coupon's own settings, and the rules it falls back to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "money": {
+                      "$ref": "#/components/schemas/CouponMoney"
+                    },
+                    "rules": {
+                      "$ref": "#/components/schemas/DiscountRules"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "No such promotion."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Set who pays for a coupon, and its minimum bag (#266)",
+        "description": "Orders already placed keep their split. Refused when a percentage coupon would cost us more than max_percent of the money rules.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CouponMoney"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The coupon's own settings, and the rules it falls back to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "money": {
+                      "$ref": "#/components/schemas/CouponMoney"
+                    },
+                    "rules": {
+                      "$ref": "#/components/schemas/DiscountRules"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "No such promotion."
+          }
+        }
+      }
+    },
     "/seller/v1/fees/preview": {
       "post": {
         "tags": [
@@ -22154,6 +22530,10 @@
                     "description": "null for cash on delivery."
                   }
                 }
+              },
+              "platform_discount": {
+                "type": "number",
+                "description": "Our part of a coupon, already inside sale_price (#266)."
               }
             },
             "description": "What the seller gets if the order is delivered and kept, from the fees frozen on it. Null for a cancelled order."
@@ -22922,6 +23302,79 @@
             "maximum": 90
           }
         }
+      },
+      "DiscountRules": {
+        "type": "object",
+        "properties": {
+          "platform_share_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Our share of a coupon's discount; the seller pays the rest."
+          },
+          "max_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The most we pay for coupons, as a percent of the items' value before the coupon."
+          },
+          "influencer_min_cart_value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "Smallest bag (₹, items before the coupon, no delivery) for influencer codes without their own minimum."
+          }
+        },
+        "required": [
+          "platform_share_percent",
+          "max_percent",
+          "influencer_min_cart_value"
+        ],
+        "additionalProperties": false
+      },
+      "MoneyRules": {
+        "type": "object",
+        "properties": {
+          "discounts": {
+            "$ref": "#/components/schemas/DiscountRules"
+          }
+        },
+        "required": [
+          "discounts"
+        ],
+        "additionalProperties": false
+      },
+      "CouponMoney": {
+        "type": "object",
+        "properties": {
+          "platform_share_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "null follows the money rules."
+          },
+          "influencer": {
+            "type": "boolean"
+          },
+          "min_cart_value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "₹; null: influencer codes follow the money rules, others have no minimum."
+          }
+        },
+        "required": [
+          "platform_share_percent",
+          "influencer",
+          "min_cart_value"
+        ],
+        "additionalProperties": false
       }
     }
   }

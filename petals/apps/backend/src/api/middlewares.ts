@@ -31,6 +31,9 @@ import {
   SellerReturnsQuery,
 } from './seller/v1/validators'
 import { AdminCreateFeeVersion, AdminFeeVersionsQuery } from './admin/v1/fee-versions/validators'
+import { AdminMoneyRulesQuery, AdminPublishMoneyRules } from './admin/v1/money-rules/validators'
+import { CouponMoneySchema } from '../lib/discounts'
+import { couponsStillFitCollection } from './coupon-guard'
 import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policies/validators'
 import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
@@ -485,6 +488,22 @@ export default defineMiddlewares({
       matcher: '/admin/v1/fee-versions',
       middlewares: [validateAndTransformBody(AdminCreateFeeVersion)],
     },
+    // Money rules and who pays for a coupon (board #266)
+    {
+      method: ['GET'],
+      matcher: '/admin/v1/money-rules',
+      middlewares: [validateAndTransformQuery(AdminMoneyRulesQuery, {})],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/money-rules',
+      middlewares: [validateAndTransformBody(AdminPublishMoneyRules)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/promotions/:id/money',
+      middlewares: [validateAndTransformBody(CouponMoneySchema)],
+    },
     // Email confirmation by code (board #201)
     {
       method: ['POST'],
@@ -752,7 +771,7 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/store/payment-collections/:id/payment-sessions',
-      middlewares: [noManualPaymentSession, codSessionsOnlyThroughCheckout],
+      middlewares: [noManualPaymentSession, codSessionsOnlyThroughCheckout, couponsStillFitCollection],
     },
     {
       method: ['POST'],

@@ -1,6 +1,7 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { couponMessage } from "@lib/util/coupon-message"
 import medusaError from "@lib/util/medusa-error"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
@@ -321,7 +322,9 @@ export async function changeBagCoupon(code: string, apply: boolean, current: str
       if (!applied) return { ok: false, message: "That code doesn't apply to this bag." }
     }
     return { ok: true }
-  } catch {
+  } catch (e) {
+    const limit = apply ? couponMessage(e) : null
+    if (limit) return { ok: false, message: limit }
     return { ok: false, message: apply ? "That code isn't valid or has expired." : "We couldn't remove the code. Please try again." }
   }
 }

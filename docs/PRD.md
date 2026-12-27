@@ -162,10 +162,20 @@ The working model for one order. Every rate here is admin-configurable; nothing 
 | Payment gateway | About 2% |
 | Influencer cut (Phase 2) | 5–6% on referred orders. Growth comes from this lever, not from a higher commission |
 | RTO | Absorbed by the platform for now (§ Returns) |
+| Shopper discount we pay for | Up to 10% of the item value; comes out of our share, not the seller's (§ Coupons) |
 
 Example, ₹1,550 order: commission ₹186 + fixed fee ₹20 = about ₹206 to us. After the gateway (about ₹31) that is about ₹175. A fully referred order pays the influencer about ₹78–93, so it still keeps about ₹70–85 once an allowance for absorbed RTO is taken off.
 
 Follow-ups: seller fees are in § Seller fees (board #198); delivery charges are flat slabs by weight and zone (§ Delivery, board #195).
+
+### Coupons and who pays for them (27 Dec 2026, board #266)
+
+Everything here is a versioned rule in admin (Money rules), changeable at any time for new orders. The values are placeholders for the demo to sellers.
+
+- **We pay for coupons** by default, so a coupon doesn't change what the seller gets: fees, TCS and payout are worked out on the price before our part. A coupon can also be paid by the seller, or split by percent. (Claude's suggestion as the default; not confirmed by Irshad.)
+- **Limit:** we pay at most 10% of the items' value before the coupon (Irshad). A percentage coupon above it can't be saved, a code above it can't be added to a bag, and the bag is checked again before paying.
+- **Influencer codes** need a bag of at least ₹999, without delivery (Irshad); each code can set its own minimum. That it is counted before the discount, and that the shopper gets no discount below it, are Claude's reading, not confirmed.
+- **For a CA to confirm (#126):** how a discount we pay for shows on the seller's invoice, and the TCS base. Today the invoice shows what the shopper paid, and TCS is taken on the price before our part.
 
 ### Cash on delivery
 

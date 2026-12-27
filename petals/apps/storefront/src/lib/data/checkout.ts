@@ -1,5 +1,6 @@
 "use server"
 
+import { couponMessage } from "@lib/util/coupon-message"
 import { revalidateTag } from "next/cache"
 import { sdk } from "@lib/config"
 import { HttpTypes } from "@medusajs/types"
@@ -259,6 +260,8 @@ export async function choosePaymentMethod(method: "cod" | "online"): Promise<Che
   } catch (e) {
     await refreshCart()
     const m = e instanceof Error ? e.message : ""
+    const coupon = couponMessage(e)
+    if (coupon) return { ok: false, message: coupon }
     // The backend's reasons are written for shoppers (src/lib/cod.ts); anything else gets a plain message.
     if (/cash on delivery|Not available for|Choose delivery first|Sign in/i.test(m) && m.length < 300) return { ok: false, message: m }
     return { ok: false, message: method === "cod" ? "We couldn't set cash on delivery. Please try again." : "We couldn't switch to online payment. Please try again." }
@@ -318,6 +321,8 @@ export async function startPayment(kind: "razorpay" | "test"): Promise<PaymentSt
     if (!d.razorpay_order_id || !d.key_id) return { ok: false, message: "Online payment isn't available right now. Please try again shortly." }
     return { ok: true, kind: "razorpay", razorpay_order_id: String(d.razorpay_order_id), key_id: String(d.key_id), amount: Number(d.amount), currency: String(d.currency ?? "INR") }
   } catch (e) {
+    const coupon = couponMessage(e)
+    if (coupon) return { ok: false, message: coupon }
     const m = e instanceof Error ? e.message : ""
     if (/isn't available\. Please pay online/.test(m)) return { ok: false, message: "This payment method isn't available. Please pay online." }
     return { ok: false, message: "We couldn't start the payment. Please try again." }
