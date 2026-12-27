@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { createPaymentCollectionForCartWorkflow, createPaymentSessionsWorkflow, deletePaymentSessionsWorkflow, updateCartWorkflow } from "@medusajs/medusa/core-flows"
 import { COD_PROVIDER_ID, codEligibility, isOnCod, ownOpenCart, PAYMENT_CHOICE_KEY } from "../../../../../../lib/cod"
 import { cartDeliveryQuote } from "../../../../../../lib/delivery/cart"
+import { couponProblem } from "../../../../../../lib/discounts"
 
 /**
  * POST /store/v1/carts/:id/payment-method { method: "cod" | "online" } (#89).
@@ -22,6 +23,11 @@ export async function POST(req: AuthenticatedMedusaRequest<{ method: "cod" | "on
   const { method } = req.validatedBody
 
   if (method === "cod") {
+    const coupon = await couponProblem(req.scope, cart.id)
+    if (coupon) {
+      res.status(400).json({ type: "not_allowed", message: coupon })
+      return
+    }
     const quote = await cartDeliveryQuote(req.scope, cart.id)
     const cod = await codEligibility(req.scope, cart.id, quote.deliverable)
     if (!cod.available) {

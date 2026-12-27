@@ -88,10 +88,11 @@ export function shopper(api: Api, store: Who, codes: string[]) {
 }
 
 /** Places an order paid online (Razorpay stub, captured) or by COD; waits for the split. */
-export async function placeOrder(api: Api, container: MedusaContainer, shop: { regionId: string; variants: Record<string, string> }, lines: string[], who: Who, method: "online" | "cod" = "online") {
+export async function placeOrder(api: Api, container: MedusaContainer, shop: { regionId: string; variants: Record<string, string> }, lines: string[], who: Who, method: "online" | "cod" = "online", coupons: string[] = []) {
   const { data } = await api.post("/store/carts", { region_id: shop.regionId, email: "asha@example.com" }, who)
   const cartId = data.cart.id as string
   for (const v of lines) await api.post(`/store/carts/${cartId}/line-items`, { variant_id: shop.variants[v], quantity: 1 }, who)
+  if (coupons.length) await api.post(`/store/carts/${cartId}/promotions`, { promo_codes: coupons }, who)
   await api.post(`/store/carts/${cartId}`, { shipping_address: { first_name: "Asha", last_name: "K", address_1: "2 Church St", city: "Bengaluru", province: "in-ka", postal_code: "560034", country_code: "in", phone: "9800000000" } }, who)
   const { data: opts } = await api.get(`/store/shipping-options?cart_id=${cartId}`, who)
   await api.post(`/store/carts/${cartId}/shipping-methods`, { option_id: opts.shipping_options[0].id }, who)

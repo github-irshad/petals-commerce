@@ -47,7 +47,7 @@ function Charged({ box, divisor }: { box: PackageText; divisor: number }) {
 function earningRows(e: SellerEarnings, method: ShipMethod): [string, string, string][] {
   const minus = (n: number) => (n > 0 ? `−${rupees(n)}` : rupees(0))
   return [
-    ["Sale price", "Including GST", rupees(e.sale_price)],
+    ["Sale price", e.platform_discount > 0 ? `Including GST. The shopper used a coupon; we pay the ${rupees(e.platform_discount)} for it.` : "Including GST", rupees(e.sale_price)],
     ...(method === "self_ship" && e.delivery_charge > 0 ? [["Delivery charge", "Paid by the shopper; yours because you ship it", `+${rupees(e.delivery_charge)}`] as [string, string, string]] : []),
     ...(e.commission_percent === null
       ? e.items.map((i, n): [string, string, string] => ["Commission", `${n + 1}. ${i.title}: ${i.percent}% of ${rupees(i.total)}`, minus(i.commission)])

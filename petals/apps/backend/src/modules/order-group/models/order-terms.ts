@@ -20,6 +20,15 @@ const OrderTerms = model
     // The commission rate each item was sold at (FeeLine[] in src/lib/fees.ts); null on orders placed before #119.
     fee_lines: model.json().nullable(),
     fee_gst_percent: model.number(),
+    // The money rules it was sold under (#266): their version and a full copy (MoneyRules in src/lib/money-rules.ts); null on older orders.
+    money_rule: model.text().nullable(),
+    money_rules: model.json().nullable(),
+    // Who paid for each item's coupon discount (DiscountLine[] in src/lib/discounts.ts), and the totals.
+    discount_lines: model.json().nullable(),
+    platform_discount: model.bigNumber().nullable(),
+    seller_discount: model.bigNumber().nullable(),
+    // Our part of a coupon on the delivery charge.
+    platform_delivery_discount: model.bigNumber().nullable(),
     delivery_zone: model.text().nullable(),
     weight_slab_g: model.number().nullable(),
     delivery_charge: model.bigNumber(),
