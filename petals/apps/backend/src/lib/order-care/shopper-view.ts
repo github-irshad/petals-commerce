@@ -3,7 +3,7 @@ import { ORDER_CARE_MODULE } from "../../modules/order-care"
 import type OrderCareModuleService from "../../modules/order-care/service"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { CANCEL_REASON_LABEL, shopperCancelOption, type CancelOption } from "./cancel"
-import { OPEN_RETURN, RETURN_LABEL, RETURN_RULES, shopperReturnView, type ReturnRow } from "./returns"
+import { refundBreakdown, OPEN_RETURN, RETURN_LABEL, RETURN_RULES, shopperReturnView, type ReturnRow } from "./returns"
 
 /*
  * What the shopper sees about cancellations and refunds on the orders list
@@ -37,7 +37,9 @@ export function groupStatus(packages: { status: string; return_until: string | n
 }
 
 export type RefundView = { status: "pending" | "processing" | "refunded" | "failed" | "pending_payout"; label: string; amount: number; method: "original" | "upi"; upi_last4: string | null }
-export type CancelView = { option: CancelOption; status: "requested" | "cancelled" | "rejected" | null; reason: string | null; note: string | null; refund: RefundView | null }
+export type CancelView = { option: CancelOption; status: "requested" | "cancelled" | "rejected" | null; reason: string | null; note: string | null; refund: RefundView | null; undelivered_refund: UndeliveredRefund | null }
+/** The refund of a paid package that never arrived (#268). */
+export type UndeliveredRefund = RefundView & { breakdown: ReturnType<typeof refundBreakdown> }
 
 const REFUND_LABEL: Record<RefundView["status"], string> = {
   pending: "Refund on the way",
@@ -60,17 +62,19 @@ export async function cancelViews(container: MedusaContainer, packages: { order_
   const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
   const [cancellations, refunds] = await Promise.all([
     care.listPackageCancellations({ order_id: ids }, { select: ["order_id", "status", "reason", "decision_note", "created_at"], order: { created_at: "DESC" } }) as unknown as Promise<{ order_id: string; status: "requested" | "cancelled" | "rejected"; reason: string; decision_note: string | null }[]>,
-    care.listPackageRefunds({ order_id: ids, kind: "cancellation" }, { select: ["order_id", "status", "amount", "method", "upi_last4"] }) as unknown as Promise<{ order_id: string; status: RefundView["status"]; amount: unknown; method: "original" | "upi"; upi_last4: string | null }[]>,
+    care.listPackageRefunds({ order_id: ids, kind: ["cancellation", "undelivered"] }, { select: ["order_id", "kind", "breakdown", "status", "amount", "method", "upi_last4"] }) as unknown as Promise<{ order_id: string; kind: string; breakdown: unknown; status: RefundView["status"]; amount: unknown; method: "original" | "upi"; upi_last4: string | null }[]>,
   ])
   for (const p of packages) {
     const latest = cancellations.find((c) => c.order_id === p.order_id)
-    const refund = refunds.find((r) => r.order_id === p.order_id)
+    const refund = refunds.find((r) => r.order_id === p.order_id && r.kind === "cancellation")
+    const undelivered = refunds.find((r) => r.order_id === p.order_id && r.kind === "undelivered")
     out.set(p.order_id, {
       option: shopperCancelOption(p.status, latest?.status === "requested"),
       status: latest?.status ?? null,
       reason: latest ? CANCEL_REASON_LABEL[latest.reason] ?? null : null,
       note: latest?.status === "rejected" ? latest.decision_note : null,
       refund: refund ? refundView(refund) : null,
+      undelivered_refund: undelivered ? { ...refundView(undelivered), breakdown: refundBreakdown(undelivered.breakdown) } : null,
     })
   }
   return out

@@ -3,7 +3,7 @@ import { ArrowUturnLeft } from "@medusajs/icons"
 import { Container, Heading, StatusBadge, Table, Tabs, Text } from "@medusajs/ui"
 import { useState } from "react"
 import { Link } from "react-router-dom"
-import { PAGE, REFUND_COLOR, REFUND_LABEL, rupees, useCancellations, useRefunds } from "../../lib/order-care"
+import { PAGE, REFUND_COLOR, REFUND_KIND, REFUND_LABEL, rupees, useCancellations, useRefunds } from "../../lib/order-care"
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
 
@@ -71,7 +71,7 @@ const PackageCarePage = () => {
               <Table.Row key={r.id}>
                 <Table.Cell>{when(r.created_at)}</Table.Cell>
                 <Table.Cell><Link to={`/orders/${r.order_id}`} className="text-ui-fg-interactive">{r.order_id}</Link></Table.Cell>
-                <Table.Cell>{r.kind === "cancellation" ? "Cancellation" : "Return"}{r.method === "upi" && r.upi_last4 ? ` · UPI ••••${r.upi_last4}` : ""}</Table.Cell>
+                <Table.Cell>{REFUND_KIND[r.kind]}{r.method === "upi" && r.upi_last4 ? ` · UPI ••••${r.upi_last4}` : ""}</Table.Cell>
                 <Table.Cell>{rupees(r.amount)}</Table.Cell>
                 <Table.Cell>
                   <StatusBadge color={REFUND_COLOR[r.status]}>{REFUND_LABEL[r.status]}</StatusBadge>

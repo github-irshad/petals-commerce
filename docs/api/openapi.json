@@ -10830,7 +10830,7 @@
           "Store"
         ],
         "summary": "Your orders (#181)",
-        "description": "The signed-in shopper's own orders, newest first: one per checkout (the order group, SBM-1001) with each seller package's status. Package status comes from Medusa's own fields until seller accept, courier events, returns and cancellation are built: cancelled, return requested/returned, delivered, shipped, packed, else placed. Tabs: in_progress (any package not yet delivered), delivered (every package that wasn't cancelled is delivered), returns (any package with a return). counts gives each tab's total. Medusa's /store/orders lists each seller order separately; the storefront uses this. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles §6, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable).",
+        "description": "The signed-in shopper's own orders, newest first: one per checkout (the order group, SBM-1001) with each seller package's status. Package status comes from Medusa's own fields until seller accept, courier events, returns and cancellation are built: cancelled, return requested/returned, delivered, shipped, packed, else placed. Tabs: in_progress (any package not yet delivered), delivered (every package that wasn't cancelled is delivered), returns (any package with a return). counts gives each tab's total. Medusa's /store/orders lists each seller order separately; the storefront uses this. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles §6, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable). cancel.undelivered_refund (status, label, amount, breakdown) is the refund of a paid package that was lost, damaged on the way or came back to the seller (#268); return.refund.breakdown is what was paid for items and delivery and what came off for the courier back and the payment charge (#267).",
         "operationId": "storeListMyOrders",
         "security": [
           {
@@ -11049,7 +11049,7 @@
           "Store"
         ],
         "summary": "One of your orders (#182)",
-        "description": "One checkout for its owner, package by package: status and timeline (Ordered, Packed by seller, Shipped, Delivered; or Ordered, Cancelled), tracking number and https tracking link once Medusa has a shipment label, items with whether they can be returned (product returnable and the order's return window from its order terms), the delivery address and the payment (items, delivery, COD fee shown apart, discount, total; method cod or online). id is the order Medusa placed from the bag, as in the orders list and the confirmation. Someone else's order, or a seller order's own id, is 404. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles §6, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable). Courier steps (#91): once our team marks a package shipped, status and timeline follow its shipment (out_for_delivery, delivery_failed with the reason in the shopper's words, rto, rto_delivered, lost_or_damaged), and tracking carries the courier name, AWB and https link.",
+        "description": "One checkout for its owner, package by package: status and timeline (Ordered, Packed by seller, Shipped, Delivered; or Ordered, Cancelled), tracking number and https tracking link once Medusa has a shipment label, items with whether they can be returned (product returnable and the order's return window from its order terms), the delivery address and the payment (items, delivery, COD fee shown apart, discount, total; method cod or online). id is the order Medusa placed from the bag, as in the orders list and the confirmation. Someone else's order, or a seller order's own id, is 404. 60 a minute per visitor. Each order has status and status_label worked out from its packages (lifecycles §1); each package has cancel: option (instant, request, requested, none), status (requested, cancelled, rejected or null), reason, note (the team's note on a refused request) and refund (status, label, amount, method, upi_last4) (#44); return (id, status, label as in lifecycles §6, note on a rejection, can_cancel, refund_method, upi_last4, items with reason labels, refund) and return_option (can_return, return_until), with label replaced by the return's step (#45). Detail items carry not_returnable_reason (hygiene for skin and hair care, not_returnable). Courier steps (#91): once our team marks a package shipped, status and timeline follow its shipment (out_for_delivery, delivery_failed with the reason in the shopper's words, rto, rto_delivered, lost_or_damaged), and tracking carries the courier name, AWB and https link. cancel.undelivered_refund (status, label, amount, breakdown) is the refund of a paid package that was lost, damaged on the way or came back to the seller (#268); return.refund.breakdown is what was paid for items and delivery and what came off for the courier back and the payment charge (#267).",
         "operationId": "storeGetMyOrder",
         "security": [
           {
@@ -12562,7 +12562,8 @@
                                 "type": "string",
                                 "enum": [
                                   "cancellation",
-                                  "return"
+                                  "return",
+                                  "undelivered"
                                 ]
                               },
                               "method": {
@@ -13052,7 +13053,8 @@
                             "type": "string",
                             "enum": [
                               "cancellation",
-                              "return"
+                              "return",
+                              "undelivered"
                             ]
                           },
                           "method": {
