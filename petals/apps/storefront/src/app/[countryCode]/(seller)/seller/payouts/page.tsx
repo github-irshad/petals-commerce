@@ -1,6 +1,6 @@
 import { getSellerHelp } from "@lib/seller/help"
 import { dueDay, getGstr1, reportMonths, type Gstr1Summary, type Gstr1Table } from "@lib/seller/reports"
-import { getPayouts } from "@lib/seller/payouts"
+import { getFeeDocuments, getPayouts, payoutDay, type FeeDocument } from "@lib/seller/payouts"
 import { PageFaqs } from "@modules/seller/components/help"
 import { PayoutsView } from "@modules/seller/components/payouts-view"
 import { SellerAppGate } from "@modules/seller/components/seller-app-gate"
@@ -19,7 +19,7 @@ const REPORTS: { title: string; text: string; files: [table: Gstr1Table, label: 
 const H2 = "text-[11px] font-semibold uppercase leading-4 tracking-[0.16em]"
 const BUTTON = "inline-flex min-h-11 items-center justify-center border border-ink px-4 text-[11px] font-semibold uppercase leading-4 tracking-[0.12em] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
 
-/** Seller Centre payouts and tax (design canvas "Payouts and tax"): payouts and their statements (#121), GSTR-1 reports (#124). */
+/** Seller Centre payouts and tax (design canvas "Payouts and tax"): payouts and their statements (#121), our fee invoices (#123), GSTR-1 reports (#124). */
 export default async function SellerPayoutsPage({ params, searchParams }: { params: Promise<{ countryCode: string }>; searchParams: Promise<{ month?: string; page?: string }> }) {
   const { countryCode } = await params
   const months = reportMonths()
@@ -27,7 +27,7 @@ export default async function SellerPayoutsPage({ params, searchParams }: { para
   const page = /^[1-9]\d{0,3}$/.test(askedPage ?? "") ? Number(askedPage) : 1
   // Last month by default: it is the one to file.
   const month = months.find((m) => m.value === asked) ?? months[1]
-  const [payouts, r, help] = await Promise.all([getPayouts(page), getGstr1(month.value), getSellerHelp("payouts")])
+  const [payouts, r, fees, help] = await Promise.all([getPayouts(page), getGstr1(month.value), getFeeDocuments(month.value), getSellerHelp("payouts")])
 
   return (
     <SellerAppGate countryCode={countryCode}>
@@ -57,6 +57,7 @@ export default async function SellerPayoutsPage({ params, searchParams }: { para
               </button>
             </form>
           </div>
+          {r.state !== "expired" && <FeeDocuments documents={fees} label={month.label} current={month === months[0]} />}
           {r.state === "expired" ? (
             <SessionExpiredState primary={{ label: "Sign in again", href: `/${countryCode}/seller/login?expired=1` }} />
           ) : r.state === "error" ? (
@@ -68,6 +69,39 @@ export default async function SellerPayoutsPage({ params, searchParams }: { para
       </div>
       <PageFaqs faqs={help.faqs} />
     </SellerAppGate>
+  )
+}
+
+/** Our invoice to the seller for the month's fees, with its 18% GST to claim back. */
+function FeeDocuments({ documents, label, current }: { documents: FeeDocument[] | null; label: string; current: boolean }) {
+  if (!documents?.length) {
+    return (
+      <p className="border border-line bg-surface-0 px-4 py-3.5 text-[13px] leading-5 text-ink-muted">
+        {!documents ? "We couldn't load your fee invoice. Please reload the page." : current ? `Your fee invoice for ${label} is made after the month ends.` : `No fee invoice for ${label}: no fees were charged, or it isn't ready yet.`}
+      </p>
+    )
+  }
+  return (
+    <ul className="border border-line bg-surface-0">
+      {documents.map((d) => {
+        const title = d.type === "invoice" ? "Fee invoice" : "Fee credit note"
+        return (
+          <li key={d.id} className="flex flex-col gap-3.5 border-b border-line px-4 py-3.5 last:border-b-0 sm:flex-row sm:items-center">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <h3 className="text-[14px] font-semibold leading-5">
+                {title} {d.number}
+              </h3>
+              <p className="text-[13px] leading-5 text-ink-muted">
+                {payoutDay(d.date)} · {formatInr(d.total)}, with {formatInr(d.tax_total)} GST. {d.type === "invoice" ? "If you're registered for GST, your accountant can claim it back." : "Fees we gave back, for example for returned items."}
+              </p>
+            </div>
+            <a href={`/api/seller/fee-documents/${d.id}`} aria-label={`Download ${title.toLowerCase()} ${d.number}, PDF`} className={BUTTON}>
+              Download PDF
+            </a>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

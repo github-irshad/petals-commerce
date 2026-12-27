@@ -41,3 +41,14 @@ export async function getPayouts(page: number): Promise<{ state: "ok"; data: Sel
 
 /** "Mon, 14 Dec" for a YYYY-MM-DD day. */
 export const payoutDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
+
+/** Our GST invoice to the seller for a month's fees, or a credit note against one (GET /seller/v1/fee-documents, #123). */
+export type FeeDocument = { id: string; type: "invoice" | "credit_note"; month: string; number: string; date: string; taxable_value: number; tax_total: number; total: number }
+
+/** A month's fee documents; null when they couldn't be loaded. */
+export async function getFeeDocuments(month: string): Promise<FeeDocument[] | null> {
+  const token = await getSellerToken()
+  if (!token) return null
+  const res = await backend<{ documents: FeeDocument[] }>(`/seller/v1/fee-documents?month=${month}&limit=50`, { token })
+  return res.ok ? res.data.documents : null
+}
