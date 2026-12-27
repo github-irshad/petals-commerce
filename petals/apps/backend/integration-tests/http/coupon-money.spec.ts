@@ -6,6 +6,7 @@ import { ORDER_GROUP_MODULE } from "../../src/modules/order-group"
 import { SELLER_MODULE } from "../../src/modules/seller"
 import { stubRazorpay } from "../helpers/razorpay-stub"
 import { adminHeaders, placeOrder, setUpShop, shopper, type Who } from "../helpers/shop"
+import { STARTING_MONEY_RULES } from "../../src/lib/money-rules"
 
 jest.setTimeout(4 * 60 * 1000)
 
@@ -22,7 +23,7 @@ medusaIntegrationTestRunner({
     let who: Who
 
     const publish = (discounts: Row, extra: Row = {}, w: Who = admin) =>
-      api.post(url, { rules: { discounts: { platform_share_percent: 100, max_percent: 10, influencer_min_cart_value: 999, ...discounts } }, ...extra }, w).catch(fail)
+      api.post(url, { rules: { ...STARTING_MONEY_RULES, discounts: { platform_share_percent: 100, max_percent: 10, influencer_min_cart_value: 999, ...discounts } }, ...extra }, w).catch(fail)
     const coupon = (code: string, value: number, method: Row = {}) =>
       api.post("/admin/promotions", { code, type: "standard", status: "active", application_method: { type: "percentage", target_type: "order", allocation: "across", value, currency_code: "inr", ...method } }, admin).catch(fail)
     const money = (id: string, body: Row, w: Who = admin) => api.post(`/admin/v1/promotions/${id}/money`, { platform_share_percent: null, influencer: false, min_cart_value: null, ...body }, w).catch(fail)

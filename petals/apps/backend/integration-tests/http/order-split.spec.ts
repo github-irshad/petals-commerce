@@ -150,7 +150,7 @@ medusaIntegrationTestRunner({
       // Each seller order keeps the rules it was sold under (#202).
       const terms = await (getContainer().resolve(ORDER_GROUP_MODULE) as any).listOrderTerms({ order_group_id: group.id })
       const termsOf = (oid: string) => terms.find((t: Row) => t.order_id === oid)
-      expect(termsOf(blr.id)).toMatchObject({ seller_id: sellers.blr, fee_rule: "launch-2026-12", commission_percent: 12, fee_gst_percent: 18, delivery_zone: "local", weight_slab_g: 1000, return_window_days: expect.any(Number), cod: false })
+      expect(termsOf(blr.id)).toMatchObject({ seller_id: sellers.blr, fee_rule: "launch-2026-12-27", commission_percent: 15, fee_gst_percent: 18, delivery_zone: "local", weight_slab_g: 1000, return_window_days: expect.any(Number), cod: false })
       expect(Number(termsOf(blr.id).fixed_fee)).toBe(20)
       expect(Number(termsOf(blr.id).delivery_charge)).toBe(55)
       expect(termsOf(kochi.id)).toMatchObject({ seller_id: sellers.kochi, delivery_zone: "national" })

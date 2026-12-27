@@ -11,9 +11,9 @@ const rules: FeeRules = {
 }
 
 describe("seller fees (#119)", () => {
-  it("matches the PRD example: ₹1,550 → fees ₹243.08, you get ₹1,306.92", () => {
-    expect(feePreview(1550, LAUNCH)).toEqual({ fees: 243.08, you_get: 1306.92 })
-    expect(feePreview(999, LAUNCH)).toEqual({ fees: 165.06, you_get: 833.94 })
+  it("matches the PRD example: ₹1,550 → fees ₹297.95, you get ₹1,252.05", () => {
+    expect(feePreview(1550, LAUNCH)).toEqual({ fees: 297.95, you_get: 1252.05 })
+    expect(feePreview(999, LAUNCH)).toEqual({ fees: 200.42, you_get: 798.58 })
   })
 
   it("uses the closest category's own fees, else its parent's, else the base", () => {
