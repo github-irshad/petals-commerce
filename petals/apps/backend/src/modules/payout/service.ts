@@ -1,6 +1,8 @@
 import { InjectManager, InjectTransactionManager, MedusaContext, MedusaService } from "@medusajs/framework/utils"
 import type { Context } from "@medusajs/framework/types"
 import type { EntityManager } from "@medusajs/framework/mikro-orm/knex"
+import { documentNumber, financialYear, istDate, type DocType } from "../../lib/invoicing/format"
+import FeeDocument from "./models/fee-document"
 import Payout from "./models/payout"
 import PayoutLedgerEntry from "./models/payout-ledger-entry"
 import PayoutSettlement from "./models/payout-settlement"
@@ -10,9 +12,28 @@ export type SettlementInput = { order_id: string; seller_id: string; outcome: "d
 export type PayoutInput = { seller_id: string; day: string; provider: string; bank_account_id: string; bank_last4: string }
 export type PayoutMove = { status: PayoutStatus; updated_by: string; reference?: string | null; note?: string | null; paid_at?: Date; bank_account_id?: string; bank_last4?: string }
 
+export type DocumentNumber = { number: string; date: string; financial_year: string }
+/** A fee document without its number; `content` gets the number it is issued with. */
+export type FeeDocumentInput = {
+  type: DocType
+  seller_id: string
+  month: string
+  invoice_id: string | null
+  taxable_value: number
+  tax_total: number
+  total: number
+  buyer_gstin_encrypted: string | null
+  created_by: string | null
+  idempotency_key: string
+  content: (n: DocumentNumber) => Record<string, unknown>
+}
+
+/** The start of our own invoice numbers: SBMF/2627/00001, and SBMFC/2627/00001 for credit notes. */
+const FEE_PREFIX = "SBMF"
+
 const paise = (n: unknown) => Math.round(Number(n) * 100)
 
-class PayoutModuleService extends MedusaService({ Payout, PayoutLedgerEntry, PayoutSettlement }) {
+class PayoutModuleService extends MedusaService({ FeeDocument, Payout, PayoutLedgerEntry, PayoutSettlement }) {
   /**
    * Puts an order's amounts on the ledger, in one transaction and one at a
    * time per seller. What is already there for the order is taken off first,
@@ -80,6 +101,60 @@ class PayoutModuleService extends MedusaService({ Payout, PayoutLedgerEntry, Pay
     if (!rows.length) return false
     await this.updatePayouts({ id, ...to }, ctx)
     return true
+  }
+
+  /** Issues a seller's documents for one month together. None when the month was issued already. */
+  @InjectManager()
+  async issueMonth(sellerId: string, month: string, docs: FeeDocumentInput[], at: Date, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<number> {
+    return this.issueMonth_(sellerId, month, docs, at, ctx)
+  }
+
+  @InjectTransactionManager()
+  protected async issueMonth_(sellerId: string, month: string, docs: FeeDocumentInput[], at: Date, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<number> {
+    await this.lockDocuments(ctx.transactionManager!)
+    const [done] = await this.listFeeDocuments({ seller_id: sellerId, month, created_by: null }, { take: 1, select: ["id"] }, ctx)
+    if (done) return 0
+    for (const d of docs) await this.numbered(d, at, ctx)
+    return docs.length
+  }
+
+  /**
+   * Our team credits part of a fee invoice: the credit note and the money back
+   * on the seller's ledger, together. Null when more is asked than is left.
+   */
+  @InjectManager()
+  async creditFees(doc: FeeDocumentInput & { invoice_id: string; created_by: string }, note: string, at: Date, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<{ id: string; number: string } | null> {
+    return this.creditFees_(doc, note, at, ctx)
+  }
+
+  @InjectTransactionManager()
+  protected async creditFees_(doc: FeeDocumentInput & { invoice_id: string; created_by: string }, note: string, at: Date, @MedusaContext() ctx: Context<EntityManager> = {}): Promise<{ id: string; number: string } | null> {
+    await this.lockDocuments(ctx.transactionManager!)
+    const [same] = await this.listFeeDocuments({ idempotency_key: doc.idempotency_key }, { take: 1, select: ["id", "number"] }, ctx)
+    if (same) return { id: same.id, number: same.number }
+    // Plain SQL: reading amounts through the ORM here would write them back, which the frozen row refuses.
+    const [{ left }] = (await ctx.transactionManager!.execute(
+      "select coalesce(sum(case when type = 'invoice' then taxable_value else -taxable_value end), 0) as \"left\" from fee_document where (id = ? or invoice_id = ?) and deleted_at is null",
+      [doc.invoice_id, doc.invoice_id],
+      "all"
+    )) as { left: string }[]
+    if (paise(doc.taxable_value) > paise(left)) return null
+    const saved = await this.numbered(doc, at, ctx)
+    await this.createPayoutLedgerEntries({ seller_id: doc.seller_id, type: "adjustment", amount: doc.total, note: `Credit note ${saved.number}: ${note}`, created_by: doc.created_by, idempotency_key: saved.id }, ctx)
+    return { id: saved.id, number: saved.number }
+  }
+
+  /** The next number and the document in the same transaction, so the series has no gaps. */
+  private async numbered({ content, ...doc }: FeeDocumentInput, at: Date, ctx: Context<EntityManager>) {
+    const fy = financialYear(at)
+    const [{ last }] = (await ctx.transactionManager!.execute("select coalesce(max(sequence), 0)::int as last from fee_document where type = ? and financial_year = ?", [doc.type, fy], "all")) as { last: number }[]
+    const n: DocumentNumber = { number: documentNumber(doc.type, FEE_PREFIX, fy, last + 1), date: istDate(at), financial_year: fy }
+    return this.createFeeDocuments({ ...doc, ...n, sequence: last + 1, content: content(n) }, ctx)
+  }
+
+  /** One fee document at a time, whoever it is for: they share one series. */
+  private async lockDocuments(em: EntityManager) {
+    await em.execute("select pg_advisory_xact_lock(hashtext(?))", ["sbm-fee-document"], "all")
   }
 
   private async lockSeller(em: EntityManager, sellerId: string) {

@@ -24,7 +24,7 @@ export const PAYOUT_COLOR = { scheduled: "orange", processing: "blue", paid: "gr
 export const HOLD_LABEL = { bank_check: "New bank account being checked", no_bank: "No bank account", suspended: "Suspended" } as const
 export const PAGE = 20
 
-async function call<T>(url: string, body?: unknown): Promise<T> {
+export async function call<T>(url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, { credentials: "include", headers: { "content-type": "application/json" }, ...(body ? { method: "POST", body: JSON.stringify(body) } : {}) })
   const out = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(String(out?.message ?? "") || "Something went wrong. Please try again.")

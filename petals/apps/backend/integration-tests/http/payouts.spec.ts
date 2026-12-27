@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { ContainerRegistrationKeys, generateJwtToken, Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { stubRazorpay } from "../helpers/razorpay-stub"
-import { adminHeaders, deliver, placeOrder, setUpShop, shopper, type Who } from "../helpers/shop"
+import { adminHeaders, deliver, placeOrder, sellerLogin, setUpShop, shopper, type Who } from "../helpers/shop"
 import { runPayouts } from "../../src/lib/payouts/run"
-import { SELLER_ACTOR } from "../../src/lib/seller-context"
 import { encrypt } from "../../src/lib/sensitive-data"
 import { PAYOUT_MODULE } from "../../src/modules/payout"
 import { SELLER_MODULE } from "../../src/modules/seller"
@@ -28,13 +27,6 @@ medusaIntegrationTestRunner({
     const sellers = () => getContainer().resolve(SELLER_MODULE) as any
     const ledger = () => getContainer().resolve(PAYOUT_MODULE) as any
     const later = (days: number) => new Date(Date.now() + days * DAY)
-    const login = async (sellerId: string, email: string): Promise<Who> => {
-      const container = getContainer()
-      const user = await sellers().createSellerUsers({ email, phone: "9847012345", seller_id: sellerId, status: "active", email_verified_at: new Date(), role: "owner" })
-      const identity = await container.resolve(Modules.AUTH).createAuthIdentities({ provider_identities: [{ provider: "emailpass", entity_id: email }] })
-      const { projectConfig } = container.resolve(ContainerRegistrationKeys.CONFIG_MODULE)
-      return { headers: { authorization: `Bearer ${generateJwtToken({ actor_id: user.id, actor_type: SELLER_ACTOR, auth_identity_id: identity.id, app_metadata: {} }, { secret: projectConfig.http.jwtSecret as string, expiresIn: "1h" })}` } }
-    }
     const bank = (sellerId: string, n: string) => sellers().createSellerBankAccounts({ seller_id: sellerId, account_holder: "Asha Looms", account_number_encrypted: encrypt(`0000${n}`), account_number_hash: n, account_last4: n, ifsc: "HDFC0000001" })
     const buy = async (lines: string[], method: "online" | "cod" = "online") => {
       const { orderId, group } = await placeOrder(api, getContainer(), shop, lines, asha, method)
@@ -57,8 +49,8 @@ medusaIntegrationTestRunner({
       shop = await setUpShop(container, [["blr", "Saree", 1550], ["blr", "Dupatta", 800]])
       await sellers().updateSellers({ id: shop.sellers.blr, gstin_encrypted: encrypt("29AAACK1234C1Z2") })
       await bank(shop.sellers.blr, "4821")
-      blr = await login(shop.sellers.blr, "ravi@blr.test")
-      kochi = await login(shop.sellers.kochi, "anu@kochi.test")
+      blr = await sellerLogin(container, shop.sellers.blr, "ravi@blr.test")
+      kochi = await sellerLogin(container, shop.sellers.kochi, "anu@kochi.test")
       const codes: string[] = []
       const notifications = container.resolve(Modules.NOTIFICATION)
       const original = notifications.createNotifications.bind(notifications)

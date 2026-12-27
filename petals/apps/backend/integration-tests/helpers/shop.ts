@@ -10,6 +10,7 @@ import sbmCodRules from "../../src/migration-scripts/sbm-cod-rules"
 import sbmDeliveryRules from "../../src/migration-scripts/sbm-delivery-rules"
 import sbmDeliveryOption from "../../src/migration-scripts/sbm-delivery-option"
 import { BRAND_CONFIG_MODULE } from "../../src/modules/brand-config"
+import { SELLER_ACTOR } from "../../src/lib/seller-context"
 import { SELLER_MODULE } from "../../src/modules/seller"
 import { ORDER_GROUP_MODULE } from "../../src/modules/order-group"
 import { SBM_BRAND_CONFIG } from "../../src/lib/sbm-channel"
@@ -146,4 +147,12 @@ export async function groupReady(groups: any, g: { id: string; allocations?: unk
   if (!g?.allocations?.length) return false
   const terms = await groups.listOrderTerms({ order_group_id: g.id }, { select: ["id"] })
   return terms.length >= g.allocations.length
+}
+
+/** A seller user of this seller, signed in as its owner. */
+export async function sellerLogin(container: MedusaContainer, sellerId: string, email: string): Promise<Who> {
+  const user = await (container.resolve(SELLER_MODULE) as any).createSellerUsers({ email, phone: "9847012345", seller_id: sellerId, status: "active", email_verified_at: new Date(), role: "owner" })
+  const identity = await container.resolve(Modules.AUTH).createAuthIdentities({ provider_identities: [{ provider: "emailpass", entity_id: email }] })
+  const { projectConfig } = container.resolve(ContainerRegistrationKeys.CONFIG_MODULE)
+  return { headers: { authorization: `Bearer ${generateJwtToken({ actor_id: user.id, actor_type: SELLER_ACTOR, auth_identity_id: identity.id, app_metadata: {} }, { secret: projectConfig.http.jwtSecret as string, expiresIn: "1h" })}` } }
 }
