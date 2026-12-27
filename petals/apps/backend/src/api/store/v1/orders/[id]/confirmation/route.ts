@@ -9,8 +9,8 @@ import { groupNumber } from "../../../../../../lib/order-group/number"
  * shows for the order Medusa placed from the bag: the shopper's order number
  * (SBM-1001), each seller package with its items and expected delivery, and
  * the total. Signed-in shoppers only, for their own order; anything else is
- * 404. Right after placing, the order may not be grouped yet (ADR-007):
- * then `status` is "pending" and the page asks again.
+ * 404. Right after placing, the order may not be fully grouped yet
+ * (ADR-007): then `status` is "pending" and the page asks again.
  */
 type Row = Record<string, any>
 
@@ -27,20 +27,19 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
 
   const groups = req.scope.resolve(ORDER_GROUP_MODULE) as OrderGroupModuleService
   const [group] = await groups.listOrderGroups({ checkout_order_id: order.id, customer_id: me }, { relations: ["allocations"] })
-  if (!group) {
+  const terms = group ? await groups.listOrderTerms({ order_group_id: group.id }, { select: ["order_id", "arrives_from", "arrives_to", "cod"] }) : []
+  // The group is saved first, then its packages, then their terms: until all are there, half an order would show.
+  if (!group?.allocations.length || terms.length < group.allocations.length) {
     res.json({ confirmation: { status: "pending", first_name: order.shipping_address?.first_name ?? null } })
     return
   }
 
   const orderIds = group.allocations.map((a) => a.order_id)
-  const [{ data: sellerOrders }, terms] = await Promise.all([
-    query.graph({
-      entity: "order",
-      fields: ["id", "total", "seller.display_name", "seller.city", "items.id", "items.title", "items.product_title", "items.variant_title", "items.quantity", "items.thumbnail"],
-      filters: { id: orderIds },
-    }),
-    groups.listOrderTerms({ order_group_id: group.id }, { select: ["order_id", "arrives_from", "arrives_to", "cod"] }),
-  ])
+  const { data: sellerOrders } = await query.graph({
+    entity: "order",
+    fields: ["id", "total", "seller.display_name", "seller.city", "items.id", "items.title", "items.product_title", "items.variant_title", "items.quantity", "items.thumbnail"],
+    filters: { id: orderIds },
+  })
   const termsOf = new Map(terms.map((t) => [t.order_id, t]))
   const byId = new Map((sellerOrders as Row[]).map((o) => [o.id, o]))
 
