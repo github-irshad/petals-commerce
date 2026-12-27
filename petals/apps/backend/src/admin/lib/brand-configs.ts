@@ -9,7 +9,7 @@ export type BrandConfig = {
   theme_key: string
   return_window_days: number
   cod_enabled: boolean
-  cod_rules?: { fee: number; max_order_total: number } | null
+  cod_rules?: { fee: number; max_order_total: number; max_open_orders?: number } | null
   max_shopper_sessions: number
   support_email: string | null
   support_phone: string | null
@@ -123,6 +123,7 @@ export type BrandForm = {
   cod_enabled: boolean
   cod_fee: string
   cod_max_order_total: string
+  cod_max_open_orders: string
   max_shopper_sessions: string
   announcement: string
   support_email: string
@@ -141,6 +142,7 @@ export const toForm = (b: BrandConfig): BrandForm => ({
   cod_enabled: b.cod_enabled,
   cod_fee: String(b.cod_rules?.fee ?? 49),
   cod_max_order_total: String(b.cod_rules?.max_order_total ?? 5000),
+  cod_max_open_orders: String(b.cod_rules?.max_open_orders ?? 1),
   max_shopper_sessions: String(b.max_shopper_sessions ?? 5),
   announcement: b.announcement ?? "",
   support_email: b.support_email ?? "",
@@ -166,6 +168,7 @@ export function validate(f: BrandForm): Record<string, string> {
   if (!/^\d+$/.test(f.max_shopper_sessions.trim()) || devices < 1 || devices > 20) e.max_shopper_sessions = "Enter a whole number from 1 to 20."
   const limit = Number(f.cod_max_order_total)
   if (!/^\d+$/.test(f.cod_max_order_total.trim()) || limit > 1_000_000) e.cod_max_order_total = "Enter whole rupees, e.g. 5000."
+  if (!/^\d+$/.test(f.cod_max_open_orders.trim()) || Number(f.cod_max_open_orders) > 20) e.cod_max_open_orders = "Enter a whole number from 0 to 20."
   if (f.announcement.trim().length > 120) e.announcement = "Keep it under 120 characters."
   if (/[<>]/.test(f.announcement)) e.announcement = "Use plain text."
   if (f.support_email.trim() && !EMAIL.test(f.support_email.trim())) e.support_email = "Enter an email like care@selectedbymike.in."
@@ -198,7 +201,7 @@ export function toUpdate(f: BrandForm): BrandConfigUpdate {
     return_window_days: Number(f.return_window_days),
     cod_enabled: f.cod_enabled,
     max_shopper_sessions: Number(f.max_shopper_sessions),
-    cod_rules: { fee: Number(f.cod_fee), max_order_total: Number(f.cod_max_order_total) },
+    cod_rules: { fee: Number(f.cod_fee), max_order_total: Number(f.cod_max_order_total), max_open_orders: Number(f.cod_max_open_orders) },
     announcement: f.announcement.trim() || null,
     homepage: (() => {
       const h = Object.fromEntries(HOME_FIELDS.map(([k]) => [k, f.homepage[k].trim()]).filter(([, v]) => v))

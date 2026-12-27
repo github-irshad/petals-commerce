@@ -106,6 +106,7 @@ const BrandEditPage = () => {
         </div>
         {field("cod_fee", "Cash on delivery fee (₹)", "Added to the delivery charge when the shopper picks cash on delivery, GST included. Shared across the order's sellers.", { inputMode: "decimal" })}
         {field("cod_max_order_total", "Cash on delivery limit (₹)", "Largest order total, fee included, that can be paid with cash on delivery.", { inputMode: "numeric" })}
+        {field("cod_max_open_orders", "Cash on delivery orders at a time", "How many unfinished ones a shopper can have. One is finished once it is delivered and its return period is over. 0: no limit.", { inputMode: "numeric" })}
       </Container>
 
       <Container className="flex items-center justify-between gap-x-4 px-6 py-4">

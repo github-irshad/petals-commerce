@@ -4,6 +4,7 @@ import { z } from "@medusajs/framework/zod"
 import { getBrandConfigForSalesChannels } from "./brand-config"
 import { parseShippingRules } from "./delivery/rules"
 import { takesCod } from "./delivery/zones"
+import { openCodOrders } from "./order-care/open-cod"
 import { returnRisk } from "./order-care/risk"
 
 /*
@@ -15,6 +16,8 @@ import { returnRisk } from "./order-care/risk"
  * - the shopper is signed in and not blocked from COD (customer metadata
  *   `cod_blocked`, set in admin) and whose return-abuse risk isn't high
  *   (#45, src/lib/order-care/risk.ts);
+ * - they have fewer unfinished cash on delivery orders than the brand's limit
+ *   (`max_open_orders`, 1 to start; src/lib/order-care/open-cod.ts);
  * - every item allows it: product metadata `cod_allowed`, each of its
  *   categories' metadata `cod_allowed`, and its seller's `cod_allowed`
  *   (all allowed unless set to false in admin);
@@ -41,10 +44,12 @@ export const CodRules = z
     fee: z.number().min(0).max(1000),
     // ₹, bag total including the fee
     max_order_total: z.number().int().min(0).max(1_000_000),
+    // Unfinished COD orders a shopper can have at once; 0 is no limit. Settings saved before it existed get 1.
+    max_open_orders: z.number().int().min(0).max(20).default(1),
   })
   .strict()
 export type CodRulesType = z.infer<typeof CodRules>
-export const DEFAULT_COD_RULES: CodRulesType = { fee: 49, max_order_total: 5000 }
+export const DEFAULT_COD_RULES: CodRulesType = { fee: 49, max_order_total: 5000, max_open_orders: 1 }
 
 export function codRulesOf(raw: unknown): CodRulesType {
   const parsed = CodRules.safeParse(raw)
@@ -58,7 +63,7 @@ export const isOnCod = (metadata: Record<string, unknown> | null | undefined) =>
 const isFalse = (v: unknown) => v === false || (typeof v === "string" && v.trim().toLowerCase() === "false")
 const isTrue = (v: unknown) => v === true || (typeof v === "string" && v.trim().toLowerCase() === "true")
 
-export type CodReason = { code: "not_offered" | "signed_out" | "account" | "items" | "over_limit" | "no_delivery" | "pincode"; message: string }
+export type CodReason = { code: "not_offered" | "signed_out" | "account" | "open_order" | "items" | "over_limit" | "no_delivery" | "pincode"; message: string }
 export type CodEligibility = {
   available: boolean
   /** The bag is on COD now. */
@@ -137,6 +142,12 @@ export async function codEligibility(container: MedusaContainer, cartId: string,
     } else if ((await returnRisk(container, cart.customer_id)).level === "high") {
       // High return-abuse risk (#45): no cash on delivery.
       reasons.push({ code: "account", message: "Cash on delivery isn't available on your account. Please pay online." })
+    } else if (rules.max_open_orders > 0) {
+      const open = await openCodOrders(container, cart.customer_id)
+      if (open.length >= rules.max_open_orders) {
+        const which = open.length === 1 && open[0] ? `your cash on delivery order #${open[0]}` : open.length === 1 ? "your last cash on delivery order" : "your earlier cash on delivery orders"
+        reasons.push({ code: "open_order", message: `You can use cash on delivery again once ${which} ${open.length === 1 ? "is" : "are"} delivered and the return period is over. Please pay online for now.` })
+      }
     }
   }
 
