@@ -2,7 +2,6 @@ import { HttpTypes } from "@medusajs/types"
 
 export type StorePolicies = {
   returnWindowDays: number
-  freeReturns: boolean
   shippingRate: number
   handlingDays: { min: number; max: number }
   transitDays: { min: number; max: number }
@@ -37,8 +36,6 @@ export const getRegionPolicies = (
 
   return {
     returnWindowDays: values.returnWindowDays!,
-    freeReturns:
-      metadata.free_returns === true || metadata.free_returns === "true",
     shippingRate: values.shippingRate!,
     handlingDays: { min: values.handlingMin!, max: values.handlingMax! },
     transitDays: { min: values.transitMin!, max: values.transitMax! },

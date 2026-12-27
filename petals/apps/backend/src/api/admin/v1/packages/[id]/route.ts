@@ -17,7 +17,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const care = req.scope.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
   const [cancellations, refunds] = await Promise.all([
     care.listPackageCancellations({ order_id: pkg.order_id }, { order: { created_at: "DESC" } }),
-    care.listPackageRefunds({ order_id: pkg.order_id }, { select: ["id", "kind", "source_id", "method", "amount", "currency_code", "status", "attempts", "error", "upi_last4", "payout_reference", "refunded_at", "created_at"], order: { created_at: "DESC" } }),
+    care.listPackageRefunds({ order_id: pkg.order_id }, { select: ["id", "kind", "source_id", "method", "amount", "currency_code", "status", "attempts", "error", "upi_last4", "payout_reference", "refunded_at", "created_at", "breakdown"], order: { created_at: "DESC" } }),
   ])
   const open = cancellations.some((c) => c.status === "cancelled")
   const cancellable = !open && (pkg.status === "placed" || pkg.status === "accepted" || (pkg.status === "packed" && pkg.fulfillments.every((f) => !f.shipped_at)))

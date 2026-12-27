@@ -24,6 +24,8 @@ const PackageRefund = model
     // Rupees, like Medusa amounts.
     amount: model.bigNumber(),
     currency_code: model.text(),
+    // How the amount was worked out (RefundRecord in src/lib/who-pays.ts, #267); null when the whole amount is due or on older refunds.
+    breakdown: model.json().nullable(),
     // The Medusa payment on the checkout order (online only).
     payment_id: model.text().nullable(),
     status: model.enum(["pending", "processing", "refunded", "failed", "pending_payout"]).default("pending"),

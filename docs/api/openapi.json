@@ -51,10 +51,14 @@
                   "properties": {
                     "brand_config": {
                       "$ref": "#/components/schemas/PublicBrandConfig"
+                    },
+                    "refund_terms": {
+                      "$ref": "#/components/schemas/RefundTerms"
                     }
                   },
                   "required": [
-                    "brand_config"
+                    "brand_config",
+                    "refund_terms"
                   ]
                 }
               }
@@ -13340,7 +13344,8 @@
                                   "damaged",
                                   "different_from_photos",
                                   "not_as_expected",
-                                  "wrong_item"
+                                  "wrong_item",
+                                  "changed_mind"
                                 ]
                               },
                               "label": {
@@ -13348,6 +13353,14 @@
                               },
                               "photos_required": {
                                 "type": "boolean"
+                              },
+                              "refund_case": {
+                                "type": "string",
+                                "enum": [
+                                  "return_seller_fault",
+                                  "return_fit",
+                                  "return_changed_mind"
+                                ]
                               }
                             }
                           }
@@ -13417,6 +13430,9 @@
                               }
                             }
                           }
+                        },
+                        "refund_terms": {
+                          "$ref": "#/components/schemas/RefundTerms"
                         }
                       }
                     }
@@ -13507,7 +13523,8 @@
                             "damaged",
                             "different_from_photos",
                             "not_as_expected",
-                            "wrong_item"
+                            "wrong_item",
+                            "changed_mind"
                           ]
                         },
                         "note": {
@@ -23337,10 +23354,18 @@
         "properties": {
           "discounts": {
             "$ref": "#/components/schemas/DiscountRules"
+          },
+          "cases": {
+            "$ref": "#/components/schemas/CaseRules"
+          },
+          "costs": {
+            "$ref": "#/components/schemas/CostRules"
           }
         },
         "required": [
-          "discounts"
+          "discounts",
+          "cases",
+          "costs"
         ],
         "additionalProperties": false
       },
@@ -23375,6 +23400,171 @@
           "min_cart_value"
         ],
         "additionalProperties": false
+      },
+      "CostShares": {
+        "type": "object",
+        "description": "Percent of one cost the shopper and the seller pay; we pay the rest.",
+        "properties": {
+          "shopper": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "seller": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "shopper",
+          "seller"
+        ],
+        "additionalProperties": false
+      },
+      "CancelCaseRule": {
+        "type": "object",
+        "properties": {
+          "keep_fees": {
+            "type": "boolean",
+            "description": "The seller still pays our commission and fixed fee."
+          },
+          "seller_charge": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "₹ the seller pays us on top (penalty or processing fee)."
+          }
+        },
+        "required": [
+          "keep_fees",
+          "seller_charge"
+        ],
+        "additionalProperties": false
+      },
+      "ShippedCaseRule": {
+        "type": "object",
+        "description": "Who pays the courier out, the courier back and the payment provider's charge.",
+        "properties": {
+          "keep_fees": {
+            "type": "boolean",
+            "description": "The seller still pays our commission and fixed fee."
+          },
+          "seller_charge": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "₹ the seller pays us on top (penalty or processing fee)."
+          },
+          "forward": {
+            "$ref": "#/components/schemas/CostShares"
+          },
+          "return": {
+            "$ref": "#/components/schemas/CostShares"
+          },
+          "gateway": {
+            "$ref": "#/components/schemas/CostShares"
+          }
+        },
+        "required": [
+          "keep_fees",
+          "seller_charge",
+          "forward",
+          "return",
+          "gateway"
+        ],
+        "additionalProperties": false
+      },
+      "CaseRules": {
+        "type": "object",
+        "description": "One rule per case of docs/lifecycles.md §4.1 (#267).",
+        "properties": {
+          "shopper_cancelled": {
+            "$ref": "#/components/schemas/CancelCaseRule"
+          },
+          "seller_cancelled": {
+            "$ref": "#/components/schemas/CancelCaseRule"
+          },
+          "refused_prepaid": {
+            "$ref": "#/components/schemas/ShippedCaseRule"
+          },
+          "not_reached_prepaid": {
+            "$ref": "#/components/schemas/ShippedCaseRule"
+          },
+          "refused_cod": {
+            "$ref": "#/components/schemas/ShippedCaseRule"
+          },
+          "courier_failed": {
+            "$ref": "#/components/schemas/ShippedCaseRule"
+          },
+          "return_changed_mind": {
+            "$ref": "#/components/schemas/ShippedCaseRule"
+          },
+          "return_fit": {
+            "$ref": "#/components/schemas/ShippedCaseRule"
+          },
+          "return_seller_fault": {
+            "$ref": "#/components/schemas/ShippedCaseRule"
+          }
+        },
+        "required": [
+          "shopper_cancelled",
+          "seller_cancelled",
+          "refused_prepaid",
+          "not_reached_prepaid",
+          "refused_cod",
+          "courier_failed",
+          "return_changed_mind",
+          "return_fit",
+          "return_seller_fault"
+        ],
+        "additionalProperties": false
+      },
+      "CostRules": {
+        "type": "object",
+        "properties": {
+          "return_courier": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "₹ for a courier bringing one package back."
+          },
+          "gateway_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "The payment provider's charge, GST included."
+          }
+        },
+        "required": [
+          "return_courier",
+          "gateway_percent"
+        ],
+        "additionalProperties": false
+      },
+      "RefundTerms": {
+        "type": "object",
+        "description": "What comes off a refund in each case, in the shopper's words (#267). Cash on delivery orders have only the return cases.",
+        "properties": {
+          "return_seller_fault": {
+            "type": "string"
+          },
+          "return_fit": {
+            "type": "string"
+          },
+          "return_changed_mind": {
+            "type": "string"
+          },
+          "refused_prepaid": {
+            "type": "string"
+          },
+          "not_reached_prepaid": {
+            "type": "string"
+          },
+          "courier_failed": {
+            "type": "string"
+          }
+        }
       }
     }
   }

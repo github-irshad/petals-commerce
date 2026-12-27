@@ -1,4 +1,4 @@
-import type { PackageCancel, PackageStatus } from "@lib/data/my-orders"
+import type { PackageCancel, PackageStatus, RefundBreakdown } from "@lib/data/my-orders"
 import { formatInr } from "@modules/ui"
 
 /** Badge colours per package status (design canvas "Account" orders). */
@@ -26,6 +26,13 @@ export const dateIn = (iso: string | null | undefined, year = true) =>
 /** "26 Dec" from an IST calendar date (yyyy-mm-dd). */
 export const dayIn = (ymd: string | null | undefined) =>
   ymd ? new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : ""
+
+/** "₹1,000 for the items, less ₹80 courier back", or null when nothing was added or taken off. */
+export function refundSum(b: RefundBreakdown | null | undefined) {
+  if (!b || (!b.delivery && !b.return_courier && !b.gateway)) return null
+  const less = [b.return_courier ? `${formatInr(b.return_courier)} courier back` : null, b.gateway ? `${formatInr(b.gateway)} payment charge` : null].filter(Boolean)
+  return `${formatInr(b.items)} for the items${b.delivery ? ` and ${formatInr(b.delivery)} for delivery` : ""}${less.length ? `, less ${less.join(" and ")}` : ""}`
+}
 
 /** What the shopper is told about a cancellation and its refund, or null. */
 export function cancelNote(cancel: PackageCancel | null | undefined, cod: boolean): string | null {

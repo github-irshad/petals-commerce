@@ -19,13 +19,28 @@ export type BrandConfig = {
   grievance_officer: { name: string; email: string; address: string } | null
 }
 
+/** What comes off a refund in each case for an order placed now (#267), in the shopper's words. */
+export type RefundCase = "return_seller_fault" | "return_fit" | "return_changed_mind" | "refused_prepaid" | "not_reached_prepaid" | "courier_failed"
+export type RefundTerms = Partial<Record<RefundCase, string>>
+
+const fetchBrand = () =>
+  sdk.client.fetch<{ brand_config: BrandConfig; refund_terms?: RefundTerms }>("/store/v1/brand-config", {
+    next: { revalidate: 300, tags: ["brand-config"] },
+    cache: "force-cache",
+  })
+
+/** Null when they can't be read: nothing is guessed. */
+export async function getRefundTerms(): Promise<RefundTerms | null> {
+  try {
+    return (await fetchBrand()).refund_terms ?? null
+  } catch {
+    return null
+  }
+}
+
 export async function getBrandConfig(): Promise<BrandConfig | null> {
   try {
-    const { brand_config } = await sdk.client.fetch<{ brand_config: BrandConfig }>("/store/v1/brand-config", {
-      next: { revalidate: 300, tags: ["brand-config"] },
-      cache: "force-cache",
-    })
-    return brand_config
+    return (await fetchBrand()).brand_config
   } catch {
     // The header and footer still render with safe defaults.
     return null

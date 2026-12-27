@@ -4,6 +4,7 @@ import { z } from "@medusajs/framework/zod"
 import { ORDER_CARE_MODULE } from "../../modules/order-care"
 import type OrderCareModuleService from "../../modules/order-care/service"
 import { addDays } from "../shopper-orders"
+import { reasonCase, refundTerms, type RefundRecord } from "../who-pays"
 import { encrypt, last4 } from "../sensitive-data"
 import type { PackageInfo } from "./package"
 import { todayIst } from "./shopper-view"
@@ -42,9 +43,11 @@ export const RETURN_REASONS = {
   different_from_photos: "Looks different from the photos",
   not_as_expected: "Finish or quality not as expected",
   wrong_item: "Wrong item sent",
+  changed_mind: "I changed my mind",
 } as const
 export type ReturnReason = keyof typeof RETURN_REASONS
-export const PHOTO_REASONS: ReturnReason[] = ["damaged", "different_from_photos", "wrong_item"]
+// Reasons that blame the item: they cost the seller money (#267), so they need proof and the seller can answer.
+export const PHOTO_REASONS: ReturnReason[] = ["damaged", "different_from_photos", "not_as_expected", "wrong_item"]
 
 export type ReturnStatus = "requested" | "approved" | "team_review" | "rejected" | "pickup_scheduled" | "picked_up" | "received" | "accepted" | "claim_raised" | "refunded" | "cancelled" | "closed"
 
@@ -317,7 +320,9 @@ export async function returnForm(container: MedusaContainer, pkg: PackageInfo, c
     ...options,
     seller_name: (o?.seller?.display_name as string | undefined) ?? null,
     items: options.items.map((i) => ({ ...i, variant: (extra.get(i.id)?.variant_title as string | null) ?? null, thumbnail: (extra.get(i.id)?.thumbnail as string | null) ?? null })),
-    reasons: Object.entries(RETURN_REASONS).map(([code, label]) => ({ code, label, photos_required: PHOTO_REASONS.includes(code as ReturnReason) })),
+    reasons: Object.entries(RETURN_REASONS).map(([code, label]) => ({ code, label, photos_required: PHOTO_REASONS.includes(code as ReturnReason), refund_case: reasonCase(code) })),
+    // What comes off the refund in each case, from the rules this order was sold under (#267).
+    refund_terms: refundTerms(pkg.money, { online: !pkg.cod }),
     min_photos: RETURN_RULES.min_proof_photos,
     max_photos: RETURN_RULES.max_photos,
     pickup: {
@@ -327,8 +332,15 @@ export async function returnForm(container: MedusaContainer, pkg: PackageInfo, c
   }
 }
 
+/** The refund's sum for the shopper: what they paid and what came off. */
+export function refundBreakdown(stored: unknown) {
+  if (!stored) return null
+  const { items, delivery, return_courier, gateway } = stored as RefundRecord
+  return { items, delivery, return_courier, gateway }
+}
+
 /** The shopper's view of a return on the order detail. */
-export function shopperReturnView(r: ReturnRow, refund: { status: string; amount: unknown; method: string; upi_last4: string | null; refunded_at?: unknown } | null) {
+export function shopperReturnView(r: ReturnRow, refund: { status: string; amount: unknown; method: string; upi_last4: string | null; refunded_at?: unknown; breakdown?: unknown } | null) {
   return {
     id: r.id,
     status: r.status,
@@ -341,6 +353,6 @@ export function shopperReturnView(r: ReturnRow, refund: { status: string; amount
     refund_method: r.refund_method,
     upi_last4: r.upi_last4,
     items: (r.items ?? []).map((i) => ({ line_item_id: i.line_item_id, quantity: Number(i.quantity), reason: RETURN_REASONS[i.reason as ReturnReason] ?? i.reason })),
-    refund: refund ? { status: refund.status, amount: Number(refund.amount), method: refund.method, refunded_at: refund.refunded_at ? new Date(refund.refunded_at as string).toISOString() : null } : null,
+    refund: refund ? { status: refund.status, amount: Number(refund.amount), method: refund.method, refunded_at: refund.refunded_at ? new Date(refund.refunded_at as string).toISOString() : null, breakdown: refundBreakdown(refund.breakdown) } : null,
   }
 }
