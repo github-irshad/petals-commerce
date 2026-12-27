@@ -17533,6 +17533,205 @@
         }
       }
     },
+    "/admin/v1/order-profit": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "What each order earned or cost us (#203)",
+        "operationId": "adminOrderProfit",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Newest first, with totals over every matching order. The seller's side is worked out like the payout ledger's. Refused when the period holds more than 2,000 seller orders.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "A day in India; 30 days up to `to` when left out.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Included; today when left out.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "seller_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "description": "With its sub-categories.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "loss",
+            "in": "query",
+            "description": "true: only orders that lost money after running costs.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "package",
+                "checkout"
+              ],
+              "default": "package"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The orders",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderProfit"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "lines": {
+                          "type": "object",
+                          "description": "Positive is money for us, negative a cost; they add up to profit.",
+                          "properties": {
+                            "commission": {
+                              "type": "number"
+                            },
+                            "fixed_fee": {
+                              "type": "number"
+                            },
+                            "delivery": {
+                              "type": "number"
+                            },
+                            "from_shopper": {
+                              "type": "number"
+                            },
+                            "from_seller": {
+                              "type": "number"
+                            },
+                            "coupons": {
+                              "type": "number"
+                            },
+                            "gateway": {
+                              "type": "number"
+                            },
+                            "courier_out": {
+                              "type": "number"
+                            },
+                            "courier_back": {
+                              "type": "number"
+                            },
+                            "packaging": {
+                              "type": "number"
+                            },
+                            "adjustments": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "profit": {
+                          "type": "number"
+                        },
+                        "running": {
+                          "type": "number",
+                          "description": "The flat running cost estimate."
+                        },
+                        "net": {
+                          "type": "number",
+                          "description": "Profit less running costs."
+                        },
+                        "orders": {
+                          "type": "integer"
+                        },
+                        "losses": {
+                          "type": "integer"
+                        },
+                        "not_final": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
     "/admin/v1/payout-adjustments": {
       "post": {
         "tags": [
@@ -24501,11 +24700,32 @@
             "minimum": 0,
             "maximum": 10,
             "description": "The payment provider's charge, GST included."
+          },
+          "courier_out": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "₹ for our courier taking one package to the shopper. Only for the order profit (#203)."
+          },
+          "packaging": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "₹ of packaging we pay for per package (#203)."
+          },
+          "running": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "₹ per order for hosting, SMS and handling returns, a flat estimate (#203)."
           }
         },
         "required": [
           "return_courier",
-          "gateway_percent"
+          "gateway_percent",
+          "courier_out",
+          "packaging",
+          "running"
         ],
         "additionalProperties": false
       },
@@ -24747,6 +24967,99 @@
           },
           "seller_id": {
             "type": "string"
+          }
+        }
+      },
+      "OrderProfit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The seller order, or the checkout with by=checkout."
+          },
+          "number": {
+            "type": "string"
+          },
+          "order_group_id": {
+            "type": "string"
+          },
+          "placed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sellers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "packages": {
+            "type": "integer"
+          },
+          "final": {
+            "type": "boolean",
+            "description": "False while its outcome, a return or its return window is open."
+          },
+          "lines": {
+            "type": "object",
+            "description": "Positive is money for us, negative a cost; they add up to profit.",
+            "properties": {
+              "commission": {
+                "type": "number"
+              },
+              "fixed_fee": {
+                "type": "number"
+              },
+              "delivery": {
+                "type": "number"
+              },
+              "from_shopper": {
+                "type": "number"
+              },
+              "from_seller": {
+                "type": "number"
+              },
+              "coupons": {
+                "type": "number"
+              },
+              "gateway": {
+                "type": "number"
+              },
+              "courier_out": {
+                "type": "number"
+              },
+              "courier_back": {
+                "type": "number"
+              },
+              "packaging": {
+                "type": "number"
+              },
+              "adjustments": {
+                "type": "number"
+              }
+            }
+          },
+          "profit": {
+            "type": "number"
+          },
+          "running": {
+            "type": "number",
+            "description": "The flat running cost estimate."
+          },
+          "net": {
+            "type": "number",
+            "description": "Profit less running costs."
           }
         }
       }

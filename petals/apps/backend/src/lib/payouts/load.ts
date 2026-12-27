@@ -22,6 +22,11 @@ export type SettlementCase = {
   order_id: string
   seller_id: string
   number: string
+  order_group_id: string
+  placed_at: Date
+  cod: boolean
+  /** Lost or damaged on the way, so no courier brought it back. */
+  lost: boolean
   order: SettlementOrder
   /** What happened; an order still on its way counts as delivered and kept. */
   outcome: SettlementOutcome
@@ -114,6 +119,10 @@ export async function loadSettlements(container: MedusaContainer, orderIds: stri
         order_id: o.id,
         seller_id: sellerId,
         number: o.order_group?.display_id ? groupNumber(o.order_group.display_id) : o.id,
+        order_group_id: t.order_group_id,
+        placed_at: new Date(t.placed_at),
+        cod: !!t.cod,
+        lost: shipmentOf.get(o.id)?.package_status === "lost_or_damaged",
         order: {
           lines,
           delivery: { total: Number(method?.total ?? 0), ours: Number(t.platform_delivery_discount ?? 0), tax_percent: method ? rate(method) : 0 },
