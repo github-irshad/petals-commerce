@@ -36,6 +36,8 @@ export type PackageCancel = {
   reason: string | null
   note: string | null
   refund: { status: "pending" | "processing" | "refunded" | "failed" | "pending_payout"; label: string; amount: number; method: "original" | "upi"; upi_last4: string | null } | null
+  /** a paid package that never arrived (#268) */
+  undelivered_refund?: { label: string; amount: number; breakdown: RefundBreakdown | null } | null
 }
 /** How a refund was worked out (#267): what was paid back, and what came off. */
 export type RefundBreakdown = { items: number; delivery: number; return_courier: number; gateway: number }

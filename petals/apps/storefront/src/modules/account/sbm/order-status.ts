@@ -43,3 +43,12 @@ export function cancelNote(cancel: PackageCancel | null | undefined, cod: boolea
   if (cod || !cancel.refund) return `Cancelled${why}. Nothing to pay.`
   return `Cancelled${why}. ${cancel.refund.label}: ${formatInr(cancel.refund.amount)} to your original payment method.`
 }
+
+/** The refund of a paid package that never arrived (#268), or null. A refund our team is still checking shows no amount. */
+export function undeliveredNote(cancel: PackageCancel | null | undefined): string | null {
+  const r = cancel?.undelivered_refund
+  if (!r) return null
+  if (!r.amount) return "We're checking your refund for this package."
+  const sum = refundSum(r.breakdown)
+  return `${r.label}: ${formatInr(r.amount)} to your original payment method${sum ? ` (${sum})` : ""}.`
+}

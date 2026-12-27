@@ -236,6 +236,7 @@ stateDiagram-v2
 | `refunded` | Provider confirmed |
 | `failed` | Provider rejected; ops retries or pays out manually, shopper is told |
 
+- **Paid packages that never arrive (#268):** when a package is lost, damaged on the way or back with the seller, one refund is made (`package_refund` kind `undelivered`, one per shipment). The last failed attempt picks the rule in §4.1: refused at the door → the shopper pays the courier and the payment charge; not home, unreachable, wrong address or rescheduled → the delivery charge is kept; anything else, lost or damaged → everything they paid, delivery included. Cash on delivery: nothing was paid, nothing is refunded. The shopper sees the refund and its sum on the order. `retry-package-refunds` also picks up a refund that was missed.
 - **Online payments** are refunded to the original method. **COD** refunds need the shopper's UPI ID or bank account, collected on the return screen and checked before paying.
 - Each refund is linked to its package, return and payment, uses an idempotency key, and is written to the audit log.
 - Target times shown to shoppers (e.g. "5–7 working days") come from the payment provider ⚑ confirm per provider.

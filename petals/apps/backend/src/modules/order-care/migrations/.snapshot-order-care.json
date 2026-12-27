@@ -611,7 +611,8 @@
           "comment": null,
           "enumItems": [
             "cancellation",
-            "return"
+            "return",
+            "undelivered"
           ],
           "mappedType": "enum"
         },
