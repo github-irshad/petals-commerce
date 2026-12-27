@@ -37,6 +37,10 @@ export function ReturnForm({ orderId, orderNumber, packageId, options }: { order
   const [pending, start] = useTransition()
   const set = (id: string, patch: Partial<Line>) => setLines((l) => ({ ...l, [id]: { ...l[id], ...patch } }))
   const chosen = options.items.filter((i) => i.returnable && lines[i.id]?.on)
+  // One parcel, one refund rule: with mixed reasons the backend uses the one kindest to the shopper, in this order.
+  const cases = chosen.map((i) => options.reasons.find((r) => r.code === lines[i.id].reason)?.refund_case)
+  const refundCase = cases.every(Boolean) ? (["return_seller_fault", "return_fit", "return_changed_mind"] as const).find((c) => cases.includes(c)) : undefined
+  const refundTerms = refundCase && options.refund_terms?.[refundCase]
   const needsPhotos = (reason: string) => options.photos_required || !!options.reasons.find((r) => r.code === reason)?.photos_required
 
   async function addPhoto(id: string, file: File | undefined) {
@@ -224,6 +228,7 @@ export function ReturnForm({ orderId, orderNumber, packageId, options }: { order
           <p className="m-0">
             <strong className="font-semibold">Refund to:</strong> {options.refund_method === "upi" ? "your UPI account, after the seller receives and checks the item" : "your original payment method, after the seller receives and checks the item"}
           </p>
+          {refundTerms && <p className="m-0" role="status" data-testid="return-refund-terms"><strong className="font-semibold">Your refund:</strong> {refundTerms}</p>}
         </div>
         {options.refund_method === "upi" && (
           <Field label="Your UPI ID" placeholder="name@bank" autoComplete="off" value={upi} onChange={(e) => setUpi(e.target.value)} error={errors.upi} hint="You paid cash on delivery, so we refund to UPI. We keep it encrypted." data-testid="return-upi" />

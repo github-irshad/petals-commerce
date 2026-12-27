@@ -88,7 +88,7 @@ export async function returnViews(container: MedusaContainer, packages: PackageL
   const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
   const [rows, refunds] = await Promise.all([
     care.listReturnRequests({ order_id: ids }, { relations: ["items"], order: { created_at: "DESC" } }) as unknown as Promise<ReturnRow[]>,
-    care.listPackageRefunds({ order_id: ids, kind: "return" }, { select: ["source_id", "status", "amount", "method", "upi_last4", "refunded_at"] }) as unknown as Promise<{ source_id: string; status: string; amount: unknown; method: string; upi_last4: string | null; refunded_at: unknown }[]>,
+    care.listPackageRefunds({ order_id: ids, kind: "return" }, { select: ["source_id", "status", "amount", "method", "upi_last4", "refunded_at", "breakdown"] }) as unknown as Promise<{ source_id: string; status: string; amount: unknown; method: string; upi_last4: string | null; refunded_at: unknown; breakdown: unknown }[]>,
   ])
   for (const p of packages) {
     const mine = rows.filter((r) => r.order_id === p.order_id)

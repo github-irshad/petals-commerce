@@ -4,6 +4,7 @@ import { beginReceiveReturnWorkflow, cancelReturnWorkflow, confirmReturnReceiveW
 import { ORDER_CARE_MODULE } from "../../modules/order-care"
 import type OrderCareModuleService from "../../modules/order-care/service"
 import { createMedusaReturn } from "./medusa-return"
+import { returnCase, settleCase, type RefundRecord } from "../who-pays"
 import { loadPackage } from "./package"
 import { issuePackageRefund, MAX_REFUND_ATTEMPTS, refundableLeft, type PackageRefundRow } from "./refunds"
 import { canAppeal, historyEntry, returnDue, SHOPPER_CANCELLABLE, teamMoves, unitsInReturns, type ReturnRow, type ReturnStatus, type SellerReturnDecisionType } from "./returns"
@@ -14,7 +15,8 @@ import { canAppeal, historyEntry, returnDue, SHOPPER_CANCELLABLE, teamMoves, uni
  * history. Medusa's own return follows: cancelled / rejected → Medusa
  * return cancelled; received → Medusa receives the items (back in stock at
  * the seller's location, order.return_received email). Accepted or claim
- * raised → the shopper is refunded the returned items' value: online to the
+ * raised → the shopper is refunded the returned items' value, less what the
+ * order's money rules make them pay for that reason (#267): online to the
  * original payment (idempotent, capped by the package's share), COD to their
  * UPI ID by ops (pending_payout until marked paid). Refunded is set when the
  * money has gone.
@@ -83,7 +85,7 @@ async function receiveMedusaReturn(container: MedusaContainer, row: ReturnRow, b
 
 /**
  * The refund for an accepted (or claimed) return: one row per return, then sent.
- * - every item value finite and the sum exactly 0 (fully discounted items): nothing is due;
+ * - every item value finite and nothing left after the charges (e.g. fully discounted items): nothing is due;
  * - a value that isn't a finite number, or money due but nothing left to refund on the
  *   package: a failed refund row with the reason for the team (never retried by the job),
  *   and the return stays accepted / claim raised, never shown as refunded.
@@ -97,9 +99,14 @@ async function refundReturn(container: MedusaContainer, row: ReturnRow, by: stri
     if (!pkg) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Package not found.")
     // Each item's value was capped at its line's discounted total when the return was made
     // (returnLineValue); Medusa's line totals drop returned units once received, so they aren't re-read here.
-    const due = returnDue((row.items ?? []).map((i) => i.amount))
-    if (due.finite && due.value === 0) return { nothingDue: true }
+    const paid = returnDue((row.items ?? []).map((i) => i.amount))
     const online = row.refund_method === "original"
+    const id = returnCase((row.items ?? []).map((i) => i.reason))
+    // The delivery charge is only looked at when everything in the package came back together.
+    const whole = pkg.items.every((i) => (row.items ?? []).some((r) => r.line_item_id === i.id && Number(r.quantity) >= i.quantity))
+    const { refund: settled } = settleCase(pkg.money, id, { items: paid.value, delivery: whole ? pkg.delivery_paid : 0, online })
+    const due = { finite: paid.finite, value: settled.amount }
+    if (due.finite && due.value === 0) return { nothingDue: true }
     const left = due.finite ? await refundableLeft(container, pkg) : 0
     const amount = due.finite ? Math.round(Math.min(due.value, left) * 100) / 100 : 0
     const problem = !due.finite
@@ -116,6 +123,7 @@ async function refundReturn(container: MedusaContainer, row: ReturnRow, by: stri
       source_id: row.id,
       method: online ? "original" : "upi",
       amount: problem ? 0 : amount,
+      breakdown: (problem ? null : { ...settled, case: id }) satisfies RefundRecord | null,
       currency_code: pkg.currency_code,
       payment_id: payment?.id ?? null,
       status: problem ? "failed" : online ? "pending" : "pending_payout",

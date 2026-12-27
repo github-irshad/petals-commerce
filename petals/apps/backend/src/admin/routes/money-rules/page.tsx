@@ -2,7 +2,8 @@ import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { ReceiptPercent } from "@medusajs/icons"
 import { Button, Container, Heading, Input, Label, StatusBadge, Table, Text, toast, usePrompt } from "@medusajs/ui"
 import { FormEvent, useState } from "react"
-import { inr, MONEY_PAGE_SIZE, readAmount, useMoneyRules, usePublishMoneyRules, useRemovePlannedMoneyRules, whoPaysText, type MoneyRules, type MoneyVersion } from "../../lib/money-rules"
+import { CasesFields, CasesSummary, casesAsText, readCases } from "../../components/money-cases"
+import { inr, MONEY_PAGE_SIZE, readAmount, useMoneyRules, usePublishMoneyRules, useRemovePlannedMoneyRules, whoPaysText, type CostRules, type MoneyRules, type MoneyVersion } from "../../lib/money-rules"
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })
 
@@ -14,9 +15,15 @@ const DISCOUNT_FIELDS: (NumberField & { key: keyof MoneyRules["discounts"] })[] 
   { key: "influencer_min_cart_value", label: "Minimum bag for influencer codes (₹)", hint: "Items before the coupon, without delivery. A code can set its own.", max: 1_000_000, range: "from ₹0 to ₹10,00,000" },
 ]
 
+const COST_FIELDS: (NumberField & { key: keyof CostRules })[] = [
+  { key: "return_courier", label: "Courier back to the seller (₹)", hint: "What one returned or refused package is charged as.", max: 10_000, range: "from ₹0 to ₹10,000" },
+  { key: "gateway_percent", label: "Payment charge (%)", hint: "What the payment provider keeps of a payment, GST included.", max: 10, range: "from 0 to 10" },
+]
+
 const summary = (r: MoneyRules) => [
   `Coupons: ${whoPaysText(r.discounts.platform_share_percent).toLowerCase()}, up to ${r.discounts.max_percent}% of the item value`,
   `Influencer codes need a bag of at least ${inr(r.discounts.influencer_min_cart_value)}`,
+  `Courier back ${inr(r.costs.return_courier)} per package, payment charge ${r.costs.gateway_percent}%`,
 ]
 
 function NumberInput({ field, value, onChange }: { field: NumberField; value: string; onChange: (v: string) => void }) {
@@ -45,6 +52,8 @@ function readNumbers<K extends string>(fields: (NumberField & { key: K })[], typ
 
 function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void }) {
   const [discounts, setDiscounts] = useState<Record<string, string>>(() => asText(start.discounts))
+  const [costs, setCosts] = useState<Record<string, string>>(() => asText(start.costs))
+  const [cases, setCases] = useState(() => casesAsText(start.cases))
   const [date, setDate] = useState("")
   const [note, setNote] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -56,6 +65,10 @@ function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void 
     setError(null)
     const d = readNumbers(DISCOUNT_FIELDS, discounts)
     if (typeof d === "string") return setError(d)
+    const k = readNumbers(COST_FIELDS, costs)
+    if (typeof k === "string") return setError(k)
+    const c = readCases(cases)
+    if (typeof c === "string") return setError(c)
     const from = date ? `${date}T00:00:00+05:30` : null
     const sure = await prompt({
       title: from ? "Plan these rules?" : "Start these rules now?",
@@ -64,7 +77,7 @@ function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void 
     })
     if (!sure) return
     publish.mutate(
-      { rules: { discounts: d }, ...(from ? { effective_from: from } : {}), ...(note.trim() ? { note: note.trim() } : {}) },
+      { rules: { discounts: d, costs: k, cases: c }, ...(from ? { effective_from: from } : {}), ...(note.trim() ? { note: note.trim() } : {}) },
       {
         onSuccess: () => {
           toast.success(from ? "Rules planned." : "New rules are in force.")
@@ -84,6 +97,15 @@ function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void 
             <NumberInput key={f.key} field={f} value={discounts[f.key]} onChange={(v) => setDiscounts({ ...discounts, [f.key]: v })} />
           ))}
         </div>
+      </div>
+      <div className="flex flex-col gap-y-3">
+        <Heading level="h3">Cancelled, refused and returned packages</Heading>
+        <div className="flex flex-wrap gap-4">
+          {COST_FIELDS.map((f) => (
+            <NumberInput key={f.key} field={f} value={costs[f.key]} onChange={(v) => setCosts({ ...costs, [f.key]: v })} />
+          ))}
+        </div>
+        <CasesFields value={cases} onChange={setCases} />
       </div>
       <div className="flex flex-wrap gap-4">
         <div className="flex w-52 flex-col gap-y-1">
@@ -113,7 +135,7 @@ const Summary = ({ rules }: { rules: MoneyRules }) => (
   </div>
 )
 
-/** /app/money-rules: who pays for what, apart from the seller fees (board #266). */
+/** /app/money-rules: who pays for what, apart from the seller fees (board #266, #267). */
 const MoneyRulesPage = () => {
   const [page, setPage] = useState(0)
   const [editing, setEditing] = useState(false)
@@ -146,6 +168,7 @@ const MoneyRulesPage = () => {
           <div className="flex flex-col gap-y-3 px-6 py-4">
             <Text size="small" weight="plus">{data.current.effective_from ? `In force since ${when(data.current.effective_from)}` : "Starting rules (placeholders until you publish your own)"}</Text>
             <Summary rules={data.current.rules} />
+            <CasesSummary cases={data.current.rules.cases} />
           </div>
         )}
       </Container>
@@ -174,7 +197,13 @@ const MoneyRulesPage = () => {
                   return (
                     <Table.Row key={v.id}>
                       <Table.Cell>{when(v.effective_from)}</Table.Cell>
-                      <Table.Cell className="whitespace-normal py-3"><Summary rules={v.rules} /></Table.Cell>
+                      <Table.Cell className="whitespace-normal py-3">
+                        <Summary rules={v.rules} />
+                        <details className="mt-1">
+                          <summary className="txt-small cursor-pointer">Cancelled, refused and returned packages</summary>
+                          <CasesSummary cases={v.rules.cases} />
+                        </details>
+                      </Table.Cell>
                       <Table.Cell className="max-w-[240px] whitespace-normal text-ui-fg-subtle">{v.note ?? "–"}</Table.Cell>
                       <Table.Cell>
                         <StatusBadge color={planned ? "orange" : inForce ? "green" : "grey"}>{planned ? "Planned" : inForce ? "In force" : "Ended"}</StatusBadge>

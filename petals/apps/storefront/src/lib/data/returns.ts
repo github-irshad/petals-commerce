@@ -2,6 +2,7 @@
 
 import { sdk } from "@lib/config"
 import { forwardedClient } from "@lib/forwarded-client"
+import type { RefundCase, RefundTerms } from "./brand-config"
 import { getAuthHeaders } from "./cookies"
 
 /*
@@ -21,7 +22,9 @@ export type ReturnOptions = {
   refund_method: "original" | "upi"
   seller_name: string | null
   items: { id: string; title: string; variant: string | null; thumbnail: string | null; quantity: number; returnable_quantity: number; returnable: boolean; why: "hygiene" | "not_returnable" | "already_returned" | null }[]
-  reasons: { code: string; label: string; photos_required: boolean }[]
+  reasons: { code: string; label: string; photos_required: boolean; refund_case?: RefundCase }[]
+  /** what comes off the refund in each case, from this order's own rules (#267) */
+  refund_terms?: RefundTerms
   min_photos: number
   max_photos: number
   pickup: { delivery: Address | null; saved: (Address & { id: string; label: string | null })[] }

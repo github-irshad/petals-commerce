@@ -1,8 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-/** Money rules (#266), via /admin/v1/money-rules. The server checks every rule in full (src/lib/money-rules.ts). */
+/** Money rules (#266, #267), via /admin/v1/money-rules. The server checks every rule in full (src/lib/money-rules.ts). */
 export type DiscountRules = { platform_share_percent: number; max_percent: number; influencer_min_cart_value: number }
-export type MoneyRules = { discounts: DiscountRules }
+/** Percent each side pays; we pay what is left. */
+export type Shares = { shopper: number; seller: number }
+export type CancelCase = { keep_fees: boolean; seller_charge: number }
+export type ShippedCase = CancelCase & { forward: Shares; return: Shares; gateway: Shares }
+export type CancelCaseId = "shopper_cancelled" | "seller_cancelled"
+export type ShippedCaseId = "refused_prepaid" | "not_reached_prepaid" | "refused_cod" | "courier_failed" | "return_changed_mind" | "return_fit" | "return_seller_fault"
+export type CaseRules = Record<CancelCaseId, CancelCase> & Record<ShippedCaseId, ShippedCase>
+export type CostRules = { return_courier: number; gateway_percent: number }
+export type MoneyRules = { discounts: DiscountRules; cases: CaseRules; costs: CostRules }
 export type MoneyVersion = { id: string; effective_from: string; rules: MoneyRules; note: string | null; created_at: string }
 export type MoneyOverview = { current: { version: string; effective_from: string | null; rules: MoneyRules }; versions: MoneyVersion[]; count: number }
 export type CouponMoney = { platform_share_percent: number | null; influencer: boolean; min_cart_value: number | null }
@@ -50,3 +58,11 @@ export const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFract
 export const readAmount = (v: string, max: number) => (/^\d+(\.\d{1,2})?$/.test(v.trim()) && Number(v) <= max ? Number(v) : null)
 /** "we pay", "the seller pays", or the split. */
 export const whoPaysText = (share: number) => (share === 100 ? "We pay" : share === 0 ? "The seller pays" : `We pay ${share}%, the seller ${Math.round((100 - share) * 100) / 100}%`)
+
+/** "shopper 100%", "we pay 50%, seller 50%": who pays one cost. */
+export const sharesText = (s: Shares) => {
+  const ours = Math.round((100 - s.shopper - s.seller) * 100) / 100
+  const parts = [["shopper", s.shopper], ["seller", s.seller], ["us", ours]] as const
+  const paying = parts.filter(([, n]) => n > 0)
+  return paying.length === 1 ? paying[0][0] : paying.map(([who, n]) => `${who} ${n}%`).join(", ")
+}
