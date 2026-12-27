@@ -52,6 +52,7 @@ import { ListMyOrders } from '../lib/shopper-orders'
 import { orderCareRoutes } from './order-care-routes'
 import { shippingRoutes } from './shipping-routes'
 import { invoiceRoutes } from './invoice-routes'
+import { payoutRoutes } from './payout-routes'
 import { ImportProducts } from './seller/v1/products/import/route'
 import { SellerOrdersQuery } from '../lib/seller-orders'
 import { SellerDeclineOrder } from '../lib/order-care/cancel'
@@ -1100,5 +1101,7 @@ export default defineMiddlewares({
     ...shippingRoutes,
     // GST invoices per package (#90)
     ...invoiceRoutes,
+    // Payout ledger (#121)
+    ...payoutRoutes,
   ],
 })

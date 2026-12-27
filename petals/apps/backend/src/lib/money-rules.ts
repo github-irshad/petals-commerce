@@ -85,7 +85,15 @@ export const CostRules = z
   })
   .strict()
 
-export const MoneyRulesSchema = z.object({ discounts: DiscountRules, cases: CaseRules, costs: CostRules }).strict()
+/** When sellers are paid (#121). */
+export const PayoutRules = z
+  .object({
+    /** Days after delivery an order is paid out. Never before its return window has closed. */
+    days_after_delivery: z.number().int().min(0).max(60),
+  })
+  .strict()
+
+export const MoneyRulesSchema = z.object({ discounts: DiscountRules, cases: CaseRules, costs: CostRules, payouts: PayoutRules }).strict()
 export type MoneyRules = z.infer<typeof MoneyRulesSchema>
 export type ShippedCaseRule = z.infer<typeof ShippedCase>
 
@@ -116,6 +124,7 @@ export const STARTING_MONEY_RULES: MoneyRules = {
     return_seller_fault: { keep_fees: true, seller_charge: 0, forward: seller, return: seller, gateway: nobody },
   },
   costs: { return_courier: 80, gateway_percent: 2.36 },
+  payouts: { days_after_delivery: 7 },
 }
 
 /** Orders placed before the rules existed were sold with nothing taken off a refund, so nothing is. */
@@ -135,6 +144,7 @@ export function readMoneyRules(stored: unknown): MoneyRules {
     discounts: { ...STARTING_MONEY_RULES.discounts, ...(s.discounts ?? {}) },
     cases: { ...STARTING_MONEY_RULES.cases, ...(s.cases ?? {}) },
     costs: { ...STARTING_MONEY_RULES.costs, ...(s.costs ?? {}) },
+    payouts: { ...STARTING_MONEY_RULES.payouts, ...(s.payouts ?? {}) },
   }
 }
 

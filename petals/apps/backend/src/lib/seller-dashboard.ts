@@ -1,5 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { sellerNextPayout } from "./payouts/view"
 import { POLICY_MODULE } from "../modules/policy"
 import type PolicyModuleService from "../modules/policy/service"
 import { SELLER_MODULE } from "../modules/seller"
@@ -56,8 +57,7 @@ const NO_PACKAGE = `
 /**
  * Seller Centre home (board #107): the seller's catalogue numbers and what
  * needs them today. Every query filters by the signed-in seller and is
- * parameterised. Payouts arrive with their sprint; until then next_payout is
- * null and the page says so.
+ * parameterised.
  */
 export async function getSellerDashboard(container: MedusaContainer, sellerId: string) {
   const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
@@ -65,7 +65,7 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
   const policies: PolicyModuleService = container.resolve(POLICY_MODULE)
   const locationId = await findSellerStockLocation(container, sellerId)
 
-  const [seller, counts, sentBack, low, current, signed, orders, noPackage, returns, standards] = await Promise.all([
+  const [seller, counts, sentBack, low, current, signed, orders, noPackage, returns, standards, nextPayout] = await Promise.all([
     sellers.retrieveSeller(sellerId, { select: ["display_name", "city", "status"] }),
     knex.raw(`select coalesce(l.status, 'draft') as status, count(*)::int as n ${OWN} group by 1`, [sellerId]),
     knex.raw(`select p.id, p.title, l.sent_back_reason ${OWN} and l.status = 'sent_back' order by l.reviewed_at desc nulls last limit 5`, [sellerId]),
@@ -76,6 +76,7 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
     knex.raw(NO_PACKAGE, [sellerId]),
     sellerReturnCounts(container, sellerId),
     sellerStandards(container, sellerId),
+    sellerNextPayout(container, sellerId),
   ])
 
   const products = { draft: 0, pending: 0, live: 0, sent_back: 0, inactive: 0 } as Record<string, number>
@@ -126,8 +127,7 @@ export async function getSellerDashboard(container: MedusaContainer, sellerId: s
     orders,
     todos,
     returns,
-    // Arrives with the payout ledger (#121).
-    next_payout: null,
+    next_payout: nextPayout,
     standards,
   }
 }

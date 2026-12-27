@@ -1,6 +1,8 @@
 import { getSellerHelp } from "@lib/seller/help"
 import { dueDay, getGstr1, reportMonths, type Gstr1Summary, type Gstr1Table } from "@lib/seller/reports"
+import { getPayouts } from "@lib/seller/payouts"
 import { PageFaqs } from "@modules/seller/components/help"
+import { PayoutsView } from "@modules/seller/components/payouts-view"
 import { SellerAppGate } from "@modules/seller/components/seller-app-gate"
 import { ErrorState, formatInr, SessionExpiredState } from "@modules/ui"
 
@@ -17,20 +19,25 @@ const REPORTS: { title: string; text: string; files: [table: Gstr1Table, label: 
 const H2 = "text-[11px] font-semibold uppercase leading-4 tracking-[0.16em]"
 const BUTTON = "inline-flex min-h-11 items-center justify-center border border-ink px-4 text-[11px] font-semibold uppercase leading-4 tracking-[0.12em] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
 
-/** Seller Centre payouts and tax (design canvas "Payouts and tax"): GSTR-1 reports now (#124); payouts join with #121 and #125. */
-export default async function SellerPayoutsPage({ params, searchParams }: { params: Promise<{ countryCode: string }>; searchParams: Promise<{ month?: string }> }) {
+/** Seller Centre payouts and tax (design canvas "Payouts and tax"): payouts and their statements (#121), GSTR-1 reports (#124). */
+export default async function SellerPayoutsPage({ params, searchParams }: { params: Promise<{ countryCode: string }>; searchParams: Promise<{ month?: string; page?: string }> }) {
   const { countryCode } = await params
   const months = reportMonths()
-  const asked = (await searchParams).month
+  const { month: asked, page: askedPage } = await searchParams
+  const page = /^[1-9]\d{0,3}$/.test(askedPage ?? "") ? Number(askedPage) : 1
   // Last month by default: it is the one to file.
   const month = months.find((m) => m.value === asked) ?? months[1]
-  const [r, help] = await Promise.all([getGstr1(month.value), getSellerHelp("payouts")])
+  const [payouts, r, help] = await Promise.all([getPayouts(page), getGstr1(month.value), getSellerHelp("payouts")])
 
   return (
     <SellerAppGate countryCode={countryCode}>
       <div className="flex max-w-[1040px] flex-col gap-7">
         <h1 className="font-display text-display-l-phone sm:text-display-l">Payouts and tax</h1>
-        <p className="border border-line bg-surface-0 px-4 py-3.5 text-body-s text-ink-muted">Payouts and their statements will show here soon. Your GST sales reports are ready below.</p>
+        {payouts.state === "ok" ? (
+          <PayoutsView data={payouts.data} page={page} />
+        ) : payouts.state === "error" ? (
+          <ErrorState primary={{ label: "Try again", href: `/${countryCode}/seller/payouts` }}>{payouts.message}</ErrorState>
+        ) : null}
         <section aria-labelledby="tax-h" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <h2 id="tax-h" className={H2}>

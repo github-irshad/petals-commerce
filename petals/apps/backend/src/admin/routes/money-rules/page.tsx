@@ -3,7 +3,7 @@ import { ReceiptPercent } from "@medusajs/icons"
 import { Button, Container, Heading, Input, Label, StatusBadge, Table, Text, toast, usePrompt } from "@medusajs/ui"
 import { FormEvent, useState } from "react"
 import { CasesFields, CasesSummary, casesAsText, readCases } from "../../components/money-cases"
-import { inr, MONEY_PAGE_SIZE, readAmount, useMoneyRules, usePublishMoneyRules, useRemovePlannedMoneyRules, whoPaysText, type CostRules, type MoneyRules, type MoneyVersion } from "../../lib/money-rules"
+import { inr, MONEY_PAGE_SIZE, readAmount, useMoneyRules, usePublishMoneyRules, useRemovePlannedMoneyRules, whoPaysText, type CostRules, type MoneyRules, type MoneyVersion, type PayoutRules } from "../../lib/money-rules"
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })
 
@@ -20,10 +20,15 @@ const COST_FIELDS: (NumberField & { key: keyof CostRules })[] = [
   { key: "gateway_percent", label: "Payment charge (%)", hint: "What the payment provider keeps of a payment, GST included.", max: 10, range: "from 0 to 10" },
 ]
 
+const PAYOUT_FIELDS: (NumberField & { key: keyof PayoutRules })[] = [
+  { key: "days_after_delivery", label: "Pay sellers after (days)", hint: "Whole days after delivery. Never before the order's return window has closed.", max: 60, range: "from 0 to 60" },
+]
+
 const summary = (r: MoneyRules) => [
   `Coupons: ${whoPaysText(r.discounts.platform_share_percent).toLowerCase()}, up to ${r.discounts.max_percent}% of the item value`,
   `Influencer codes need a bag of at least ${inr(r.discounts.influencer_min_cart_value)}`,
   `Courier back ${inr(r.costs.return_courier)} per package, payment charge ${r.costs.gateway_percent}%`,
+  `Sellers are paid ${r.payouts.days_after_delivery} days after delivery, once the return window has closed`,
 ]
 
 function NumberInput({ field, value, onChange }: { field: NumberField; value: string; onChange: (v: string) => void }) {
@@ -53,6 +58,7 @@ function readNumbers<K extends string>(fields: (NumberField & { key: K })[], typ
 function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void }) {
   const [discounts, setDiscounts] = useState<Record<string, string>>(() => asText(start.discounts))
   const [costs, setCosts] = useState<Record<string, string>>(() => asText(start.costs))
+  const [payouts, setPayouts] = useState<Record<string, string>>(() => asText(start.payouts))
   const [cases, setCases] = useState(() => casesAsText(start.cases))
   const [date, setDate] = useState("")
   const [note, setNote] = useState("")
@@ -67,6 +73,9 @@ function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void 
     if (typeof d === "string") return setError(d)
     const k = readNumbers(COST_FIELDS, costs)
     if (typeof k === "string") return setError(k)
+    const p = readNumbers(PAYOUT_FIELDS, payouts)
+    if (typeof p === "string") return setError(p)
+    if (!Number.isInteger(p.days_after_delivery)) return setError("Pay sellers after: enter whole days.")
     const c = readCases(cases)
     if (typeof c === "string") return setError(c)
     const from = date ? `${date}T00:00:00+05:30` : null
@@ -77,7 +86,7 @@ function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void 
     })
     if (!sure) return
     publish.mutate(
-      { rules: { discounts: d, costs: k, cases: c }, ...(from ? { effective_from: from } : {}), ...(note.trim() ? { note: note.trim() } : {}) },
+      { rules: { discounts: d, costs: k, cases: c, payouts: p }, ...(from ? { effective_from: from } : {}), ...(note.trim() ? { note: note.trim() } : {}) },
       {
         onSuccess: () => {
           toast.success(from ? "Rules planned." : "New rules are in force.")
@@ -106,6 +115,14 @@ function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void 
           ))}
         </div>
         <CasesFields value={cases} onChange={setCases} />
+      </div>
+      <div className="flex flex-col gap-y-3">
+        <Heading level="h3">Seller payouts</Heading>
+        <div className="flex flex-wrap gap-4">
+          {PAYOUT_FIELDS.map((f) => (
+            <NumberInput key={f.key} field={f} value={payouts[f.key]} onChange={(v) => setPayouts({ ...payouts, [f.key]: v })} />
+          ))}
+        </div>
       </div>
       <div className="flex flex-wrap gap-4">
         <div className="flex w-52 flex-col gap-y-1">
