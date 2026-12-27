@@ -184,6 +184,7 @@ COD shows only when **all** of these are true. Otherwise it shows as "Not availa
 1. The shopper is eligible: verified phone, account history, delivered orders, no past refused or returned COD parcels (risk score).
 2. Every item is COD-enabled, set by admin per product, category or seller.
 3. The order total is within the COD limit, and the courier supports COD at that pincode.
+4. The shopper has no other cash on delivery order open (Irshad, 27 Dec 2026; the number is a brand setting, `cod_rules.max_open_orders`). An order is finished once it is delivered and its return period is over, with no return under way. Claude's reading, not confirmed: a checkout with several sellers is one order, a package cancelled before it ships or lost by the courier frees the shopper, and one they refused does not. Paying online is always possible.
 
 A COD fee applies.
 

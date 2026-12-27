@@ -10624,6 +10624,7 @@
                                   "not_offered",
                                   "signed_out",
                                   "account",
+                                  "open_order",
                                   "items",
                                   "over_limit",
                                   "no_delivery",
@@ -10775,6 +10776,7 @@
                                   "not_offered",
                                   "signed_out",
                                   "account",
+                                  "open_order",
                                   "items",
                                   "over_limit",
                                   "no_delivery",
@@ -19943,6 +19945,13 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000
+              },
+              "max_open_orders": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20,
+                "default": 1,
+                "description": "Unfinished cash on delivery orders a shopper can have at once; 0 is no limit."
               }
             }
           },
@@ -20151,6 +20160,13 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000
+              },
+              "max_open_orders": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20,
+                "default": 1,
+                "description": "Unfinished cash on delivery orders a shopper can have at once; 0 is no limit."
               }
             }
           },
