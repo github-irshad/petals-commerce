@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { MANUAL_PROVIDER_ID, manualPaymentsAllowed } from "../lib/payment-providers"
@@ -51,14 +52,15 @@ export async function codSessionsOnlyThroughCheckout(req: MedusaRequest, res: Me
 /**
  * Holds the shopper's COD lock from the check below until the order is
  * placed, so two bags sent together can't both pass the open-order limit
- * (#270). The bag owns the lock: sending the same bag twice still returns its
- * one order. If the shopper's connection drops, the order may still be on its
- * way, so the lock then runs out by itself.
+ * (#270). Each request has its own lock, so the same bag sent again can't free
+ * it early; once that bag is placed, sending it again returns its order. If the
+ * shopper's connection drops, the order may still be on its way, so the lock
+ * then runs out by itself.
  */
 async function oneCodCheckoutAtATime(req: MedusaRequest, res: MedusaResponse, customerId: string) {
   const locking = req.scope.resolve(Modules.LOCKING)
   const key = `cod-checkout:${customerId}`
-  const ownerId = req.params.id
+  const ownerId = randomUUID()
   try {
     await locking.acquire(key, { ownerId, expire: 60 })
   } catch {
