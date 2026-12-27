@@ -222,7 +222,7 @@ Every order follows the rules that applied when it was placed. New fees, deliver
 
 ### Profit or loss per order
 
-Mike can see, for every order, whether it made money and how much: our earnings (commission, fixed fee, delivery charged) minus what it actually cost us (payment gateway fee, courier cost, absorbed RTO, influencer payout, refunds and claims we bear, discounts we fund, packaging). The figure is provisional until the return window closes, then final. The admin list can show loss-making orders only, with totals by seller, category and period.
+Mike can see, for every order, whether it made money and how much: our earnings (commission, fixed fee, delivery charged) minus what it actually cost us (payment gateway fee, courier cost, absorbed RTO, influencer payout, refunds and claims we bear, discounts we fund, packaging). The figure is provisional until the return window closes, then final. The admin list can show loss-making orders only, with totals by seller, category and period. Running costs nobody bills per order (hosting, SMS, handling returns) are a flat estimate, ₹40 to start with, shown apart. Built (#203); the cost estimates are set in Money rules.
 
 ### Tax
 

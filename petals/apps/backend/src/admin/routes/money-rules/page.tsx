@@ -15,9 +15,17 @@ const DISCOUNT_FIELDS: (NumberField & { key: keyof MoneyRules["discounts"] })[] 
   { key: "influencer_min_cart_value", label: "Minimum bag for influencer codes (₹)", hint: "Items before the coupon, without delivery. A code can set its own.", max: 1_000_000, range: "from ₹0 to ₹10,00,000" },
 ]
 
-const COST_FIELDS: (NumberField & { key: keyof CostRules })[] = [
+type CostField = NumberField & { key: keyof CostRules }
+const COST_FIELDS: CostField[] = [
   { key: "return_courier", label: "Courier back to the seller (₹)", hint: "What one returned or refused package is charged as.", max: 10_000, range: "from ₹0 to ₹10,000" },
   { key: "gateway_percent", label: "Payment charge (%)", hint: "What the payment provider keeps of a payment, GST included.", max: 10, range: "from 0 to 10" },
+]
+
+/** Only for the profit per order (#203): nobody is charged these. */
+const ESTIMATE_FIELDS: CostField[] = [
+  { key: "courier_out", label: "Courier to the shopper (₹)", hint: "What our courier costs us per package. The shopper pays the delivery charge, not this.", max: 10_000, range: "from ₹0 to ₹10,000" },
+  { key: "packaging", label: "Packaging (₹)", hint: "Per package, if we pay for it.", max: 10_000, range: "from ₹0 to ₹10,000" },
+  { key: "running", label: "Running costs (₹)", hint: "Per order: hosting, SMS, handling returns.", max: 10_000, range: "from ₹0 to ₹10,000" },
 ]
 
 const PAYOUT_FIELDS: (NumberField & { key: keyof PayoutRules })[] = [
@@ -28,6 +36,7 @@ const summary = (r: MoneyRules) => [
   `Coupons: ${whoPaysText(r.discounts.platform_share_percent).toLowerCase()}, up to ${r.discounts.max_percent}% of the item value`,
   `Influencer codes need a bag of at least ${inr(r.discounts.influencer_min_cart_value)}`,
   `Courier back ${inr(r.costs.return_courier)} per package, payment charge ${r.costs.gateway_percent}%`,
+  `Our estimated costs: courier out ${inr(r.costs.courier_out)}, packaging ${inr(r.costs.packaging)}, running costs ${inr(r.costs.running)} per order`,
   `Sellers are paid ${r.payouts.days_after_delivery} days after delivery, once the return window has closed`,
 ]
 
@@ -71,7 +80,7 @@ function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void 
     setError(null)
     const d = readNumbers(DISCOUNT_FIELDS, discounts)
     if (typeof d === "string") return setError(d)
-    const k = readNumbers(COST_FIELDS, costs)
+    const k = readNumbers([...COST_FIELDS, ...ESTIMATE_FIELDS], costs)
     if (typeof k === "string") return setError(k)
     const p = readNumbers(PAYOUT_FIELDS, payouts)
     if (typeof p === "string") return setError(p)
@@ -115,6 +124,15 @@ function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void 
           ))}
         </div>
         <CasesFields value={cases} onChange={setCases} />
+      </div>
+      <div className="flex flex-col gap-y-3">
+        <Heading level="h3">Our costs, estimated</Heading>
+        <Text size="small" className="text-ui-fg-subtle">Used on the Order profit page. Nobody is charged these.</Text>
+        <div className="flex flex-wrap gap-4">
+          {ESTIMATE_FIELDS.map((f) => (
+            <NumberInput key={f.key} field={f} value={costs[f.key]} onChange={(v) => setCosts({ ...costs, [f.key]: v })} />
+          ))}
+        </div>
       </div>
       <div className="flex flex-col gap-y-3">
         <Heading level="h3">Seller payouts</Heading>

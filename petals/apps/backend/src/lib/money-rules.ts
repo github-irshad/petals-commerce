@@ -82,6 +82,12 @@ export const CostRules = z
     return_courier: rupeeAmount(10_000),
     /** The payment provider's charge, GST included, as a percent of the payment. */
     gateway_percent: z.number().min(0).max(10).refine(twoDecimals, "Use at most 2 decimals."),
+    /** ₹ for our courier taking one package to the shopper. Only for the profit per order (#203); the shopper pays the delivery charge. */
+    courier_out: rupeeAmount(10_000),
+    /** ₹ of packaging we pay for per package (#203). */
+    packaging: rupeeAmount(10_000),
+    /** ₹ per order for what nobody bills us per order: hosting, SMS, handling returns (#203). */
+    running: rupeeAmount(10_000),
   })
   .strict()
 
@@ -123,7 +129,7 @@ export const STARTING_MONEY_RULES: MoneyRules = {
     return_fit: { ...noFees, forward: shopper, return: seller, gateway: nobody },
     return_seller_fault: { keep_fees: true, seller_charge: 0, forward: seller, return: seller, gateway: nobody },
   },
-  costs: { return_courier: 80, gateway_percent: 2.36 },
+  costs: { return_courier: 80, gateway_percent: 2.36, courier_out: 75, packaging: 0, running: 40 },
   payouts: { days_after_delivery: 7 },
 }
 

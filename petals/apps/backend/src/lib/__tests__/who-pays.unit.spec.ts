@@ -55,6 +55,6 @@ describe("who pays (#267)", () => {
     expect(MoneyRulesSchema.safeParse(over).success).toBe(false)
     expect(settleCase(orderMoneyRules({ money_rules: null }), "return_changed_mind", paid).refund.amount).toBe(1000)
     expect(settleCase(orderMoneyRules({ money_rules: null }), "refused_prepaid", paid).refund.amount).toBe(1075)
-    expect(readMoneyRules({ costs: { return_courier: 60 } }).costs).toEqual({ return_courier: 60, gateway_percent: 2.36 })
+    expect(readMoneyRules({ costs: { return_courier: 60 } }).costs).toEqual({ ...RULES.costs, return_courier: 60 })
   })
 })
