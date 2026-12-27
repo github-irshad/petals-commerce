@@ -76,6 +76,8 @@ export async function listOrderProfit(container: MedusaContainer, q: AdminOrderP
   if (found.length > MAX_ORDERS) throw new MedusaError(MedusaError.Types.INVALID_DATA, `There are more than ${MAX_ORDERS.toLocaleString("en-IN")} orders in this period. Choose a shorter one.`)
   const ids = found.map((r) => r.order_id as string)
 
+  const { rows: paidLater } = await pg(container).raw("select order_id, amount from refusal_charge where status = 'paid' and order_id = any(?) and deleted_at is null", [ids])
+  const recovered = new Map(paidLater.map((r) => [r.order_id as string, Number(r.amount)]))
   const { rows: adjusted } = await pg(container).raw("select order_id, sum(amount) as amount from payout_ledger_entry where type = 'adjustment' and order_id = any(?) and deleted_at is null group by order_id", [ids])
   const adjustments = new Map(adjusted.map((r) => [r.order_id as string, Number(r.amount)]))
   const packages: Row[] = []
@@ -89,7 +91,7 @@ export async function listOrderProfit(container: MedusaContainer, q: AdminOrderP
         sellers: [{ id: c.seller_id, name: null }],
         packages: 1,
         final: !!c.due_at && c.due_at <= now,
-        ...orderProfit(c, adjustments.get(c.order_id)),
+        ...orderProfit(c, adjustments.get(c.order_id), recovered.get(c.order_id)),
       })
     }
   }

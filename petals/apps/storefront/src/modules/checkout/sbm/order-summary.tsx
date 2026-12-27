@@ -1,13 +1,15 @@
 import Image from "next/image"
 import type { HttpTypes } from "@medusajs/types"
 import type { BagDelivery } from "@lib/data/delivery"
+import { bagItems } from "@lib/util/bag-items"
+import { EarlierChargeLines } from "@modules/cart/components/packages/earlier-charge-lines"
 import { DeliveryLines } from "@modules/cart/components/packages/delivery-lines"
 import { formatInr } from "@modules/ui"
 
 /** Totals shown at checkout: delivery is added from the quote until the method is on the bag. */
 export function checkoutTotals(cart: HttpTypes.StoreCart, delivery: BagDelivery | null) {
-  const items = (cart.items ?? []).reduce((n, i) => n + Number(i.unit_price ?? 0) * Number(i.quantity), 0)
-  const units = (cart.items ?? []).reduce((n, i) => n + Number(i.quantity), 0)
+  const items = bagItems(cart).reduce((n, i) => n + Number(i.unit_price ?? 0) * Number(i.quantity), 0)
+  const units = bagItems(cart).reduce((n, i) => n + Number(i.quantity), 0)
   const deliveryAmount = cart.shipping_methods?.length ? 0 : delivery?.deliverable ? delivery.total : 0
   return { items, units, discount: Number(cart.discount_total ?? 0), total: Number(cart.total ?? 0) + deliveryAmount }
 }
@@ -20,7 +22,7 @@ function variantText(i: HttpTypes.StoreCartLineItem) {
 function Lines({ cart, thumb }: { cart: HttpTypes.StoreCart; thumb: string }) {
   return (
     <ul className="m-0 flex list-none flex-col gap-3 p-0">
-      {(cart.items ?? []).map((i) => (
+      {bagItems(cart).map((i) => (
         <li key={i.id} className="flex items-center gap-3">
           <span className={`relative aspect-[4/5] shrink-0 overflow-hidden bg-photo-bg ${thumb}`}>
             {i.thumbnail && <Image src={i.thumbnail} alt="" fill sizes="56px" className="object-cover" />}
@@ -47,6 +49,7 @@ function Totals({ cart, delivery }: { cart: HttpTypes.StoreCart; delivery: BagDe
           <span className="tabular-nums">{formatInr(t.items)}</span>
         </div>
         <DeliveryLines delivery={delivery} />
+        <EarlierChargeLines cart={cart} />
         {t.discount > 0 && (
           <div className="flex justify-between text-success">
             <span>Discount</span>

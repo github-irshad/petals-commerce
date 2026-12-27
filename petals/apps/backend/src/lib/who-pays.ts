@@ -101,6 +101,10 @@ export function returnCase(reasons: string[]): ReturnCaseId {
 export const refundTerms = (rules: MoneyRules, opts: { online: boolean }) =>
   Object.fromEntries((["return_seller_fault", "return_fit", "return_changed_mind", ...(opts.online ? (["refused_prepaid", "not_reached_prepaid", "courier_failed"] as const) : [])] as const).map((id) => [id, shopperTerms(rules, id, opts)])) as Partial<Record<ShippedCaseId, string>>
 
+/** What a refused cash on delivery package means for the shopper's next order (#271); null while nothing is charged. */
+export const refusedCodTerms = (rules: MoneyRules) =>
+  rules.refusals.charge_next_order ? `The courier cost is added to your next order: the delivery charge${rules.costs.return_courier > 0 ? ` plus ${inr(rules.costs.return_courier)} for the courier back` : ""}. You see it before you pay.` : null
+
 const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`
 const part = (share: number) => (share === 100 ? "" : `${share}% of `)
 

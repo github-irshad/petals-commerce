@@ -5,6 +5,7 @@ import { getBrandConfigForSalesChannels } from "./brand-config"
 import { parseShippingRules } from "./delivery/rules"
 import { takesCod } from "./delivery/zones"
 import { openCodOrders } from "./order-care/open-cod"
+import { owedCharges, owedText, refusalChargeOf } from "./order-care/refusals"
 import { returnRisk } from "./order-care/risk"
 
 /*
@@ -18,6 +19,8 @@ import { returnRisk } from "./order-care/risk"
  *   (#45, src/lib/order-care/risk.ts);
  * - they have fewer unfinished cash on delivery orders than the brand's limit
  *   (`max_open_orders`, 1 to start; src/lib/order-care/open-cod.ts);
+ * - they owe no courier cost of an order they refused (#271): that is paid
+ *   online with this order, then cash on delivery is back;
  * - every item allows it: product metadata `cod_allowed`, each of its
  *   categories' metadata `cod_allowed`, and its seller's `cod_allowed`
  *   (all allowed unless set to false in admin);
@@ -63,7 +66,7 @@ export const isOnCod = (metadata: Record<string, unknown> | null | undefined) =>
 const isFalse = (v: unknown) => v === false || (typeof v === "string" && v.trim().toLowerCase() === "false")
 const isTrue = (v: unknown) => v === true || (typeof v === "string" && v.trim().toLowerCase() === "true")
 
-export type CodReason = { code: "not_offered" | "signed_out" | "account" | "open_order" | "items" | "over_limit" | "no_delivery" | "pincode"; message: string }
+export type CodReason = { code: "not_offered" | "signed_out" | "account" | "refusal_charge" | "open_order" | "items" | "over_limit" | "no_delivery" | "pincode"; message: string }
 export type CodEligibility = {
   available: boolean
   /** The bag is on COD now. */
@@ -85,7 +88,7 @@ type CartRow = {
   metadata?: Record<string, unknown> | null
   shipping_methods?: ({ id: string } | null)[]
   shipping_address?: { postal_code?: string | null } | null
-  items?: ({ id: string; title?: string | null; product_title?: string | null; product_id?: string | null } | null)[]
+  items?: ({ id: string; title?: string | null; product_title?: string | null; product_id?: string | null; metadata?: Record<string, unknown> | null } | null)[]
 }
 type ProductRow = {
   id: string
@@ -120,7 +123,7 @@ export async function codEligibility(container: MedusaContainer, cartId: string,
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({
     entity: "cart",
-    fields: ["id", "customer_id", "sales_channel_id", "total", "metadata", "shipping_methods.id", "shipping_address.postal_code", "items.id", "items.title", "items.product_title", "items.product_id"],
+    fields: ["id", "customer_id", "sales_channel_id", "total", "metadata", "shipping_methods.id", "shipping_address.postal_code", "items.id", "items.title", "items.product_title", "items.product_id", "items.metadata"],
     filters: { id: cartId },
   })
   const cart = data[0] as unknown as CartRow
@@ -136,12 +139,15 @@ export async function codEligibility(container: MedusaContainer, cartId: string,
   if (!cart.customer_id) {
     reasons.push({ code: "signed_out", message: "Sign in to pay with cash on delivery." })
   } else {
+    const owed = await owedCharges(container, cart.customer_id)
     const { data: customers } = await query.graph({ entity: "customer", fields: ["id", "metadata"], filters: { id: cart.customer_id } })
     if (isTrue((customers[0] as { metadata?: Record<string, unknown> | null } | undefined)?.metadata?.cod_blocked)) {
       reasons.push({ code: "account", message: "Cash on delivery isn't available on your account. Please pay online." })
     } else if ((await returnRisk(container, cart.customer_id)).level === "high") {
       // High return-abuse risk (#45): no cash on delivery.
       reasons.push({ code: "account", message: "Cash on delivery isn't available on your account. Please pay online." })
+    } else if (owed.length) {
+      reasons.push({ code: "refusal_charge", message: `Please pay online this time. Your total includes the courier cost: ${owedText(owed)}. After that you can use cash on delivery again.` })
     } else if (rules.max_open_orders > 0) {
       const open = await openCodOrders(container, cart.customer_id)
       if (open.length >= rules.max_open_orders) {
@@ -151,7 +157,7 @@ export async function codEligibility(container: MedusaContainer, cartId: string,
     }
   }
 
-  const items = (cart.items ?? []).filter((i): i is NonNullable<typeof i> => !!i)
+  const items = (cart.items ?? []).filter((i): i is NonNullable<typeof i> => !!i && !refusalChargeOf(i))
   const productIds = [...new Set(items.map((i) => i.product_id).filter((id): id is string => !!id))]
   const { data: products } = productIds.length
     ? await query.graph({ entity: "product", fields: ["id", "metadata", "categories.metadata", "seller.cod_allowed"], filters: { id: productIds } })

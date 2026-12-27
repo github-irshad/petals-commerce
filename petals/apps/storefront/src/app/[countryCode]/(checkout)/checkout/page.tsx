@@ -5,6 +5,7 @@ import { getBagDelivery } from "@lib/data/delivery"
 import { listCartPaymentMethods } from "@lib/data/payment"
 import OtpSignIn from "@modules/account/components/otp-sign-in"
 import { bagBillingGstin, getCodOption, myCheckoutAddresses } from "@lib/data/checkout"
+import { bagItems } from "@lib/util/bag-items"
 import { AddressStep } from "@modules/checkout/sbm/address-step"
 import { BillingSection, type BillingNow } from "@modules/checkout/sbm/billing-section"
 import { DeliveryStep } from "@modules/checkout/sbm/delivery-step"
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
 export default async function Checkout(props: { params: Promise<{ countryCode: string }>; searchParams: Promise<{ step?: string }> }) {
   const [{ countryCode }, { step }] = await Promise.all([props.params, props.searchParams])
   const [cart, customer] = await Promise.all([retrieveCart(), retrieveCustomer()])
-  if (!cart?.items?.length) redirect(`/${countryCode}/cart`)
+  if (!cart || !bagItems(cart).length) redirect(`/${countryCode}/cart`)
 
   const delivery = await getBagDelivery(cart.id)
   const current = currentStep(cart, !!customer, delivery)
@@ -38,7 +39,7 @@ export default async function Checkout(props: { params: Promise<{ countryCode: s
     addresses.find((a) => onBag && a.address_1 === onBag.address_1 && a.postal_code === onBag.postal_code && a.first_name === onBag.first_name)?.id ?? null
 
   const providerIds = shown === "payment" ? ((await listCartPaymentMethods(cart.region?.id ?? "")) ?? []).map((p) => p.id) : []
-  const itemNames = Object.fromEntries((cart.items ?? []).map((i) => [i.id, `${i.product_title ?? i.title}${Number(i.quantity) > 1 ? ` × ${i.quantity}` : ""}`]))
+  const itemNames = Object.fromEntries(bagItems(cart).map((i) => [i.id, `${i.product_title ?? i.title}${Number(i.quantity) > 1 ? ` × ${i.quantity}` : ""}`]))
 
   // Billing for the invoice (#175): the delivery address unless it differs or has a GSTIN.
   const bill = cart.billing_address

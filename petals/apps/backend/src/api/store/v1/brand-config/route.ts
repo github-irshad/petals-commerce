@@ -1,6 +1,6 @@
 import type { MedusaResponse, MedusaStoreRequest } from "@medusajs/framework/http"
 import { moneyRulesAt } from "../../../../lib/money-rules"
-import { refundTerms } from "../../../../lib/who-pays"
+import { refundTerms, refusedCodTerms } from "../../../../lib/who-pays"
 import { MedusaError } from "@medusajs/framework/utils"
 import {
   getBrandConfigForSalesChannels,
@@ -23,5 +23,6 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "No brand settings for this store.")
   }
   const { rules } = await moneyRulesAt(req.scope, new Date())
-  res.json({ brand_config: config, refund_terms: refundTerms(rules, { online: true }) })
+  const refusedCod = refusedCodTerms(rules)
+  res.json({ brand_config: config, refund_terms: { ...refundTerms(rules, { online: true }), ...(refusedCod ? { refused_cod: refusedCod } : {}) } })
 }

@@ -164,6 +164,15 @@ export function OrderDetailView({ order, tickets = [] }: { order: OrderDetail; t
                   </p>
                 )}
                 {undeliveredNote(p.cancel) && <p className="m-0 text-[13px] leading-5" data-testid="undelivered-note">{undeliveredNote(p.cancel)}</p>}
+                {p.refusal_charge && (
+                  <p className="m-0 text-[13px] leading-5" data-testid="refusal-charge">
+                    {p.refusal_charge.status === "owed"
+                      ? `You refused this package, so its courier cost (${formatInr(p.refusal_charge.amount)}) is added to your next order. Think this is wrong? Report a problem above.`
+                      : p.refusal_charge.status === "paid"
+                        ? `You paid the courier cost of this refused package (${formatInr(p.refusal_charge.amount)}) with a later order.`
+                        : "We won't charge you for the courier cost of this package."}
+                  </p>
+                )}
                 {/* Return (#183, #45) */}
                 <PackageReturnBlock orderId={order.id} packageId={p.order_id} ret={p.return} option={p.return_option} title={title} />
                 {p.cancel && <CancelPackage orderId={order.id} packageId={p.order_id} title={title} cancel={p.cancel} cod={order.payment.method === "cod"} share={null} />}
@@ -209,6 +218,12 @@ export function OrderDetailView({ order, tickets = [] }: { order: OrderDetail; t
               <span className="tabular-nums">{formatInr(order.payment.cod_fee)}</span>
             </div>
           )}
+          {(order.payment.refusal_charges ?? []).map((c) => (
+            <div key={c.order_number} className="flex justify-between gap-3" data-testid="paid-refusal-charge">
+              <span>Courier cost of refused order #{c.order_number}</span>
+              <span className="tabular-nums">{formatInr(c.amount)}</span>
+            </div>
+          ))}
           {order.payment.discount > 0 && (
             <div className="flex justify-between text-success">
               <span>Discount</span>

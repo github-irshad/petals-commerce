@@ -17,12 +17,14 @@ import { undeliveredCase } from "./undelivered"
  * A package is finished when it was cancelled before it shipped, delivered
  * with its return period over and no return under way, or when the courier
  * failed. One the shopper refused or couldn't be reached for isn't: that
- * order didn't succeed.
+ * order didn't succeed. Paying a refused one's courier cost (#271), or our
+ * team waiving it, finishes it.
  */
 
 type Row = Record<string, any>
 
-export function codPackageFinished(p: { status: PackageStatus; ndr_reason: string | null; return_until: string | null; returns: ReturnStatus[] }, today: string) {
+export function codPackageFinished(p: { status: PackageStatus; ndr_reason: string | null; return_until: string | null; returns: ReturnStatus[]; refusal_settled?: boolean }, today: string) {
+  if (p.refusal_settled) return true
   if (p.status === "cancelled" || p.status === "lost_or_damaged") return true
   if (p.status === "rto_delivered") return undeliveredCase(p.status, p.ndr_reason) === "courier_failed"
   if (p.returns.some((s) => OPEN_RETURN.includes(s))) return false
@@ -48,14 +50,16 @@ export async function openCodOrders(container: MedusaContainer, customerId: stri
   if (!terms.length) return open
   const ids = terms.map((t) => t.order_id)
   const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
-  const [{ data: orders }, returns] = await Promise.all([
+  const [{ data: orders }, returns, settled] = await Promise.all([
     query.graph({
       entity: "order",
       fields: ["id", "status", "canceled_at", "fulfillments.packed_at", "fulfillments.shipped_at", "fulfillments.delivered_at", "fulfillments.canceled_at", "returns.status", "package_shipment.ndr_reason", ...SHIPMENT_STATUS_FIELDS],
       filters: { id: ids },
     }),
     care.listReturnRequests({ order_id: ids }, { select: ["order_id", "status"] }),
+    care.listRefusalCharges({ order_id: ids, status: ["paid", "waived"] }, { select: ["order_id"] }),
   ])
+  const refusalSettled = new Set(settled.map((r) => r.order_id))
   const today = todayIst(now)
   const orderOf = new Map((orders as Row[]).map((o) => [o.id as string, o]))
   const openGroups = new Set(
@@ -71,6 +75,7 @@ export async function openCodOrders(container: MedusaContainer, customerId: stri
             ndr_reason: (o.package_shipment?.ndr_reason as string | null) ?? null,
             return_until: s.delivered_at && days > 0 ? addDays(s.delivered_at, days) : null,
             returns: returns.filter((r) => r.order_id === t.order_id).map((r) => r.status as ReturnStatus),
+            refusal_settled: refusalSettled.has(t.order_id),
           },
           today
         )

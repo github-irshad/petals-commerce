@@ -114,6 +114,8 @@ export async function loadSettlements(container: MedusaContainer, orderIds: stri
       if (!state.delivered_at || mine.some((r) => OPEN_RETURN.includes(r.status))) return null
       return new Date(new Date(state.delivered_at).getTime() + Math.max(rules.payouts.days_after_delivery, Number(t.return_window_days ?? 0)) * DAY_MS)
     }
+    // The cash on delivery fee isn't a courier cost: on a refused package nobody paid it and nobody lost it.
+    const feeNotPaid = outcome.kind === "undelivered" && t.cod ? Number(t.cod_fee ?? 0) : 0
     return [
       {
         order_id: o.id,
@@ -125,7 +127,7 @@ export async function loadSettlements(container: MedusaContainer, orderIds: stri
         lost: shipmentOf.get(o.id)?.package_status === "lost_or_damaged",
         order: {
           lines,
-          delivery: { total: Number(method?.total ?? 0), ours: Number(t.platform_delivery_discount ?? 0), tax_percent: method ? rate(method) : 0 },
+          delivery: { total: Math.max(0, Math.round((Number(method?.total ?? 0) - feeNotPaid) * 100) / 100), ours: Number(t.platform_delivery_discount ?? 0), tax_percent: method ? rate(method) : 0 },
           terms: { commission_percent: Number(t.commission_percent), fixed_fee: t.fixed_fee, fee_gst_percent: Number(t.fee_gst_percent), fee_lines: t.fee_lines },
           rules,
           has_gstin: !!o.seller?.gstin_encrypted,

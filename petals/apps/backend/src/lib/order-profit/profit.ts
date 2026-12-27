@@ -17,7 +17,7 @@ import { settleCase } from "../who-pays"
 const paise = (n: number) => Math.round((n + Number.EPSILON) * 100)
 
 /** Positive is money for us, negative a cost. */
-export const PROFIT_LINES = ["commission", "fixed_fee", "delivery", "from_shopper", "from_seller", "coupons", "gateway", "courier_out", "courier_back", "packaging", "adjustments"] as const
+export const PROFIT_LINES = ["commission", "fixed_fee", "delivery", "from_shopper", "from_seller", "coupons", "gateway", "courier_out", "courier_back", "packaging", "recovered", "adjustments"] as const
 export type ProfitLine = (typeof PROFIT_LINES)[number]
 export type OrderProfit = {
   lines: Record<ProfitLine, number>
@@ -29,8 +29,8 @@ export type OrderProfit = {
   net: number
 }
 
-/** `adjustments` is what our team added to the seller's balance for this order. */
-export function orderProfit(c: Pick<SettlementCase, "order" | "outcome" | "cod" | "lost">, adjustments = 0): OrderProfit {
+/** `adjustments` is what was added to the seller's balance for this order; `recovered` what the shopper later paid for refusing it (#271). */
+export function orderProfit(c: Pick<SettlementCase, "order" | "outcome" | "cod" | "lost">, adjustments = 0, recovered = 0): OrderProfit {
   const { order, outcome } = c
   const { costs } = order.rules
   const ledger = settleOrder(order, outcome).amounts
@@ -81,6 +81,7 @@ export function orderProfit(c: Pick<SettlementCase, "order" | "outcome" | "cod" 
     courier_out: ownCourier ? -paise(costs.courier_out) : 0,
     courier_back: -parcelsBack * paise(costs.return_courier),
     packaging: shipped ? -paise(costs.packaging) : 0,
+    recovered: paise(recovered),
     adjustments: -paise(adjustments),
   }
   const profit = Object.values(p).reduce((a, n) => a + n, 0)

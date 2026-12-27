@@ -106,7 +106,7 @@ export type OrderDetail = {
   status_label?: string
   number: string
   placed_at: string | null
-  payment: { method: "cod" | "online"; items: number; delivery: number; cod_fee: number; discount: number; total: number; currency_code: string }
+  payment: { method: "cod" | "online"; items: number; delivery: number; cod_fee: number; refusal_charges?: { order_number: string; amount: number }[]; discount: number; total: number; currency_code: string }
   address: { name: string; address_1: string; address_2: string | null; city: string; province: string; postal_code: string } | null
   packages: {
     order_id: string
@@ -120,6 +120,8 @@ export type OrderDetail = {
     /** The package's GST invoice once it ships (#90). */
     invoice?: { number: string; date: string } | null
     steps: OrderStep[]
+    /** The courier cost of refusing this cash on delivery package (#271). */
+    refusal_charge?: { amount: number; status: "owed" | "paid" | "waived" } | null
     return_window_days: number
     return_until: string | null
     cancel?: PackageCancel | null

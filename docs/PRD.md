@@ -187,7 +187,7 @@ COD shows only when **all** of these are true. Otherwise it shows as "Not availa
 1. The shopper is eligible: verified phone, account history, delivered orders, no past refused or returned COD parcels (risk score).
 2. Every item is COD-enabled, set by admin per product, category or seller.
 3. The order total is within the COD limit, and the courier supports COD at that pincode.
-4. The shopper has no other cash on delivery order open (Irshad, 27 Dec 2026; the number is a brand setting, `cod_rules.max_open_orders`). An order is finished once it is delivered and its return period is over, with no return under way. Claude's reading, not confirmed: a checkout with several sellers is one order, a package cancelled before it ships or lost by the courier frees the shopper, and one they refused does not. Paying online is always possible.
+4. The shopper has no other cash on delivery order open (Irshad, 27 Dec 2026; the number is a brand setting, `cod_rules.max_open_orders`). An order is finished once it is delivered and its return period is over, with no return under way. Claude's reading, not confirmed: a checkout with several sellers is one order, a package cancelled before it ships or lost by the courier frees the shopper, and one they refused does not until its courier cost is paid or waived (#271). Paying online is always possible.
 
 A COD fee applies.
 
@@ -197,7 +197,7 @@ A COD fee applies.
 - Return-abuse controls from day one: flag shoppers with a high return rate.
 - Fabrics and bags carry a Selected by Mike tag with a unique code. A return without the tag, or with the wrong code, is refused or treated as a swap. Skin and hair care returns are matched on batch number.
 - Default return window: 3 days from delivery (brand setting).
-- **Who pays on cancellations, refusals and returns** (12 Dec 2026, changed by Irshad 27 Dec 2026): every case is a setting in admin → Money rules (#267), kept by each order when it is placed. A shopper who changes their mind, or refuses a parcel they paid for, pays the courier both ways and the payment charge out of the refund. Damaged, wrong or not as expected: nothing comes off. Refused cash on delivery: we and the seller share the courier cost. The courier fails: the shopper gets everything back. Details, and which rows are only suggestions: [lifecycles.md §4.1](lifecycles.md).
+- **Who pays on cancellations, refusals and returns** (12 Dec 2026, changed by Irshad 27 Dec 2026): every case is a setting in admin → Money rules (#267), kept by each order when it is placed. A shopper who changes their mind, or refuses a parcel they paid for, pays the courier both ways and the payment charge out of the refund. Damaged, wrong or not as expected: nothing comes off. Refused cash on delivery: we and the seller share the courier cost, and it can go on the shopper's next order (#271; built, switched off until a lawyer has checked it). The courier fails: the shopper gets everything back. Details, and which rows are only suggestions: [lifecycles.md §4.1](lifecycles.md).
 - **Seller claims** (decided 12 Dec 2026, admin-configurable): inspect within 48 h, file within 7 days, evidence (sealed-package photo, content photos, unboxing video above a value threshold, reason), automatic tag/batch/weight checks, decision within 5 working days, 8% tolerance rule, one appeal. Details: [lifecycles.md §8](lifecycles.md).
 
 ### Seller fees (decided 13 Dec 2026, board #198; 15% since 27 Dec 2026)

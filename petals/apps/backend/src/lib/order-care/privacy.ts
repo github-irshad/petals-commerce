@@ -16,7 +16,8 @@ import { OPEN_RETURN, RETURN_LABEL, RETURN_REASONS, type ReturnRow } from "./ret
  * actor id; the encrypted UPI ID is removed. Returns (#45) the same: an
  * open return blocks erasure; afterwards the return keeps its items and
  * amounts but loses the pickup address, notes and UPI ID, and its photos are
- * deleted from storage.
+ * deleted from storage. The courier cost of a refused order (#271) never blocks
+ * erasure: what is still owed is waived.
  */
 
 const OPEN_REFUND = ["pending", "processing", "failed", "pending_payout"]
@@ -34,9 +35,10 @@ export async function careInProgress(container: MedusaContainer, customerId: str
 
 export async function exportShopperCare(container: MedusaContainer, customerId: string) {
   const care = container.resolve(ORDER_CARE_MODULE) as OrderCareModuleService
-  const [cancellations, refunds] = await Promise.all([
+  const [cancellations, refunds, refusals] = await Promise.all([
     care.listPackageCancellations({ customer_id: customerId }, { select: ["order_id", "status", "reason", "note", "requested_by", "decision_note", "created_at", "decided_at"], order: { created_at: "DESC" } }),
     care.listPackageRefunds({ customer_id: customerId }, { select: ["order_id", "kind", "method", "amount", "currency_code", "status", "upi_last4", "refunded_at", "created_at"], order: { created_at: "DESC" } }),
+    care.listRefusalCharges({ customer_id: customerId }, { select: ["order_number", "amount", "status", "paid_at", "created_at"], order: { created_at: "DESC" } }),
   ])
   const returns = (await care.listReturnRequests({ customer_id: customerId }, { relations: ["items"], order: { created_at: "DESC" } })) as unknown as ReturnRow[]
   const photos = returns.length ? await care.listReturnPhotos({ return_request_id: returns.map((r) => r.id) }, { select: ["return_request_id"] }) : []
@@ -44,6 +46,7 @@ export async function exportShopperCare(container: MedusaContainer, customerId: 
     // The team's and sellers' notes are internal (#113): only what the shopper wrote is theirs.
     cancellations: cancellations.map((c) => ({ ...c, note: c.requested_by === "shopper" ? c.note : null, reason: CANCEL_REASON_LABEL[c.reason] ?? c.reason })),
     refunds: refunds.map((r) => ({ ...r, amount: Number(r.amount) })),
+    refused_orders: refusals.map((r) => ({ order_number: r.order_number, courier_cost: Number(r.amount), status: r.status, paid_at: r.paid_at, created_at: r.created_at })),
     returns: returns.map((r) => ({
       order_id: r.order_id,
       status: RETURN_LABEL[r.status],
@@ -77,6 +80,8 @@ export async function eraseShopperCare(container: MedusaContainer, customerId: s
   }
   const refunds = await care.listPackageRefunds({ customer_id: customerId }, { select: ["id"] })
   if (refunds.length) await care.updatePackageRefunds(refunds.map((r) => ({ id: r.id, customer_id: null, upi_encrypted: null })))
+  const refusals = await care.listRefusalCharges({ customer_id: customerId }, { select: ["id", "status"] })
+  if (refusals.length) await care.updateRefusalCharges(refusals.map((r) => ({ id: r.id, customer_id: null, ...(r.status === "owed" ? { status: "waived" as const, note: "Account deleted" } : {}) })))
   if (failed) throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, `${failed} return photo(s) couldn't be deleted yet. Please try again.`)
 }
 

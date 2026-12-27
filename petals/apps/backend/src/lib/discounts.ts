@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
+import { refusalChargeOf } from "./order-care/refusals"
 import { MAX_MIN_CART_VALUE, moneyRulesAt, type MoneyRules } from "./money-rules"
 
 /*
@@ -103,10 +104,10 @@ async function loadCart(container: MedusaContainer, cartId: string) {
   const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "cart",
     // Item totals asked for so Medusa works out each line's total.
-    fields: ["id", "item_total", "original_item_total", "items.id", "items.quantity", "items.total", "items.original_total", "items.adjustments.amount", "items.adjustments.promotion_id", "promotions.code"],
+    fields: ["id", "item_total", "original_item_total", "items.id", "items.quantity", "items.total", "items.original_total", "items.metadata", "items.adjustments.amount", "items.adjustments.promotion_id", "promotions.code"],
     filters: { id: cartId },
   })
-  const items = (((data[0] as Row | undefined)?.items ?? []) as Row[]).filter(Boolean)
+  const items = (((data[0] as Row | undefined)?.items ?? []) as Row[]).filter((i) => i && !refusalChargeOf(i))
   const codes = (((data[0] as Row | undefined)?.promotions ?? []) as (Row | null)[]).map((p) => p?.code as string | undefined).filter((c): c is string => !!c)
   return { items, codes, value: items.reduce((a, i) => a + Number(i.original_total ?? 0), 0) }
 }
