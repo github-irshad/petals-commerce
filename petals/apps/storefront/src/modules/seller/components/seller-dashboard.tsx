@@ -1,6 +1,7 @@
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { buttonClasses, CapsLabel } from "@modules/ui"
+import { buttonClasses, CapsLabel, formatInr } from "@modules/ui"
 import type { Dashboard, DashboardTodo } from "@lib/seller/dashboard"
+import { payoutDay } from "@lib/seller/payouts"
 import { MetricBar, rateText, targetText } from "./metric-bar"
 
 /** Greeting by the time in India. */
@@ -20,8 +21,7 @@ const todoHref = (t: DashboardTodo) => TODO_HREF[t.kind] ?? "/seller/products"
 
 /**
  * Seller Centre home (board #107, design canvas "Seller Centre · Dashboard"):
- * today's numbers, what needs attention, and the seller's standards. Payout
- * numbers arrive with their sprint; until then the page says so plainly instead of showing made-up zeros.
+ * today's numbers, what needs attention, the seller's standards and next payout.
  */
 export function SellerDashboard({ d }: { d: Dashboard }) {
   const p = d.products
@@ -133,10 +133,13 @@ export function SellerDashboard({ d }: { d: Dashboard }) {
               </li>
             ))}
           </ul>
-          <div className="mt-3.5 flex flex-col gap-2 border border-line bg-surface-0 p-4">
-            <CapsLabel>Coming soon</CapsLabel>
-            <p className="text-body-s text-ink-muted">Your next payout will show here.</p>
-          </div>
+          <LocalizedClientLink href="/seller/payouts" className="mt-3.5 flex flex-col gap-1.5 border border-line bg-surface-0 p-4 text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
+            <CapsLabel>Next payout</CapsLabel>
+            <span className="text-[24px] font-medium leading-8 tabular-nums">{formatInr(d.next_payout?.amount ?? 0)}</span>
+            <span className="text-[12px] leading-[18px] text-ink-muted">
+              {!d.next_payout ? "Nothing due yet" : d.next_payout.hold ? "On hold, see why" : `${payoutDay(d.next_payout.day)} · after fees`}
+            </span>
+          </LocalizedClientLink>
         </section>
       </div>
     </div>

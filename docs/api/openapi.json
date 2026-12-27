@@ -6300,7 +6300,7 @@
           "Seller Centre"
         ],
         "summary": "Seller Centre home (#107)",
-        "description": "Approved sellers only (approved, restricted, paused). The seller's own product counts by review status and what needs them: an updated agreement to sign, new orders to accept, returns to answer, orders to ship, listings Mike sent back, live variants with 3 or fewer in stock at their location, live products with no packed weight or size (#207), drafts not sent for review. orders counts their orders per queue tab (#113). returns counts their returns per tab (#127). standards has the five performance numbers against their targets, and a health todo shows while a step is in force (#129). next_payout is null until the payout ledger ships.",
+        "description": "Approved sellers only (approved, restricted, paused). The seller's own product counts by review status and what needs them: an updated agreement to sign, new orders to accept, returns to answer, orders to ship, listings Mike sent back, live variants with 3 or fewer in stock at their location, live products with no packed weight or size (#207), drafts not sent for review. orders counts their orders per queue tab (#113). returns counts their returns per tab (#127). standards has the five performance numbers against their targets, and a health todo shows while a step is in force (#129). next_payout is null while nothing is due (#121).",
         "operationId": "sellerGetDashboard",
         "security": [
           {
@@ -6397,7 +6397,32 @@
                           "$ref": "#/components/schemas/SellerReturnCounts"
                         },
                         "next_payout": {
-                          "nullable": true
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "day": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "amount": {
+                              "type": "number"
+                            },
+                            "hold": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "bank_check",
+                                "no_bank",
+                                "suspended",
+                                null
+                              ],
+                              "description": "Why the seller can't be paid now."
+                            }
+                          }
                         },
                         "standards": {
                           "type": "array",
@@ -17214,6 +17239,396 @@
         }
       }
     },
+    "/admin/v1/payouts": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Every seller's payouts (#121)",
+        "operationId": "adminPayouts",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "scheduled",
+                "processing",
+                "paid",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "seller_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payouts, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payouts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminPayout"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/payouts/{id}/statement": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "The statement the seller gets, as CSV (#121)",
+        "operationId": "adminPayoutStatement",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^payo_[A-Za-z0-9]{1,60}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV with a byte-order mark",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/payouts/{id}/status": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Record what happened to a payout (#121)",
+        "operationId": "adminMovePayout",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Moves no money. scheduled → processing, paid or failed; processing → paid or failed; failed → scheduled again, to the bank account in force now. Refused while the seller is on hold, except to record paid or failed.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^payo_[A-Za-z0-9]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "to"
+                ],
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "scheduled",
+                      "processing",
+                      "paid",
+                      "failed"
+                    ]
+                  },
+                  "reference": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "description": "The bank's reference; needed for paid."
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "Why; needed for failed."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The payout's new status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payout": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "scheduled",
+                            "processing",
+                            "paid",
+                            "failed"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/payouts/run": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Do the nightly payout run now (#121)",
+        "operationId": "adminRunPayouts",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Settles orders past their return window and makes one payout per seller who is owed money. Safe to repeat: one payout per seller and day.",
+        "responses": {
+          "200": {
+            "description": "What the run did",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "type": "object",
+                      "properties": {
+                        "settled": {
+                          "type": "integer"
+                        },
+                        "failed": {
+                          "type": "integer"
+                        },
+                        "payouts": {
+                          "type": "integer"
+                        },
+                        "held": {
+                          "type": "integer",
+                          "description": "Sellers owed money but on hold."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/payout-adjustments": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Add a correction to a seller's ledger (#121)",
+        "operationId": "adminAddPayoutAdjustment",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "description": "Joins the next payout. Never edited or deleted; undo one with the opposite amount. The same idempotency_key adds it once.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "seller_id",
+                  "amount",
+                  "note",
+                  "idempotency_key"
+                ],
+                "properties": {
+                  "seller_id": {
+                    "type": "string"
+                  },
+                  "order_id": {
+                    "type": "string",
+                    "description": "One of this seller's orders."
+                  },
+                  "amount": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "₹, at most 2 decimals, not 0; negative is taken off."
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "Shown on the statement."
+                  },
+                  "idempotency_key": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "adjustment": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
     "/admin/v1/promotions/{id}/money": {
       "get": {
         "tags": [
@@ -17655,6 +18070,181 @@
           },
           "401": {
             "description": "Not signed in as a seller."
+          }
+        }
+      }
+    },
+    "/seller/v1/payouts": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Next payout, on hold and past payouts (#121)",
+        "operationId": "sellerPayouts",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "The seller's own only. next is what the next nightly run pays if nothing changes; null when nothing is due. on_hold is what open orders would bring if kept. A negative balance comes off the next payouts. 60 a minute.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payouts, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "next": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "day": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "amount": {
+                          "type": "number"
+                        },
+                        "orders": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "balance": {
+                      "type": "number",
+                      "description": "₹ on the ledger no payout has paid yet."
+                    },
+                    "on_hold": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number"
+                        },
+                        "orders": {
+                          "type": "integer"
+                        },
+                        "more": {
+                          "type": "boolean",
+                          "description": "Only the oldest 300 open orders are counted."
+                        }
+                      }
+                    },
+                    "hold": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "bank_check",
+                        "no_bank",
+                        "suspended",
+                        null
+                      ],
+                      "description": "Why the seller can't be paid now."
+                    },
+                    "bank_last4": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "payouts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SellerPayout"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/seller/v1/payouts/{id}/statement": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "A payout statement as CSV (#121)",
+        "operationId": "sellerPayoutStatement",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "One line per order with every amount by kind, and a total equal to the payout. Another seller's payout is a 404. 30 a minute.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^payo_[A-Za-z0-9]{1,60}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV with a byte-order mark",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -23378,12 +23968,16 @@
           },
           "costs": {
             "$ref": "#/components/schemas/CostRules"
+          },
+          "payouts": {
+            "$ref": "#/components/schemas/PayoutRules"
           }
         },
         "required": [
           "discounts",
           "cases",
-          "costs"
+          "costs",
+          "payouts"
         ],
         "additionalProperties": false
       },
@@ -23581,6 +24175,176 @@
           },
           "courier_failed": {
             "type": "string"
+          }
+        }
+      },
+      "PayoutRules": {
+        "type": "object",
+        "properties": {
+          "days_after_delivery": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "Days after delivery an order is paid to its seller; never before its return window has closed (#121)."
+          }
+        },
+        "required": [
+          "days_after_delivery"
+        ],
+        "additionalProperties": false
+      },
+      "SellerPayout": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "orders": {
+            "type": "integer"
+          },
+          "sales": {
+            "type": "number",
+            "description": "₹: sales and delivery charges the seller keeps, less returned items."
+          },
+          "fees": {
+            "type": "number",
+            "description": "₹, negative: commission, fixed fee and GST on them."
+          },
+          "other": {
+            "type": "number",
+            "description": "₹: TCS, couriers, other charges and adjustments."
+          },
+          "amount": {
+            "type": "number",
+            "description": "₹ paid."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "processing",
+              "paid",
+              "failed"
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The bank's reference."
+          },
+          "bank_last4": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminPayout": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "seller": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hold": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "bank_check",
+                  "no_bank",
+                  "suspended",
+                  null
+                ],
+                "description": "Why the seller can't be paid now."
+              }
+            }
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "orders": {
+            "type": "integer"
+          },
+          "sales": {
+            "type": "number",
+            "description": "₹: sales and delivery charges the seller keeps, less returned items."
+          },
+          "fees": {
+            "type": "number",
+            "description": "₹, negative: commission, fixed fee and GST on them."
+          },
+          "other": {
+            "type": "number",
+            "description": "₹: TCS, couriers, other charges and adjustments."
+          },
+          "amount": {
+            "type": "number",
+            "description": "₹ paid."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "processing",
+              "paid",
+              "failed"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "bank_last4": {
+            "type": "string"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "moves": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "scheduled",
+                "processing",
+                "paid",
+                "failed"
+              ]
+            },
+            "description": "Statuses it can move to now."
           }
         }
       }

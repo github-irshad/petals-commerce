@@ -1,5 +1,6 @@
 import "server-only"
 import type { OrderTab } from "./orders"
+import type { PayoutHold } from "./payouts"
 import type { Standard } from "./performance"
 import type { ReturnTab } from "./returns"
 import { backend, getSellerToken } from "./session"
@@ -19,8 +20,8 @@ export type Dashboard = {
   todos: DashboardTodo[]
   orders: Record<OrderTab, number>
   returns: Record<ReturnTab, number>
-  /** Arrives with the payout ledger (#121); null until then. */
-  next_payout: null
+  /** Null while nothing is due (#121). */
+  next_payout: { day: string; amount: number; hold: PayoutHold | null } | null
   standards: Standard[]
 }
 
