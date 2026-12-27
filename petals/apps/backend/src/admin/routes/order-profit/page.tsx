@@ -8,7 +8,6 @@ import { inr } from "../../lib/money-rules"
 import { LINE_LABEL, useOrderProfit, type Profit, type ProfitFilters, type ProfitLine, type ProfitRow } from "../../lib/order-profit"
 import { PAGE } from "../../lib/payouts"
 
-const money = (n: number) => (n < 0 ? `−${inr(-n)}` : inr(n))
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
 const names = (r: ProfitRow) => r.sellers.map((s) => s.name ?? s.id).join(", ")
 const ALL = "all"
@@ -18,11 +17,11 @@ const Breakdown = ({ of: p }: { of: Profit }) => (
   <Table>
     <Table.Body>
       {(Object.keys(LINE_LABEL) as ProfitLine[]).filter((k) => p.lines[k] !== 0).map((k) => (
-        <Table.Row key={k}><Table.Cell>{LINE_LABEL[k]}</Table.Cell><Table.Cell className="text-right">{money(p.lines[k])}</Table.Cell></Table.Row>
+        <Table.Row key={k}><Table.Cell>{LINE_LABEL[k]}</Table.Cell><Table.Cell className="text-right">{inr(p.lines[k])}</Table.Cell></Table.Row>
       ))}
-      <Table.Row><Table.Cell className="font-medium">Before running costs</Table.Cell><Table.Cell className="text-right font-medium">{money(p.profit)}</Table.Cell></Table.Row>
-      <Table.Row><Table.Cell>Running costs (flat estimate)</Table.Cell><Table.Cell className="text-right">{money(-p.running)}</Table.Cell></Table.Row>
-      <Table.Row><Table.Cell className="font-medium">{p.net < 0 ? "Loss" : "Profit"}</Table.Cell><Table.Cell className={`text-right font-medium ${p.net < 0 ? "text-ui-fg-error" : ""}`}>{money(p.net)}</Table.Cell></Table.Row>
+      <Table.Row><Table.Cell className="font-medium">Before running costs</Table.Cell><Table.Cell className="text-right font-medium">{inr(p.profit)}</Table.Cell></Table.Row>
+      <Table.Row><Table.Cell>Running costs (flat estimate)</Table.Cell><Table.Cell className="text-right">{inr(-p.running)}</Table.Cell></Table.Row>
+      <Table.Row><Table.Cell className="font-medium">{p.net < 0 ? "Loss" : "Profit"}</Table.Cell><Table.Cell className={`text-right font-medium ${p.net < 0 ? "text-ui-fg-error" : ""}`}>{inr(p.net)}</Table.Cell></Table.Row>
     </Table.Body>
   </Table>
 )
@@ -75,7 +74,7 @@ const OrderProfitPage = () => {
           <div className="flex flex-wrap gap-6 px-6 py-4">
             <div className="flex min-w-56 flex-col gap-y-1">
               <Text size="small" className="text-ui-fg-subtle">{t.net < 0 ? "Loss" : "Profit"} on {t.orders} {filters.by === "checkout" ? "checkout(s)" : "order(s)"}</Text>
-              <Heading level="h2" className={t.net < 0 ? "text-ui-fg-error" : ""}>{money(t.net)}</Heading>
+              <Heading level="h2" className={t.net < 0 ? "text-ui-fg-error" : ""}>{inr(t.net)}</Heading>
               <Text size="small" className="text-ui-fg-subtle">{t.losses} lost money. {t.not_final} can still change.</Text>
             </div>
             <details className="min-w-72 flex-1"><summary className="txt-small cursor-pointer">Where it comes from</summary><Breakdown of={t} /></details>
@@ -88,8 +87,8 @@ const OrderProfitPage = () => {
                   <Table.Cell>{r.number}{r.packages > 1 ? ` (${r.packages} packages)` : ""}</Table.Cell>
                   <Table.Cell>{day(r.placed_at)}</Table.Cell>
                   <Table.Cell className="max-w-[220px] truncate">{names(r)}</Table.Cell>
-                  <Table.Cell>{money(r.profit)}</Table.Cell>
-                  <Table.Cell className={`font-medium ${r.net < 0 ? "text-ui-fg-error" : ""}`}>{money(r.net)}</Table.Cell>
+                  <Table.Cell>{inr(r.profit)}</Table.Cell>
+                  <Table.Cell className={`font-medium ${r.net < 0 ? "text-ui-fg-error" : ""}`}>{inr(r.net)}</Table.Cell>
                   <Table.Cell><StatusBadge color={r.final ? "green" : "orange"}>{r.final ? "Final" : "Can change"}</StatusBadge></Table.Cell>
                   <Table.Cell><Button size="small" variant="transparent" aria-label={`Open ${r.number}, ${names(r)}`} onClick={() => setOpen(r)}>Open</Button></Table.Cell>
                 </Table.Row>

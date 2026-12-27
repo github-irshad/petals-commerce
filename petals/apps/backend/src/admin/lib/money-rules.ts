@@ -54,7 +54,7 @@ export const useSaveCouponMoney = (promotionId: string) => {
   })
 }
 
-export const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`
+export const inr = (n: number) => `${n < 0 ? "−" : ""}₹${Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`
 /** A typed amount, or null when it isn't a plain number up to `max` with at most 2 decimals. */
 export const readAmount = (v: string, max: number) => (/^\d+(\.\d{1,2})?$/.test(v.trim()) && Number(v) <= max ? Number(v) : null)
 /** "we pay", "the seller pays", or the split. */
