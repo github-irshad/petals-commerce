@@ -149,21 +149,24 @@ Seller verification queue, product review screen, curation fields, order status 
   - **Rates:** a table of zone × weight slab, editable in admin (brand shipping rules). Nothing is hard-coded. The courier's real cost is what we pay through the shipping provider; any gap between it and the slab is ours, and the slabs are reviewed against real costs once orders run.
 - Pincode check gives deliverability and a delivery estimate. Until a courier is connected, the zone is read from the two PIN codes (ADR-006) and admin can block PIN codes and prefixes; arrival = the seller's ships-in days plus the zone's transit days.
 
-### Unit economics (decided 13 Dec 2026, board #197)
+### Unit economics (decided 13 Dec 2026, board #197; changed 27 Dec 2026)
 
-The working model for one order. Every rate here is admin-configurable; nothing is hard-coded.
+The working model for one order. Every rule here must be changeable in admin at any time, for new orders only (§ Rules in force at order time). Built so far: commission and fixed fee (#119), delivery rates, the COD fee and limit, and the return window. The discount limit and influencer pay come with their own board cards.
 
 | Item | Working value |
 |---|---|
 | Average order value | ₹1,500–1,600 |
 | Delivery | Paid by the shopper: the sum of each seller's delivery charge. No free delivery at launch |
-| Commission | About 12%, set per category |
+| Commission | 15%, can differ per category (was 12% until 27 Dec 2026) |
 | Fixed fee | About ₹20 per order |
 | Payment gateway | About 2% |
-| Influencer cut (Phase 2) | 5–6% on referred orders. Growth comes from this lever, not from a higher commission |
+| Shopper discount we pay for | Up to 10% of the item value for now; comes out of our share, not the seller's |
+| Influencer pay (Phase 2) | A percentage or a fixed amount per sale, set per campaign |
+| Discount + influencer pay | Together at most ₹100 per ₹1,000 of item value |
+| Running costs (hosting, SMS, failed deliveries) | About ₹40 per order, whatever its value: a working estimate, to be checked against real costs |
 | RTO | Absorbed by the platform for now (§ Returns) |
 
-Example, ₹1,550 order: commission ₹186 + fixed fee ₹20 = about ₹206 to us. After the gateway (about ₹31) that is about ₹175. A fully referred order pays the influencer about ₹78–93, so it still keeps about ₹70–85 once an allowance for absorbed RTO is taken off.
+Example, ₹1,000 order: commission ₹150 + fixed fee ₹20 = ₹170 to us. Gateway about ₹25 and running costs about ₹40 leave about ₹105. With the full ₹100 of discount and influencer pay, about ₹5 is left. Running costs are per order, so small orders are the risk: with the cap fully used, orders below about ₹785 lose money.
 
 Follow-ups: seller fees are in § Seller fees (board #198); delivery charges are flat slabs by weight and zone (§ Delivery, board #195).
 
@@ -186,16 +189,16 @@ A COD fee applies.
 - **Who pays on cancellations, RTO and returns** (decided 12 Dec 2026, admin-configurable): sellers pay only for what they caused. Shopper cancels before dispatch: nothing charged. Shopper cancels after dispatch / refuses: fee refunded, seller pays shipping both ways. Fraud/COD-refusal RTO and courier-failure RTO: **platform absorbs** for now (to review once running). Shopper-choice return: fee refunded in full, **no processing fee for now**, seller pays return shipping. Seller-fault return: fee kept, seller pays both ways. Details: [lifecycles.md §4.1](lifecycles.md).
 - **Seller claims** (decided 12 Dec 2026, admin-configurable): inspect within 48 h, file within 7 days, evidence (sealed-package photo, content photos, unboxing video above a value threshold, reason), automatic tag/batch/weight checks, decision within 5 working days, 8% tolerance rule, one appeal. Details: [lifecycles.md §8](lifecycles.md).
 
-### Seller fees (decided 13 Dec 2026, board #198)
+### Seller fees (decided 13 Dec 2026, board #198; 15% since 27 Dec 2026)
 
-- **Commission:** 12% of the item price for every category at launch. The rate is stored per category, so the admin can change one category later without a code change.
+- **Commission:** 15% of the item price for every category at launch. The rate is stored per category, so the admin can change one category later without a code change.
 - **Fixed fee:** ₹20 per order (per seller package).
-- **No price slabs at launch:** the same 12% at every price. The fee table (#119) can hold price bands per category when we want them; in a package of several items the fixed fee is charged once, the highest among them.
+- **No price slabs at launch:** the same 15% at every price. The fee table (#119) can hold price bands per category when we want them; in a package of several items the fixed fee is charged once, the highest among them.
 - **GST on our fees:** 18% GST is added to the commission and fixed fee and shown as "fee + GST"; sellers can usually claim it back as input tax credit. A CA to confirm.
 - **When:** fees are deducted from the seller's payout, once the return window has closed.
 - Shipping charged to sellers (post-dispatch cancels, shopper-choice and seller-fault returns) follows § Returns and docs/lifecycles.md §4.1.
 
-Example, ₹1,550 item, delivered and kept: commission ₹186 + fixed fee ₹20 = ₹206, plus 18% GST ₹37.08 = ₹243.08 in fees. Before TCS (0.5% under GST, taken on the net value) the seller gets ₹1,550 − ₹243.08 = **₹1,306.92**. The delivery charge the shopper paid goes to shipping, not to the seller, unless the seller ships the order themselves: then the seller keeps it and pays their own courier (decided 26 Dec 2026).
+Example, ₹1,550 item, delivered and kept: commission ₹232.50 + fixed fee ₹20 = ₹252.50, plus 18% GST ₹45.45 = ₹297.95 in fees. Before TCS (0.5% under GST, taken on the net value) the seller gets ₹1,550 − ₹297.95 = **₹1,252.05**. The delivery charge the shopper paid goes to shipping, not to the seller, unless the seller ships the order themselves: then the seller keeps it and pays their own courier (decided 26 Dec 2026).
 
 ### Rules in force at order time
 

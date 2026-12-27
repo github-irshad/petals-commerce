@@ -10,7 +10,7 @@ import type CommissionModuleService from "../modules/commission/service"
  * payout and fee invoice all use `workOutFees`, so the same sale always gives
  * the same figures.
  *
- * Example at launch: ₹1,550 → ₹186 + ₹20, plus 18% GST = ₹243.08 → you get ₹1,306.92.
+ * Example at launch: ₹1,550 → ₹232.50 + ₹20, plus 18% GST = ₹297.95 → you get ₹1,252.05.
  */
 
 /** GST on our fees. Follows the law, not the fee version (PRD §5). A CA to confirm (#126). */
@@ -61,9 +61,12 @@ export const FeeRulesSchema = z
 export type FeeBand = z.infer<typeof FeeBand>
 export type FeeRules = z.infer<typeof FeeRulesSchema>
 
-/** The launch fees (decided 13 Dec 2026, #198), in force until a version is published. */
-export const LAUNCH_FEE_VERSION = "launch-2026-12"
-export const LAUNCH_FEE_RULES: FeeRules = { base: [{ up_to: null, percent: 12, fixed_fee: 20 }], categories: [] }
+/**
+ * The launch fees, in force until a version is published in admin (Seller fees).
+ * 15% since 27 Dec 2026; orders frozen under "launch-2026-12" keep their 12% (#198).
+ */
+export const LAUNCH_FEE_VERSION = "launch-2026-12-27"
+export const LAUNCH_FEE_RULES: FeeRules = { base: [{ up_to: null, percent: 15, fixed_fee: 20 }], categories: [] }
 
 export type FeeTable = { version: string; effective_from: string | null; rules: FeeRules }
 

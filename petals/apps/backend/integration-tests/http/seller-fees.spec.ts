@@ -53,14 +53,14 @@ medusaIntegrationTestRunner({
     afterEach(() => jest.restoreAllMocks())
 
     it("starts with the launch fees; new ones reach the preview at once, and only orders placed after them", async () => {
-      expect((await api.get(url, admin)).data).toMatchObject({ current: { version: "launch-2026-12", effective_from: null, rules: { base: flat(12), categories: [] } }, gst_percent: 18, versions: [], count: 0 })
+      expect((await api.get(url, admin)).data).toMatchObject({ current: { version: "launch-2026-12-27", effective_from: null, rules: { base: flat(15), categories: [] } }, gst_percent: 18, versions: [], count: 0 })
       const who = await shopper(api, shop.store, codes)("9811111111")
       const before = await placeOrder(api, getContainer(), shop, ["Saree", "Mundu"], who)
       const earnings = async (orderId: string) => (await api.get(`/seller/v1/orders/${orderId}`, kochi)).data.earnings
       const oldId = before.group.allocations[0].order_id
       const oldEarnings = await earnings(oldId)
-      // 12% of ₹3,500 + ₹20, plus GST.
-      expect(oldEarnings).toMatchObject({ sale_price: 3500, commission_percent: 12, commission: 420, fixed_fee: 20, fee_gst: 79.2, you_get: 2980.8 })
+      // 15% of ₹3,500 + ₹20, plus GST.
+      expect(oldEarnings).toMatchObject({ sale_price: 3500, commission_percent: 15, commission: 525, fixed_fee: 20, fee_gst: 98.1, you_get: 2856.9 })
 
       // Women: 10% up to ₹1,800, 7.5% + ₹30 above it. Sarees sit under Women.
       const made = await publish({ note: "Festive rates", rules: { base: flat(12), categories: [{ category_id: women, bands: [{ up_to: 1800, percent: 10, fixed_fee: 20 }, { up_to: null, percent: 7.5, fixed_fee: 30 }] }] } })
@@ -98,13 +98,13 @@ medusaIntegrationTestRunner({
     })
 
     it("plans fees ahead, removes a plan, and refuses anything unclear", async () => {
-      const rules = { base: flat(15), categories: [] }
+      const rules = { base: flat(10), categories: [] }
       const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
       const planned = await publish({ effective_from: day(10), rules })
       expect(planned.status).toBe(201)
       // Not in force yet.
-      expect((await variantOf("Mundu")).you_get).toBe(1264)
-      expect((await api.get(url, admin)).data).toMatchObject({ current: { version: "launch-2026-12" }, count: 1 })
+      expect((await variantOf("Mundu")).you_get).toBe(1210.9)
+      expect((await api.get(url, admin)).data).toMatchObject({ current: { version: "launch-2026-12-27" }, count: 1 })
       // Nothing may start before the latest version, or in the past.
       expect((await publish({ effective_from: day(5), rules })).status).toBe(400)
       expect((await publish({ rules })).status).toBe(400)
@@ -113,7 +113,7 @@ medusaIntegrationTestRunner({
 
       const started = await publish({ rules })
       expect(started.status).toBe(201)
-      expect((await variantOf("Mundu")).you_get).toBe(1210.9)
+      expect((await variantOf("Mundu")).you_get).toBe(1299.4)
       // Fees that have applied stay on record.
       expect((await api.delete(`${url}/${started.data.version.id}`, admin).catch(fail)).status).toBe(400)
       expect((await api.delete(`${url}/feev_missing`, admin).catch(fail)).status).toBe(404)

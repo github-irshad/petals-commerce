@@ -6,7 +6,9 @@ import type SellerModuleService from "../../src/modules/seller/service"
 import { SELLER_ACTOR } from "../../src/lib/seller-context"
 import salesChannelSbm from "../../src/migration-scripts/sales-channel-sbm"
 import sbmBrandConfig from "../../src/migration-scripts/sbm-brand-config"
+import { HELP_MODULE } from "../../src/modules/help"
 import sbmSellerHelp from "../../src/migration-scripts/sbm-seller-help"
+import sbmSellerHelpFeeRates from "../../src/migration-scripts/sbm-seller-help-fee-rates"
 
 jest.setTimeout(3 * 60 * 1000)
 
@@ -84,6 +86,20 @@ medusaIntegrationTestRunner({
       expect((await api.get("/seller/v1/help").catch(fail)).status).toBe(401)
       expect((await api.get("/seller/v1/help?page=Bad%20Page", seller).catch(fail)).status).toBe(400)
       expect((await api.get("/seller/v1/help/search?q=a", seller).catch(fail)).status).toBe(400)
+    })
+
+    it("takes the fee rates out of the starter texts, but leaves a text the admin edited", async () => {
+      const container = getContainer()
+      const help = container.resolve(HELP_MODULE) as any
+      const [tip] = await help.listHelpEntries({ kind: "tip", key: "fee" })
+      const [faq] = await help.listHelpEntries({ kind: "faq", title: "How are fees worked out?" })
+      const old = "For each sale we keep a commission on the item price and one fixed fee per order, plus 18% GST on those fees. At launch that is 12% and ₹20. 'You get' is the price minus these for one item sold on its own, before TCS and TDS."
+      const edited = "Our own words: 12% and ₹20."
+      await help.updateHelpEntries([{ id: tip.id, body: old }, { id: faq.id, body: edited }])
+      await sbmSellerHelpFeeRates({ container } as never)
+      expect((await help.retrieveHelpEntry(tip.id)).body).toBe(tip.body)
+      expect(tip.body).not.toContain("12%")
+      expect((await help.retrieveHelpEntry(faq.id)).body).toBe(edited)
     })
 
     it("lets the admin change a tip without a deploy, add a Malayalam one and FAQs, and hide or delete them", async () => {

@@ -89,7 +89,7 @@ medusaIntegrationTestRunner({
       const k = all.products.find((p: { id: string }) => p.id === kurta)
       expect(k.listing.status).toBe("live")
       expect(k.variants).toEqual([
-        expect.objectContaining({ title: "S", sku: "LK-S", price: 1550, mrp: 3000, stock: 4, fees: 243.08, you_get: 1306.92 }),
+        expect.objectContaining({ title: "S", sku: "LK-S", price: 1550, mrp: 3000, stock: 4, fees: 297.95, you_get: 1252.05 }),
         expect.objectContaining({ title: "M", sku: "LK-M", stock: 0 }),
       ])
 
@@ -150,7 +150,7 @@ medusaIntegrationTestRunner({
       await api.post("/admin/price-lists", { title: "Onam", description: "Onam", type: "sale", status: "active", prices: [{ variant_id: variantId, currency_code: "inr", amount: 1400 }] }, admin)
 
       const small = await edit({ price: 1700 })
-      expect(small.data).toMatchObject({ variant: { price: 1700, you_get: 1435.68 }, back_to_review: false })
+      expect(small.data).toMatchObject({ variant: { price: 1700, you_get: 1375.5 }, back_to_review: false })
       expect((await list()).products[0].listing.status).toBe("live")
       // The sale price list price is untouched.
       const { data: pl } = await api.get(`/admin/price-lists?fields=prices.amount`, admin)

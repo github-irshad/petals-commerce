@@ -69,14 +69,14 @@ medusaIntegrationTestRunner({
       await api.post(`${url}/${id}/accept`, {}, kochi)
       const before = (await api.get(`${url}/${id}`, kochi)).data
       expect(before).toMatchObject({ can_pack: true, can_ship: false, can_self_ship: true, packing: null, ship_to: null, volumetric_divisor: 5000, suggested: { weight: 400, length: null } })
-      expect(before.earnings).toMatchObject({ sale_price: 1500, commission: 180, fixed_fee: 20, fee_gst: 36, you_get: 1264 })
+      expect(before.earnings).toMatchObject({ sale_price: 1500, commission: 225, fixed_fee: 20, fee_gst: 44.1, you_get: 1210.9 })
       // Every line adds up (#120); shipping it themselves adds the delivery charge the shopper paid.
       const e = before.earnings
-      expect(e.items).toEqual([{ title: "Mundu", quantity: 1, total: 1500, percent: 12, commission: 180 }])
+      expect(e.items).toEqual([{ title: "Mundu", quantity: 1, total: 1500, percent: 15, commission: 225 }])
       expect(e.delivery_charge).toBeGreaterThan(0)
       expect(e.tcs).toBeCloseTo(e.taxable_value * 0.005, 2)
-      expect(e.net.platform).toBeCloseTo(1264 - e.tcs, 2)
-      expect(e.net.self_ship).toBeCloseTo(1264 - e.tcs + e.delivery_charge, 2)
+      expect(e.net.platform).toBeCloseTo(1210.9 - e.tcs, 2)
+      expect(e.net.self_ship).toBeCloseTo(1210.9 - e.tcs + e.delivery_charge, 2)
       expect(JSON.stringify(before)).not.toMatch(/Church|9800000000|asha@example/)
       expect((await api.get(`${url}/${id}/documents`, kochi).catch(fail)).status).toBe(400)
       expect((await post(`${id}/ship`, COURIER)).status).toBe(400)

@@ -1471,7 +1471,7 @@
             "description": "Start position."
           }
         ],
-        "description": "Own products only. Status tab, name or SKU search, paginated (max 50). Each variant has its base INR price, MRP, stock at the seller's location and a fee preview (12% + ₹20, plus 18% GST on fees; PRD §5) until the commission engine (#119). `tabs` counts every status for the same search."
+        "description": "Own products only. Status tab, name or SKU search, paginated (max 50). Each variant has its base INR price, MRP, stock at the seller's location and a fee preview from the seller fees in force (#119). `tabs` counts every status for the same search."
       },
       "post": {
         "summary": "Create a draft product with variants, prices and stock",
@@ -16684,7 +16684,7 @@
             "adminSession": []
           }
         ],
-        "description": "current.version is launch-2026-12 with a null effective_from until a version is published.",
+        "description": "current.version is launch-2026-12-27 with a null effective_from until a version is published.",
         "parameters": [
           {
             "name": "limit",
