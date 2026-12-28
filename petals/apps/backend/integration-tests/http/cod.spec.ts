@@ -151,6 +151,9 @@ medusaIntegrationTestRunner({
       expect(terms.reduce((a: number, t: Row) => a + Number(t.cod_fee), 0)).toBeCloseTo(49, 2)
       const { data: conf } = await api.get(`/store/v1/orders/${done.order.id}/confirmation`, asha)
       expect(conf.confirmation).toMatchObject({ status: "placed", cod: true, total: before.total + 49 })
+      // Opened before the last package's terms are saved: it waits, and never calls a cash order paid (#272).
+      await (getContainer().resolve(ORDER_GROUP_MODULE) as any).deleteOrderTerms(terms[0].id)
+      expect((await api.get(`/store/v1/orders/${done.order.id}/confirmation`, asha)).data.confirmation).toMatchObject({ status: "pending" })
     })
 
     it("switching back to online removes the fee, and a bag on COD can't start another payment", async () => {

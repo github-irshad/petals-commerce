@@ -165,6 +165,9 @@ module.exports = defineConfig({
       resolve: './src/modules/commission',
     },
     {
+      resolve: './src/modules/payout',
+    },
+    {
       resolve: './src/modules/compliance',
     },
     {

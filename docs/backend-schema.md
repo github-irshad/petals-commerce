@@ -361,16 +361,17 @@ Customer profile extras (birthday, sizes, consent, 18+ confirmation) go in Medus
 
 **`money_rule_version`** (#266, prefix `monv`): the other money rules, versioned like `fee_version`: `effective_from` (unique), `rules` (JSON, `MoneyRules` in `src/lib/money-rules.ts`: `discounts` with `platform_share_percent`, `max_percent`, `influencer_min_cart_value`; `cases`, who pays in each case of lifecycles §4.1, and `costs`, the courier back and the payment charge, #267), `note`, `created_by`. No row yet means the starting rules in that file (`demo-2026-12`). Orders freeze `money_rule` (the version), `money_rules` (a full copy), `discount_lines` (`line_item_id`, `platform`, `seller` in ₹), `platform_discount`, `seller_discount` and `platform_delivery_discount` in `order_terms`; all null on older orders. Our part of a coupon is our cost: `withOurDiscount` in `src/lib/fees.ts` adds it back to the price before fees, TCS and payout are worked out.
 
-**`payout`** (board #121–#124)
+**`payout`** (board #121, built; `src/modules/payout`, `src/lib/payouts/`)
 
 | Entity | Prefix | Key fields |
 |---|---|---|
-| `payout_ledger_entry` | `ple` | `seller_id`, `order_id`, `type` (`sale`, `commission`, `fixed_fee`, `shipping_fee`, `gst_on_fees`, `tcs`, `refund`, `adjustment`), `amount` (signed), `available_on`, `payout_id` (nullable) |
-| `payout` | `pay` | `seller_id`, `period_start`, `period_end`, `amount`, `status` (`scheduled`, `processing`, `paid`, `failed`), `idempotency_key` (unique), `bank_reference` |
-| `fee_invoice` | `finv` | `seller_id`, `number` (sequential), `month`, totals, `file_key`, `issued_at` (frozen once issued) |
-| `fee_credit_note` | `fcn` | `fee_invoice_id`, `number`, `amount`, `reason` |
+| `payout_ledger_entry` | `ple` | `seller_id`, `order_id` (null for a payout), `type` (`sale`, `delivery`, `commission`, `fixed_fee`, `gst_on_fees`, `tcs`, `refund`, `delivery_cost`, `return_courier`, `gateway`, `penalty`, `adjustment`, `payout`), `amount` (signed ₹, + is owed to the seller), `payout_id` (null until a payout takes it), and for adjustments `note`, `created_by`, `idempotency_key` (unique) |
+| `payout_settlement` | `pset` | `order_id` (unique), `seller_id`, `outcome` (`delivered`, `undelivered`, `cancelled`), `net`, `settled_at`, `checked_at` |
+| `payout` | `payo` | `seller_id`, `day` (India), `amount`, `orders`, `status` (lifecycles §9.1), `provider`, `bank_account_id`, `bank_last4`, `reference`, `note`, `paid_at`, `idempotency_key` (unique, seller and day) |
 
-Indexes: `payout_ledger_entry(seller_id, available_on)`, `payout(seller_id, status)`. Ledger rows are never updated or deleted; corrections are new rows.
+Amounts are never updated or deleted; corrections are new rows. A payout writes one `payout` row of minus its amount, so the rows with its `payout_id` add up to zero. `money_rules.payouts.days_after_delivery` (7) is frozen on the order like the other rules.
+
+**`fee_document`** (#123, built; prefix `fdoc`): our GST invoice to a seller for one month's fees, or a credit note against one: `seller_id`, `type` (`invoice`, `credit_note`), `month`, `invoice_id`, `number` (unique; our own series per financial year, `SBMF/2627/00001` and `SBMFC/2627/00001`), `date`, totals, `content` (everything printed), `buyer_gstin_encrypted`, `created_by`, `idempotency_key` (unique). A trigger refuses any change or delete; the PDF is made from `content` on request.
 
 **Profit or loss per order** (Irshad, 13 Dec 2026; Seller S4): **`platform_ledger_entry`** (prefix `pled`): `order_id`, `order_group_id`, `seller_id`, `type` (earnings: `commission`, `fixed_fee`, `delivery_charged`; costs: `gateway_fee`, `courier_cost`, `rto_cost`, `influencer_payout`, `refund_borne`, `claim_paid`, `discount_funded`, `packaging`), `amount` (signed, ₹), `source` (`order_terms`, `payment_provider`, `shipping_provider`, `admin`), `recorded_at`. Earnings come from the order's `order_terms`; costs from the payment and shipping providers' reports and from refunds, claims and influencer payouts. The order's profit or loss is the sum; it is **provisional** until the return window closes and **final** after. Admin report: per order and per order group, a loss-only filter, totals by seller, category and period. Append-only like the payout ledger. Index on `(order_id)`, `(recorded_at)`.
 

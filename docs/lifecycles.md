@@ -294,6 +294,24 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 
 ---
 
+## 9.1 Seller payout (#121)
+
+An order **settles** once: delivered and kept, 7 days after delivery (admin → Money rules) and never before its return window has closed, with no return open; cancelled, lost or back with the seller, straight away. Its amounts then go on the seller's ledger. If a return is decided differently later (an appeal), only the difference is added.
+
+Every night at 2:30 AM India time each seller who is owed money gets one payout with everything on their ledger. Not while a new bank account is being checked, without a bank account, or while suspended: the money stays on the ledger. A negative balance waits for later sales.
+
+| From | To | Who | Note |
+|---|---|---|---|
+| – | `scheduled` | System | One per seller and day |
+| `scheduled` | `processing` | Admin, or a payout provider | Refused while the seller is on hold or has a new bank account |
+| `scheduled`, `processing` | `paid` | Admin | Needs the bank's reference. Final |
+| `scheduled`, `processing` | `failed` | Admin, or a payout provider | Needs a reason. Still owed; never paid by another run |
+| `failed` | `scheduled` | Admin | To the bank account in force now |
+
+**Records only.** The one provider is `manual`: our team pays by bank transfer and marks it paid. No code moves money. Income-tax TDS (EC-246) isn't taken off, and TCS is taken on goods and delivery (EC-247); both wait for the CA.
+
+---
+
 ## 10. Other statuses (defined elsewhere)
 
 | Thing | Statuses | Where |
@@ -303,7 +321,7 @@ Variant stock for skin and hair care is the sum of `live` batches; allocation is
 | Listing (product approval) | draft, pending, live, sent_back, inactive | backend-schema §4.1 |
 | Support ticket | new, acknowledged, waiting, resolved, escalated (built, §12) | backend-schema §5.3 |
 | Shopper message (#92) | sending → sent, failed or skipped; a failed (or stuck "sending", after 10 minutes) message is retried when the same event comes again, a sent one never is | backend-schema §5.1 |
-| Payout | scheduled, processing, paid, failed | backend-schema §6 (fee amounts from D3) |
+| Payout | scheduled, processing, paid, failed | §9.1 |
 
 ---
 
