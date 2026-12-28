@@ -1,8 +1,8 @@
 import { model } from "@medusajs/framework/utils"
 
 /**
- * Money going back for one package (#44 cancellations, #45 returns;
- * lifecycles §7). One row per cancellation or return (unique on kind +
+ * Money going back for one package (#44 cancellations, #45 returns, #268
+ * paid packages that never arrived; lifecycles §7). One row each (unique on kind +
  * source), written BEFORE the provider is asked, and its id is the refund's
  * idempotency key at Medusa's payment module, so a retry never refunds twice.
  *
@@ -17,13 +17,15 @@ const PackageRefund = model
     order_id: model.text(),
     order_group_id: model.text(),
     customer_id: model.text().nullable(),
-    kind: model.enum(["cancellation", "return"]),
-    // The package_cancellation or return_request id.
+    kind: model.enum(["cancellation", "return", "undelivered"]),
+    // The package_cancellation, return_request or package_shipment id.
     source_id: model.text(),
     method: model.enum(["original", "upi"]),
     // Rupees, like Medusa amounts.
     amount: model.bigNumber(),
     currency_code: model.text(),
+    // How the amount was worked out (RefundRecord in src/lib/who-pays.ts, #267); null when the whole amount is due or on older refunds.
+    breakdown: model.json().nullable(),
     // The Medusa payment on the checkout order (online only).
     payment_id: model.text().nullable(),
     status: model.enum(["pending", "processing", "refunded", "failed", "pending_payout"]).default("pending"),

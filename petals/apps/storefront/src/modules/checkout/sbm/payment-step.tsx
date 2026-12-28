@@ -3,6 +3,7 @@
 import { ReactNode, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { choosePaymentMethod, placeMyOrder, startPayment, type CodOption } from "@lib/data/checkout"
+import type { RefundTerms } from "@lib/data/brand-config"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { buttonClasses, formatInr, useOnline } from "@modules/ui"
 
@@ -58,7 +59,9 @@ export function PaymentStep({
   prefill,
   billing,
   cod,
+  refundTerms,
 }: {
+  refundTerms: RefundTerms | null
   billing?: ReactNode
   cod: CodOption | null
   total: number
@@ -242,6 +245,14 @@ export function PaymentStep({
         </p>
       )}
 
+      {refundTerms?.return_changed_mind && (
+        <div className="flex flex-col gap-1 border border-line bg-surface-0 p-4 text-[13px] leading-5" data-testid="refund-terms">
+          <p className="m-0 font-semibold">If you change your mind</p>
+          <p className="m-0 text-ink-muted">Cancel before it ships and you get everything back. After that, returning it without a problem: {refundTerms.return_changed_mind}</p>
+          {method !== "cod" && refundTerms.refused_prepaid && <p className="m-0 text-ink-muted">Refusing it at the door: {refundTerms.refused_prepaid}</p>}
+          <LocalizedClientLink href="/returns" className="self-start text-ink underline">Return policy</LocalizedClientLink>
+        </div>
+      )}
       <div className="mt-2 hidden lg:block">{payButton}</div>
       <p className="m-0 text-[12px] leading-[18px] text-ink-muted">
         By placing this order you agree to the{" "}

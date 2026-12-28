@@ -611,7 +611,8 @@
           "comment": null,
           "enumItems": [
             "cancellation",
-            "return"
+            "return",
+            "undelivered"
           ],
           "mappedType": "enum"
         },
@@ -681,6 +682,22 @@
           "comment": null,
           "enumItems": [],
           "mappedType": "text"
+        },
+        "breakdown": {
+          "name": "breakdown",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "json"
         },
         "payment_id": {
           "name": "payment_id",

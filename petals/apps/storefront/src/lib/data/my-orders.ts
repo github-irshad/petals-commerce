@@ -36,7 +36,11 @@ export type PackageCancel = {
   reason: string | null
   note: string | null
   refund: { status: "pending" | "processing" | "refunded" | "failed" | "pending_payout"; label: string; amount: number; method: "original" | "upi"; upi_last4: string | null } | null
+  /** a paid package that never arrived (#268) */
+  undelivered_refund?: { label: string; amount: number; breakdown: RefundBreakdown | null } | null
 }
+/** How a refund was worked out (#267): what was paid back, and what came off. */
+export type RefundBreakdown = { items: number; delivery: number; return_courier: number; gateway: number }
 /** A package's return (#45) and whether one can start. */
 export type PackageReturn = {
   id: string
@@ -50,7 +54,7 @@ export type PackageReturn = {
   refund_method: "original" | "upi"
   upi_last4: string | null
   items: { line_item_id: string; quantity: number; reason: string }[]
-  refund: { status: string; amount: number; method: string; refunded_at: string | null } | null
+  refund: { status: string; amount: number; method: string; refunded_at: string | null; breakdown?: RefundBreakdown | null } | null
 }
 export type ReturnOption = { can_return: boolean; return_until: string | null }
 export type GroupStatus = "placed" | "in_progress" | "completed" | "cancelled" | "partially_cancelled"

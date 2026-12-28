@@ -9,7 +9,8 @@ import { PACKAGE_TRACKING_MODULE } from "../../modules/package-tracking"
 import type PackageTrackingModuleService from "../../modules/package-tracking/service"
 import { deliveryRulesFor } from "../delivery"
 import { packageWeight, type PackageItem } from "../delivery/provider"
-import { feesFromTerms, payoutFor } from "../fees"
+import type { DiscountLine } from "../discounts"
+import { feesFromTerms, payoutFor, withOurDiscount } from "../fees"
 import { drawDocument, pdfBytes } from "../invoicing/pdf"
 import { issuePackageInvoice, packageDocuments } from "../invoicing/issue"
 import { loadPackage } from "../order-care/package"
@@ -90,8 +91,12 @@ const ORDER_FIELDS = [
   "items.quantity",
   "items.total",
   "items.tax_total",
+  "items.original_total",
+  "items.original_tax_total",
   "shipping_methods.total",
   "shipping_methods.tax_total",
+  "shipping_methods.original_total",
+  "shipping_methods.original_tax_total",
   "items.variant.weight",
   "items.variant.length",
   "items.variant.width",
@@ -159,16 +164,31 @@ async function loadSellerPack(container: MedusaContainer, sellerId: string, orde
   return { order, row, packing, pkg, terms, shipTo }
 }
 
-const taxed = (rows: unknown) => ((rows ?? []) as Row[]).filter(Boolean).map((r) => ({ total: Number(r.total ?? 0), tax_total: Number(r.tax_total ?? 0) }))
+const sold = (rows: unknown, oursOf: (r: Row) => number) =>
+  ((rows ?? []) as Row[]).filter(Boolean).map((r) => ({
+    id: r.id as string,
+    ...withOurDiscount({ total: Number(r.total ?? 0), tax_total: Number(r.tax_total ?? 0), original_total: Number(r.original_total ?? 0), original_tax_total: Number(r.original_tax_total ?? 0) }, oursOf(r)),
+  }))
 
-/** What the seller gets for the order if it is delivered and kept (#120), line by line. Null once it is cancelled. */
-function earningsOf(row: Row, items: { id: string; title: string; quantity: number; total: number }[], terms: Row, order: { status: PackageStatus; cod: boolean }) {
+/**
+ * What the seller gets for the order if it is delivered and kept (#120), line
+ * by line. The part of a coupon we pay for counts as paid (#266). Null once
+ * it is cancelled.
+ */
+function earningsOf(row: Row, items: { id: string; title: string; quantity: number }[], terms: Row, order: { status: PackageStatus; cod: boolean }) {
   if (order.status === "cancelled") return null
-  const { line_commissions, line_percents, ...fees } = feesFromTerms(items, { ...terms, commission_percent: Number(terms.commission_percent), fixed_fee: terms.fixed_fee, fee_gst_percent: Number(terms.fee_gst_percent) })
+  const ours = new Map(((terms.discount_lines ?? []) as DiscountLine[]).map((d) => [d.line_item_id, d.platform]))
+  const lines = sold(row.items, (r) => ours.get(r.id) ?? 0)
+  // An order has one delivery method, so our part of a delivery coupon is all on it.
+  const delivery = sold(row.shipping_methods, () => Number(terms.platform_delivery_discount ?? 0))
+  const { line_commissions, line_percents, ...fees } = feesFromTerms(lines, { ...terms, commission_percent: Number(terms.commission_percent), fixed_fee: terms.fixed_fee, fee_gst_percent: Number(terms.fee_gst_percent) })
+  const nameOf = new Map(items.map((i) => [i.id, i]))
   return {
     ...fees,
-    items: items.map((i, n) => ({ title: i.title, quantity: i.quantity, total: i.total, percent: line_percents[n], commission: line_commissions[n] })),
-    ...payoutFor(fees.you_get, taxed(row.items), taxed(row.shipping_methods), { has_gstin: !!row.seller?.gstin_encrypted, can_self_ship: !order.cod }),
+    /** Our part of the coupon, already inside sale_price. */
+    platform_discount: Number(terms.platform_discount ?? 0),
+    items: lines.map((l, n) => ({ title: nameOf.get(l.id)?.title ?? "Item", quantity: nameOf.get(l.id)?.quantity ?? 1, total: l.total, percent: line_percents[n], commission: line_commissions[n] })),
+    ...payoutFor(fees.you_get, lines, delivery, { has_gstin: !!row.seller?.gstin_encrypted, can_self_ship: !order.cod }),
   }
 }
 

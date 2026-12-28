@@ -11,7 +11,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   if (!r) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Return not found.")
   const [photos, refunds, { data: lines }] = await Promise.all([
     care.listReturnPhotos({ return_request_id: r.id }, { select: ["id", "return_item_id"] }),
-    care.listPackageRefunds({ kind: "return", source_id: r.id }, { select: ["id", "method", "amount", "status", "error", "upi_last4", "payout_reference", "refunded_at"] }),
+    care.listPackageRefunds({ kind: "return", source_id: r.id }, { select: ["id", "method", "amount", "status", "error", "upi_last4", "payout_reference", "refunded_at", "breakdown"] }),
     req.scope.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "order_line_item", fields: ["id", "title", "product_title", "variant_title"], filters: { id: (r.items ?? []).map((i) => i.line_item_id) } }),
   ])
   const titleOf = new Map((lines as { id: string; title: string; product_title?: string | null; variant_title?: string | null }[]).map((l) => [l.id, [l.product_title ?? l.title, l.variant_title].filter(Boolean).join(" · ")]))

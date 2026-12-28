@@ -1,4 +1,4 @@
-import type { PackageCancel, PackageStatus } from "@lib/data/my-orders"
+import type { PackageCancel, PackageStatus, RefundBreakdown } from "@lib/data/my-orders"
 import { formatInr } from "@modules/ui"
 
 /** Badge colours per package status (design canvas "Account" orders). */
@@ -27,6 +27,13 @@ export const dateIn = (iso: string | null | undefined, year = true) =>
 export const dayIn = (ymd: string | null | undefined) =>
   ymd ? new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : ""
 
+/** "₹1,000 for the items, less ₹80 courier back", or null when nothing was added or taken off. */
+export function refundSum(b: RefundBreakdown | null | undefined) {
+  if (!b || (!b.delivery && !b.return_courier && !b.gateway)) return null
+  const less = [b.return_courier ? `${formatInr(b.return_courier)} courier back` : null, b.gateway ? `${formatInr(b.gateway)} payment charge` : null].filter(Boolean)
+  return `${formatInr(b.items)} for the items${b.delivery ? ` and ${formatInr(b.delivery)} for delivery` : ""}${less.length ? `, less ${less.join(" and ")}` : ""}`
+}
+
 /** What the shopper is told about a cancellation and its refund, or null. */
 export function cancelNote(cancel: PackageCancel | null | undefined, cod: boolean): string | null {
   if (!cancel?.status) return null
@@ -35,4 +42,13 @@ export function cancelNote(cancel: PackageCancel | null | undefined, cod: boolea
   const why = cancel.reason ? ` · ${cancel.reason}` : ""
   if (cod || !cancel.refund) return `Cancelled${why}. Nothing to pay.`
   return `Cancelled${why}. ${cancel.refund.label}: ${formatInr(cancel.refund.amount)} to your original payment method.`
+}
+
+/** The refund of a paid package that never arrived (#268), or null. A refund our team is still checking shows no amount. */
+export function undeliveredNote(cancel: PackageCancel | null | undefined): string | null {
+  const r = cancel?.undelivered_refund
+  if (!r) return null
+  if (!r.amount) return "We're checking your refund for this package."
+  const sum = refundSum(r.breakdown)
+  return `${r.label}: ${formatInr(r.amount)} to your original payment method${sum ? ` (${sum})` : ""}.`
 }

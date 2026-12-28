@@ -2,7 +2,7 @@ import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import type { AdminOrder, DetailWidgetProps } from "@medusajs/framework/types"
 import { Button, Container, Heading, Label, Select, StatusBadge, Text, Textarea, toast } from "@medusajs/ui"
 import { useState } from "react"
-import { ADMIN_CANCEL_REASONS, REFUND_COLOR, REFUND_LABEL, rupees, useCancelPackage, useDecideCancellation, usePackage, useRetryRefund } from "../lib/order-care"
+import { ADMIN_CANCEL_REASONS, REFUND_COLOR, REFUND_KIND, REFUND_LABEL, breakdownText, rupees, useCancelPackage, useDecideCancellation, usePackage, useRetryRefund } from "../lib/order-care"
 
 const CANCELLED_BY = { shopper: "the shopper", admin: "our team", seller: "the seller", system: "the system" }
 
@@ -86,7 +86,8 @@ const OrderPackage = ({ data }: DetailWidgetProps<AdminOrder>) => {
           {pkg.refunds.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-2">
               <Text size="small">
-                {r.kind === "cancellation" ? "Cancellation" : "Return"} · {rupees(r.amount)}{r.method === "upi" && r.upi_last4 ? ` · UPI ••••${r.upi_last4}` : ""}
+                {REFUND_KIND[r.kind]} · {rupees(r.amount)}{r.method === "upi" && r.upi_last4 ? ` · UPI ••••${r.upi_last4}` : ""}
+                {r.breakdown ? <span className="block text-ui-fg-subtle">{breakdownText(r.breakdown)}</span> : null}
                 {r.error ? <span className="block text-ui-fg-error">{r.error}</span> : null}
               </Text>
               <div className="flex items-center gap-2">

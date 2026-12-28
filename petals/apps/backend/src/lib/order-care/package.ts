@@ -2,6 +2,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { ORDER_GROUP_MODULE } from "../../modules/order-group"
 import type OrderGroupModuleService from "../../modules/order-group/service"
+import { orderMoneyRules, type MoneyRules } from "../money-rules"
 import { packageState, type PackageStatus } from "../shopper-orders"
 import { SHIPMENT_STATUS_FIELDS } from "../shipping/shopper-view"
 
@@ -33,6 +34,10 @@ export type PackageInfo = {
   accept_by: string | null
   cod: boolean
   return_window_days: number
+  /** What the shopper paid for delivery, coupon taken off, any cash on delivery fee included. */
+  delivery_paid: number
+  /** The money rules it was sold under (#267). */
+  money: MoneyRules
   items: { id: string; title: string; quantity: number; total: number; product_id: string | null; returnable: boolean | null; product_type: string | null; categories: string[] }[]
   /** Live (not cancelled) fulfilments; shipped ones have shipped_at. */
   fulfillments: { id: string; shipped_at: string | null; location_id: string | null }[]
@@ -97,6 +102,7 @@ export async function loadPackage(container: MedusaContainer, orderId: string): 
         "items.quantity",
         // Order totals asked for so Medusa works out each line's total (tax and discounts included).
         "item_total",
+        "shipping_total",
         "items.total",
         "items.unit_price",
         "items.product_id",
@@ -136,6 +142,8 @@ export async function loadPackage(container: MedusaContainer, orderId: string): 
     accept_by: terms?.accept_by ? new Date(terms.accept_by).toISOString() : null,
     cod: !!terms?.cod || providers.some((p) => /cod/i.test(p)),
     return_window_days: Number(terms?.return_window_days ?? 0),
+    delivery_paid: Math.max(0, Number(order.shipping_total ?? 0)),
+    money: orderMoneyRules(terms),
     items: ((order.items ?? []) as Row[]).filter(Boolean).map((i) => ({
       id: i.id as string,
       title: String(i.product_title ?? i.title ?? "Item"),

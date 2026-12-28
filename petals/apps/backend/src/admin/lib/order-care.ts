@@ -9,7 +9,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
-export type RefundRow = { id: string; order_id: string; kind: "cancellation" | "return"; method: "original" | "upi"; amount: number; currency_code: string; status: "pending" | "processing" | "refunded" | "failed" | "pending_payout"; attempts: number; error: string | null; upi_last4: string | null; payout_reference: string | null; refunded_at: string | null; created_at: string }
+export type RefundRow = { id: string; order_id: string; kind: "cancellation" | "return" | "undelivered"; method: "original" | "upi"; amount: number; currency_code: string; status: "pending" | "processing" | "refunded" | "failed" | "pending_payout"; attempts: number; error: string | null; upi_last4: string | null; payout_reference: string | null; refunded_at: string | null; created_at: string; breakdown?: RefundBreakdown | null }
 export type CancellationRow = { id: string; order_id: string; status: "requested" | "cancelled" | "rejected"; stage: "placed" | "packed"; reason: string; reason_label: string; note: string | null; requested_by: "shopper" | "admin" | "seller" | "system"; decision_note: string | null; created_at: string; decided_at: string | null }
 export type PackagePanel = { order_id: string; group_id: string; checkout_order_id: string; status: string; cod: boolean; allocation: number; currency_code: string; cancellable: boolean; cancellations: CancellationRow[]; refunds: RefundRow[] }
 
@@ -119,3 +119,10 @@ export const useMarkPaid = () => {
 export const revealUpi = (refundId: string) => call<{ upi_id: string }>(`/admin/v1/package-refunds/${refundId}/upi`).then((b) => b.upi_id)
 export const useReturnRisk = (customerId: string) =>
   useQuery({ queryKey: ["sbm-return-risk", customerId], queryFn: () => call<{ risk: { level: RiskLevel; score: number; reasons: string[]; signals: Record<string, number> } }>(`/admin/v1/customers/${customerId}/return-risk`).then((b) => b.risk) })
+
+export const REFUND_KIND = { cancellation: "Cancellation", return: "Return", undelivered: "Not delivered" } as const
+
+/** How a refund was worked out (#267): what was paid, and what the shopper bears. */
+export type RefundBreakdown = { case: string; items: number; delivery: number; return_courier: number; gateway: number }
+export const breakdownText = (b: RefundBreakdown) =>
+  [`Items ${rupees(b.items)}`, b.delivery ? `delivery ${rupees(b.delivery)}` : null, b.return_courier ? `less courier back ${rupees(b.return_courier)}` : null, b.gateway ? `less payment charge ${rupees(b.gateway)}` : null].filter(Boolean).join(" · ")

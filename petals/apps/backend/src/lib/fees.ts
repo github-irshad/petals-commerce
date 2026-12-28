@@ -173,7 +173,20 @@ export function orderFeeTerms(rules: FeeRules, parents: CategoryParents, items: 
 
 export type FeeTerms = { commission_percent: number; fixed_fee: unknown; fee_gst_percent: number; fee_lines?: unknown }
 
-/** The fees of a placed order, from its own terms (never today's fee table). Orders from before #119 have one rate. */
+type Sold = { total: number; tax_total: number; original_total?: number; original_tax_total?: number }
+
+/**
+ * A line as the seller sold it (#266): what the shopper paid plus the part of
+ * a coupon we pay for, with the GST inside it at the line's own rate.
+ */
+export function withOurDiscount(line: Sold, ours: number): { total: number; tax_total: number } {
+  if (!(ours > 0)) return { total: line.total, tax_total: line.tax_total }
+  const total = rupees(paise(line.total) + paise(ours))
+  const [base, tax] = line.original_total ? [line.original_total, line.original_tax_total ?? 0] : [line.total, line.tax_total]
+  return { total, tax_total: base > 0 ? rupees(paise((total * tax) / base)) : 0 }
+}
+
+/** The fees of a placed order, from its own terms (never today's fee table) and each item's price with `withOurDiscount`. Orders from before #119 have one rate. */
 export function feesFromTerms(items: { id: string; total: number }[], terms: FeeTerms) {
   const frozen = new Map(((terms.fee_lines ?? []) as FeeLine[]).map((l) => [l.line_item_id, l.percent]))
   const lines = items.map((i) => ({ total: i.total, percent: frozen.get(i.id) ?? Number(terms.commission_percent) }))

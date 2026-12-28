@@ -5,6 +5,7 @@ import type SellerModuleService from "../../src/modules/seller/service"
 import { POLICY_MODULE } from "../../src/modules/policy"
 import type PolicyModuleService from "../../src/modules/policy/service"
 import policySellerAgreementV1 from "../../src/migration-scripts/policy-seller-agreement-v1"
+import policySellerAgreementV12 from "../../src/migration-scripts/policy-seller-agreement-v1-2"
 import policySellerAgreementV11 from "../../src/migration-scripts/policy-seller-agreement-v1-1"
 
 jest.setTimeout(3 * 60 * 1000)
@@ -154,6 +155,17 @@ medusaIntegrationTestRunner({
       expect(data).toMatchObject({ needs_acceptance: true, signed: { version: "1.0" }, agreement: { version: "1.1" } })
       expect(data.agreement.content).toContain("commission of 15%")
       expect(await getContainer().resolve<PolicyModuleService>(POLICY_MODULE).listPolicyVersions({ type: "seller_agreement" })).toHaveLength(2)
+    })
+
+    it("replaces 1.1 with 1.2 on its start date, with the new coupon and courier cost terms", async () => {
+      await policySellerAgreementV11({ container: getContainer() } as never)
+      await policySellerAgreementV12({ container: getContainer() } as never)
+      await policySellerAgreementV12({ container: getContainer() } as never)
+      const policies = getContainer().resolve<PolicyModuleService>(POLICY_MODULE)
+      expect((await policies.currentVersion("seller_agreement", new Date("2026-12-27T12:00:00Z")))?.version).toBe("1.1")
+      const next = await policies.currentVersion("seller_agreement", new Date("2026-12-28T12:00:00Z"))
+      expect(next).toMatchObject({ version: "1.2", content: expect.stringMatching(/Version 1\.2 · effective 28 December 2026[\s\S]*commission of 15%[\s\S]*6\.5 When we pay for a shopper's coupon[\s\S]*share equally the courier cost/) })
+      expect(next!.content).not.toContain("for shopper refusals of cash on delivery")
     })
   },
 })

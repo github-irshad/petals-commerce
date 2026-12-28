@@ -23,7 +23,7 @@ export type PackageRefundRow = {
   id: string
   order_id: string
   order_group_id: string
-  kind: "cancellation" | "return"
+  kind: "cancellation" | "return" | "undelivered"
   source_id: string
   method: "original" | "upi"
   amount: number

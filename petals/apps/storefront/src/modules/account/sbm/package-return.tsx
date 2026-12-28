@@ -6,7 +6,7 @@ import { appealReturn, cancelReturn } from "@lib/data/returns"
 import type { PackageReturn, ReturnOption } from "@lib/data/my-orders"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Button, buttonClasses, formatInr, useOnline } from "@modules/ui"
-import { dateIn, dayIn } from "./order-status"
+import { dateIn, dayIn, refundSum } from "./order-status"
 
 /*
  * A package's return on the order detail (#183, #45): the Return button and
@@ -41,6 +41,7 @@ export function PackageReturnBlock({ orderId, packageId, ret, option, title }: {
               {ret.refund_method === "upi" ? ` to UPI ending ${ret.upi_last4 ?? ""}` : " to your original payment method"}
             </p>
           )}
+          {refundSum(ret.refund?.breakdown) && <p className="m-0 text-ink-muted" data-testid="refund-sum">{refundSum(ret.refund?.breakdown)}</p>}
           {ret.can_appeal &&
             (appeal === null ? (
               <button type="button" onClick={() => setAppeal("")} className="mt-1 min-h-11 self-start text-[12px] font-semibold uppercase tracking-[0.12em] underline underline-offset-2">

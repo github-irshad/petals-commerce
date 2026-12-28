@@ -1,4 +1,6 @@
 import type { MedusaResponse, MedusaStoreRequest } from "@medusajs/framework/http"
+import { moneyRulesAt } from "../../../../lib/money-rules"
+import { refundTerms } from "../../../../lib/who-pays"
 import { MedusaError } from "@medusajs/framework/utils"
 import {
   getBrandConfigForSalesChannels,
@@ -7,7 +9,9 @@ import {
 
 /**
  * GET /store/v1/brand-config
- * The public settings of the brand that owns the request's publishable key.
+ * The public settings of the brand that owns the request's publishable key,
+ * and what comes off a refund in each case for an order placed now (#267), so
+ * shoppers know before they buy.
  */
 export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
   const config = await getBrandConfigForSalesChannels(
@@ -18,5 +22,6 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
   if (!config) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "No brand settings for this store.")
   }
-  res.json({ brand_config: config })
+  const { rules } = await moneyRulesAt(req.scope, new Date())
+  res.json({ brand_config: config, refund_terms: refundTerms(rules, { online: true }) })
 }

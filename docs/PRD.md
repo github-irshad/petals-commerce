@@ -165,10 +165,20 @@ The working model for one order. Every rule here must be changeable in admin at 
 | Discount + influencer pay | Together at most ₹100 per ₹1,000 of item value |
 | Running costs (hosting, SMS, failed deliveries) | About ₹40 per order, whatever its value: a working estimate, to be checked against real costs |
 | RTO | Absorbed by the platform for now (§ Returns) |
+| Shopper discount we pay for | Up to 10% of the item value; comes out of our share, not the seller's (§ Coupons) |
 
 Example, ₹1,000 order: commission ₹150 + fixed fee ₹20 = ₹170 to us. Gateway about ₹25 and running costs about ₹40 leave about ₹105. With the full ₹100 of discount and influencer pay, about ₹5 is left. Running costs are per order, so small orders are the risk: with the cap fully used, orders below about ₹785 lose money.
 
 Follow-ups: seller fees are in § Seller fees (board #198); delivery charges are flat slabs by weight and zone (§ Delivery, board #195).
+
+### Coupons and who pays for them (27 Dec 2026, board #266)
+
+Everything here is a versioned rule in admin (Money rules), changeable at any time for new orders. The values are placeholders for the demo to sellers.
+
+- **We pay for coupons** by default, so a coupon doesn't change what the seller gets: fees, TCS and payout are worked out on the price before our part. A coupon can also be paid by the seller, or split by percent. (Claude's suggestion as the default; not confirmed by Irshad.)
+- **Limit:** we pay at most 10% of the items' value before the coupon (Irshad). A percentage coupon above it can't be saved, a code above it can't be added to a bag, and the bag is checked again before paying.
+- **Influencer codes** need a bag of at least ₹999, without delivery (Irshad); each code can set its own minimum. That it is counted before the discount, and that the shopper gets no discount below it, are Claude's reading, not confirmed.
+- **For a CA to confirm (#126):** how a discount we pay for shows on the seller's invoice, and the TCS base. Today the invoice shows what the shopper paid, and TCS is taken on the price before our part.
 
 ### Cash on delivery
 
@@ -177,6 +187,7 @@ COD shows only when **all** of these are true. Otherwise it shows as "Not availa
 1. The shopper is eligible: verified phone, account history, delivered orders, no past refused or returned COD parcels (risk score).
 2. Every item is COD-enabled, set by admin per product, category or seller.
 3. The order total is within the COD limit, and the courier supports COD at that pincode.
+4. The shopper has no other cash on delivery order open (Irshad, 27 Dec 2026; the number is a brand setting, `cod_rules.max_open_orders`). An order is finished once it is delivered and its return period is over, with no return under way. Claude's reading, not confirmed: a checkout with several sellers is one order, a package cancelled before it ships or lost by the courier frees the shopper, and one they refused does not. Paying online is always possible.
 
 A COD fee applies.
 
@@ -186,7 +197,7 @@ A COD fee applies.
 - Return-abuse controls from day one: flag shoppers with a high return rate.
 - Fabrics and bags carry a Selected by Mike tag with a unique code. A return without the tag, or with the wrong code, is refused or treated as a swap. Skin and hair care returns are matched on batch number.
 - Default return window: 3 days from delivery (brand setting).
-- **Who pays on cancellations, RTO and returns** (decided 12 Dec 2026, admin-configurable): sellers pay only for what they caused. Shopper cancels before dispatch: nothing charged. Shopper cancels after dispatch / refuses: fee refunded, seller pays shipping both ways. Fraud/COD-refusal RTO and courier-failure RTO: **platform absorbs** for now (to review once running). Shopper-choice return: fee refunded in full, **no processing fee for now**, seller pays return shipping. Seller-fault return: fee kept, seller pays both ways. Details: [lifecycles.md §4.1](lifecycles.md).
+- **Who pays on cancellations, refusals and returns** (12 Dec 2026, changed by Irshad 27 Dec 2026): every case is a setting in admin → Money rules (#267), kept by each order when it is placed. A shopper who changes their mind, or refuses a parcel they paid for, pays the courier both ways and the payment charge out of the refund. Damaged, wrong or not as expected: nothing comes off. Refused cash on delivery: we and the seller share the courier cost. The courier fails: the shopper gets everything back. Details, and which rows are only suggestions: [lifecycles.md §4.1](lifecycles.md).
 - **Seller claims** (decided 12 Dec 2026, admin-configurable): inspect within 48 h, file within 7 days, evidence (sealed-package photo, content photos, unboxing video above a value threshold, reason), automatic tag/batch/weight checks, decision within 5 working days, 8% tolerance rule, one appeal. Details: [lifecycles.md §8](lifecycles.md).
 
 ### Seller fees (decided 13 Dec 2026, board #198; 15% since 27 Dec 2026)

@@ -5,7 +5,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import { arrivalText } from "@lib/util/arrival"
 import { STATES } from "@lib/seller/rules"
 import { formatInr } from "@modules/ui"
-import { BADGE, cancelNote, dateIn, dayIn } from "./order-status"
+import { BADGE, cancelNote, undeliveredNote, dateIn, dayIn } from "./order-status"
 import { CancelPackage } from "./cancel-package"
 import { PackageReturnBlock } from "./package-return"
 
@@ -163,6 +163,7 @@ export function OrderDetailView({ order, tickets = [] }: { order: OrderDetail; t
                     {cancelNote(p.cancel, order.payment.method === "cod")}
                   </p>
                 )}
+                {undeliveredNote(p.cancel) && <p className="m-0 text-[13px] leading-5" data-testid="undelivered-note">{undeliveredNote(p.cancel)}</p>}
                 {/* Return (#183, #45) */}
                 <PackageReturnBlock orderId={order.id} packageId={p.order_id} ret={p.return} option={p.return_option} title={title} />
                 {p.cancel && <CancelPackage orderId={order.id} packageId={p.order_id} title={title} cancel={p.cancel} cod={order.payment.method === "cod"} share={null} />}

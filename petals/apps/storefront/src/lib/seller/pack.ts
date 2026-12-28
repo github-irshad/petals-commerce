@@ -9,6 +9,8 @@ export type ShipMethod = "platform" | "self_ship"
 export type SellerEarnings = {
   items: { title: string; quantity: number; total: number; percent: number; commission: number }[]
   sale_price: number
+  /** Our part of a coupon, already inside sale_price (#266). */
+  platform_discount: number
   commission_percent: number | null
   commission: number
   fixed_fee: number
