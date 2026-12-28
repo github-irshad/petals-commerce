@@ -99,7 +99,15 @@ export const PayoutRules = z
   })
   .strict()
 
-export const MoneyRulesSchema = z.object({ discounts: DiscountRules, cases: CaseRules, costs: CostRules, payouts: PayoutRules }).strict()
+/** A cash on delivery package the shopper refused (#271). */
+export const RefusalRules = z
+  .object({
+    /** Its courier cost goes on their next order. Only for orders placed while this is on, and collected only while it is on. */
+    charge_next_order: z.boolean(),
+  })
+  .strict()
+
+export const MoneyRulesSchema = z.object({ discounts: DiscountRules, cases: CaseRules, costs: CostRules, payouts: PayoutRules, refusals: RefusalRules }).strict()
 export type MoneyRules = z.infer<typeof MoneyRulesSchema>
 export type ShippedCaseRule = z.infer<typeof ShippedCase>
 
@@ -131,6 +139,8 @@ export const STARTING_MONEY_RULES: MoneyRules = {
   },
   costs: { return_courier: 80, gateway_percent: 2.36, courier_out: 75, packaging: 0, running: 40 },
   payouts: { days_after_delivery: 7 },
+  // Off until a lawyer has checked it (#271).
+  refusals: { charge_next_order: false },
 }
 
 /** Orders placed before the rules existed were sold with nothing taken off a refund, so nothing is. */
@@ -151,6 +161,7 @@ export function readMoneyRules(stored: unknown): MoneyRules {
     cases: { ...STARTING_MONEY_RULES.cases, ...(s.cases ?? {}) },
     costs: { ...STARTING_MONEY_RULES.costs, ...(s.costs ?? {}) },
     payouts: { ...STARTING_MONEY_RULES.payouts, ...(s.payouts ?? {}) },
+    refusals: { ...STARTING_MONEY_RULES.refusals, ...(s.refusals ?? {}) },
   }
 }
 

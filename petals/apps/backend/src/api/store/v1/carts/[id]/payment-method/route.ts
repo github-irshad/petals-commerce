@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { createPaymentCollectionForCartWorkflow, createPaymentSessionsWorkflow, deletePaymentSessionsWorkflow, updateCartWorkflow } from "@medusajs/medusa/core-flows"
 import { COD_PROVIDER_ID, codEligibility, isOnCod, ownOpenCart, PAYMENT_CHOICE_KEY } from "../../../../../../lib/cod"
 import { cartDeliveryQuote } from "../../../../../../lib/delivery/cart"
+import { syncRefusalCharges } from "../../../../../../lib/order-care/refusals"
 import { couponProblem } from "../../../../../../lib/discounts"
 
 /**
@@ -21,6 +22,7 @@ export async function POST(req: AuthenticatedMedusaRequest<{ method: "cod" | "on
   const me = req.auth_context?.actor_type === "customer" ? req.auth_context.actor_id : null
   const cart = await ownOpenCart(req.scope, req.params.id, me, channelIds)
   const { method } = req.validatedBody
+  await syncRefusalCharges(req.scope, cart.id)
 
   if (method === "cod") {
     const coupon = await couponProblem(req.scope, cart.id)

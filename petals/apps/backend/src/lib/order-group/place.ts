@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { ORDER_GROUP_MODULE } from "../../modules/order-group"
 import type OrderGroupModuleService from "../../modules/order-group/service"
 import { SELLER_MODULE } from "../../modules/seller"
+import { payRefusalCharges, refusalChargeOf, unpayRefusalCharges } from "../order-care/refusals"
 import { cartDeliveryQuote, type CartDeliveryQuote } from "../delivery/cart"
 import { sellerStatesForProducts } from "../gst-origin"
 import { allocate, groupLinesBySeller, sellerShippingTaxLines, shareOut } from "./split"
@@ -28,6 +29,8 @@ export type PlacedGroup = {
   links: LinkDef[]
   checkout_order: { id: string; status: string; metadata: Record<string, unknown> | null } | null
   moved_reservations: { from: string[]; to: string[] } | null
+  /** Courier costs of earlier refused orders this checkout paid (#271). */
+  refusal_charges?: string[]
 }
 
 const ORDER_FIELDS = [
@@ -109,7 +112,9 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
   const order = data[0] as Row | undefined
   // Only an order still waiting to be handled; never one cancelled, completed or archived.
   if (!order || order.status !== "pending" || order.canceled_at) return null
-  const items: Row[] = order.items ?? []
+  // The courier cost of an earlier refused order (#271) stays on the checkout: no seller sold it.
+  const charges = ((order.items ?? []) as Row[]).filter(refusalChargeOf)
+  const items = ((order.items ?? []) as Row[]).filter((i) => !refusalChargeOf(i))
   const states = await sellerStatesForProducts(container, items.map((i) => i.product_id))
   const sellerGroups = groupLinesBySeller(items as (Row & { id: string })[], (pid) => (pid ? states.get(pid) : undefined) ?? { seller_id: null, state: null })
   const total = Number(order.total)
@@ -135,7 +140,7 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
   // (Medusa does not run the failing step's own compensation).
   const progress: PlacedGroup = { group_id: group.id, placed_order_id: order.id, seller_order_ids: [], links: [], checkout_order: null, moved_reservations: null }
   try {
-    return await split(container, { order, items, sellerGroups, total, quote, terms, group_id: group.id, cartId, progress })
+    return await split(container, { order, items, charges, sellerGroups, total, quote, terms, group_id: group.id, cartId, progress })
   } catch (e) {
     await undoOrderGroup(container, progress).catch(() => undefined)
     throw e
@@ -145,6 +150,7 @@ export async function placeOrderGroup(container: MedusaContainer, orderId: strin
 type SplitInput = {
   order: Row
   items: Row[]
+  charges: Row[]
   sellerGroups: ReturnType<typeof groupLinesBySeller<Row & { id: string }>>
   total: number
   quote: CartDeliveryQuote | null
@@ -154,7 +160,7 @@ type SplitInput = {
   progress: PlacedGroup
 }
 
-async function split(container: MedusaContainer, { order, items, sellerGroups, total, quote, terms, group_id, progress }: SplitInput): Promise<PlacedGroup> {
+async function split(container: MedusaContainer, { order, items, charges, sellerGroups, total: paid, quote, terms, group_id, progress }: SplitInput): Promise<PlacedGroup> {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const groups = container.resolve(ORDER_GROUP_MODULE) as OrderGroupModuleService
   const link = container.resolve(ContainerRegistrationKeys.LINK)
@@ -165,8 +171,11 @@ async function split(container: MedusaContainer, { order, items, sellerGroups, t
     links.push({ [ORDER_GROUP_MODULE]: { order_group_id: group.id }, [Modules.ORDER]: { order_id: oid } })
   }
 
-  // One seller: the placed order is the seller order.
-  if (sellerGroups.length <= 1) {
+  // The packages' part of the payment. The charges' prices include tax and take no coupons.
+  const total = Math.round((paid - charges.reduce((a, c) => a + Number(c.unit_price) * Number(c.quantity), 0)) * 100) / 100
+
+  // One seller and nothing else: the placed order is the seller order.
+  if (sellerGroups.length <= 1 && !charges.length) {
     const sellerId = sellerGroups[0]?.seller_id ?? null
     linkSeller(sellerId, order.id)
     await link.create(links)
@@ -270,6 +279,8 @@ async function split(container: MedusaContainer, { order, items, sellerGroups, t
   )
   await terms(createdIds.map((oid, n) => ({ order_id: oid, seller_id: sellerGroups[n].seller_id })))
 
+  if (charges.length) progress.refusal_charges = await payRefusalCharges(container, charges, group.id, order.customer_id ?? null)
+
   // The placed order stays as the checkout record: it keeps the payment and is never fulfilled.
   // Archive only if the order is still pending (one conditional write): if it was cancelled
   // meanwhile, nothing is overwritten and the split is undone. Noted for undo only once
@@ -291,6 +302,7 @@ export async function undoOrderGroup(container: MedusaContainer, placed: PlacedG
   const link = container.resolve(ContainerRegistrationKeys.LINK)
   const orderModule = container.resolve(Modules.ORDER)
   const inventory = container.resolve(Modules.INVENTORY)
+  if (placed.refusal_charges?.length) await unpayRefusalCharges(container, placed.refusal_charges)
   if (placed.links.length) await link.dismiss(placed.links).catch(() => undefined)
   if (placed.moved_reservations) {
     await inventory.deleteReservationItemsByLineItem(placed.moved_reservations.to).catch(() => undefined)

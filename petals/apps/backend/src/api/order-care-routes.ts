@@ -2,6 +2,7 @@ import type { MedusaNextFunction, MedusaRequest, MedusaResponse, MiddlewareRoute
 import { authenticate, validateAndTransformBody, validateAndTransformQuery } from '@medusajs/framework/http'
 import { ContainerRegistrationKeys, MedusaError } from '@medusajs/framework/utils'
 import { AdminCancelPackage, DecideCancellation, ListCancellations, ShopperCancelPackage } from '../lib/order-care/cancel'
+import { ListRefusalCharges, WaiveRefusalCharge } from '../lib/order-care/refusals'
 import { ListPackageRefunds } from '../lib/order-care/refunds'
 import { AppealReturn, CreateReturn, ListReturns, MarkPayoutPaid, MoveReturn } from '../lib/order-care/returns'
 import { documentUpload } from './uploads'
@@ -100,6 +101,17 @@ export const orderCareRoutes: MiddlewareRoute[] = [
     method: ['GET'],
     matcher: '/admin/v1/package-refunds',
     middlewares: [validateAndTransformQuery(ListPackageRefunds, {})],
+  },
+  // Refused cash on delivery (#271)
+  {
+    method: ['GET'],
+    matcher: '/admin/v1/refusal-charges',
+    middlewares: [validateAndTransformQuery(ListRefusalCharges, {})],
+  },
+  {
+    method: ['POST'],
+    matcher: '/admin/v1/refusal-charges/:id/waive',
+    middlewares: [validateAndTransformBody(WaiveRefusalCharge)],
   },
   // Returns (#183, #45)
   {

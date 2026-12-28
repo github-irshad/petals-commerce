@@ -1,5 +1,6 @@
 "use server"
 
+import { bagItems } from "@lib/util/bag-items"
 import { retrieveCart } from "./cart"
 
 export type MiniBagLine = { id: string; title: string; variant: string; quantity: number; amount: number; thumbnail: string | null; handle: string | null }
@@ -9,7 +10,7 @@ export type MiniBag = { lines: MiniBagLine[]; units: number; itemsAmount: number
 export async function getMiniBag(): Promise<MiniBag | null> {
   const cart = await retrieveCart(undefined, "id,*items,*items.variant,*items.variant.options").catch(() => null)
   if (!cart) return null
-  const lines = [...(cart.items ?? [])]
+  const lines = bagItems(cart)
     .sort((a, b) => ((a.created_at ?? "") > (b.created_at ?? "") ? -1 : 1))
     .map((i) => {
       const values = (i.variant?.options ?? []).map((o) => o?.value).filter(Boolean)

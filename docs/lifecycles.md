@@ -142,7 +142,7 @@ Every row is a setting: admin → **Money rules** (`money_rule_version`, version
 | Paid online, wrong address or nobody there | Given back | Shopper | Us | Us | Claude's suggestion |
 | Return: size or fit | Given back; optional processing fee (₹0) | Shopper | Seller | Us | 12 Dec; that size isn't "a change of mind" is Claude's reading |
 | Return: damaged, wrong, not as expected | Kept | Seller | Seller | Us | No charge to the shopper: Irshad, 27 Dec. Who pays instead: 12 Dec |
-| Cash on delivery, refused or not reached | Given back | Us and the seller, half each | Us and the seller, half each | – | Irshad, 27 Dec. Recorded against the shopper to charge with their next order: not built yet |
+| Cash on delivery, refused or not reached | Given back | Us and the seller, half each | Us and the seller, half each | – | Irshad, 27 Dec. A refusal is also charged on the shopper's next order, when that is switched on (below) |
 | Courier failed, lost or damaged it | Given back | Us, claimed from the courier | Us | Us | 12 Dec; full refund with delivery: Irshad, 27 Dec |
 
 - **The shopper's part comes off the refund.** The courier to the shopper is the delivery charge they already paid, so "Shopper" there means it isn't refunded. The delivery charge is refunded only when the whole package comes back together. A refund never goes below ₹0; what it can't cover is ours.
@@ -151,7 +151,19 @@ Every row is a setting: admin → **Money rules** (`money_rule_version`, version
 - **Mixed reasons in one return:** the reason kindest to the shopper counts for the whole parcel (Claude's suggestion).
 - **Shoppers are told first:** the payment step, the return policy page and the return form show what comes off; the order shows the sum afterwards.
 - **Orders placed before these rules** were sold with nothing taken off, so nothing is.
-- **For a CA or lawyer to confirm:** rule 4(8) of the E-Commerce Rules 2020 limits cancellation charges, which may cover the charge for refusing a paid parcel.
+- **Refused cash on delivery, charged on the next order (#271, Irshad 27 Dec; off until a lawyer has checked it).** When a package comes back because the shopper refused it, its courier cost (the delivery charge without the cash on delivery fee, plus the courier back) is recorded once per package in `refusal_charge`:
+
+  | From | To | When |
+  |---|---|---|
+  | – | `not_charged` | Refused; the setting was off when the order was placed. Only a record; never charged later |
+  | – | `owed` | Refused; the setting was on when the order was placed |
+  | `owed` | `paid` | The shopper's next order is placed with the charge on it. The seller gets back the half they bore, on their ledger; we keep ours |
+  | `owed` | `waived` | Our team waives it with a reason, or the shopper deletes their account |
+  | `paid` | `owed` | Only when placing that order is undone |
+
+  When a bag filled while signed out joins an account that owes one, a payment already started on it is ended, so the shopper sees the new total and pays again. An order placed without signing in can't be matched to a refusal.
+  Claude's suggestions, not confirmed by Irshad: only a refusal counts, not "nobody home"; the next order is paid online, as another cash on delivery order could be refused too; cash on delivery comes back once the charge is paid or waived; the charge stays paid if that next order is cancelled or returned; switching the setting off stops collecting what is owed. Shoppers read it on the payment step before a cash on delivery order and in the return policy, and see it as its own line, with the order it is for, before they pay.
+- **For a CA or lawyer to confirm:** charging a refused parcel on the next order (consent under the dark patterns guidelines 2023, GST on the amount); rule 4(8) of the E-Commerce Rules 2020 limits cancellation charges, which may cover the charge for refusing a paid parcel.
 
 ---
 
@@ -169,7 +181,7 @@ The shopper pays once for the whole order group. The captured amount is **alloca
 | `refunded` | Everything refunded | `completed` | `refunded` |
 
 - **Online payments** are captured at checkout (no separate capture step), unless a provider requires delayed capture.
-- **Cash on delivery** is its own payment provider (`pp_cod_cod`, #89): `cod_pending` (order placed, nothing paid; Medusa payment `authorized`, never captured at checkout) → `cod_collected` (courier collected on delivery) → `cod_remitted` (shipping provider paid us). A COD package that goes to RTO ends `cod_cancelled`. COD is offered only when every rule passes (brand switch; shopper not blocked; every item allowed by product, category and seller; no other unfinished COD order, `cod_rules.max_open_orders`; total with fee within the limit; delivery chosen), and is checked again when the order is placed. The COD fee (₹49 to start) is charged inside the delivery price and shared across the seller orders like delivery; each seller order's share is kept in its order terms (`cod_fee`).
+- **Cash on delivery** is its own payment provider (`pp_cod_cod`, #89): `cod_pending` (order placed, nothing paid; Medusa payment `authorized`, never captured at checkout) → `cod_collected` (courier collected on delivery) → `cod_remitted` (shipping provider paid us). A COD package that goes to RTO ends `cod_cancelled`. COD is offered only when every rule passes (brand switch; shopper not blocked; every item allowed by product, category and seller; no other unfinished COD order, `cod_rules.max_open_orders`; total with fee within the limit; delivery chosen), and is checked again when the order is placed. One bag per shopper is placed at a time (a second one sent meanwhile gets 409), so two together can't pass the limit. The COD fee (₹49 to start) is charged inside the delivery price and shared across the seller orders like delivery; each seller order's share is kept in its order terms (`cod_fee`).
 - Payment events come from the provider's webhook, signature-checked and idempotent (CLAUDE.md). The order is placed only on a confirmed capture or a confirmed COD order, never on the browser redirect alone.
 - Stock is reserved only when the order is placed, after the payment is confirmed (#42), so a failed or abandoned payment never holds stock and there is nothing to release. A failed attempt leaves the payment `pending`: the shopper can pay again on the same provider order.
 - **Paid but not placed:** a **payment check** every 5 minutes (job `reconcile-razorpay-payments`) looks at bags paid through the provider that have no order and have been quiet for 15 minutes. If the provider confirms full payment it places the order (shopper closed the window and the webhook was lost); if the order can't be placed (an item sold out meanwhile), Medusa's cart-completion compensation refunds the payment in full. Bags still being paid for are never touched.

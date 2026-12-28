@@ -76,5 +76,72 @@ medusaIntegrationTestRunner({
       await brands.updateBrandConfigs({ id: brand.id, cod_rules: { fee: 49, max_order_total: 5000, max_open_orders: 0 } })
       await buy(["Saree"], asha, "cod")
     })
+
+    const codBag = async (who: Who) => {
+      const { data } = await api.post("/store/carts", { region_id: shop.regionId, email: "asha@example.com" }, who)
+      const id = data.cart.id as string
+      await api.post(`/store/carts/${id}/line-items`, { variant_id: shop.variants.Saree, quantity: 1 }, who)
+      await api.post(`/store/carts/${id}`, { shipping_address: { first_name: "Asha", last_name: "K", address_1: "2 Church St", city: "Bengaluru", province: "in-ka", postal_code: "560034", country_code: "in", phone: "9800000000" } }, who)
+      const { data: opts } = await api.get(`/store/shipping-options?cart_id=${id}`, who)
+      await api.post(`/store/carts/${id}/shipping-methods`, { option_id: opts.shipping_options[0].id }, who)
+      await api.post(`/store/v1/carts/${id}/payment-method`, { method: "cod" }, who)
+      return id
+    }
+    const complete = (id: string, who: Who) => api.post(`/store/carts/${id}/complete`, {}, who).catch(fail) as Promise<{ status: number; data: Row }>
+
+    it("places only one of two bags sent at the same moment", async () => {
+      const container = getContainer()
+      const asha = await signUp("9844444444")
+      const [a, b] = [await codBag(asha), await codBag(asha)]
+      const both = await Promise.all([complete(a, asha), complete(b, asha)])
+      expect(both.filter((r) => r.data.type === "order")).toHaveLength(1)
+      const refusedOne = both.find((r) => r.data.type !== "order")!
+      expect([400, 409]).toContain(refusedOne.status)
+
+      const customerId = (await container.resolve(Modules.ORDER).retrieveOrder(both.find((r) => r.data.type === "order")!.data.order.id)).customer_id!
+      expect(await openCodOrders(container, customerId)).toHaveLength(1)
+      // The one left over is still refused once the first is placed.
+      const left = both[0].data.type === "order" ? b : a
+      expect((await complete(left, asha)).status).toBe(400)
+    })
+
+    it("keeps the second bag out when the first is sent twice", async () => {
+      const container = getContainer()
+      const asha = await signUp("9866666666")
+      const [a, b] = [await codBag(asha), await codBag(asha)]
+      // The first request holds the lock and is still placing the order when the same bag comes in again.
+      const engine = container.resolve(Modules.WORKFLOW_ENGINE) as any
+      const run = engine.run.bind(engine)
+      let calls = 0
+      let release = () => {}
+      const held = new Promise<void>((r) => (release = r))
+      let started = () => {}
+      const placing = new Promise<void>((r) => (started = r))
+      const spy = jest.spyOn(engine, "run").mockImplementation(async (...args: any[]) => {
+        if (args[0] !== "complete-cart") return run(...args)
+        if (++calls === 1) {
+          started()
+          await held
+          return run(...args)
+        }
+        if (args[1].input.id === a) throw new Error("Already being placed")
+        return run(...args)
+      })
+      const first = complete(a, asha)
+      await placing
+      expect((await complete(a, asha)).status).toBeGreaterThanOrEqual(400)
+      expect((await complete(b, asha)).status).toBe(409)
+      release()
+      expect((await first).data.type).toBe("order")
+      spy.mockRestore()
+      expect((await complete(b, asha)).status).toBe(400)
+    })
+
+    it("returns one order when the same bag is sent twice", async () => {
+      const asha = await signUp("9855555555")
+      const first = await buy(["Saree"], asha, "cod")
+      const again = await api.post(`/store/carts/${first.cartId}/complete`, {}, asha)
+      expect(again.data.order.id).toBe(first.orderId)
+    })
   },
 })

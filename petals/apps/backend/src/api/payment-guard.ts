@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto"
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { MANUAL_PROVIDER_ID, manualPaymentsAllowed } from "../lib/payment-providers"
 import { COD_PROVIDER_ID, codEligibility, isOnCod } from "../lib/cod"
 import { cartDeliveryQuote } from "../lib/delivery/cart"
@@ -48,16 +49,37 @@ export async function codSessionsOnlyThroughCheckout(req: MedusaRequest, res: Me
   next()
 }
 
+/**
+ * Holds the shopper's COD lock from the check below until the order is
+ * placed, so two bags sent together can't both pass the open-order limit
+ * (#270). Each request has its own lock, so the same bag sent again can't free
+ * it early; once that bag is placed, sending it again returns its order. If the
+ * shopper's connection drops, the order may still be on its way, so the lock
+ * then runs out by itself.
+ */
+async function oneCodCheckoutAtATime(req: MedusaRequest, res: MedusaResponse, customerId: string) {
+  const locking = req.scope.resolve(Modules.LOCKING)
+  const key = `cod-checkout:${customerId}`
+  const ownerId = randomUUID()
+  try {
+    await locking.acquire(key, { ownerId, expire: 60 })
+  } catch {
+    return false
+  }
+  res.once("finish", () => void locking.release(key, { ownerId }).catch(() => undefined))
+  return true
+}
+
 /** Placing a COD order re-checks the rules and that delivery was priced with the fee; a bag on COD can't be paid any other way. */
 export async function codCompletionRules(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({
     entity: "cart",
-    fields: ["id", "metadata", "completed_at", "shipping_methods.amount", "payment_collection.payment_sessions.provider_id"],
+    fields: ["id", "customer_id", "metadata", "completed_at", "shipping_methods.amount", "payment_collection.payment_sessions.provider_id"],
     filters: { id: req.params.id },
   })
   const cart = data[0] as
-    | { metadata?: Record<string, unknown> | null; completed_at?: unknown; shipping_methods?: ({ amount?: unknown } | null)[]; payment_collection?: { payment_sessions?: ({ provider_id?: string } | null)[] } | null }
+    | { customer_id?: string | null; metadata?: Record<string, unknown> | null; completed_at?: unknown; shipping_methods?: ({ amount?: unknown } | null)[]; payment_collection?: { payment_sessions?: ({ provider_id?: string } | null)[] } | null }
     | undefined
   // A completed bag returns its order (Medusa); nothing to check.
   if (!cart || cart.completed_at) return next()
@@ -65,6 +87,9 @@ export async function codCompletionRules(req: MedusaRequest, res: MedusaResponse
   const onCod = isOnCod(cart.metadata)
   if (!cod && !onCod) return next()
   if (!cod || !onCod) return res.status(400).json({ type: "not_allowed", message: "Please choose how to pay again." })
+  if (cart.customer_id && !(await oneCodCheckoutAtATime(req, res, cart.customer_id))) {
+    return res.status(409).json({ type: "conflict", message: "Another cash on delivery order of yours is being placed. Please try again in a minute." })
+  }
   const quote = await cartDeliveryQuote(req.scope, req.params.id)
   const eligibility = await codEligibility(req.scope, req.params.id, quote.deliverable)
   if (!eligibility.available) {

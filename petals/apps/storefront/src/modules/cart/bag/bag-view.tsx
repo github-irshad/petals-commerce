@@ -1,5 +1,7 @@
 "use client"
 
+import { bagItems } from "@lib/util/bag-items"
+import { EarlierChargeLines } from "@modules/cart/components/packages/earlier-charge-lines"
 import { FormEvent, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { HttpTypes } from "@medusajs/types"
 import { getBagDelivery, type BagDelivery, type BagPackage } from "@lib/data/delivery"
@@ -64,8 +66,8 @@ export function BagView({
 }) {
   const online = useOnline()
   const items = useMemo(
-    () => [...(cart.items ?? [])].sort((a, b) => ((a.created_at ?? "") > (b.created_at ?? "") ? 1 : -1)),
-    [cart.items]
+    () => bagItems(cart).sort((a, b) => ((a.created_at ?? "") > (b.created_at ?? "") ? 1 : -1)),
+    [cart]
   )
   const hasAddress = !!cart.shipping_address?.postal_code
   const [delivery, setDelivery] = useState<BagDelivery | null>(initialDelivery)
@@ -173,6 +175,7 @@ export function BagView({
               <span className="tabular-nums" data-testid="cart-subtotal">{formatInr(itemsAmount)}</span>
             </div>
             <DeliveryLines delivery={delivery} />
+            <EarlierChargeLines cart={cart} />
             {discount > 0 && (
               <div className="flex justify-between gap-3 text-success">
                 <span>Discount</span>

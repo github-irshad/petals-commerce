@@ -10649,6 +10649,7 @@
                                   "not_offered",
                                   "signed_out",
                                   "account",
+                                  "refusal_charge",
                                   "open_order",
                                   "items",
                                   "over_limit",
@@ -10801,6 +10802,7 @@
                                   "not_offered",
                                   "signed_out",
                                   "account",
+                                  "refusal_charge",
                                   "open_order",
                                   "items",
                                   "over_limit",
@@ -11158,6 +11160,22 @@
                             },
                             "currency_code": {
                               "type": "string"
+                            },
+                            "refusal_charges": {
+                              "type": "array",
+                              "description": "Courier costs of earlier refused orders, paid with this one (#271). Not in items.",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "order_number": {
+                                    "type": "string",
+                                    "example": "SBM-1001"
+                                  },
+                                  "amount": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
                             }
                           }
                         },
@@ -11331,6 +11349,26 @@
                                   "date": {
                                     "type": "string",
                                     "format": "date"
+                                  }
+                                }
+                              },
+                              "refusal_charge": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "description": "This package was refused at the door (cash on delivery) and its courier cost is owed, paid or waived (#271).",
+                                "properties": {
+                                  "amount": {
+                                    "type": "number"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "owed",
+                                      "paid",
+                                      "waived"
+                                    ]
                                   }
                                 }
                               }
@@ -14374,6 +14412,227 @@
                   "properties": {
                     "upi_id": {
                       "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/refusal-charges": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List refused cash on delivery packages (#271)",
+        "operationId": "adminListRefusalCharges",
+        "description": "What each cost in couriers, newest first. not_charged: only recorded, because the setting was off when the order was placed.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "not_charged",
+                "owed",
+                "paid",
+                "waived"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "charges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "order_id": {
+                            "type": "string"
+                          },
+                          "order_number": {
+                            "type": "string",
+                            "example": "SBM-1001"
+                          },
+                          "customer_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Null once the account is deleted."
+                          },
+                          "amount": {
+                            "type": "number",
+                            "description": "₹: the delivery charge without the cash on delivery fee, plus the courier back."
+                          },
+                          "seller_share": {
+                            "type": "number",
+                            "description": "The part the seller bears until the shopper pays."
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "not_charged",
+                              "owed",
+                              "paid",
+                              "waived"
+                            ]
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "paid_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/v1/refusal-charges/{id}/waive": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Waive a refusal charge (#271)",
+        "operationId": "adminWaiveRefusalCharge",
+        "description": "Only one that is still owed. The shopper isn't charged; the loss stays shared with the seller.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "note"
+                ],
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "waived"
+                      ]
                     }
                   }
                 }
@@ -17690,6 +17949,10 @@
                             },
                             "packaging": {
                               "type": "number"
+                            },
+                            "recovered": {
+                              "type": "number",
+                              "description": "Paid later by a shopper who refused it (#271)."
                             },
                             "adjustments": {
                               "type": "number"
@@ -24525,13 +24788,17 @@
           },
           "payouts": {
             "$ref": "#/components/schemas/PayoutRules"
+          },
+          "refusals": {
+            "$ref": "#/components/schemas/RefusalRules"
           }
         },
         "required": [
           "discounts",
           "cases",
           "costs",
-          "payouts"
+          "payouts",
+          "refusals"
         ],
         "additionalProperties": false
       },
@@ -24750,6 +25017,10 @@
           },
           "courier_failed": {
             "type": "string"
+          },
+          "refused_cod": {
+            "type": "string",
+            "description": "Only while a refused cash on delivery package is charged on the next order (#271)."
           }
         }
       },
@@ -25045,6 +25316,10 @@
               "packaging": {
                 "type": "number"
               },
+              "recovered": {
+                "type": "number",
+                "description": "Paid later by a shopper who refused it (#271)."
+              },
               "adjustments": {
                 "type": "number"
               }
@@ -25062,6 +25337,19 @@
             "description": "Profit less running costs."
           }
         }
+      },
+      "RefusalRules": {
+        "type": "object",
+        "properties": {
+          "charge_next_order": {
+            "type": "boolean",
+            "description": "The courier cost of a refused cash on delivery package goes on the shopper's next order (#271). Only for orders placed while on, and collected only while on."
+          }
+        },
+        "required": [
+          "charge_next_order"
+        ],
+        "additionalProperties": false
       }
     }
   }

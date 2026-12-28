@@ -3,7 +3,7 @@ import { call, PAGE } from "./payouts"
 
 /* What each order earned or cost us (#203), through /admin/v1/order-profit. */
 
-export type ProfitLine = "commission" | "fixed_fee" | "delivery" | "from_shopper" | "from_seller" | "coupons" | "gateway" | "courier_out" | "courier_back" | "packaging" | "adjustments"
+export type ProfitLine = "commission" | "fixed_fee" | "delivery" | "from_shopper" | "from_seller" | "coupons" | "gateway" | "courier_out" | "courier_back" | "packaging" | "recovered" | "adjustments"
 export type Profit = { lines: Record<ProfitLine, number>; profit: number; running: number; net: number }
 export type ProfitRow = Profit & { id: string; number: string; placed_at: string; sellers: { id: string; name: string | null }[]; packages: number; final: boolean }
 export type ProfitList = { orders: ProfitRow[]; count: number; from: string; to: string; totals: Profit & { orders: number; losses: number; not_final: number } }
@@ -20,6 +20,7 @@ export const LINE_LABEL: Record<ProfitLine, string> = {
   courier_out: "Courier to the shopper",
   courier_back: "Courier back to the seller",
   packaging: "Packaging",
+  recovered: "Refusal cost paid by the shopper",
   adjustments: "Claims and adjustments",
 }
 

@@ -84,7 +84,8 @@ class PayoutModuleService extends MedusaService({ FeeDocument, Payout, PayoutLed
     const total = rows.reduce((a, r) => a + paise(r.amount), 0)
     if (total <= 0) return null
     const payout = await this.createPayouts({ ...input, amount: total / 100, orders: new Set(rows.map((r) => r.order_id).filter(Boolean)).size, idempotency_key: key }, ctx)
-    await em.execute("update payout_ledger_entry set payout_id = ?, updated_at = now() where seller_id = ? and payout_id is null and deleted_at is null", [payout.id, input.seller_id], "run")
+    // Only the rows added up above: an adjustment saved in the meantime stays unpaid and goes into the next payout.
+    await em.execute(`update payout_ledger_entry set payout_id = ?, updated_at = now() where id in (${rows.map(() => "?").join(",")})`, [payout.id, ...rows.map((r) => r.id)], "run")
     await this.createPayoutLedgerEntries({ seller_id: input.seller_id, type: "payout", amount: -total / 100, payout_id: payout.id }, ctx)
     return payout.id
   }

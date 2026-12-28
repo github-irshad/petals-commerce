@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { ORDER_GROUP_MODULE } from "../modules/order-group"
 import type OrderGroupModuleService from "../modules/order-group/service"
+import { refusalsForOrder } from "./order-care/refusals"
 import { groupNumber } from "./order-group/number"
 import { SHIPMENT_DETAIL_FIELDS, SHIPMENT_STATUS_FIELDS, shipmentTimeline, shipmentTracking } from "./shipping/shopper-view"
 
@@ -201,7 +202,7 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
   const [group] = await groups.listOrderGroups({ checkout_order_id: checkoutOrderId, customer_id: customerId }, { relations: ["allocations"] })
   if (!group) return null
   const ids = group.allocations.map((a) => a.order_id)
-  const [{ data: checkoutRows }, { data: rows }, { data: terms }] = await Promise.all([
+  const [{ data: checkoutRows }, { data: rows }, { data: terms }, refusals] = await Promise.all([
     query.graph({
       entity: "order",
       fields: [
@@ -247,6 +248,7 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
       filters: { id: ids },
     }),
     query.graph({ entity: "order_terms", fields: ["order_id", "arrives_from", "arrives_to", "return_window_days", "cod", "cod_fee"], filters: { order_id: ids } }),
+    refusalsForOrder(container, group.id, ids),
   ])
   const checkout = checkoutRows[0] as Row | undefined
   if (!checkout) return null
@@ -263,7 +265,9 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
     placed_at: at(checkout.created_at),
     payment: {
       method: cod || providers.some((p) => p.includes("cod")) ? "cod" : "online",
-      items: Number(checkout.item_total ?? 0),
+      items: Math.round((Number(checkout.item_total ?? 0) - refusals.paid_here.reduce((a, c) => a + c.amount, 0)) * 100) / 100,
+      // The courier cost of earlier refused orders, paid with this one (#271).
+      refusal_charges: refusals.paid_here,
       // The COD fee is inside the delivery charge (#89); shown apart.
       delivery: Math.round((Number(checkout.shipping_total ?? 0) - codFee) * 100) / 100,
       cod_fee: codFee,
@@ -307,6 +311,7 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
           arrives_to: (t?.arrives_to as string | undefined) ?? null,
           tracking: shipmentTracking(o.package_shipment) ?? (label ? { number: String(label.tracking_number), url: typeof label.tracking_url === "string" && /^https:\/\//.test(label.tracking_url) ? label.tracking_url : null } : null),
           steps: shipmentSteps,
+          refusal_charge: refusals.of.get(o.id) ?? null,
           invoice: o.invoice?.number ? { number: String(o.invoice.number), date: String(o.invoice.invoice_date) } : null,
           return_window_days: window,
           return_until: s.delivered_at && window > 0 ? addDays(s.delivered_at, window) : null,

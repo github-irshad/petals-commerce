@@ -1,3 +1,4 @@
+import { bagItems } from "@lib/util/bag-items"
 import { HttpTypes } from "@medusajs/types"
 import type { BagDelivery } from "@lib/data/delivery"
 import { EmptyState } from "@modules/ui"
@@ -15,7 +16,7 @@ const CartTemplate = ({
   returnWindowDays: number | null
   countryCode: string
 }) => {
-  const units = (cart?.items ?? []).reduce((n, i) => n + Number(i.quantity), 0)
+  const units = bagItems(cart).reduce((n, i) => n + Number(i.quantity), 0)
   return (
     <div className="mx-auto min-h-screen w-full max-w-[1440px] px-4 pb-12 pt-6 sm:px-8 sm:pb-16 sm:pt-8 lg:px-12 lg:pb-24 lg:pt-10" data-testid="cart-container">
       <div className="flex flex-col gap-2 pb-5 sm:pb-8">

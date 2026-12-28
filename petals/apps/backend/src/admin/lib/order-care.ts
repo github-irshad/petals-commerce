@@ -66,6 +66,20 @@ export const useCancellations = (status: string, offset: number) =>
 export const useRefunds = (status: string, offset: number) =>
   useQuery({ queryKey: ["sbm-package-refunds", status, offset], queryFn: () => call<{ refunds: RefundRow[]; count: number }>(`/admin/v1/package-refunds?limit=${PAGE}&offset=${offset}${status === "all" ? "" : `&status=${status}`}`) })
 
+/* What refused cash on delivery packages cost (#271), through /admin/v1/refusal-charges. */
+export type RefusalRow = { id: string; order_id: string; order_number: string; customer_id: string | null; amount: number; seller_share: number; status: "not_charged" | "owed" | "paid" | "waived"; note: string | null; paid_at: string | null; created_at: string }
+export const REFUSAL_LABEL: Record<RefusalRow["status"], string> = { owed: "On the next order", paid: "Paid", waived: "Waived", not_charged: "Only recorded" }
+export const REFUSAL_COLOR: Record<RefusalRow["status"], "orange" | "green" | "grey"> = { owed: "orange", paid: "green", waived: "grey", not_charged: "grey" }
+export const useRefusals = (status: string, offset: number) =>
+  useQuery({ queryKey: ["sbm-refusals", status, offset], queryFn: () => call<{ charges: RefusalRow[]; count: number }>(`/admin/v1/refusal-charges?limit=${PAGE}&offset=${offset}${status === "all" ? "" : `&status=${status}`}`) })
+export const useWaiveRefusal = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note: string }) => call(`/admin/v1/refusal-charges/${id}/waive`, { method: "POST", body: JSON.stringify({ note }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sbm-refusals"] }),
+  })
+}
+
 /* Returns (#45) through /admin/v1/returns and the customer's return risk. */
 export type RiskLevel = "low" | "medium" | "high"
 export const RISK_COLOR: Record<RiskLevel, "green" | "orange" | "red"> = { low: "green", medium: "orange", high: "red" }

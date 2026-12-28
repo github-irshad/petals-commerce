@@ -133,6 +133,7 @@ export function PaymentStep({
     if (!start.ok) {
       setError(start.message)
       setBusy(false)
+      router.refresh()
       return
     }
     if (start.kind === "test") return place()
@@ -252,6 +253,12 @@ export function PaymentStep({
           {method !== "cod" && refundTerms.refused_prepaid && <p className="m-0 text-ink-muted">Refusing it at the door: {refundTerms.refused_prepaid}</p>}
           <LocalizedClientLink href="/returns" className="self-start text-ink underline">Return policy</LocalizedClientLink>
         </div>
+      )}
+      {/* Before the shopper agrees to a cash on delivery order: what refusing it costs (#271) */}
+      {method === "cod" && refundTerms?.refused_cod && (
+        <p className="m-0 border border-line bg-surface-0 p-4 text-[13px] leading-5" data-testid="refused-cod-terms">
+          <span className="font-semibold">If you refuse the parcel at the door:</span> <span className="text-ink-muted">{refundTerms.refused_cod}</span>
+        </p>
       )}
       <div className="mt-2 hidden lg:block">{payButton}</div>
       <p className="m-0 text-[12px] leading-[18px] text-ink-muted">

@@ -17,6 +17,7 @@ const CASES: { id: RefundCase; title: string }[] = [
   { id: "return_fit", title: "The size or fit isn't right" },
   { id: "return_changed_mind", title: "You changed your mind" },
   { id: "refused_prepaid", title: "You refuse a parcel you paid for online" },
+  { id: "refused_cod", title: "You refuse a cash on delivery parcel" },
   { id: "not_reached_prepaid", title: "The courier couldn't reach you, or the address was wrong" },
   { id: "courier_failed", title: "The courier lost, damaged or couldn't deliver it" },
 ]

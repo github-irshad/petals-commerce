@@ -20,7 +20,7 @@ export type BrandConfig = {
 }
 
 /** What comes off a refund in each case for an order placed now (#267), in the shopper's words. */
-export type RefundCase = "return_seller_fault" | "return_fit" | "return_changed_mind" | "refused_prepaid" | "not_reached_prepaid" | "courier_failed"
+export type RefundCase = "return_seller_fault" | "return_fit" | "return_changed_mind" | "refused_prepaid" | "not_reached_prepaid" | "courier_failed" | "refused_cod"
 export type RefundTerms = Partial<Record<RefundCase, string>>
 
 const fetchBrand = () =>

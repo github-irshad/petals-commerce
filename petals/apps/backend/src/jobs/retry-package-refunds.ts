@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { retryPackageRefunds } from "../lib/order-care/refunds"
+import { settleRefusals } from "../lib/order-care/refusals"
 import { refundMissedUndelivered } from "../lib/order-care/undelivered"
 
 /**
@@ -8,7 +9,9 @@ import { refundMissedUndelivered } from "../lib/order-care/undelivered"
  * attempts) or whose run died are sent again with the same idempotency key,
  * so money never moves twice. After 5 failures a person refunds it (admin
  * Package refunds). Paid packages that came back or got lost and whose refund
- * was missed (#268) are refunded too. Runs on the worker.
+ * was missed (#268) are refunded too. Refused cash on delivery packages that
+ * were missed are recorded, and sellers get their share of the ones the
+ * shopper has paid (#271). Runs on the worker.
  */
 export default async function retryPackageRefundsJob(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
@@ -19,6 +22,12 @@ export default async function retryPackageRefundsJob(container: MedusaContainer)
     if (refunded || failed) logger.warn(`Package refunds retried: ${refunded} refunded, ${failed} failed.`)
   } catch (e) {
     logger.error(`Package refund retry failed: ${(e as Error).message}`)
+  }
+  try {
+    const { recorded, credited } = await settleRefusals(container)
+    if (recorded || credited) logger.info(`Refused cash on delivery: ${recorded} recorded late, ${credited} paid back to sellers.`)
+  } catch (e) {
+    logger.error(`Refused cash on delivery settlement failed: ${(e as Error).message}`)
   }
 }
 

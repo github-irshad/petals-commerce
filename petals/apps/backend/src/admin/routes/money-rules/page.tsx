@@ -1,6 +1,6 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { ReceiptPercent } from "@medusajs/icons"
-import { Button, Container, Heading, Input, Label, StatusBadge, Table, Text, toast, usePrompt } from "@medusajs/ui"
+import { Button, Container, Heading, Input, Label, StatusBadge, Switch, Table, Text, toast, usePrompt } from "@medusajs/ui"
 import { FormEvent, useState } from "react"
 import { CasesFields, CasesSummary, casesAsText, readCases } from "../../components/money-cases"
 import { inr, MONEY_PAGE_SIZE, readAmount, useMoneyRules, usePublishMoneyRules, useRemovePlannedMoneyRules, whoPaysText, type CostRules, type MoneyRules, type MoneyVersion, type PayoutRules } from "../../lib/money-rules"
@@ -36,6 +36,7 @@ const summary = (r: MoneyRules) => [
   `Coupons: ${whoPaysText(r.discounts.platform_share_percent).toLowerCase()}, up to ${r.discounts.max_percent}% of the item value`,
   `Influencer codes need a bag of at least ${inr(r.discounts.influencer_min_cart_value)}`,
   `Courier back ${inr(r.costs.return_courier)} per package, payment charge ${r.costs.gateway_percent}%`,
+  `Refused cash on delivery: the courier cost ${r.refusals.charge_next_order ? "goes on the shopper's next order" : "is only recorded, not charged"}`,
   `Our estimated costs: courier out ${inr(r.costs.courier_out)}, packaging ${inr(r.costs.packaging)}, running costs ${inr(r.costs.running)} per order`,
   `Sellers are paid ${r.payouts.days_after_delivery} days after delivery, once the return window has closed`,
 ]
@@ -68,6 +69,7 @@ function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void 
   const [discounts, setDiscounts] = useState<Record<string, string>>(() => asText(start.discounts))
   const [costs, setCosts] = useState<Record<string, string>>(() => asText(start.costs))
   const [payouts, setPayouts] = useState<Record<string, string>>(() => asText(start.payouts))
+  const [chargeRefusals, setChargeRefusals] = useState(start.refusals.charge_next_order)
   const [cases, setCases] = useState(() => casesAsText(start.cases))
   const [date, setDate] = useState("")
   const [note, setNote] = useState("")
@@ -95,7 +97,7 @@ function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void 
     })
     if (!sure) return
     publish.mutate(
-      { rules: { discounts: d, costs: k, cases: c, payouts: p }, ...(from ? { effective_from: from } : {}), ...(note.trim() ? { note: note.trim() } : {}) },
+      { rules: { discounts: d, costs: k, cases: c, payouts: p, refusals: { charge_next_order: chargeRefusals } }, ...(from ? { effective_from: from } : {}), ...(note.trim() ? { note: note.trim() } : {}) },
       {
         onSuccess: () => {
           toast.success(from ? "Rules planned." : "New rules are in force.")
@@ -124,6 +126,15 @@ function PublishForm({ start, onDone }: { start: MoneyRules; onDone: () => void 
           ))}
         </div>
         <CasesFields value={cases} onChange={setCases} />
+        <div className="flex items-start gap-x-3">
+          <Switch id="money-refusals" checked={chargeRefusals} onCheckedChange={setChargeRefusals} aria-describedby="money-refusals-hint" />
+          <div className="flex max-w-2xl flex-col gap-y-1">
+            <Label size="small" htmlFor="money-refusals">Charge a refused cash on delivery package on the shopper&apos;s next order</Label>
+            <Text id="money-refusals-hint" size="xsmall" className="text-ui-fg-subtle">
+              The delivery charge plus the courier back, as its own line they see before paying. Applies to orders placed while this is on. Ask a lawyer before switching it on for real shoppers.
+            </Text>
+          </div>
+        </div>
       </div>
       <div className="flex flex-col gap-y-3">
         <Heading level="h3">Our costs, estimated</Heading>

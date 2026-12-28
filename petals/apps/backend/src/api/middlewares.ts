@@ -33,7 +33,7 @@ import {
 import { AdminCreateFeeVersion, AdminFeeVersionsQuery } from './admin/v1/fee-versions/validators'
 import { AdminMoneyRulesQuery, AdminPublishMoneyRules } from './admin/v1/money-rules/validators'
 import { CouponMoneySchema } from '../lib/discounts'
-import { couponsStillFitCollection } from './coupon-guard'
+import { couponsStillFitCollection, refusalChargesOnBag, refusalChargesSeen } from './coupon-guard'
 import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policies/validators'
 import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
@@ -772,12 +772,18 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/store/payment-collections/:id/payment-sessions',
-      middlewares: [noManualPaymentSession, codSessionsOnlyThroughCheckout, couponsStillFitCollection],
+      middlewares: [noManualPaymentSession, codSessionsOnlyThroughCheckout, refusalChargesSeen, couponsStillFitCollection],
     },
     {
       method: ['POST'],
       matcher: '/store/carts/:id/complete',
       middlewares: [noManualPaymentCompletion, codCompletionRules],
+    },
+    // The courier cost of an earlier refused order goes on the bag before the payment step (#271)
+    {
+      method: ['POST'],
+      matcher: '/store/carts/:id/shipping-methods',
+      middlewares: [refusalChargesOnBag],
     },
     // Cash on delivery (#89): the signed-in owner's own bag
     {

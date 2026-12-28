@@ -324,6 +324,12 @@ export async function startPayment(kind: "razorpay" | "test"): Promise<PaymentSt
     const coupon = couponMessage(e)
     if (coupon) return { ok: false, message: coupon }
     const m = e instanceof Error ? e.message : ""
+    // The bag has a new total to look at first (#271).
+    const changed = /Your total has changed because of an earlier order you refused\.[^<>]{1,80}\./.exec(m)?.[0]
+    if (changed) {
+      await refreshCart()
+      return { ok: false, message: changed }
+    }
     if (/isn't available\. Please pay online/.test(m)) return { ok: false, message: "This payment method isn't available. Please pay online." }
     return { ok: false, message: "We couldn't start the payment. Please try again." }
   }
