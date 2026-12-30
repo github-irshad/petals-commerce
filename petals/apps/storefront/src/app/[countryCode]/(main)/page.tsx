@@ -1,7 +1,6 @@
 import { Metadata } from "next"
 
-import { listCategories } from "@lib/data/categories"
-import { listShopBrands, listShopProducts } from "@lib/data/shop"
+import { listShopBrands, listShopCategories, listShopProducts } from "@lib/data/shop"
 import { listRegions } from "@lib/data/regions"
 import { toJsonLd } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
@@ -37,16 +36,13 @@ export default async function Home(props: { params: Promise<{ countryCode: strin
     listShopProducts({ mikes_pick: "true", limit: 4 }, countryCode),
     listShopProducts({ sort: "newest", limit: 8 }, countryCode),
     listShopBrands(),
-    listCategories({ fields: "id,name,handle,rank,parent_category_id,metadata", parent_category_id: "null" }).catch(() => []),
+    listShopCategories(),
     getSiteOrigin(),
     getBrandConfig(),
   ])
   const home = brand?.homepage ?? {}
 
-  const tiles = (categories ?? [])
-    .filter((c) => typeof c.metadata?.nav_rank === "number")
-    .sort((a, b) => Number(a.metadata!.nav_rank) - Number(b.metadata!.nav_rank))
-    .map((c) => ({ label: typeof c.metadata?.nav_label === "string" ? c.metadata.nav_label : c.name, href: `/categories/${c.handle}` }))
+  const tiles = categories.filter((c) => c.in_header).map((c) => ({ label: c.label, href: `/categories/${c.handle}` }))
 
   const homeUrl = `${origin}/${countryCode}`
   const structuredData = [

@@ -1,6 +1,6 @@
 import Image from "next/image"
-import { listCategories } from "@lib/data/categories"
 import { announcementText, getBrandConfig } from "@lib/data/brand-config"
+import { listShopCategories } from "@lib/data/shop"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import BagLink from "@modules/layout/components/bag-link"
 import ShopMenu, { type NavLink } from "@modules/layout/components/shop-menu"
@@ -10,8 +10,8 @@ import { Icon, IconName } from "@modules/ui"
  * Shop header (board #142, design canvas "Home"): announcement bar on the
  * band, then a sticky header. From 1024 px: categories, wordmark and
  * search/account/wishlist/bag. Below: menu, wordmark, search and bag.
- * Categories come from the catalogue, never a fixed list: the header shows
- * the ones marked with metadata nav_rank / nav_label (editable in the admin).
+ * Categories come from the catalogue, never a fixed list: only those with
+ * products, minus the ones hidden in admin > Shop categories (#295).
  */
 
 function IconLink({ href, label, icon }: { href: string; label: string; icon: IconName }) {
@@ -25,21 +25,10 @@ function IconLink({ href, label, icon }: { href: string; label: string; icon: Ic
 const Bag = () => <BagLink />
 
 export default async function Nav() {
-  const [brand, categories] = await Promise.all([
-    getBrandConfig(),
-    listCategories({ fields: "id,name,handle,rank,parent_category_id,metadata", parent_category_id: "null" }).catch(() => []),
-  ])
-  const top = (categories ?? []).filter((c) => !c.parent_category_id).sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
-  // Categories the admin marked for the header, else the first six.
-  const marked = top
-    .filter((c) => typeof c.metadata?.nav_rank === "number")
-    .sort((a, b) => Number(a.metadata!.nav_rank) - Number(b.metadata!.nav_rank))
-  const header: NavLink[] = (marked.length ? marked : top.slice(0, 6)).map((c) => ({
-    label: typeof c.metadata?.nav_label === "string" && c.metadata.nav_label.trim() ? c.metadata.nav_label.trim() : c.name,
-    href: `/categories/${c.handle}`,
-  }))
-  // The phone menu lists every category.
-  const links: NavLink[] = top.map((c) => ({ label: c.name, href: `/categories/${c.handle}` }))
+  const [brand, categories] = await Promise.all([getBrandConfig(), listShopCategories()])
+  const header: NavLink[] = categories.filter((c) => c.in_header).map((c) => ({ label: c.label, href: `/categories/${c.handle}` }))
+  // The phone menu has room for all of them.
+  const links: NavLink[] = categories.map((c) => ({ label: c.name, href: `/categories/${c.handle}` }))
 
   return (
     <>

@@ -37,6 +37,7 @@ import { couponsStillFitCollection, refusalChargesOnBag, refusalChargesSeen } fr
 import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policies/validators'
 import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
+import { UpdateShopCategory } from '../lib/shop-categories'
 import { LabReportFields } from '../lib/lab-report'
 import { HelpEntryInput, HelpEntryUpdate, HelpInsightsQuery, HelpQuery, HelpSearchQuery } from '../lib/help'
 import { NewsletterSignup, NewsletterToken } from '../lib/newsletter'
@@ -591,6 +592,17 @@ export default defineMiddlewares({
       method: ['GET'],
       matcher: '/store/v1/brands',
       middlewares: [rateLimit({ name: 'store-brands', windowMs: 60 * 1000, max: 120 }), validateAndTransformQuery(StoreBrandsQuery, {})],
+    },
+    // Category menus: only categories with products, minus the ones admin hid (board #295)
+    {
+      method: ['GET'],
+      matcher: '/store/v1/shop-categories',
+      middlewares: [rateLimit({ name: 'store-shop-categories', windowMs: 60 * 1000, max: 120 })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/admin/v1/shop-categories/:id',
+      middlewares: [validateAndTransformBody(UpdateShopCategory)],
     },
     // Shop listing and search (board #32)
     {
