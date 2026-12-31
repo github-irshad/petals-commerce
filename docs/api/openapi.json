@@ -5041,6 +5041,23 @@
                       },
                       "description": "variant id → units left"
                     },
+                    "was_prices": {
+                      "type": "object",
+                      "description": "variant id → the old price its sale price may show: the lowest price in the 30 days before the sale began (#280). Variants without one are left out.",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "price": {
+                            "type": "number",
+                            "description": "₹, the sale price it goes with"
+                          },
+                          "was": {
+                            "type": "number",
+                            "description": "₹"
+                          }
+                        }
+                      }
+                    },
                     "pairs_with": {
                       "type": "array",
                       "items": {
@@ -6244,7 +6261,7 @@
                           "original_price": {
                             "type": "number",
                             "nullable": true,
-                            "description": "₹, lowest regular price, only when higher than price."
+                            "description": "₹, only on sale: the lowest price in the 30 days before the sale began, when higher than price (E-Commerce Rules 4(13), #280)."
                           },
                           "brand": {
                             "type": "string",

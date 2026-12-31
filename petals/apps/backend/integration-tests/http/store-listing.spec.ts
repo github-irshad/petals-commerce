@@ -4,6 +4,7 @@ import { createProductsWorkflow, createSalesChannelsWorkflow } from "@medusajs/m
 import salesChannelSbm from "../../src/migration-scripts/sales-channel-sbm"
 import sbmBrandConfig from "../../src/migration-scripts/sbm-brand-config"
 import sbmCatalogueStructure from "../../src/migration-scripts/sbm-catalogue-structure"
+import { recordPriceHistory } from "../../src/lib/price-history"
 import { ensureDemoSeller } from "../../src/lib/demo-seller"
 
 jest.setTimeout(3 * 60 * 1000)
@@ -108,6 +109,8 @@ medusaIntegrationTestRunner({
         { title: "Onam", description: "Onam", type: "sale", status: "active", prices: [{ variant_id: v.product.variants[0].id, currency_code: "inr", amount: 1900 }] },
         admin
       )
+      // Written down by a subscriber (#280), so it can take a moment.
+      await recordPriceHistory(getContainer())
       const sale = await list("?on_sale=true")
       expect(sale.products).toEqual([expect.objectContaining({ title: "Kasavu fabric", price: 1900, original_price: 2400 })])
       expect(titles(await list("?max_price=2000&sort=price_asc"))).toContain("Kasavu fabric")

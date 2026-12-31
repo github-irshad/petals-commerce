@@ -221,6 +221,10 @@ module.exports = defineConfig({
     {
       resolve: './src/modules/audit-log',
     },
+    // What shoppers were asked to pay over time: the old price next to a sale price (#280).
+    {
+      resolve: './src/modules/price-history',
+    },
     {
       resolve: '@medusajs/medusa/notification',
       options: { providers: notificationProviders },

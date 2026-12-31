@@ -5,6 +5,7 @@ import { BASE_PRICE_FIELDS, isBasePrice } from "../../../../../../lib/listing"
 import { loadLabReportState, publicLabReport } from "../../../../../../lib/lab-report"
 import { awayUntil, parseDispatchSettings, readyDays, type Vacation } from "../../../../../../lib/dispatch"
 import { nextBestBefore } from "../../../../../../lib/batches"
+import { wasPrices } from "../../../../../../lib/price-history"
 
 
 /** The label details a shopper must see (Legal Metrology rules 6(1), 6(10)); never internal fields. */
@@ -29,7 +30,7 @@ function publicDeclaration(p: { product_declaration?: Record<string, any> | null
  * GET /store/v1/products/:id/curation: what the product page shows beyond
  * the product itself (#84): Mike's pick, why picked, size and fit, size
  * guide, returnable, ships in N days, the seller's name and city, "Only N
- * left" per variant, and "Pairs well with" (only products the shopper can
+ * left" and the old price of a sale per variant, and "Pairs well with" (only products the shopper can
  * see). Only published products in the key's sales channels.
  */
 export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
@@ -69,7 +70,7 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
   const { pairs_with_product_ids: pairIds, ...shown } = curation
 
   const tracked = (product.variants ?? []).filter((v) => v?.manage_inventory).map((v) => v!.id)
-  const [availability, pairs, lab] = await Promise.all([
+  const [availability, pairs, lab, was_prices] = await Promise.all([
     tracked.length ? getVariantAvailability(query, { variant_ids: tracked, sales_channel_id: channel }) : Promise.resolve({}),
     pairIds.length
       ? query
@@ -81,6 +82,7 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
           .then((r) => r.data)
       : Promise.resolve([]),
     loadLabReportState(req.scope, product.id),
+    wasPrices(req.scope, (product.variants ?? []).flatMap((v) => (v ? [v.id] : []))),
   ])
   const low_stock: Record<string, number> = {}
   for (const [variantId, a] of Object.entries(availability as Record<string, { availability: number | null }>)) {
@@ -94,6 +96,8 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
     brand: brand ? { name: brand.name, handle: brand.handle } : null,
     seller: seller ? { name: seller.display_name, city: seller.city, away_until: awayUntil(seller) } : null,
     low_stock,
+    // The old price each sale price may show (#280)
+    was_prices,
     pairs_with: pairIds
       .map((id) => pairs.find((p) => p.id === id && p.sales_channels?.some((sc) => sc?.id === channel) && !awayUntil((p as { seller?: Vacation | null }).seller)))
       .filter(Boolean)
