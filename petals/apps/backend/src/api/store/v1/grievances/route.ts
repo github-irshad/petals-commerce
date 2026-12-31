@@ -6,8 +6,10 @@ import { createSupportTicketWorkflow } from "../../../../workflows/support-ticke
 /**
  * POST /store/v1/grievances (#47): a complaint to the grievance officer,
  * signed in or not. An order can be linked only by its signed-in owner.
- * The acknowledgement email goes out on the worker straight after. Turnstile
- * and rate limits (per visitor and per email) run in the middlewares.
+ * The acknowledgement email goes out on the worker straight after.
+ * The answer holds the complaint as recorded (EC-283, rule 4(5)): it goes only
+ * to whoever filed it, never to the email address, which could be a stranger's.
+ * Turnstile and rate limits (per visitor and per email) run in the middlewares.
  */
 export async function POST(req: MedusaStoreRequest<CreateGrievanceType>, res: MedusaResponse) {
   const channel = req.publishable_key_context?.sales_channel_ids?.[0]
@@ -33,5 +35,13 @@ export async function POST(req: MedusaStoreRequest<CreateGrievanceType>, res: Me
     },
   })
   // The id opens it in My tickets (#93) for a signed-in shopper; lookups always check the owner.
-  res.status(201).json({ grievance: { id: customerId ? result.id : undefined, reference: result.reference, acknowledge_by: result.acknowledge_by, resolve_by: result.resolve_by } })
+  res.status(201).json({
+    grievance: {
+      id: customerId ? result.id : undefined,
+      reference: result.reference,
+      acknowledge_by: result.acknowledge_by,
+      resolve_by: result.resolve_by,
+      copy: { filed_at: result.filed_at, name: b.name, email: b.email.toLowerCase(), phone: b.phone ?? null, order_number: link?.order_number ?? null, description: result.description },
+    },
+  })
 }

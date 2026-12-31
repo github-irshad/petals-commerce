@@ -44,9 +44,9 @@ export const createTicketStep = createStep(
     const support: SupportModuleService = container.resolve(SUPPORT_MODULE)
     const { photos_base64: _photos, ...fields } = input
     const ticket = await support.createTickets({ ...fields, status: "new", ...dueDates(new Date()) } as never)
-    const row = ticket as unknown as { id: string; display_id: number; type: TicketType; acknowledge_by: Date; resolve_by: Date }
+    const row = ticket as unknown as { id: string; display_id: number; type: TicketType; acknowledge_by: Date; resolve_by: Date; created_at: Date; description: string }
     return new StepResponse(
-      { id: row.id, type: row.type, reference: ticketReference(row.type, row.display_id), acknowledge_by: row.acknowledge_by, resolve_by: row.resolve_by },
+      { id: row.id, type: row.type, reference: ticketReference(row.type, row.display_id), acknowledge_by: row.acknowledge_by, resolve_by: row.resolve_by, filed_at: row.created_at, description: row.description },
       row.id
     )
   },

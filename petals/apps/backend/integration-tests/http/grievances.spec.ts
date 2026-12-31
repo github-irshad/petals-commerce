@@ -74,6 +74,10 @@ medusaIntegrationTestRunner({
       expect(res.status).toBe(201)
       const g = res.data.grievance
       expect(g.reference).toMatch(/^GRV-\d{4,}$/)
+      // The guest's copy, as recorded (EC-283). There is no id, so nothing can be looked up with it.
+      expect(g.copy).toEqual({ filed_at: expect.any(String), name: valid.name, email: "ravi@example.com", phone: "9811111111", order_number: null, description: valid.description })
+      expect(Math.abs(new Date(g.copy.filed_at).getTime() - before)).toBeLessThan(60_000)
+      expect(g.id).toBeUndefined()
       const ackBy = new Date(g.acknowledge_by).getTime()
       expect(ackBy - before).toBeGreaterThanOrEqual(48 * 3600_000 - 5000)
       expect(ackBy - before).toBeLessThanOrEqual(48 * 3600_000 + 60_000)
@@ -127,6 +131,9 @@ medusaIntegrationTestRunner({
       expect(ok.status).toBe(201)
       const support = getContainer().resolve(SUPPORT_MODULE) as any
       const [t] = await support.listTickets({ contact_email: "asha@example.com" })
+      expect(ok.data.grievance.copy).toMatchObject({ email: "asha@example.com", phone: null, order_number: t.order_number, description: valid.description })
+      // The same text stays readable in My tickets.
+      expect((await api.get(`/store/v1/tickets/${ok.data.grievance.id}`, asha.who)).data.ticket.description).toBe(valid.description)
       expect(t).toMatchObject({ customer_id: asha.customerId, order_id: mine.id, order_number: `SBM-${1000 + mine.display_id}` })
 
       // In the shopper's data download.
