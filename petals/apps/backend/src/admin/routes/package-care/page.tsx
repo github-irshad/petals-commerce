@@ -20,7 +20,7 @@ const PackageCarePage = () => {
       <div className="flex flex-col gap-y-1 px-6 py-4">
         <Heading level="h1">Cancellations and refunds</Heading>
         <Text size="small" className="text-ui-fg-subtle">
-          Shoppers can only ask to cancel a packed package; approve on the order page if the courier hasn't picked it up. Failed online refunds are retried every 15 minutes, up to 5 times, with the same key so money never moves twice; after that, try again from the order page or refund from the provider's dashboard.
+          Shoppers can only ask to cancel a packed package; approve on the order page if the courier hasn't picked it up. A refund is On the way until the payment provider has paid it, which can take days. Failed online refunds are retried every 15 minutes, up to 5 times, and money never moves twice; after that, try again from the order page or refund from the provider's dashboard.
         </Text>
       </div>
       <div className="flex flex-wrap gap-4 px-6 py-4">

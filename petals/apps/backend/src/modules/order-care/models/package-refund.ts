@@ -30,6 +30,11 @@ const PackageRefund = model
     payment_id: model.text().nullable(),
     status: model.enum(["pending", "processing", "refunded", "failed", "pending_payout"]).default("pending"),
     medusa_refund_id: model.text().nullable(),
+    // The provider's refund, once accepted (EC-297). "processing" with it set: on the way, waiting for the provider to pay it.
+    provider_refund_id: model.text().nullable(),
+    provider_checked_at: model.dateTime().nullable(),
+    // How many refunds for this row failed at the provider after it accepted them: each next one gets a new key.
+    rounds: model.number().default(0),
     // COD payouts: the UPI ID, encrypted; last 4 for display.
     upi_encrypted: model.text().nullable(),
     upi_last4: model.text().nullable(),
@@ -41,6 +46,7 @@ const PackageRefund = model
   .indexes([
     { on: ["kind", "source_id"], unique: true, where: "deleted_at IS NULL" },
     { on: ["order_id"] },
+    { on: ["provider_refund_id"] },
     { on: ["status", "updated_at"] },
   ])
 

@@ -100,6 +100,10 @@ export class RazorpayClient {
     return this.call<RazorpayRefund>("POST", `/payments/${encodeURIComponent(paymentId)}/refund`, { amount, notes, ...(receipt ? { receipt } : {}) })
   }
 
+  getRefund(refundId: string) {
+    return this.call<RazorpayRefund>("GET", `/refunds/${encodeURIComponent(refundId)}`)
+  }
+
   /** The payment's refunds (newest first, up to 100): used to tell whether a refund with our receipt already went through. */
   listRefunds(paymentId: string) {
     return this.call<{ items: RazorpayRefund[] }>("GET", `/payments/${encodeURIComponent(paymentId)}/refunds?count=100`)
