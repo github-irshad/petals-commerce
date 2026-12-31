@@ -1,5 +1,6 @@
 import dynamic from "next/dynamic"
 import { HttpTypes } from "@medusajs/types"
+import type { RefundTerms } from "@lib/data/brand-config"
 import type { ProductExtras } from "@lib/data/shop"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Skeleton } from "@modules/ui"
@@ -18,12 +19,16 @@ export default function ProductView({
   extras,
   attributes,
   returnWindowDays,
+  refundTerms,
+  codEnabled,
   countryCode,
 }: {
   product: HttpTypes.StoreProduct
   extras: ProductExtras | null
   attributes: { code: string; label: string; type: string; unit: string | null; value: unknown }[]
   returnWindowDays: number | null
+  refundTerms: RefundTerms | null
+  codEnabled: boolean
   countryCode: string
 }) {
   const category = product.categories?.[0]
@@ -91,7 +96,7 @@ export default function ProductView({
             unitPrice={beauty && variants.length === 1 ? unitPrice(variants[0].price, extras?.declaration?.net_quantity) : null}
           />
           {beauty && extras?.lab_report && <LabBlock report={extras.lab_report} reportHref={`/api/products/${product.id}/lab-report`} />}
-          <ProductStory productId={product.id} extras={extras} attributes={beauty ? attributes.filter((a) => a.code !== "skin_type" && a.code !== "hair_type") : attributes} description={product.description ?? null} returnWindowDays={returnWindowDays} beauty={beauty} />
+          <ProductStory productId={product.id} extras={extras} attributes={beauty ? attributes.filter((a) => a.code !== "skin_type" && a.code !== "hair_type") : attributes} description={product.description ?? null} returnWindowDays={returnWindowDays} refundTerms={refundTerms} codEnabled={codEnabled} beauty={beauty} />
         </section>
       </div>
       <PairsWellWith pairs={extras?.pairs_with ?? []} countryCode={countryCode} />

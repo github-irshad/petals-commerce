@@ -27,6 +27,8 @@ export type NewProduct = {
     importer?: { name: string; address: string } | null
     net_quantity: { value: number; unit: string }
     consumer_care: { name: string; phone: string; email: string; address: string }
+    // Terms, or "No warranty" (EC-285); empty on a draft that hasn't said yet
+    warranty: string
   }
 }
 
@@ -110,6 +112,7 @@ export async function createProductDraft(input: NewProduct): Promise<SaveResult>
         email: clean(d.consumer_care.email, 200),
         address: clean(d.consumer_care.address, 400),
       },
+      ...(clean(d.warranty, 500) ? { warranty: clean(d.warranty, 500) } : {}),
       mrp,
     },
   })

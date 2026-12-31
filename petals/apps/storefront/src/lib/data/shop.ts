@@ -107,6 +107,8 @@ export type ProductExtras = {
     consumer_care: { name: string; phone: string; email: string; address: string } | null
     manufactured_on: string | null
     dimensions: string | null
+    // Terms, or "No warranty" (EC-285); null when the seller hasn't said
+    warranty?: string | null
   } | null
   // "beauty" for skin and hair care: key facts, unit price and the lab block (#151)
   layout: "beauty" | "standard"

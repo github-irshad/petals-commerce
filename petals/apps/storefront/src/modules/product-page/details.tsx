@@ -1,5 +1,8 @@
 import { ReactNode } from "react"
+import type { RefundTerms } from "@lib/data/brand-config"
 import type { ProductExtras } from "@lib/data/shop"
+import { countryName } from "@lib/util/country-name"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Icon, ProductCard, ProductGrid, ProductGridItem, Signature } from "@modules/ui"
 import { SellerDetailsList } from "@modules/ui/components/seller-details"
 import { DeliveryCheck } from "./delivery-check"
@@ -45,12 +48,43 @@ function Party({ label, p }: { label: string; p: { name: string; address: string
   )
 }
 
+/** What a return costs, from the money rules in force now (EC-285, rule 6(5)); the same words as the return policy. */
+function ReturnCosts({ terms, returnable, beauty }: { terms: RefundTerms | null; returnable: boolean; beauty: boolean }) {
+  const rows: [string, string | undefined][] = [
+    ...(returnable ? ([["If you change your mind", terms?.return_changed_mind], ...(beauty ? [] : [["If the size or fit isn't right", terms?.return_fit]])] as [string, string | undefined][]) : []),
+    ["If it arrives damaged, wrong or not as described", terms?.return_seller_fault],
+  ]
+  return (
+    <>
+      {rows.some(([, t]) => t) && (
+        <dl className="m-0 flex flex-col gap-2 pt-3" data-testid="return-costs">
+          {rows.map(([title, t]) =>
+            t ? (
+              <div key={title}>
+                <dt className="text-ink-muted">{title}</dt>
+                <dd className="m-0">{t}</dd>
+              </div>
+            ) : null
+          )}
+        </dl>
+      )}
+      <p className="pt-3">
+        <LocalizedClientLink href="/returns" className="underline underline-offset-2">
+          Return policy and costs
+        </LocalizedClientLink>
+      </p>
+    </>
+  )
+}
+
 export function ProductStory({
   productId,
   extras,
   attributes,
   description,
   returnWindowDays,
+  refundTerms,
+  codEnabled,
   beauty = false,
 }: {
   productId: string
@@ -58,6 +92,8 @@ export function ProductStory({
   attributes: Attr[]
   description: string | null
   returnWindowDays: number | null
+  refundTerms: RefundTerms | null
+  codEnabled: boolean
   beauty?: boolean
 }) {
   const c = extras?.curation
@@ -96,6 +132,10 @@ export function ProductStory({
             {c.ships_in_days === 0 ? "Ships the same working day" : `Ships in ${c.ships_in_days} working ${c.ships_in_days === 1 ? "day" : "days"}`}
           </li>
         ) : null}
+        <li className="flex items-start gap-2.5">
+          <Icon name="lock" size={20} className="shrink-0" />
+          {codEnabled ? "Pay by UPI, card or net banking, or cash on delivery on orders that allow it" : "Pay by UPI, card or net banking"}
+        </li>
       </ul>
 
       {extras?.seller && (
@@ -170,7 +210,13 @@ export function ProductStory({
           ) : (
             <p>This item can&apos;t be returned or exchanged. If it arrives damaged or wrong, tell us within 48 hours with photos and we&apos;ll put it right.</p>
           )}
+          <ReturnCosts terms={refundTerms} returnable={returnable} beauty={beauty} />
         </Panel>
+        {d?.warranty && (
+          <Panel title="Warranty">
+            <p className="whitespace-pre-line">{d.warranty}</p>
+          </Panel>
+        )}
         {extras?.seller?.details && (
           <Panel title="Seller details">
             <SellerDetailsList name={extras.seller.name} details={extras.seller.details} />
@@ -203,7 +249,7 @@ export function ProductStory({
               {d.country_of_origin && (
                 <p>
                   <span className="text-ink-muted">Country of origin: </span>
-                  {d.country_of_origin === "IN" ? "India" : d.country_of_origin}
+                  {countryName(d.country_of_origin)}
                 </p>
               )}
               {extras?.best_before && (

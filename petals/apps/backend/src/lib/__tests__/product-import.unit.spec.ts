@@ -58,7 +58,7 @@ describe("planImport", () => {
   it("groups rows by product_ref into one product with its variants, details and MRP", () => {
     const plan = planImport(
       csv([
-        row({ product_ref: "K1", title: "Kurta", brand: "Kochi Looms", Size: "M", price: "1450", mrp: "1600", stock: "5", Fabric: "Cotton", Occasion: "Work; Festive", generic_name: "Kurta", country_of_origin: "in" }),
+        row({ product_ref: "K1", title: "Kurta", brand: "Kochi Looms", Size: "M", price: "1450", mrp: "1600", stock: "5", Fabric: "Cotton", Occasion: "Work; Festive", generic_name: "Kurta", country_of_origin: "in", warranty: "No warranty" }),
         row({ product_ref: "K1", Size: "L", price: "1450", mrp: "1600", stock: "3" }),
         row({ product_ref: "S2", title: "Shirt", Size: "M", Colour: "Blue", price: "990", mrp: "990", Fabric: "Linen" }),
       ]),
@@ -73,7 +73,7 @@ describe("planImport", () => {
       rows: [2, 3],
       brand: "Kochi Looms",
       attributes: { fabric: "Cotton", tags: ["Work", "Festive"] },
-      declaration: { generic_name: "Kurta", country_of_origin: "IN" },
+      declaration: { generic_name: "Kurta", country_of_origin: "IN", warranty: "No warranty" },
       mrp: { M: 1600, L: 1600 },
     })
     expect(k.product.options).toEqual([{ title: "Size", values: ["M", "L"] }])
