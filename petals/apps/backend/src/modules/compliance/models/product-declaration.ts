@@ -28,6 +28,8 @@ const ProductDeclaration = model
     manufactured_on: model.text().nullable(),
     // e.g. "Length 6.3 m, width 1.2 m" where size matters
     dimensions: model.text().nullable(),
+    // Warranty or guarantee in the seller's words, or "No warranty" (EC-285); null = not said yet
+    warranty: model.text().nullable(),
   })
 
 export default ProductDeclaration

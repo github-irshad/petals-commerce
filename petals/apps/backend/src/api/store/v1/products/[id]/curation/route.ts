@@ -24,6 +24,8 @@ function publicDeclaration(p: { product_declaration?: Record<string, any> | null
     consumer_care: d.consumer_care ?? null,
     manufactured_on: d.manufactured_on ?? null,
     dimensions: d.dimensions ?? null,
+    // E-Commerce Rules 5(3)(c) (EC-285)
+    warranty: d.warranty ?? null,
   }
 }
 

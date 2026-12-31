@@ -18,6 +18,7 @@ type Declaration = {
   net_quantity?: { value: number; unit: string } | null
   mrp?: Record<string, number> | null
   consumer_care?: { name: string; phone: string; email: string; address: string } | null
+  warranty?: string | null
 }
 
 const UNITS = ["piece", "pair", "set", "g", "kg", "ml", "l", "m", "cm"]
@@ -67,6 +68,7 @@ const ProductDeclaration = ({ data: product }: DetailWidgetProps<AdminProduct>) 
       importer_address: d?.importer?.address ?? "",
       qty: d?.net_quantity ? String(d.net_quantity.value) : "1",
       unit: d?.net_quantity?.unit ?? "piece",
+      warranty: d?.warranty ?? "",
       care_name: d?.consumer_care?.name ?? "",
       care_phone: d?.consumer_care?.phone ?? "",
       care_email: d?.consumer_care?.email ?? "",
@@ -94,6 +96,7 @@ const ProductDeclaration = ({ data: product }: DetailWidgetProps<AdminProduct>) 
       country_of_origin: f.country.trim(),
       ...(f.importer_name.trim() && f.importer_address.trim() ? { importer: { name: f.importer_name.trim(), address: f.importer_address.trim() } } : {}),
       net_quantity: { value: Number(f.qty), unit: f.unit },
+      warranty: f.warranty.trim() || null,
       ...(f.care_name.trim() && f.care_phone.trim() && f.care_email.trim() && f.care_address.trim()
         ? { consumer_care: { name: f.care_name.trim(), phone: f.care_phone.trim(), email: f.care_email.trim(), address: f.care_address.trim() } }
         : {}),
@@ -147,6 +150,7 @@ const ProductDeclaration = ({ data: product }: DetailWidgetProps<AdminProduct>) 
             </div>
           </div>
           {variants.map((v) => field(`mrp_${v.id}`, `MRP (₹) · ${v.title}${v.price ? ` (selling ₹${v.price})` : ""}`, { inputMode: "numeric" }))}
+          {field("warranty", "Warranty, or \"No warranty\"", { maxLength: 500, placeholder: "e.g. 6 months against stitching defects" })}
           {field("care_name", "Customer care name")}
           {field("care_phone", "Customer care phone")}
           {field("care_email", "Customer care email", { type: "email" })}

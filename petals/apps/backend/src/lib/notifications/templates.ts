@@ -167,6 +167,8 @@ function grievanceReceived(data: Record<string, unknown>): Rendered {
     `This confirms we received your complaint on ${whenIn(data.filed_at, true)}. Your reference is ${ref}.`,
     `Our grievance officer${officer ? `, ${officer},` : ""} will look into it and reply to you. We will resolve it by ${resolveBy}, within one month, as the Consumer Protection (E-Commerce) Rules, 2020 require.`,
     officerEmail ? `To add anything, write to ${officerEmail} and quote ${ref}.` : `To add anything, quote ${ref} when you contact us.`,
+    // Never the complaint itself: anyone can type any address into the form (EC-283).
+    `For your copy of the complaint, use the page you saw after sending it, or ${officerEmail ? `ask us at ${officerEmail}` : "ask us"}.`,
     "If you didn't send this complaint, you can ignore this email.",
   ]
   const text = [...lines, "", brand].join("\n")

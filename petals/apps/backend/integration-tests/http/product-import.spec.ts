@@ -63,7 +63,7 @@ medusaIntegrationTestRunner({
     })
 
     const HEADER =
-      "product_ref,title,description,brand,hs_code,pick_note,Size,Colour,sku,price,mrp,stock,weight_g,length_cm,width_cm,height_cm,Fabric,Fit,Sleeve,Care,generic_name,manufacturer_name,manufacturer_address,country_of_origin,net_quantity,net_quantity_unit,care_name,care_phone,care_email,care_address,importer_name,importer_address"
+      "product_ref,title,description,brand,hs_code,pick_note,Size,Colour,sku,price,mrp,stock,weight_g,length_cm,width_cm,height_cm,Fabric,Fit,Sleeve,Care,generic_name,manufacturer_name,manufacturer_address,country_of_origin,net_quantity,net_quantity_unit,care_name,care_phone,care_email,care_address,importer_name,importer_address,warranty"
     const line = (cells: Record<number, string>) => Array.from({ length: 32 }, (_, i) => cells[i] ?? "").join(",")
     const CSV = [
       HEADER,

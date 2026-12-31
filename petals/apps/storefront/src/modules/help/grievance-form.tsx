@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { sendGrievance, type GrievanceInput } from "@lib/data/support"
+import { sendGrievance, type FiledGrievance, type GrievanceInput } from "@lib/data/support"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { buttonClasses, Field, FormErrorSummary, Icon, useOnline, type FormError } from "@modules/ui"
 import { Turnstile } from "@modules/seller/components/turnstile"
@@ -11,7 +11,8 @@ import { Turnstile } from "@modules/seller/components/turnstile"
  * of their recent orders (the backend checks it is theirs). Errors show
  * under each field and in a summary at the top; validated on blur and on
  * submit, not on every key. The confirmation shows the reference and the
- * 48-hour / one-month dates; the acknowledgement email follows.
+ * 48-hour / one-month dates and gives a copy of the complaint to keep
+ * (EC-283); the acknowledgement email follows.
  */
 
 export type OrderChoice = { id: string; number: string; meta: string }
@@ -37,6 +38,54 @@ function check(v: GrievanceInput): Errors {
 const dateTimeIn = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })
 const dateIn = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })
 
+function copyRows({ reference, copy: c }: FiledGrievance): [string, string][] {
+  return [
+    ["Reference", reference],
+    ["Sent on", `${dateIn(c.filed_at)}, ${new Date(c.filed_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} (India time)`],
+    ["Name", c.name],
+    ["Email", c.email],
+    ...(c.phone ? [["Mobile", `+91 ${c.phone}`] as [string, string]] : []),
+    ...(c.order_number ? [["Order", c.order_number] as [string, string]] : []),
+  ]
+}
+
+/** The complaint as we recorded it, on screen and as a text file (EC-283). Made in the browser, so there is no address where someone else could open it. */
+function ComplaintCopy({ filed }: { filed: FiledGrievance }) {
+  const rows = copyRows(filed)
+  const download = () => {
+    const text = ["Your complaint to Selected by Mike", "", ...rows.map(([k, v]) => `${k}: ${v}`), "", "Complaint:", filed.copy.description, ""].join("\r\n")
+    // The byte order mark makes older Windows apps read Malayalam and other scripts correctly.
+    const url = URL.createObjectURL(new Blob(["\uFEFF", text], { type: "text/plain;charset=utf-8" }))
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `complaint-${filed.reference}.txt`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  }
+  return (
+    <section aria-labelledby="gr-copy-h" className="flex flex-col gap-3 border-t border-line pt-4" data-testid="grievance-copy">
+      <h3 id="gr-copy-h" className="m-0 text-label uppercase">
+        Your copy
+      </h3>
+      <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1.5 text-body-s">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-ink-muted">{k}</dt>
+            <dd className="m-0 break-words">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="m-0 max-h-[320px] overflow-y-auto whitespace-pre-wrap break-words text-body-s" tabIndex={0} aria-label="Your complaint">
+        {filed.copy.description}
+      </p>
+      <p className="m-0 text-body-s text-ink-muted">Keep this copy. For your privacy we don&apos;t put the complaint in the email.</p>
+      <button type="button" onClick={download} className={`${buttonClasses("outline")} self-start`}>
+        Download my copy
+      </button>
+    </section>
+  )
+}
+
 export function GrievanceForm({ initial, orders, signedIn }: { initial: { name: string; email: string; phone: string; order_id: string }; orders: OrderChoice[]; signedIn: boolean }) {
   const [v, setV] = useState<GrievanceInput>({ ...initial, description: "" })
   const [errors, setErrors] = useState<Errors>({})
@@ -45,7 +94,7 @@ export function GrievanceForm({ initial, orders, signedIn }: { initial: { name: 
   const [reset, setReset] = useState(0)
   const [state, setState] = useState<"idle" | "sending">("idle")
   const [formError, setFormError] = useState<{ message: string; sessionExpired?: boolean } | null>(null)
-  const [done, setDone] = useState<{ id?: string; reference: string; acknowledge_by: string; resolve_by: string } | null>(null)
+  const [done, setDone] = useState<FiledGrievance | null>(null)
   const online = useOnline()
 
   const set = (k: keyof GrievanceInput, value: string) => {
@@ -66,6 +115,7 @@ export function GrievanceForm({ initial, orders, signedIn }: { initial: { name: 
           We&apos;ve emailed an acknowledgement to {v.email.trim()}. Our grievance officer will reply by {dateTimeIn(done.acknowledge_by)} at the latest and resolve it by {dateIn(done.resolve_by)}.
         </p>
         <p className="m-0 text-body text-ink-muted">Quote {done.reference} if you write to us about it.</p>
+        <ComplaintCopy filed={done} />
         <div className="flex flex-wrap gap-3">
           {/* Signed-in shoppers can follow it in My tickets (#93); guests get our replies by email. */}
           {done.id && (

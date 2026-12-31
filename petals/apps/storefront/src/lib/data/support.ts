@@ -11,8 +11,11 @@ import { getMyOrder } from "./my-orders"
 const BASE = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
 
 export type GrievanceInput = { name: string; email: string; phone: string; order_id: string; description: string }
+/** The complaint as recorded, for the person who filed it (EC-283). */
+export type GrievanceCopy = { filed_at: string; name: string; email: string; phone: string | null; order_number: string | null; description: string }
+export type FiledGrievance = { id?: string; reference: string; acknowledge_by: string; resolve_by: string; copy: GrievanceCopy }
 export type GrievanceResult =
-  | { ok: true; id?: string; reference: string; acknowledge_by: string; resolve_by: string }
+  | ({ ok: true } & FiledGrievance)
   | { ok: false; message: string; field?: keyof GrievanceInput; sessionExpired?: boolean }
 
 const FIELD_OF: [RegExp, keyof GrievanceInput][] = [
@@ -65,7 +68,7 @@ export async function sendGrievance(input: GrievanceInput, turnstileToken: strin
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     })
-    const data = (await res.json().catch(() => null)) as { grievance?: { id?: string; reference: string; acknowledge_by: string; resolve_by: string }; message?: string } | null
+    const data = (await res.json().catch(() => null)) as { grievance?: FiledGrievance; message?: string } | null
     if (res.status === 201 && data?.grievance) return { ok: true, ...data.grievance }
     if (res.status === 401) return { ok: false, sessionExpired: true, message: "You've been signed out. Sign in again to link an order, or send it without one." }
     if (res.status === 429) return { ok: false, message: "Too many complaints from here today. Please wait a while, or email our grievance officer." }

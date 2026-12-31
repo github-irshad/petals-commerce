@@ -10,6 +10,16 @@ test("the home page opens and leads to the shop", async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test("lists and search explain their order beside Sort by", async ({ page }) => {
+  for (const path of ["/in/store", "/in/search?q=kurta"]) {
+    await page.goto(path)
+    await expect(page.getByLabel("Sort by")).toBeVisible()
+    await page.getByRole("link", { name: "How products are ordered" }).click()
+    await expect(page.getByRole("heading", { level: 1, name: "How products are ordered" })).toBeVisible()
+    await expect(page.getByText("Sellers can't pay for a higher place.")).toBeVisible()
+  }
+})
+
 test("a product shows a resized photo, its price and its sizes", async ({ page }) => {
   await page.goto("/in/products/sbm-demo-handloom-cotton-kurta")
   await expect(page.getByRole("heading", { level: 1, name: "Handloom cotton kurta" })).toBeVisible()
@@ -19,6 +29,14 @@ test("a product shows a resized photo, its price and its sizes", async ({ page }
 
   await page.getByRole("button", { name: "Add to bag" }).filter({ visible: true }).click()
   await expect(page.getByText("Pick a size first.")).toBeVisible()
+})
+
+test("a product says what a return costs and how to pay", async ({ page }) => {
+  await page.goto("/in/products/sbm-demo-handloom-cotton-kurta")
+  await expect(page.getByText(/^Pay by UPI, card or net banking/)).toBeVisible()
+  await page.locator("summary").filter({ hasText: /^Returns/ }).click()
+  await expect(page.getByTestId("return-costs").getByText("If you change your mind")).toBeVisible()
+  await expect(page.getByRole("link", { name: "Return policy and costs" })).toBeVisible()
 })
 
 test("the bag: add, change quantity, remove", async ({ page }) => {
