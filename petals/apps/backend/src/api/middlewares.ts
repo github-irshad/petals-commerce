@@ -33,7 +33,7 @@ import {
 import { AdminCreateFeeVersion, AdminFeeVersionsQuery } from './admin/v1/fee-versions/validators'
 import { AdminMoneyRulesQuery, AdminPublishMoneyRules } from './admin/v1/money-rules/validators'
 import { CouponMoneySchema } from '../lib/discounts'
-import { couponsStillFitCollection, refusalChargesOnBag, refusalChargesSeen } from './coupon-guard'
+import { bagStillOpen, couponsStillFitCollection, refusalChargesOnBag, refusalChargesSeen } from './coupon-guard'
 import { AdminCreatePolicyVersion, AdminPoliciesQuery } from './admin/v1/policies/validators'
 import { SaveDeclaration } from '../lib/declaration-validator'
 import { SaveCuration } from '../lib/curation'
@@ -784,7 +784,7 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/store/payment-collections/:id/payment-sessions',
-      middlewares: [noManualPaymentSession, codSessionsOnlyThroughCheckout, refusalChargesSeen, couponsStillFitCollection],
+      middlewares: [noManualPaymentSession, bagStillOpen, codSessionsOnlyThroughCheckout, refusalChargesSeen, couponsStillFitCollection],
     },
     {
       method: ['POST'],

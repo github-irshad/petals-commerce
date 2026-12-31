@@ -1,10 +1,10 @@
-import { retrieveCart } from "@lib/data/cart"
+import { finishedBagId, retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
 import { getRefundTerms } from "@lib/data/brand-config"
 import { getBagDelivery } from "@lib/data/delivery"
 import { listCartPaymentMethods } from "@lib/data/payment"
 import OtpSignIn from "@modules/account/components/otp-sign-in"
-import { bagBillingGstin, getCodOption, myCheckoutAddresses } from "@lib/data/checkout"
+import { bagBillingGstin, getCodOption, myCheckoutAddresses, orderOfFinishedBag } from "@lib/data/checkout"
 import { bagItems } from "@lib/util/bag-items"
 import { AddressStep } from "@modules/checkout/sbm/address-step"
 import { BillingSection, type BillingNow } from "@modules/checkout/sbm/billing-section"
@@ -21,10 +21,14 @@ export const metadata: Metadata = {
   robots: { index: false },
 }
 
-/** Checkout (#173–#176). An empty or missing bag goes back to the bag page. */
+/** Checkout (#173–#176). An empty or missing bag goes back to the bag page; one whose order is already placed goes to that order. */
 export default async function Checkout(props: { params: Promise<{ countryCode: string }>; searchParams: Promise<{ step?: string }> }) {
   const [{ countryCode }, { step }] = await Promise.all([props.params, props.searchParams])
   const [cart, customer] = await Promise.all([retrieveCart(), retrieveCustomer()])
+  if (!cart && (await finishedBagId())) {
+    const orderId = await orderOfFinishedBag()
+    redirect(orderId ? `/${countryCode}/order/${orderId}/confirmed` : `/${countryCode}/account/orders`)
+  }
   if (!cart || !bagItems(cart).length) redirect(`/${countryCode}/cart`)
 
   const delivery = await getBagDelivery(cart.id)

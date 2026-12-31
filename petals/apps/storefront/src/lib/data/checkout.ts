@@ -5,6 +5,7 @@ import { revalidateTag } from "next/cache"
 import { sdk } from "@lib/config"
 import { HttpTypes } from "@medusajs/types"
 import { getAuthHeaders, getCacheTag, getCartId, removeCartId } from "./cookies"
+import { finishedBagId } from "./cart"
 import { getBagDelivery } from "./delivery"
 
 /*
@@ -271,7 +272,7 @@ export async function choosePaymentMethod(method: "cod" | "online"): Promise<Che
 export type PaymentStart =
   | { ok: true; kind: "razorpay"; razorpay_order_id: string; key_id: string; amount: number; currency: string }
   | { ok: true; kind: "test" }
-  | { ok: false; message: string }
+  | { ok: false; message: string; placed_order_id?: string }
 
 /**
  * "Pay" (#176): makes sure the bag has a payment session with the chosen
@@ -288,11 +289,16 @@ export async function startPayment(kind: "razorpay" | "test"): Promise<PaymentSt
   try {
     const load = () =>
       sdk.client.fetch<{ cart: HttpTypes.StoreCart }>(`/store/carts/${cartId}`, {
-        query: { fields: "id,total,currency_code,region_id,metadata,*payment_collection,*payment_collection.payment_sessions" },
+        query: { fields: "id,completed_at,total,currency_code,region_id,metadata,*payment_collection,*payment_collection.payment_sessions" },
         headers,
         cache: "no-store",
       })
     let { cart } = await load()
+    // The order was placed without this page (Razorpay's webhook, or another tab): never start a second payment.
+    if ((cart as { completed_at?: unknown }).completed_at) {
+      const placed = await placeMyOrder()
+      return { ok: false, message: "Your order has already been placed. You'll find it under Account → Orders.", ...(placed.ok ? { placed_order_id: placed.order_id } : {}) }
+    }
     // Paying online takes the bag off cash on delivery first, so the COD fee isn't charged (#89).
     if ((cart.metadata as Record<string, unknown> | null | undefined)?.sbm_payment === "cod") {
       const off = await choosePaymentMethod("online")
@@ -332,6 +338,21 @@ export async function startPayment(kind: "razorpay" | "test"): Promise<PaymentSt
     }
     if (/isn't available\. Please pay online/.test(m)) return { ok: false, message: "This payment method isn't available. Please pay online." }
     return { ok: false, message: "We couldn't start the payment. Please try again." }
+  }
+}
+
+/**
+ * The order a finished bag became, for the checkout page. Completing a bag
+ * that already has its order places nothing: it only answers with that order.
+ */
+export async function orderOfFinishedBag(): Promise<string | null> {
+  const cartId = await finishedBagId()
+  if (!cartId) return null
+  try {
+    const r = await sdk.store.cart.complete(cartId, {}, await getAuthHeaders())
+    return r.type === "order" ? r.order.id : null
+  } catch {
+    return null
   }
 }
 
