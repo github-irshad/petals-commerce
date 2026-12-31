@@ -2,6 +2,7 @@ import { metadataFor } from "@lib/util/seo"
 import { getBrandConfig } from "@lib/data/brand-config"
 import { retrieveCustomer } from "@lib/data/customer"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { BusinessDetails } from "@modules/help/business-details"
 import { GrievanceForm } from "@modules/help/grievance-form"
 import { GrievanceOfficer } from "@modules/help/grievance-officer"
 import { orderMeta, recentOrders } from "@modules/help/order-choices"
@@ -51,6 +52,7 @@ export default async function GrievancePage(props: { searchParams: Promise<{ ord
         initial={{ name, email: customer?.email ?? "", phone: "", order_id: preselect }}
       />
       <GrievanceOfficer brand={brand} showFormLink={false} />
+      <BusinessDetails brand={brand} />
     </div>
   )
 }

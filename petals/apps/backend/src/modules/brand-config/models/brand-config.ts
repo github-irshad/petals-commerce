@@ -10,6 +10,11 @@ const BrandConfig = model.define("brand_config", {
   handle: model.text().unique(),
   name: model.text(),
   domain: model.text().nullable(),
+  // Who runs the shop, shown to shoppers (EC-282, E-Commerce Rules 4(2)); null until entered in admin
+  legal_name: model.text().nullable(),
+  head_office_address: model.text().nullable(),
+  // string[], one postal address each; null = no branches
+  branch_addresses: model.json().nullable(),
   // Which storefront theme file to load
   theme_key: model.text(),
   // Default return window; a product can be stricter or not returnable
@@ -34,7 +39,7 @@ const BrandConfig = model.define("brand_config", {
   support_phone: model.text().nullable(),
   // WhatsApp chat number for shoppers (#93), +91 and 10 digits; null hides the WhatsApp link
   support_whatsapp: model.text().nullable(),
-  // { name, email, address }: legally required, shown on the grievance page
+  // { name, email, address, designation?, phone? }: legally required, shown on the grievance page
   grievance_officer: model.json().nullable(),
   // Template ids per event and channel
   notification_templates: model.json().nullable(),

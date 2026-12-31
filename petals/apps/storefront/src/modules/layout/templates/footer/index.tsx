@@ -6,7 +6,8 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 /*
  * Shop footer (board #142, design canvas "Home"): wordmark and promise,
  * link columns, and the contacts the Consumer Protection (E-Commerce) Rules
- * require: customer care and the grievance officer, from brand settings.
+ * require: customer care, the grievance officer and who runs the shop
+ * (EC-282), from brand settings.
  */
 
 type Col = { title: string; links: { label: string; href: string }[] }
@@ -44,6 +45,7 @@ export default async function Footer() {
     },
   ]
   const g = brand?.grievance_officer
+  const business = brand?.legal_name || brand?.head_office_address
   const year = new Date().getFullYear()
 
   return (
@@ -83,8 +85,8 @@ export default async function Footer() {
           ))}
         </div>
 
-        {(brand?.support_email || brand?.support_phone || g) && (
-          <div className="grid gap-6 border-t border-line pt-6 text-[12px] leading-[18px] text-ink-muted sm:grid-cols-2">
+        {(brand?.support_email || brand?.support_phone || g || business) && (
+          <div className="grid gap-6 border-t border-line pt-6 text-[12px] leading-[18px] text-ink-muted sm:grid-cols-2 lg:grid-cols-3">
             {(brand?.support_email || brand?.support_phone) && (
               <div>
                 <p className="mb-1 text-label uppercase text-ink">
@@ -113,14 +115,33 @@ export default async function Footer() {
                 <p className="mb-1 text-label uppercase text-ink">
                   Grievance officer
                 </p>
-                <p>{g.name}</p>
+                <p>{[g.name, g.designation].filter(Boolean).join(", ")}</p>
                 <a
                   href={`mailto:${g.email}`}
                   className="block py-1 underline-offset-2 hover:underline"
                 >
                   {g.email}
                 </a>
+                {g.phone && (
+                  <a href={`tel:${g.phone.replace(/[^\d+]/g, "")}`} className="block py-1 underline-offset-2 hover:underline">
+                    {g.phone}
+                  </a>
+                )}
                 <p>{g.address}</p>
+              </div>
+            )}
+            {business && (
+              <div>
+                <p className="mb-1 text-label uppercase text-ink">
+                  Who runs this shop
+                </p>
+                {brand?.legal_name && <p>{brand.legal_name}</p>}
+                {brand?.head_office_address && <p className="whitespace-pre-line">{brand.head_office_address}</p>}
+                {!!brand?.branch_addresses?.length && (
+                  <LocalizedClientLink href="/contact" className="block py-1 underline-offset-2 hover:underline">
+                    Branch addresses
+                  </LocalizedClientLink>
+                )}
               </div>
             )}
           </div>

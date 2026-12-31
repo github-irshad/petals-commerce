@@ -7,6 +7,9 @@ export const PUBLIC_BRAND_CONFIG_FIELDS = [
   "handle",
   "name",
   "domain",
+  "legal_name",
+  "head_office_address",
+  "branch_addresses",
   "theme_key",
   "return_window_days",
   "cod_enabled",
@@ -23,6 +26,9 @@ export type BrandConfigRecord = {
   handle: string
   name: string
   domain: string | null
+  legal_name?: string | null
+  head_office_address?: string | null
+  branch_addresses?: string[] | null
   theme_key: string
   return_window_days: number
   return_rules: Record<string, unknown> | null
