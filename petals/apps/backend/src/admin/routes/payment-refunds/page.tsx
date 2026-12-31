@@ -19,7 +19,7 @@ const PaymentRefundsPage = () => {
       <div className="flex flex-col gap-y-1 px-6 py-4">
         <Heading level="h1">Payment refunds</Heading>
         <Text size="small" className="text-ui-fg-subtle">
-          Payments the shopper made that ended up with no order (for example, the bag changed after paying). The payment check refunds each one in full, once. A failed refund is tried again up to 5 times; after that, refund it from the payment provider's dashboard.
+          Payments the shopper made that ended up with no order (for example, the bag changed after paying). The payment check refunds each one in full, once. A refund is On the way until the provider has paid it. A failed refund is tried again up to 5 times; after that, refund it from the payment provider's dashboard.
         </Text>
       </div>
       <div className="px-6 py-4">

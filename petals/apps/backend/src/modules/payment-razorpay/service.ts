@@ -24,6 +24,8 @@ import type {
   WebhookActionResult,
 } from "@medusajs/framework/types"
 import { deploymentTag, RazorpayClient, toPaise, toRupees, validWebhookSignature, type RazorpayPayment } from "./client"
+import { REFUND_FAILED_AT_PROVIDER } from "../../lib/refund-status"
+import { toProviderRefund } from "./refunds"
 
 export type RazorpayOptions = { key_id?: string; key_secret?: string; webhook_secret?: string }
 
@@ -151,14 +153,18 @@ class RazorpayProviderService extends AbstractPaymentProvider<RazorpayOptions> {
     // Razorpay has no idempotency header for refunds: Medusa's idempotency key (our package_refund id
     // for package refunds) goes in as the receipt, and a refund already made with that receipt (a retry
     // after a timeout or a lost answer) is treated as done instead of being sent again (#44).
+    // The answer keeps Razorpay's status: accepted isn't paid yet (EC-297, src/lib/order-care/refunds.ts).
     const receipt = String(input.context?.idempotency_key ?? "").slice(0, 40) || undefined
     if (receipt) {
       const { items } = await this.client_.listRefunds(data.razorpay_payment_id)
-      const done = (items ?? []).find((r) => r.receipt === receipt && r.status !== "failed")
-      if (done) return { data: { ...data, last_refund_id: done.id } }
+      const made = (items ?? []).filter((r) => r.receipt === receipt)
+      const done = made.find((r) => r.status !== "failed")
+      if (done) return { data: { ...data, last_refund: toProviderRefund(done) } }
+      // Razorpay never takes a receipt twice: the caller has to come back with a new key.
+      if (made.length) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, REFUND_FAILED_AT_PROVIDER)
     }
     const refund = await this.client_.refundPayment(data.razorpay_payment_id, toPaise(num(input.amount)), { session_id: String(data.session_id ?? ""), ...(receipt ? { refund_key: receipt } : {}) }, receipt)
-    return { data: { ...data, last_refund_id: refund.id } }
+    return { data: { ...data, last_refund: { ...toProviderRefund(refund), receipt: receipt ?? null } } }
   }
 
   async cancelPayment(input: CancelPaymentInput): Promise<CancelPaymentOutput> {

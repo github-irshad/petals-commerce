@@ -18,7 +18,7 @@ export type OrphanRefund = {
   created_at: string
   updated_at: string
 }
-export const REFUND_STATUS: Record<RefundStatus, string> = { pending: "Refunding", refunded: "Refunded", failed: "Refund failed" }
+export const REFUND_STATUS: Record<RefundStatus, string> = { pending: "On the way", refunded: "Refunded", failed: "Refund failed" }
 export const REFUND_PAGE_SIZE = 20
 
 export const useOrphanRefunds = (status: RefundStatus | "all", offset: number) =>

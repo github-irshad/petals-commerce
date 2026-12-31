@@ -244,9 +244,14 @@ stateDiagram-v2
 | Status | Meaning |
 |---|---|
 | `pending` | Triggered by a cancellation, RTO, lost package or accepted return |
-| `processing` | Sent to the payment provider |
-| `refunded` | Provider confirmed |
-| `failed` | Provider rejected; ops retries or pays out manually, shopper is told |
+| `processing` | Sent to the payment provider. Once it has accepted the refund (`provider_refund_id` set) it is on the way, which can take days |
+| `refunded` | The provider says the refund is processed: accepted alone is never shown as refunded |
+| `failed` | Provider rejected it, or accepted it and failed it later; retried up to 5 times, then ops retries or pays out manually |
+
+Allowed moves: `pending` → `processing` → `refunded` or `failed`; `failed` → `processing` (retry); `refunded` → `failed` only when the provider itself says that refund failed.
+
+- **On the way until paid (EC-297):** the provider's signed messages `refund.processed` and `refund.failed` (subscriber `payment-refund-webhook`) name the refund, and the provider is then asked how it stands, so a forged, repeated or late message changes nothing. In case a message is lost, `retry-package-refunds` asks about refunds still on the way: every hour on the first day, then every 6 hours, at most 20 a run. A return is completed only when its refund is paid.
+- **A refund that fails after it was accepted** goes back to `failed` and shows in admin. Medusa's refund record and the order's refund transaction are taken off, so the money counts as unrefunded again, and the retry uses a new key (`rounds`), because a provider never takes the same one twice. Refunds of payments without an order (§5) follow the same rules, where `pending` with a `provider_refund_id` means on the way.
 
 - **Paid packages that never arrive (#268):** when a package is lost, damaged on the way or back with the seller, one refund is made (`package_refund` kind `undelivered`, one per shipment). The last failed attempt picks the rule in §4.1: refused at the door → the shopper pays the courier and the payment charge; not home, unreachable, wrong address or rescheduled → the delivery charge is kept; anything else, lost or damaged → everything they paid, delivery included. Cash on delivery: nothing was paid, nothing is refunded. The shopper sees the refund and its sum on the order. `retry-package-refunds` also picks up a refund that was missed.
 - **Online payments** are refunded to the original method. **COD** refunds need the shopper's UPI ID or bank account, collected on the return screen and checked before paying.

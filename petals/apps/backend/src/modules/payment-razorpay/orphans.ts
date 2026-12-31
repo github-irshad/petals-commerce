@@ -1,5 +1,6 @@
 import type { PaymentWithoutOrderSource, ProviderPayment } from "../../lib/payment-orphans"
 import { deploymentTag, RazorpayClient } from "./client"
+import { razorpayRefundSource, toProviderRefund } from "./refunds"
 
 const PAGE = 100 // Razorpay's largest page
 const MAX_PAGES = 30
@@ -41,9 +42,10 @@ export function razorpayPaymentSource(env: NodeJS.ProcessEnv = process.env): Pay
     },
     paymentIdOf: (data) => (typeof data?.razorpay_payment_id === "string" ? data.razorpay_payment_id : undefined),
     orderIdOf: (data) => (typeof data?.razorpay_order_id === "string" ? data.razorpay_order_id : undefined),
+    findRefund: (paymentId, receipt) => razorpayRefundSource(env)!.find(paymentId, receipt),
     async refund(paymentId, amount, notes, receipt) {
       const refund = await client.refundPayment(paymentId, amount, notes, receipt)
-      return { id: refund.id }
+      return toProviderRefund(refund)
     },
   }
 }
