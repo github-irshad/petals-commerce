@@ -143,7 +143,7 @@ Sprint numbers follow the board's build order: Sprint 1 → Seller S1 → Seller
 
 ### 3.1 `brand-config` (board #26) ✅ built
 
-Module `brand_config` in `src/modules/brand-config`. Read it with `getBrandConfigForSalesChannels()` (`src/lib/brand-config.ts`); shoppers get the public fields from `GET /store/v1/brand-config`, admins edit through `GET/POST /admin/v1/brand-configs[/:id]` (Zod whitelist, `updateBrandConfigWorkflow` with compensation). Admin screen (board #194): **Settings → Brands** (`src/admin/routes/settings/brands`) edits name, domain, legal details (EC-282), return window, cash on delivery, support contacts and the grievance officer with inline validation, and warns while a legally required detail is empty or still a placeholder (`src/lib/brand-legal.ts`); return and shipping rule JSON stays API-only until their own screens.
+Module `brand_config` in `src/modules/brand-config`. Read it with `getBrandConfigForSalesChannels()` (`src/lib/brand-config.ts`); shoppers get the public fields from `GET /store/v1/brand-config`, admins edit through `GET/POST /admin/v1/brand-configs[/:id]` (Zod whitelist, `updateBrandConfigWorkflow` with compensation; a JSON column is replaced as a whole, so a key left out is removed, EC-306). Admin screen (board #194): **Settings → Brands** (`src/admin/routes/settings/brands`) edits name, domain, legal details (EC-282), return window, cash on delivery, support contacts and the grievance officer with inline validation, and warns while a legally required detail is empty or still a placeholder (`src/lib/brand-legal.ts`); return and shipping rule JSON stays API-only until their own screens.
 
 One record per brand. A brand = sales channel + publishable key + this record + a storefront theme.
 
