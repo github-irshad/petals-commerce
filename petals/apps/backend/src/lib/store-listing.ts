@@ -60,6 +60,11 @@ export type ProductCard = {
 
 const like = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
+/**
+ * Shoppers are told what decides this order, most important reason first
+ * (E-Commerce Rules 5(3)(f), EC-284). When you change it, change the page too:
+ * storefront/src/app/[countryCode]/(main)/how-products-are-ordered/page.tsx.
+ */
 const ORDER: Record<StoreListingQueryType["sort"], string> = {
   featured: "v.is_mikes_pick desc, v.created_at desc, v.id",
   newest: "v.created_at desc, v.id",
