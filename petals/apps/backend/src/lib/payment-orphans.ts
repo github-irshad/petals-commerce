@@ -51,6 +51,8 @@ export type PaymentWithoutOrderSource = {
   providerId: string
   /** Captured payments created in [from, to]. `complete` is false when there were more than one run reads. */
   listCaptured(from: Date, to: Date): Promise<{ payments: ProviderPayment[]; complete: boolean }>
+  /** Provider orders with a payment that went through (captured or authorised) created in [from, to], from one list. */
+  listPaidOrders(from: Date, to: Date): Promise<{ orderIds: Set<string>; complete: boolean }>
   /** Our payment session the provider order was made for, or null if it isn't one of ours. */
   sessionOf(providerOrderId: string): Promise<string | null>
   /** The provider payment id kept on a Medusa payment's data. */

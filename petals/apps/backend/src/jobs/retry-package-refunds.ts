@@ -6,7 +6,8 @@ import { settleRefusals } from "../lib/order-care/refusals"
 import { refundMissedUndelivered } from "../lib/order-care/undelivered"
 
 /**
- * Every 15 minutes (#44, #45): package refunds that failed (fewer than 5
+ * Every 15 minutes (#44, #45), at other minutes than the jobs that also ask
+ * Razorpay (EC-298): package refunds that failed (fewer than 5
  * attempts) or whose run died are sent again with the same idempotency key
  * (a new one only when the provider failed the last refund), so money never
  * moves twice. After 5 failures a person refunds it (admin
@@ -36,4 +37,4 @@ export default async function retryPackageRefundsJob(container: MedusaContainer)
   }
 }
 
-export const config = { name: "retry-package-refunds", schedule: "*/15 * * * *" }
+export const config = { name: "retry-package-refunds", schedule: "8,23,38,53 * * * *" }
