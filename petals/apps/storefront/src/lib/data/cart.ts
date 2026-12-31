@@ -5,6 +5,7 @@ import { couponMessage } from "@lib/util/coupon-message"
 import medusaError from "@lib/util/medusa-error"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
+import { cache } from "react"
 import {
   getAuthHeaders,
   getCacheOptions,
@@ -17,7 +18,27 @@ import { getLocale } from "./locale-actions"
 import { transferCart } from "./customer"
 
 /**
+ * True when the bag's order has already been placed. Razorpay's webhook or the
+ * payment check can place it without this browser, so nothing here cleared the
+ * cached bag or its cookie: always asked fresh, once per page.
+ */
+const bagFinished = cache(async (id: string): Promise<boolean> => {
+  const headers = await getAuthHeaders()
+  return sdk.client
+    .fetch<{ cart: { completed_at?: string | null } }>(`/store/carts/${encodeURIComponent(id)}`, { query: { fields: "id,completed_at" }, headers, cache: "no-store" })
+    .then(({ cart }) => !!cart.completed_at)
+    .catch(() => false) // Can't tell: keep the bag rather than lose it.
+})
+
+/** The visitor's bag if its order has already been placed (checkout sends them to that order). */
+export async function finishedBagId(): Promise<string | null> {
+  const id = await getCartId()
+  return id && (await bagFinished(id)) ? id : null
+}
+
+/**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
+ * A bag whose order has been placed counts as no bag, so the next Add to bag starts a new one.
  * @param cartId - optional - The ID of the cart to retrieve.
  * @returns The cart object if found, or null if not found.
  */
@@ -38,18 +59,22 @@ export async function retrieveCart(cartId?: string, fields?: string) {
     ...(await getCacheOptions("carts")),
   }
 
-  return await sdk.client
-    .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${id}`, {
-      method: "GET",
-      query: {
-        fields,
-      },
-      headers,
-      next,
-      cache: "force-cache",
-    })
-    .then(({ cart }: { cart: HttpTypes.StoreCart }) => cart)
-    .catch(() => null)
+  const [finished, cart] = await Promise.all([
+    bagFinished(id),
+    sdk.client
+      .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${id}`, {
+        method: "GET",
+        query: {
+          fields,
+        },
+        headers,
+        next,
+        cache: "force-cache",
+      })
+      .then(({ cart }: { cart: HttpTypes.StoreCart }) => cart)
+      .catch(() => null),
+  ])
+  return finished ? null : cart
 }
 
 export async function getOrSetCart(countryCode: string) {

@@ -139,6 +139,18 @@ medusaIntegrationTestRunner({
       await new Promise((r) => setTimeout(r, 1500))
       const { data: links } = await query.graph({ entity: "order_cart", fields: ["order_id"], filters: { cart_id: cartId } })
       expect(links).toHaveLength(1)
+
+      // The shopper's browser still holds that bag (EC-304): it can't start another payment or take items, and completing it only answers with its order.
+      const { data: bag } = await api.get(`/store/carts/${cartId}?fields=id,completed_at,payment_collection.id`, store)
+      expect(bag.cart.completed_at).toBeTruthy()
+      const made = rzp.orders.size
+      const again = await api.post(`/store/payment-collections/${bag.cart.payment_collection.id}/payment-sessions`, { provider_id: RAZORPAY_PROVIDER_ID }, store).catch(fail)
+      expect(again.status).toBe(400)
+      expect(again.data.message).toBe("Your order has already been placed.")
+      expect(rzp.orders.size).toBe(made)
+      expect((await api.post(`/store/carts/${cartId}/line-items`, { variant_id: variantId, quantity: 1 }, store).catch(fail)).status).toBe(400)
+      const done = await api.post(`/store/carts/${cartId}/complete`, {}, store)
+      expect(done.data).toMatchObject({ type: "order", order: { id: placed } })
     })
   },
 })

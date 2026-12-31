@@ -133,5 +133,42 @@ medusaIntegrationTestRunner({
       // An abandoned or failed checkout never held stock: only the placed order reserved it.
       expect(await getContainer().resolve(Modules.INVENTORY).listReservationItems({})).toHaveLength(1)
     })
+
+    it("gets through when Razorpay says we ask too often (EC-298)", async () => {
+      rzp.tooMany = 2
+      const { cartId, orderId } = await checkout()
+      expect(rzp.calls).toEqual(["POST /orders", "POST /orders", "POST /orders"])
+      pay(orderId, "captured")
+      rzp.tooMany = 1
+      expect((await api.post(`/store/carts/${cartId}/complete`, {}, store)).data.type).toBe("order")
+      const [payment] = await getContainer().resolve(Modules.PAYMENT).listPayments({})
+      rzp.tooMany = 1
+      await getContainer().resolve(Modules.PAYMENT).refundPayment({ payment_id: payment.id, amount: 100, idempotency_key: "prfd_test" })
+      expect(rzp.refunds).toEqual([10000])
+    })
+
+    it("finds the one paid bag behind hundreds of unpaid ones with a handful of requests, and none for the unpaid (EC-298)", async () => {
+      const { cartId, session, orderId } = await checkout()
+      // 600 older sessions nobody paid, more than one page.
+      const db = getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
+      await db.raw(
+        `insert into payment_collection (id, currency_code, amount, raw_amount, status) select 'pay_col_old' || n, currency_code, amount, raw_amount, status from payment_collection, generate_series(1, 600) n where id = ?`,
+        [session.payment_collection_id]
+      )
+      await db.raw(
+        `insert into payment_session (id, currency_code, amount, raw_amount, provider_id, data, context, status, payment_collection_id, created_at, updated_at)
+         select 'payses_old' || n, currency_code, amount, raw_amount, provider_id, jsonb_build_object('razorpay_order_id', 'order_old' || n), context, status, 'pay_col_old' || n, now() - interval '2 hours', now() - interval '2 hours'
+         from payment_session, generate_series(1, 600) n where id = ?`,
+        [session.id]
+      )
+      rzp.calls = []
+      // Nothing paid: one request, whatever the number of bags.
+      expect(await reconcileRazorpayCarts(getContainer(), { quietMinutes: 0 })).toEqual({ placed: 0, refunded: 0 })
+      expect(rzp.calls).toHaveLength(1)
+      pay(orderId, "captured")
+      expect(await reconcileRazorpayCarts(getContainer(), { quietMinutes: 0, paymentHours: 2 })).toEqual({ placed: 1, refunded: 0 })
+      expect(await ordersFor(cartId)).toHaveLength(1)
+      expect(rzp.calls.length).toBeLessThan(8)
+    })
   },
 })

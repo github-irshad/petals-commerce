@@ -13318,7 +13318,7 @@
         ],
         "summary": "List package refunds (#44, #45)",
         "operationId": "adminListPackageRefunds",
-        "description": "Newest first. Failed online refunds are retried every 15 minutes (job retry-package-refunds), up to 5 times, with the same idempotency key (the row id, sent to Razorpay as the receipt and checked before any resend).",
+        "description": "Newest first. Failed online refunds are retried every 15 minutes (job retry-package-refunds), up to 5 times, with the same idempotency key (from the row id, sent to Razorpay as the receipt and checked before any resend; a new one only after Razorpay failed the last refund). `processing` lasts until Razorpay says the refund is paid, which can take days.",
         "security": [
           {
             "adminBearer": []

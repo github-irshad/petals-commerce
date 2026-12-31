@@ -48,8 +48,8 @@ export async function signInWithCode(page: Page, phone: string, fullName: string
 
 export type Address = { first: string; phone: string; line1: string; city: string; pin: string; state: string }
 
-/** From the bag to a placed cash on delivery order. */
-export async function placeCodOrder(page: Page, phone: string, fullName: string, address: Address) {
+/** From the bag to the payment step with cash on delivery chosen: only "Place order" is left. */
+export async function readyToPlaceCodOrder(page: Page, phone: string, fullName: string, address: Address) {
   await page.goto("/in/checkout")
   await signInWithCode(page, phone, fullName)
 
@@ -68,6 +68,12 @@ export async function placeCodOrder(page: Page, phone: string, fullName: string,
   const pay = page.getByTestId("pay-button").filter({ visible: true })
   await expect(pay).toHaveText(/Place order/)
   await expect(pay).toBeEnabled()
+  return pay
+}
+
+/** From the bag to a placed cash on delivery order. */
+export async function placeCodOrder(page: Page, phone: string, fullName: string, address: Address) {
+  const pay = await readyToPlaceCodOrder(page, phone, fullName, address)
   await pay.click()
   await page.waitForURL(/\/order\/[^/]+\/confirmed/, { timeout: 30_000 })
 }

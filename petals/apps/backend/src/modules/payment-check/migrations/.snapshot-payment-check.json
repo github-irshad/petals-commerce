@@ -186,6 +186,38 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "provider_checked_at": {
+          "name": "provider_checked_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "rounds": {
+          "name": "rounds",
+          "type": "integer",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "0",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
         "error": {
           "name": "error",
           "type": "text",
@@ -296,6 +328,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_orphan_payment_refund_status_created_at\" ON \"orphan_payment_refund\" (\"status\", \"created_at\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_orphan_payment_refund_provider_refund_id",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_orphan_payment_refund_provider_refund_id\" ON \"orphan_payment_refund\" (\"provider_refund_id\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "orphan_payment_refund_pkey",

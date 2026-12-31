@@ -4,6 +4,7 @@ import { z } from "@medusajs/framework/zod"
 import { announceRefund } from "./audit/context"
 import { PAYMENT_CHECK_MODULE } from "../modules/payment-check"
 import type PaymentCheckModuleService from "../modules/payment-check/service"
+import { dueForCheck, MAX_CHECKS, REFUND_FAILED_AT_PROVIDER, refundKey, rowOfKey, type ProviderRefund, type RefundStatusSource } from "./refund-status"
 
 /*
  * Paid, but the payment has no order (#208, lifecycles §5). The 5-minute
@@ -26,7 +27,10 @@ import type PaymentCheckModuleService from "../modules/payment-check/service"
  *
  * Never twice: a row in `orphan_payment_refund` (unique per provider
  * payment) is written before the refund is asked for, the refund carries
- * that row's id as its receipt, and only what is still unrefunded is sent.
+ * that row's key (refund-status.ts) as its receipt, and only what is still
+ * unrefunded is sent. A refund the provider accepted but hasn't paid yet
+ * stays "pending" (on the way) until its message or the slow check says so
+ * (EC-297); one that then fails is sent again with a new key.
  */
 
 /** GET /admin/v1/payment-checks/refunds query. */
@@ -47,23 +51,28 @@ export type PaymentWithoutOrderSource = {
   providerId: string
   /** Captured payments created in [from, to]. `complete` is false when there were more than one run reads. */
   listCaptured(from: Date, to: Date): Promise<{ payments: ProviderPayment[]; complete: boolean }>
+  /** Provider orders with a payment that went through (captured or authorised) created in [from, to], from one list. */
+  listPaidOrders(from: Date, to: Date): Promise<{ orderIds: Set<string>; complete: boolean }>
   /** Our payment session the provider order was made for, or null if it isn't one of ours. */
   sessionOf(providerOrderId: string): Promise<string | null>
   /** The provider payment id kept on a Medusa payment's data. */
   paymentIdOf(data: Record<string, unknown> | null | undefined): string | undefined
   /** The provider order id kept on a payment session's data. */
   orderIdOf(data: Record<string, unknown> | null | undefined): string | undefined
-  refund(paymentId: string, amount: number, notes: Record<string, string>, receipt: string): Promise<{ id: string }>
+  refund(paymentId: string, amount: number, notes: Record<string, string>, receipt: string): Promise<ProviderRefund>
+  /** The refund made with this receipt on the payment, if there is one. */
+  findRefund(paymentId: string, receipt: string): Promise<ProviderRefund | null>
 }
 
 type Options = { quietMinutes?: number; lookbackDays?: number; now?: Date; maxAttempts?: number; maxRefundsPerRun?: number }
-export type OrphanResult = { refunded: number; failed: number; deferred: number }
+/** `sent`: accepted by the provider, not paid out yet. */
+export type OrphanResult = { refunded: number; failed: number; deferred: number; sent?: number }
 
 const PAGE = 500
 /** A "pending" row younger than this belongs to a run that may still be going. */
 const IN_FLIGHT_MS = 15 * 60_000
 
-type Row = { id: string; status: "pending" | "refunded" | "failed"; attempts: number; updated_at: string | Date }
+type Row = { id: string; status: "pending" | "refunded" | "failed"; attempts: number; rounds: number; provider_payment_id: string; provider_refund_id: string | null; amount: number; currency: string; updated_at: string | Date }
 
 export async function refundPaymentsWithoutOrder(container: MedusaContainer, source: PaymentWithoutOrderSource, { quietMinutes = 30, lookbackDays = 3, now = new Date(), maxAttempts = 5, maxRefundsPerRun = 20 }: Options = {}): Promise<OrphanResult> {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
@@ -113,7 +122,7 @@ export async function refundPaymentsWithoutOrder(container: MedusaContainer, sou
       continue
     }
     if (!sessionId) continue // not made by this shop's checkout
-    if (result.refunded + result.failed >= maxRefundsPerRun) {
+    if (result.refunded + result.failed + (result.sent ?? 0) >= maxRefundsPerRun) {
       logger.error(`Payment check (${source.provider}): more than ${maxRefundsPerRun} payments to refund in one run; stopped. Check the Payment refunds page.`)
       break
     }
@@ -124,7 +133,7 @@ export async function refundPaymentsWithoutOrder(container: MedusaContainer, sou
     const cartId = first ? (((await query.graph({ entity: "cart_payment_collection", fields: ["cart_id"], filters: { payment_collection_id: first.payment_collection_id } })).data[0] as { cart_id?: string } | undefined)?.cart_id ?? null) : null
 
     // Decide and refund under the bag's lock (the one Medusa's cart completion takes), from a fresh read.
-    const decideAndRefund = async (): Promise<{ outcome: "refunded" | "failed" | "skipped" | "deferred"; reason?: string }> => {
+    const decideAndRefund = async (): Promise<{ outcome: "refunded" | "sent" | "failed" | "skipped" | "deferred"; reason?: string }> => {
       const session = await sessionRow(query, sid)
       const collectionNow = collection ?? session?.payment_collection_id
       const [pays, ordered] = collectionNow ? await Promise.all([paymentsOn(query, collectionNow, source.providerId), orderLinked(query, collectionNow)]) : [[], false]
@@ -160,20 +169,23 @@ export async function refundPaymentsWithoutOrder(container: MedusaContainer, sou
     }
     if (outcome === "refunded") {
       result.refunded++
-      const currency = String(p.currency ?? "inr").toLowerCase()
-      await announceRefund(container, { key: `${source.provider}:${p.id}`, entity_type: "provider_payment", entity_id: p.id, after: { amount: (p.amount - p.refunded) / 100, currency_code: currency, provider: source.provider, for: "payment without an order" } })
+      await announceOrphanRefund(container, source.provider, { provider_payment_id: p.id, amount: p.amount - p.refunded, currency: p.currency })
     }
+    if (outcome === "sent") result.sent = (result.sent ?? 0) + 1
     if (outcome === "failed") {
       result.failed++
     }
     if (outcome !== "skipped") {
       const msg = `Payment check (${source.provider}): payment ${p.id} (₹${((p.amount - p.refunded) / 100).toFixed(2)}) had no order. ${reason} Refund ${outcome}.`
-      if (outcome === "refunded") logger.warn(msg)
+      if (outcome === "refunded" || outcome === "sent") logger.warn(msg)
       else logger.error(msg)
     }
   }
   return result
 }
+
+const announceOrphanRefund = (container: MedusaContainer, provider: string, row: Pick<Row, "provider_payment_id" | "amount" | "currency">) =>
+  announceRefund(container, { key: `${provider}:${row.provider_payment_id}`, entity_type: "provider_payment", entity_id: row.provider_payment_id, after: { amount: Number(row.amount) / 100, currency_code: String(row.currency ?? "inr").toLowerCase(), provider, for: "payment without an order" } })
 
 type SessionRow = { data?: Record<string, unknown> | null; payment_collection_id: string; deleted_at?: unknown }
 
@@ -198,7 +210,7 @@ async function refundOnce(
   source: PaymentWithoutOrderSource,
   p: ProviderPayment,
   ctx: { sessionId: string; cartId: string | null; reason: string; maxAttempts: number; now: Date }
-): Promise<"refunded" | "failed" | "skipped"> {
+): Promise<"refunded" | "sent" | "failed" | "skipped"> {
   const amount = p.amount - p.refunded
   let row: Row
   try {
@@ -218,17 +230,90 @@ async function refundOnce(
     // Already known (unique per provider payment): retry only a failed one, or one whose run died.
     const [existing] = (await checks.listOrphanPaymentRefunds({ provider: source.provider, provider_payment_id: p.id }, { take: 1 })) as unknown as Row[]
     if (!existing || existing.status === "refunded" || existing.attempts >= ctx.maxAttempts) return "skipped"
+    if (existing.status === "pending" && existing.provider_refund_id) return "skipped" // on its way
     if (existing.status === "pending" && ctx.now.getTime() - new Date(existing.updated_at).getTime() < IN_FLIGHT_MS) return "skipped"
     row = existing
   }
-  const attempts = row.attempts + 1
-  await checks.updateOrphanPaymentRefunds({ id: row.id, status: "pending", attempts, amount })
+  return send(checks, source, row, amount)
+}
+
+/** Sends a row's refund. Never throws: a failure is kept on the row for the next run. */
+async function send(checks: PaymentCheckModuleService, source: PaymentWithoutOrderSource, row: Row, amount: number): Promise<"refunded" | "sent" | "failed"> {
+  let rounds = row.rounds
+  await checks.updateOrphanPaymentRefunds({ id: row.id, status: "pending", attempts: row.attempts + 1, amount })
   try {
-    const refund = await source.refund(p.id, amount, { reason: "payment_without_order", check_id: row.id }, row.id)
-    await checks.updateOrphanPaymentRefunds({ id: row.id, status: "refunded", provider_refund_id: refund.id, error: null })
-    return "refunded"
+    // A retry: the last try may have gone through with its answer lost.
+    let refund = row.attempts > 0 ? await source.findRefund(row.provider_payment_id, refundKey(row.id, rounds)) : null
+    if (refund?.status === "failed") {
+      rounds++
+      refund = null
+    }
+    refund ??= await source.refund(row.provider_payment_id, amount, { reason: "payment_without_order", check_id: row.id }, refundKey(row.id, rounds))
+    const paid = refund.status === "processed"
+    await checks.updateOrphanPaymentRefunds({ id: row.id, status: paid ? "refunded" : "pending", rounds, provider_refund_id: refund.id, provider_checked_at: refund.status === "failed" ? null : new Date(), error: null })
+    return paid ? "refunded" : "sent"
   } catch (e) {
-    await checks.updateOrphanPaymentRefunds({ id: row.id, status: "failed", error: String((e as Error).message ?? e).slice(0, 500) })
+    await checks.updateOrphanPaymentRefunds({ id: row.id, status: "failed", rounds, error: String((e as Error).message ?? e).slice(0, 500) })
     return "failed"
   }
+}
+
+/** The provider's word on one refund (EC-297). Can be repeated; changes only the refund the row is waiting for. */
+async function settle(container: MedusaContainer, provider: string, rowId: string, refund: ProviderRefund): Promise<Row["status"] | null> {
+  const checks: PaymentCheckModuleService = container.resolve(PAYMENT_CHECK_MODULE)
+  return container.resolve(Modules.LOCKING).execute(`orphan-refund:${rowId}`, async () => {
+    const [row] = (await checks.listOrphanPaymentRefunds({ id: rowId }, { take: 1 })) as unknown as Row[]
+    if (!row || row.provider_refund_id !== refund.id || row.status === "failed") return row?.status ?? null
+    if (refund.status === "pending") {
+      await checks.updateOrphanPaymentRefunds({ id: row.id, provider_checked_at: new Date() })
+      return row.status
+    }
+    if (refund.status === "processed") {
+      if (row.status === "refunded") return row.status
+      await checks.updateOrphanPaymentRefunds({ id: row.id, status: "refunded", error: null })
+      await announceOrphanRefund(container, provider, row)
+      return "refunded"
+    }
+    await checks.updateOrphanPaymentRefunds({ id: row.id, status: "failed", rounds: row.rounds + 1, provider_refund_id: null, provider_checked_at: null, error: REFUND_FAILED_AT_PROVIDER })
+    container.resolve(ContainerRegistrationKeys.LOGGER).error(`Payment check (${provider}): refund ${refund.id} of payment ${row.provider_payment_id} was accepted, then failed.`)
+    return "failed"
+  }, { timeout: 30 })
+}
+
+/** From the provider's message. False when the refund isn't one of these. */
+export async function settleOrphanFromProvider(container: MedusaContainer, source: RefundStatusSource, named: ProviderRefund): Promise<boolean> {
+  const checks: PaymentCheckModuleService = container.resolve(PAYMENT_CHECK_MODULE)
+  const id = named.receipt ? rowOfKey(named.receipt) : null
+  const [row] = await checks.listOrphanPaymentRefunds({ provider: source.provider, $or: [{ provider_refund_id: named.id }, ...(id ? [{ id }] : [])] } as never, { select: ["id"], take: 1 })
+  if (!row) return false
+  await settle(container, source.provider, row.id, await source.get(named.id))
+  return true
+}
+
+/**
+ * Job: asks about refunds still on the way, in case the provider's message
+ * was lost, and sends again the ones that failed after they were accepted.
+ * Those can fail days later, when the main check no longer looks at the
+ * payment.
+ */
+export async function checkOrphanRefunds(container: MedusaContainer, source: PaymentWithoutOrderSource, status: RefundStatusSource, { now = new Date(), maxAttempts = 5 } = {}) {
+  const checks: PaymentCheckModuleService = container.resolve(PAYMENT_CHECK_MODULE)
+  const out = { refunded: 0, failed: 0, sent: 0 }
+  const waiting = (await checks.listOrphanPaymentRefunds({ provider: source.provider, status: "pending", ...dueForCheck(now) } as never, { order: { provider_checked_at: "ASC" }, take: MAX_CHECKS } as never)) as unknown as Row[]
+  for (const r of waiting) {
+    try {
+      const now = await settle(container, source.provider, r.id, await status.get(r.provider_refund_id!))
+      if (now === "refunded" || now === "failed") out[now]++
+    } catch (e) {
+      container.resolve(ContainerRegistrationKeys.LOGGER).error(`Payment check (${source.provider}): couldn't ask about refund ${r.provider_refund_id}: ${(e as Error).message}`)
+      break // The provider is down or busy: the next run goes on.
+    }
+  }
+  const again = (await checks.listOrphanPaymentRefunds({ provider: source.provider, status: "failed", rounds: { $gt: 0 }, attempts: { $lt: maxAttempts } } as never, { order: { updated_at: "ASC" }, take: MAX_CHECKS } as never)) as unknown as Row[]
+  for (const r of again) {
+    const outcome = await send(checks, source, r, Number(r.amount))
+    if (outcome === "refunded") await announceOrphanRefund(container, source.provider, r)
+    out[outcome]++
+  }
+  return out
 }

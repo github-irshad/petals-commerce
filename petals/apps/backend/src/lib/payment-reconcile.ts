@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { completeCartWorkflow } from "@medusajs/medusa/core-flows"
+import { razorpayPaymentSource } from "../modules/payment-razorpay/orphans"
 import { RAZORPAY_PROVIDER_ID } from "./payment-providers"
 
 /*
@@ -21,25 +22,47 @@ import { RAZORPAY_PROVIDER_ID } from "./payment-providers"
  * `quietMinutes`, so this never races a shopper who is still checking out.
  */
 
-export async function reconcileRazorpayCarts(container: MedusaContainer, { quietMinutes = 15, lookbackDays = 3, now = new Date() } = {}) {
+type Session = { id: string; payment_collection_id: string; created_at: string | Date; data?: Record<string, unknown> | null; payment?: { id: string } | null }
+const PAGE = 500
+
+/**
+ * Which bags were paid comes from one list of the provider's recent payments,
+ * so an abandoned bag costs no request however many there are (EC-298).
+ * `paymentHours` is how far back that list goes: the job reads the last 2
+ * hours each time and the whole look-back once an hour.
+ */
+export async function reconcileRazorpayCarts(container: MedusaContainer, { quietMinutes = 15, lookbackDays = 3, paymentHours = lookbackDays * 24, now = new Date() } = {}) {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const payments = container.resolve(Modules.PAYMENT)
+  const source = razorpayPaymentSource()
+  if (!source) return { placed: 0, refunded: 0 }
   const quietBefore = new Date(now.getTime() - quietMinutes * 60_000)
   const since = new Date(now.getTime() - lookbackDays * 86_400_000)
 
-  const { data: sessions } = await query.graph({
-    entity: "payment_session",
-    fields: ["id", "payment_collection_id", "updated_at", "payment.id"],
-    filters: { provider_id: RAZORPAY_PROVIDER_ID, created_at: { $gte: since }, updated_at: { $lte: quietBefore } },
-    pagination: { take: 200, order: { created_at: "ASC" } },
-  })
-  const unpaid = (sessions as { id: string; payment_collection_id: string; payment?: { id: string } | null }[]).filter((s) => !s.payment)
-  if (!unpaid.length) return { placed: 0, refunded: 0 }
+  const open: Session[] = []
+  for (let skip = 0; ; skip += PAGE) {
+    const { data } = await query.graph({
+      entity: "payment_session",
+      fields: ["id", "payment_collection_id", "created_at", "data", "payment.id"],
+      filters: { provider_id: RAZORPAY_PROVIDER_ID, created_at: { $gte: since }, updated_at: { $lte: quietBefore } },
+      pagination: { take: PAGE, skip, order: { created_at: "ASC", id: "ASC" } },
+    })
+    open.push(...(data as unknown as Session[]).filter((s) => !s.payment))
+    if (data.length < PAGE) break
+  }
+  if (!open.length) return { placed: 0, refunded: 0 }
 
-  const { data: links } = await query.graph({ entity: "cart_payment_collection", fields: ["cart_id", "payment_collection_id"], filters: { payment_collection_id: unpaid.map((s) => s.payment_collection_id) } })
+  // No payment is older than the oldest open session it could be for.
+  const from = new Date(Math.max(new Date(open[0].created_at).getTime() - 60_000, now.getTime() - paymentHours * 3_600_000))
+  const { orderIds, complete } = await source.listPaidOrders(from, now)
+  if (!complete) logger.error("Payment check: more recent payments than one run reads; the oldest wait for the check of payments without an order.")
+  const paid = open.filter((s) => orderIds.has(source.orderIdOf(s.data) ?? ""))
+  if (!paid.length) return { placed: 0, refunded: 0 }
+
+  const { data: links } = await query.graph({ entity: "cart_payment_collection", fields: ["cart_id", "payment_collection_id"], filters: { payment_collection_id: paid.map((s) => s.payment_collection_id) } })
   const cartOf = new Map((links as { cart_id: string; payment_collection_id: string }[]).map((l) => [l.payment_collection_id, l.cart_id]))
-  const cartIds = [...new Set(unpaid.map((s) => cartOf.get(s.payment_collection_id)).filter((id): id is string => !!id))]
+  const cartIds = [...new Set(paid.map((s) => cartOf.get(s.payment_collection_id)).filter((id): id is string => !!id))]
   if (!cartIds.length) return { placed: 0, refunded: 0 }
   const [{ data: orders }, { data: carts }] = await Promise.all([
     query.graph({ entity: "order_cart", fields: ["cart_id"], filters: { cart_id: cartIds } }),
@@ -50,7 +73,7 @@ export async function reconcileRazorpayCarts(container: MedusaContainer, { quiet
 
   let placed = 0
   let refunded = 0
-  for (const session of unpaid) {
+  for (const session of paid) {
     const cartId = cartOf.get(session.payment_collection_id)
     if (!cartId || hasOrder.has(cartId) || !quiet.has(cartId)) continue
     let payment: Awaited<ReturnType<typeof payments.authorizePaymentSession>> = null

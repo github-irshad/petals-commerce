@@ -2,12 +2,22 @@ import crypto from "node:crypto"
 
 /*
  * The few Razorpay REST calls we need (Orders API), with plain fetch: no
- * vendor SDK in our code (ADR-003). Every call has a timeout.
+ * vendor SDK in our code (ADR-003). Every call has a timeout. When Razorpay
+ * says we ask too often (429), a call that can't do anything twice waits a
+ * little and asks again: each wait about twice the last, with a random part so
+ * callers don't come back together (EC-298).
  * https://razorpay.com/docs/api/
  */
 
 export const RAZORPAY_API = "https://api.razorpay.com/v1"
 const TIMEOUT_MS = 10_000
+/** After the first 429: at most 4 more tries, 8 seconds of waiting in all. */
+const FIRST_WAIT_MS = 500
+const MAX_RETRIES = 4
+const MAX_WAIT_MS = 8_000
+
+/** How long to wait before try `n` (from 0): half fixed, half random. */
+export const waitBeforeRetry = (n: number, random = Math.random()) => FIRST_WAIT_MS * 2 ** n * (0.5 + random / 2)
 
 export type RazorpayOrder = {
   id: string
@@ -42,7 +52,8 @@ export type RazorpayRefund = { id: string; entity: "refund"; amount: number; pay
 export class RazorpayError extends Error {
   constructor(
     message: string,
-    readonly status: number
+    readonly status: number,
+    readonly retryAfterMs = 0
   ) {
     super(message)
   }
@@ -54,7 +65,23 @@ export class RazorpayClient {
     private readonly keySecret: string
   ) {}
 
-  private async call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  /** `safe`: asking twice can't move money twice, so a 429 is tried again. */
+  private async call<T>(method: "GET" | "POST", path: string, body?: unknown, safe = method === "GET"): Promise<T> {
+    let waited = 0
+    for (let n = 0; ; n++) {
+      try {
+        return await this.once<T>(method, path, body)
+      } catch (e) {
+        if (!safe || !(e instanceof RazorpayError) || e.status !== 429 || n >= MAX_RETRIES) throw e
+        const wait = Math.max(waitBeforeRetry(n), e.retryAfterMs)
+        if (waited + wait > MAX_WAIT_MS) throw e
+        waited += wait
+        await new Promise((r) => setTimeout(r, wait))
+      }
+    }
+  }
+
+  private async once<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
     const res = await fetch(`${RAZORPAY_API}${path}`, {
       method,
       headers: {
@@ -65,13 +92,14 @@ export class RazorpayClient {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
     const data = (await res.json().catch(() => ({}))) as { error?: { description?: string } } & T
-    if (!res.ok) throw new RazorpayError(data?.error?.description || `Razorpay answered ${res.status}`, res.status)
+    if (!res.ok) throw new RazorpayError(data?.error?.description || `Razorpay answered ${res.status}`, res.status, (Number(res.headers.get("retry-after")) || 0) * 1000)
     return data
   }
 
   createOrder(input: { amount: number; currency: string; receipt: string; notes: Record<string, string> }) {
     // payment_capture: 1 = Razorpay captures as soon as the shopper pays (lifecycles §5).
-    return this.call<RazorpayOrder>("POST", "/orders", { ...input, payment_capture: 1 })
+    // Safe to ask again: an order nobody pays moves no money.
+    return this.call<RazorpayOrder>("POST", "/orders", { ...input, payment_capture: 1 }, true)
   }
 
   getOrder(orderId: string) {
@@ -97,7 +125,12 @@ export class RazorpayClient {
   }
 
   refundPayment(paymentId: string, amount: number, notes: Record<string, string>, receipt?: string) {
-    return this.call<RazorpayRefund>("POST", `/payments/${encodeURIComponent(paymentId)}/refund`, { amount, notes, ...(receipt ? { receipt } : {}) })
+    // Safe to ask again only with a receipt: Razorpay never takes the same one twice.
+    return this.call<RazorpayRefund>("POST", `/payments/${encodeURIComponent(paymentId)}/refund`, { amount, notes, ...(receipt ? { receipt } : {}) }, !!receipt)
+  }
+
+  getRefund(refundId: string) {
+    return this.call<RazorpayRefund>("GET", `/refunds/${encodeURIComponent(refundId)}`)
   }
 
   /** The payment's refunds (newest first, up to 100): used to tell whether a refund with our receipt already went through. */

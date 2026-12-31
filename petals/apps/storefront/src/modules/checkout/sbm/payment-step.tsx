@@ -131,6 +131,7 @@ export function PaymentStep({
     }
     const start = await startPayment(method === "test" ? "test" : "razorpay")
     if (!start.ok) {
+      if (start.placed_order_id) return router.push(`/${countryCode}/order/${start.placed_order_id}/confirmed`)
       setError(start.message)
       setBusy(false)
       router.refresh()
@@ -152,7 +153,9 @@ export function PaymentStep({
         modal: { ondismiss: () => setBusy(false) },
       })
       rzp.on("payment.failed", (r) => {
-        setError(r?.error?.description ? `Payment didn't go through: ${r.error.description} You can try again.` : "Payment didn't go through. You can try again.")
+        // Razorpay's reason comes with or without a full stop.
+        const why = r?.error?.description?.trim().replace(/[.\s]+$/, "")
+        setError(why ? `Payment didn't go through: ${why}. You can try again.` : "Payment didn't go through. You can try again.")
         setBusy(false)
       })
       rzp.open()

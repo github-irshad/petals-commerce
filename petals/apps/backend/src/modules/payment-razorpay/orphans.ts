@@ -1,8 +1,21 @@
-import type { PaymentWithoutOrderSource, ProviderPayment } from "../../lib/payment-orphans"
-import { deploymentTag, RazorpayClient } from "./client"
+import type { PaymentWithoutOrderSource } from "../../lib/payment-orphans"
+import { deploymentTag, RazorpayClient, type RazorpayPayment } from "./client"
+import { razorpayRefundSource, toProviderRefund } from "./refunds"
 
 const PAGE = 100 // Razorpay's largest page
 const MAX_PAGES = 30
+
+/** Razorpay's payments created in [from, to], newest first. `complete` is false when there were more than one run reads. */
+async function recent(client: RazorpayClient, from: Date, to: Date) {
+  const payments: RazorpayPayment[] = []
+  const range = { from: Math.floor(from.getTime() / 1000), to: Math.floor(to.getTime() / 1000) }
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { items } = await client.listPayments({ ...range, count: PAGE, skip: page * PAGE })
+    payments.push(...items)
+    if (items.length < PAGE) return { payments, complete: true }
+  }
+  return { payments, complete: false }
+}
 
 /**
  * Razorpay's side of the "paid but no order" check (#208): its captured
@@ -19,17 +32,14 @@ export function razorpayPaymentSource(env: NodeJS.ProcessEnv = process.env): Pay
     provider: "razorpay",
     providerId: "pp_razorpay_razorpay",
     async listCaptured(from, to) {
-      const out: ProviderPayment[] = []
-      const range = { from: Math.floor(from.getTime() / 1000), to: Math.floor(to.getTime() / 1000) }
-      for (let page = 0; page < MAX_PAGES; page++) {
-        const { items } = await client.listPayments({ ...range, count: PAGE, skip: page * PAGE })
-        for (const p of items) {
-          if (p.status !== "captured" || !p.order_id) continue
-          out.push({ id: p.id, orderId: p.order_id, amount: p.amount, refunded: p.amount_refunded ?? 0, currency: p.currency })
-        }
-        if (items.length < PAGE) return { payments: out, complete: true }
-      }
-      return { payments: out, complete: false }
+      const { payments, complete } = await recent(client, from, to)
+      const captured = payments.filter((p) => p.status === "captured" && p.order_id)
+      return { payments: captured.map((p) => ({ id: p.id, orderId: p.order_id!, amount: p.amount, refunded: p.amount_refunded ?? 0, currency: p.currency })), complete }
+    },
+    async listPaidOrders(from, to) {
+      const { payments, complete } = await recent(client, from, to)
+      const paid = payments.filter((p) => (p.status === "captured" || p.status === "authorized") && p.order_id)
+      return { orderIds: new Set(paid.map((p) => p.order_id!)), complete }
     },
     async sessionOf(orderId) {
       const order = await client.getOrder(orderId)
@@ -41,9 +51,10 @@ export function razorpayPaymentSource(env: NodeJS.ProcessEnv = process.env): Pay
     },
     paymentIdOf: (data) => (typeof data?.razorpay_payment_id === "string" ? data.razorpay_payment_id : undefined),
     orderIdOf: (data) => (typeof data?.razorpay_order_id === "string" ? data.razorpay_order_id : undefined),
+    findRefund: (paymentId, receipt) => razorpayRefundSource(env)!.find(paymentId, receipt),
     async refund(paymentId, amount, notes, receipt) {
       const refund = await client.refundPayment(paymentId, amount, notes, receipt)
-      return { id: refund.id }
+      return toProviderRefund(refund)
     },
   }
 }

@@ -13,7 +13,7 @@ export type RefundRow = { id: string; order_id: string; kind: "cancellation" | "
 export type CancellationRow = { id: string; order_id: string; status: "requested" | "cancelled" | "rejected"; stage: "placed" | "packed"; reason: string; reason_label: string; note: string | null; requested_by: "shopper" | "admin" | "seller" | "system"; decision_note: string | null; created_at: string; decided_at: string | null }
 export type PackagePanel = { order_id: string; group_id: string; checkout_order_id: string; status: string; cod: boolean; allocation: number; currency_code: string; cancellable: boolean; cancellations: CancellationRow[]; refunds: RefundRow[] }
 
-export const REFUND_LABEL: Record<RefundRow["status"], string> = { pending: "Waiting", processing: "Refunding", refunded: "Refunded", failed: "Refund failed", pending_payout: "To pay out (UPI)" }
+export const REFUND_LABEL: Record<RefundRow["status"], string> = { pending: "Waiting", processing: "On the way", refunded: "Refunded", failed: "Refund failed", pending_payout: "To pay out (UPI)" }
 export const REFUND_COLOR: Record<RefundRow["status"], "orange" | "green" | "red" | "blue"> = { pending: "orange", processing: "orange", refunded: "green", failed: "red", pending_payout: "blue" }
 export const ADMIN_CANCEL_REASONS: [string, string][] = [
   ["seller_cannot_fulfil", "Seller can't fulfil"],
