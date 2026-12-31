@@ -82,6 +82,8 @@ export type ProductExtras = {
   // away_until: first day back while the seller is on vacation (#116)
   seller: { name: string; city: string | null; away_until: string | null } | null
   low_stock: Record<string, number>
+  // By variant: the lowest price in the 30 days before the sale (#280), and the sale price it goes with
+  was_prices?: Record<string, { price: number; was: number }>
   pairs_with: { id: string; handle: string; title: string; thumbnail: string | null; brand: string | null; category: string | null; why_picked: string | null; price: number | null }[]
   declaration: {
     generic_name: string | null

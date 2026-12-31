@@ -12,7 +12,8 @@ import { isoDate, todayInIndia } from "./delivery/dates"
  *
  * One parameterised SQL query returns the page and the total, with each
  * card's price: the lowest price across variants, counting active public
- * sale price lists (#31). Never string-built SQL; every value is a binding.
+ * sale price lists (#31). The old price next to it comes from the price
+ * history (#280), never from the regular price. Never string-built SQL; every value is a binding.
  */
 const value = z.string().trim().min(1).max(60)
 export const StoreListingQuery = z
@@ -53,7 +54,7 @@ export type ProductCard = {
   is_mikes_pick: boolean
   // ₹, the lowest current price across variants (sale price when on sale)
   price: number | null
-  // ₹, the lowest regular price when it's higher than `price` (on sale)
+  // ₹, only on sale: the lowest price in the 30 days before the sale began, when higher than `price` (#280)
   original_price: number | null
 }
 
@@ -170,7 +171,7 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
   const outer: string[] = []
   const outerBind: any[] = []
   if (q.mikes_pick) outer.push("v.is_mikes_pick")
-  if (q.on_sale) outer.push("v.effective < v.base")
+  if (q.on_sale) outer.push("v.was is not null")
   if (q.min_price !== undefined) {
     outer.push("v.effective >= ?")
     outerBind.push(q.min_price)
@@ -186,10 +187,8 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
       from product p
       where ${where.join(" and ")}
     ),
-    prices as (
-      select pv.product_id,
-             min(pr.amount) filter (where pr.price_list_id is null) as base,
-             min(pr.amount) as effective
+    variant_prices as (
+      select pv.product_id, pv.id as variant_id, min(pr.amount) as effective
       from product_variant pv
       join product_variant_price_set pvps on pvps.variant_id = pv.id and pvps.deleted_at is null
       join price pr on pr.price_set_id = pvps.price_set_id and pr.deleted_at is null
@@ -199,10 +198,17 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
         and (pr.price_list_id is null or (pl.deleted_at is null and pl.status = 'active' and pl.type = 'sale'
              and coalesce(pl.rules_count, 0) = 0
              and (pl.starts_at is null or pl.starts_at <= now()) and (pl.ends_at is null or pl.ends_at > now())))
-      group by pv.product_id
+      group by pv.product_id, pv.id
+    ),
+    -- The cheapest variant with its own old price; of equal ones, the one with the lowest (or no) old price.
+    prices as (
+      select distinct on (vp.product_id) vp.product_id, vp.effective, pp.prior_amount as was
+      from variant_prices vp
+      left join price_period pp on pp.variant_id = vp.variant_id and pp.to_at is null and pp.deleted_at is null and pp.amount = vp.effective
+      order by vp.product_id, vp.effective, pp.prior_amount nulls first
     ),
     rows as (
-      select v.*, pr.base, pr.effective, coalesce(cur.is_mikes_pick, false) as is_mikes_pick, cur.why_picked, mb.name as brand,
+      select v.*, pr.effective, pr.was, coalesce(cur.is_mikes_pick, false) as is_mikes_pick, cur.why_picked, mb.name as brand,
              (select c.name from product_category_product pcp join product_category c on c.id = pcp.product_category_id and c.deleted_at is null
                and c.is_active and not c.is_internal
                where pcp.product_id = v.id order by c.rank, c.name limit 1) as category,
@@ -222,8 +228,6 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
 
   const { rows } = await knex.raw(sql, [...bind, ...outerBind, q.limit, q.offset])
   const products: ProductCard[] = rows.map((r: Record<string, any>) => {
-    const price = r.effective === null ? null : Number(r.effective)
-    const base = r.base === null ? null : Number(r.base)
     return {
       id: r.id,
       handle: r.handle,
@@ -234,8 +238,8 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
       why_picked: r.why_picked ?? null,
       hover_image: r.hover_image ?? null,
       is_mikes_pick: r.is_mikes_pick,
-      price,
-      original_price: price !== null && base !== null && base > price ? base : null,
+      price: r.effective === null ? null : Number(r.effective),
+      original_price: r.was === null ? null : Number(r.was),
     }
   })
   return { products, count: rows.length ? Number(rows[0].total) : 0, limit: q.limit, offset: q.offset }

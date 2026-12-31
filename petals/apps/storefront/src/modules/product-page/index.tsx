@@ -35,13 +35,14 @@ export default function ProductView({
   const variants: BuyVariant[] = (product.variants ?? []).map((v) => {
     const cp = v.calculated_price
     const price = cp?.calculated_amount ?? null
-    const original = cp?.original_amount ?? null
+    // Never Medusa's original_amount: the old price must be the lowest of the 30 days before the sale (#280).
+    const was = extras?.was_prices?.[v.id]
     const inStock = !v.manage_inventory || !!v.allow_backorder || (v.inventory_quantity ?? 0) > 0
     return {
       id: v.id,
       options: Object.fromEntries((v.options ?? []).map((o) => [o.option?.title ?? "", o.value])),
       price,
-      original_price: original !== null && price !== null && original > price ? original : null,
+      original_price: was && was.price === price ? was.was : null,
       in_stock: inStock,
       low_stock: extras?.low_stock?.[v.id] ?? null,
     }

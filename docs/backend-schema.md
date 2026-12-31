@@ -403,6 +403,22 @@ Written by subscribers, never by the request handler directly. Append-only: a da
 
 ---
 
+## 7a. `price-history` (board #280, built)
+
+**`price_period`** (prefix `pper`): one stretch of time a variant was on the shop at one price, sale prices included.
+
+| Field | Type | Notes |
+|---|---|---|
+| `variant_id` | text | |
+| `amount` | bigNumber | ₹, what the shopper paid |
+| `on_sale` | boolean | An active public sale list made it lower |
+| `prior_amount` | bigNumber, nullable | On sale only: the lowest price in the 30 days before the sale began, when higher than `amount`. The only old price the shop may show |
+| `from_at`, `to_at` | dateTime | `to_at` empty: the price now (one per variant) |
+
+Written by the `price-history` subscriber and a job every 5 minutes (sales that start or end by date). No row is open while the product is off the shop. Never purged: a price dispute needs it.
+
+---
+
 ## 8. Open points
 
 | Question | Decide in |
