@@ -31,6 +31,14 @@ test("a product shows a resized photo, its price and its sizes", async ({ page }
   await expect(page.getByText("Pick a size first.")).toBeVisible()
 })
 
+test("a product says what a return costs and how to pay", async ({ page }) => {
+  await page.goto("/in/products/sbm-demo-handloom-cotton-kurta")
+  await expect(page.getByText(/^Pay by UPI, card or net banking/)).toBeVisible()
+  await page.locator("summary").filter({ hasText: /^Returns/ }).click()
+  await expect(page.getByTestId("return-costs").getByText("If you change your mind")).toBeVisible()
+  await expect(page.getByRole("link", { name: "Return policy and costs" })).toBeVisible()
+})
+
 test("the bag: add, change quantity, remove", async ({ page }) => {
   await addToBag(page, "sbm-demo-linen-overshirt", "Size M")
   await page.getByTestId("mini-bag-view").click()

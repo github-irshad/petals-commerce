@@ -18,6 +18,7 @@ export type Declaration = {
   consumer_care?: { name?: string; phone?: string; email?: string; address?: string } | null
   manufactured_on?: string | null
   dimensions?: string | null
+  warranty?: string | null
 }
 
 export type VariantPrice = { id: string; title?: string; price: number | null }
