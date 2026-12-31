@@ -24,3 +24,9 @@ Option 2. `src/lib/sensitive-data.ts` encrypts with AES-256-GCM (random IV, auth
 - Losing `SELLER_DATA_KEY` makes the data unreadable; it is backed up in the secret store, never in Git.
 - Rotating the key needs a re-encryption job (values carry a `v1:` version prefix so a `v2` key can be added).
 - Can move to a KMS later behind the same helper.
+
+## Note, 31 December 2026 (#281): the GSTIN is shown to shoppers
+
+E-Commerce Rules 6(5), as amended from 1 January 2027, ask sellers to show a government number such as the GSTIN before a purchase. The decision above stays: the GSTIN is still stored encrypted. It is now also decrypted for shoppers, only in `src/lib/seller-public.ts`, for the product page and the shopper's own order. That file lists every seller field the shop may show. PAN, account numbers and the owner's own phone and email are not among them.
+
+A GSTIN contains the holder's PAN (characters 3 to 12), so showing one shows the other. We accept this: the GSTIN is already printed on every invoice and can be looked up on the government's GST portal. For a seller with an MSME (Udyam) number, whether that number alone would be enough is a question for the lawyer, as is which address a seller who works from home must show.

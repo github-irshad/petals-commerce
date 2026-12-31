@@ -66,6 +66,7 @@ import { AddBatch, UpdateBatch } from '../lib/batch-validators'
 import { AdminListingDecision, AdminListingsQuery, AdminSetProductAttributes } from './admin/v1/products/validators'
 import { AdminSellerChangeDecision, AdminSellerChangesQuery, SellerBusinessChange, SellerChangePassword, SellerCloseAccount } from '../lib/seller-changes'
 import { SELLER_ACTOR } from '../lib/seller-context'
+import { SellerPublicDetails } from '../lib/seller-public'
 import { AdminAppealDecision, AdminSellerHealthAction, AdminSellerHealthQuery, HealthRulesInput, SellerAppeal } from '../lib/seller-health/rules'
 import { assertSafeConfig, startSecurityHeaders } from '../lib/http-security'
 import { loginKey, rateLimit, visitorKey } from '../lib/rate-limit'
@@ -548,6 +549,11 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/seller/v1/settings/business',
       middlewares: [rateLimit({ name: 'seller-settings-change', windowMs: 60 * 60 * 1000, max: 30 }), validateAndTransformBody(SellerBusinessChange)],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/settings/public-details',
+      middlewares: [rateLimit({ name: 'seller-settings-change', windowMs: 60 * 60 * 1000, max: 30 }), validateAndTransformBody(SellerPublicDetails)],
     },
     {
       method: ['POST'],

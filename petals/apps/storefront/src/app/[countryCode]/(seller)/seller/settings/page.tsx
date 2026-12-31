@@ -3,7 +3,7 @@ import { getDispatchSettings } from "@lib/seller/dispatch"
 import { getAccountSettings, getNotificationSettings } from "@lib/seller/settings"
 import { DispatchSettingsForm } from "@modules/seller/components/dispatch-settings-form"
 import { SellerAppGate } from "@modules/seller/components/seller-app-gate"
-import { BankSettings, BusinessSettings, CloseAccount, LoginSettings, NotificationSettingsForm, PickupSettings } from "@modules/seller/components/settings-forms"
+import { BankSettings, BusinessSettings, CloseAccount, LoginSettings, NotificationSettingsForm, PickupSettings, PublicDetailsSettings } from "@modules/seller/components/settings-forms"
 import { ErrorState, SessionExpiredState } from "@modules/ui"
 import { clx } from "@modules/ui/components/clx"
 
@@ -51,7 +51,12 @@ export default async function SellerSettingsPage({ params, searchParams }: { par
           <ErrorState primary={{ label: "Try again", href: tab === "shipping" ? here : `${here}?tab=${tab}` }}>{error?.state === "error" ? error.message : undefined}</ErrorState>
         ) : (
           <>
-            {tab === "business" && <BusinessSettings account={account.data} />}
+            {tab === "business" && (
+              <>
+                <BusinessSettings account={account.data} />
+                <PublicDetailsSettings account={account.data} />
+              </>
+            )}
             {tab === "bank" && <BankSettings account={account.data} />}
             {tab === "shipping" && dispatch?.state === "ok" && (
               <>

@@ -4,6 +4,7 @@ import type { TicketCard } from "@lib/data/tickets"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { arrivalText } from "@lib/util/arrival"
 import { STATES } from "@lib/seller/rules"
+import { SellerDetailsList } from "@modules/ui/components/seller-details"
 import { formatInr } from "@modules/ui"
 import { BADGE, cancelNote, undeliveredNote, dateIn, dayIn } from "./order-status"
 import { CancelPackage } from "./cancel-package"
@@ -178,6 +179,14 @@ export function OrderDetailView({ order, tickets = [] }: { order: OrderDetail; t
                 {p.cancel && <CancelPackage orderId={order.id} packageId={p.order_id} title={title} cancel={p.cancel} cod={order.payment.method === "cod"} share={null} />}
               </div>
             </div>
+            {p.seller_details && p.seller_name && (
+              <details className="border-t border-line px-5" data-testid="seller-details">
+                <summary className="flex min-h-11 cursor-pointer items-center text-[13px] leading-5 underline underline-offset-2">Seller details</summary>
+                <div className="pb-5">
+                  <SellerDetailsList name={p.seller_name} details={p.seller_details} />
+                </div>
+              </details>
+            )}
           </article>
         )
       })}

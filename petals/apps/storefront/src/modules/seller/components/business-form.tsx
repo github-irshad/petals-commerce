@@ -66,7 +66,7 @@ export function BusinessForm({ onboarding }: { onboarding: Onboarding }) {
               error={f.errors.business_type}
             />
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
-              <Field id="gstin" label="GSTIN" className="sm:col-span-2" autoCapitalize="characters" value={v.gstin} onChange={set("gstin")} onBlur={fromGstin} error={f.errors.gstin} hint={saved ? `Saved GSTIN ends ${saved.gstin_last4}. Enter it again to change it.` : "Your 15-character GST number."} />
+              <Field id="gstin" label="GSTIN" className="sm:col-span-2" autoCapitalize="characters" value={v.gstin} onChange={set("gstin")} onBlur={fromGstin} error={f.errors.gstin} hint={saved ? `Saved GSTIN ends ${saved.gstin_last4}. Enter it again to change it.` : "Your 15-character GST number. Shoppers see it on your products and invoices."} />
               <Field id="pan" label="PAN" autoCapitalize="characters" value={v.pan} onChange={set("pan")} error={f.errors.pan} hint="Must match the PAN inside your GSTIN." />
               <Field id="legal_name" label="Legal business name" value={v.legal_name} onChange={set("legal_name")} error={f.errors.legal_name} hint="As on your GST registration. Printed on invoices." />
               <Field id="display_name" label="Name on invoices" value={v.display_name} onChange={set("display_name")} error={f.errors.display_name} hint={`Shown as "Sold by". Your products still keep their own brand names.`} />
