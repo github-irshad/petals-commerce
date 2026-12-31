@@ -8,6 +8,16 @@ const cartOfCollection = async (req: MedusaRequest) => {
   return (data[0] as { cart_id?: string } | undefined)?.cart_id
 }
 
+/** A bag whose order is already placed never starts another payment: Razorpay's webhook may have placed it while a checkout page was still open. */
+export async function bagStillOpen(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
+  const cartId = await cartOfCollection(req)
+  if (cartId) {
+    const { data } = await req.scope.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "cart", fields: ["completed_at"], filters: { id: cartId } })
+    if ((data[0] as { completed_at?: unknown } | undefined)?.completed_at) return res.status(400).json({ type: "not_allowed", message: "Your order has already been placed." })
+  }
+  next()
+}
+
 /*
  * Before a shopper pays (#266), the coupons on the bag are checked again:
  * items may have been removed since the code went on. Doing it here and not

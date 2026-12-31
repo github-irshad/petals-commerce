@@ -205,6 +205,8 @@ async function main() {
     return token
   })
 
+  shared.E2E_STORE_KEY = key // public: it is in every shop page
+
   const built = join(backendDir, ".medusa", "server")
   let backend
   // One after the other: at start-up Medusa saves its email sender in the database, and the last one
