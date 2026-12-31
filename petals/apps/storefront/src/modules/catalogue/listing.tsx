@@ -109,7 +109,13 @@ export function Listing({
                 {count} {count === 1 ? "product" : "products"}
               </p>
             </div>
-            <SortSelect basePath={basePath} value={sort} options={SORTS.map((s) => [s.value, s.label])} />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {/* E-Commerce Rules 5(3)(f), EC-284 */}
+              <LocalizedClientLink href="/how-products-are-ordered" className="inline-flex min-h-6 items-center text-[12px] leading-[18px] text-ink-muted underline underline-offset-2">
+                How products are ordered
+              </LocalizedClientLink>
+              <SortSelect basePath={basePath} value={sort} options={SORTS.map((s) => [s.value, s.label])} />
+            </div>
           </div>
           {filters && <ActiveChips chips={filters.chips} basePath={basePath} />}
           {count === 0 ? (

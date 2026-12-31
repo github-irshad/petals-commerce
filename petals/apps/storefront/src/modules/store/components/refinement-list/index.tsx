@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback } from "react"
 
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import SortProducts, { SortOptions } from "./sort-products"
 
 type RefinementListProps = {
@@ -50,6 +51,9 @@ const RefinementList = ({
         setQueryParams={setQueryParams}
         data-testid={dataTestId}
       />
+      <LocalizedClientLink href="/how-products-are-ordered" className="text-body-s text-ink-muted underline underline-offset-2">
+        How products are ordered
+      </LocalizedClientLink>
     </div>
   )
 }
