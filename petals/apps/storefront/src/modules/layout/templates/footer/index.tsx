@@ -1,6 +1,6 @@
 import Image from "next/image"
-import { listCategories } from "@lib/data/categories"
 import { getBrandConfig } from "@lib/data/brand-config"
+import { listShopCategories } from "@lib/data/shop"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
 /*
@@ -12,17 +12,9 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 type Col = { title: string; links: { label: string; href: string }[] }
 
 export default async function Footer() {
-  const [brand, categories] = await Promise.all([
-    getBrandConfig(),
-    listCategories({
-      fields: "id,name,handle,rank,parent_category_id",
-      parent_category_id: "null",
-    }).catch(() => []),
-  ])
-  const shop = (categories ?? [])
-    .filter((c) => !c.parent_category_id)
-    .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
-    .map((c) => ({ label: c.name, href: `/categories/${c.handle}` }))
+  const [brand, categories] = await Promise.all([getBrandConfig(), listShopCategories()])
+  // "Shop everything" keeps the column useful with few categories, or none.
+  const shop = [{ label: "Shop everything", href: "/store" }, ...categories.map((c) => ({ label: c.name, href: `/categories/${c.handle}` }))]
   const cols: Col[] = [
     { title: "Shop", links: shop },
     {

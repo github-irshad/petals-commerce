@@ -1,6 +1,6 @@
-import { listCategories } from "@lib/data/categories"
 import { listCollections } from "@lib/data/collections"
 import { listRegions } from "@lib/data/regions"
+import { listShopCategories } from "@lib/data/shop"
 import { UCP_MCP_PATH, UCP_REST_BASE_PATH } from "@lib/ucp/ucp"
 import {
   getDefaultCountryCode,
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
 
   const [regions, categories, { collections }] = await Promise.all([
     listRegions(),
-    listCategories({ fields: "name,handle,parent_category_id", limit: 50 }),
+    listShopCategories(),
     listCollections({ fields: "title,handle", limit: "50" }),
   ])
 
@@ -25,9 +25,7 @@ export async function GET(request: Request) {
   )
 
   const links = [
-    ...categories
-      .filter((c) => !c.parent_category_id)
-      .map((c) => `- [${c.name}](${base}/categories/${c.handle})`),
+    ...categories.map((c) => `- [${c.name}](${base}/categories/${c.handle})`),
     ...collections.map((c) => `- [${c.title}](${base}/collections/${c.handle})`),
   ]
 

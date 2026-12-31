@@ -7247,6 +7247,67 @@
         }
       }
     },
+    "/store/v1/shop-categories": {
+      "get": {
+        "tags": [
+          "Catalogue"
+        ],
+        "summary": "Categories for the shop's menus (#295)",
+        "description": "Top-level categories with at least one product a shopper can see (in them or a sub-category), without the ones hidden in admin, in menu order. Rate-limited.",
+        "operationId": "storeListShopCategories",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Categories.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "handle": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string",
+                            "description": "Short name for the header."
+                          },
+                          "product_count": {
+                            "type": "integer",
+                            "description": "Products a shopper can see, sub-categories included."
+                          },
+                          "in_header": {
+                            "type": "boolean",
+                            "description": "False when the top bar is already full."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
     "/seller/v1/catalogue": {
       "get": {
         "tags": [
@@ -9334,6 +9395,189 @@
           },
           "404": {
             "description": "Not found."
+          }
+        }
+      }
+    },
+    "/admin/v1/shop-categories": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "All top-level categories and whether the shop shows them (#295)",
+        "operationId": "adminListShopCategories",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Categories.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "handle": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string",
+                            "description": "Short name for the header."
+                          },
+                          "product_count": {
+                            "type": "integer",
+                            "description": "Products a shopper can see, sub-categories included."
+                          },
+                          "in_header": {
+                            "type": "boolean",
+                            "description": "False when the top bar is already full."
+                          },
+                          "available": {
+                            "type": "boolean",
+                            "description": "False when the category itself is inactive or internal."
+                          },
+                          "hidden": {
+                            "type": "boolean",
+                            "description": "Hidden from the menus by an admin."
+                          },
+                          "live": {
+                            "type": "boolean",
+                            "description": "Shoppers see it in the menus now."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in."
+          }
+        }
+      }
+    },
+    "/admin/v1/shop-categories/{id}": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Show or hide a category in the shop's menus (#295)",
+        "description": "Only the menus change: the category page and its products stay on sale.",
+        "operationId": "adminUpdateShopCategory",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "shown"
+                ],
+                "properties": {
+                  "shown": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "category": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "handle": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "Short name for the header."
+                        },
+                        "product_count": {
+                          "type": "integer",
+                          "description": "Products a shopper can see, sub-categories included."
+                        },
+                        "in_header": {
+                          "type": "boolean",
+                          "description": "False when the top bar is already full."
+                        },
+                        "available": {
+                          "type": "boolean",
+                          "description": "False when the category itself is inactive or internal."
+                        },
+                        "hidden": {
+                          "type": "boolean",
+                          "description": "Hidden from the menus by an admin."
+                        },
+                        "live": {
+                          "type": "boolean",
+                          "description": "Shoppers see it in the menus now."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "404": {
+            "description": "Not a top-level category."
           }
         }
       }

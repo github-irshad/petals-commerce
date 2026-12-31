@@ -46,6 +46,20 @@ export async function listShopBrands(categoryId?: string): Promise<{ name: strin
   }
 }
 
+/** Categories for the menus (#295): only those with products, minus the ones hidden in admin, in the admin's order. */
+export type ShopCategory = { id: string; name: string; handle: string; label: string; product_count: number; in_header: boolean }
+export async function listShopCategories(): Promise<ShopCategory[]> {
+  try {
+    const { categories } = await sdk.client.fetch<{ categories: ShopCategory[] }>("/store/v1/shop-categories", {
+      next: { revalidate: 60, tags: ["categories"] },
+      cache: "force-cache",
+    })
+    return categories
+  } catch {
+    return []
+  }
+}
+
 export type CategoryFilter = { code: string; label: string; type: string; options: string[] | null; unit: string | null; is_variant_axis: boolean }
 
 /** The category's own filters (size, type, skin type…) from its attribute set. */

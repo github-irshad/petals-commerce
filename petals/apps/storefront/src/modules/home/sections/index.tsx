@@ -58,14 +58,25 @@ export function Hero({ home = {} }: { home?: HomeCopy }) {
   )
 }
 
+// The tiles always fill the row, wider when there are few of them.
+const TILES: Record<number, { grid: string; tile: string }> = {
+  2: { grid: "", tile: "sm:aspect-[2/1]" },
+  3: { grid: "sm:grid-cols-3", tile: "lg:aspect-[4/3]" },
+  4: { grid: "lg:grid-cols-4", tile: "" },
+  5: { grid: "sm:grid-cols-3 lg:grid-cols-5", tile: "" },
+  6: { grid: "sm:grid-cols-3 lg:grid-cols-6", tile: "" },
+}
+
 export function CategoryTiles({ categories }: { categories: { label: string; href: string }[] }) {
-  if (!categories.length) return null
+  // One category is already in the header and in the rows below, so a lone tile adds nothing (#295).
+  if (categories.length < 2) return null
+  const { grid, tile } = TILES[Math.min(categories.length, 6)]
   return (
     <section className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:px-12 lg:py-16">
       <SectionHead label="Shop by category" title="Start where you like" />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+      <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${grid}`}>
         {categories.map((c) => (
-          <LocalizedClientLink key={c.href} href={c.href} className="group flex aspect-[4/5] flex-col justify-end bg-photo-bg p-4 text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
+          <LocalizedClientLink key={c.href} href={c.href} className={`group flex aspect-[4/5] ${tile} flex-col justify-end bg-photo-bg p-4 text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink`}>
             <span className="font-display text-heading-s">{c.label}</span>
             <span className="text-label uppercase text-ink-muted group-hover:text-ink">Shop</span>
           </LocalizedClientLink>

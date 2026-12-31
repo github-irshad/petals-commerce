@@ -1,6 +1,5 @@
 import { Metadata } from "next"
-import { listCategories } from "@lib/data/categories"
-import { listShopProducts } from "@lib/data/shop"
+import { listShopCategories, listShopProducts } from "@lib/data/shop"
 import { buildFilters } from "@modules/catalogue/build-filters"
 import { Listing, PAGE_SIZE, parsePage, parseSort } from "@modules/catalogue/listing"
 import SearchBox from "@modules/catalogue/search-box"
@@ -30,11 +29,8 @@ export default async function SearchPage(props: Props) {
   const sort = parseSort(sp.sort)
   const page = parsePage(sp.page)
 
-  const categories = await listCategories({ fields: "id,name,handle,rank,parent_category_id,metadata", parent_category_id: "null" }).catch(() => [])
-  const options = (categories ?? [])
-    .filter((c) => !c.parent_category_id)
-    .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
-    .map((c) => ({ value: c.handle, label: c.name, id: c.id }))
+  const categories = await listShopCategories()
+  const options = categories.map((c) => ({ value: c.handle, label: c.name, id: c.id }))
   const picked = typeof sp.category === "string" ? options.find((o) => o.value === sp.category) : undefined
   const filters = await buildFilters(sp, picked?.id, { categories: options.map(({ value, label }) => ({ value, label })) })
 
@@ -56,11 +52,7 @@ export default async function SearchPage(props: Props) {
           <SearchNoResults
             query={q}
             countryCode={countryCode}
-            suggestions={(categories ?? [])
-              .filter((c) => typeof c.metadata?.nav_rank === "number")
-              .sort((a, b) => Number(a.metadata!.nav_rank) - Number(b.metadata!.nav_rank))
-              .slice(0, 4)
-              .map((c) => ({ label: typeof c.metadata?.nav_label === "string" ? c.metadata.nav_label : c.name, href: `/${countryCode}/categories/${c.handle}` }))}
+            suggestions={categories.slice(0, 4).map((c) => ({ label: c.label, href: `/${countryCode}/categories/${c.handle}` }))}
             picks={picks?.cards ?? []}
           />
         ))
