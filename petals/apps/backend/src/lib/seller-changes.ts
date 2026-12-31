@@ -5,6 +5,7 @@ import { z } from "@medusajs/framework/zod"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 import { zGstin } from "./indian-ids"
+import { publicSellerDetails } from "./seller-public"
 import { decrypt } from "./sensitive-data"
 
 /*
@@ -186,6 +187,8 @@ export async function sellerAccountSettings(container: MedusaContainer, me: { se
   return {
     can_edit: me.role === "owner",
     business: { legal_name: s.legal_name, display_name: s.display_name, business_type: s.business_type, gstin_last4: s.gstin_last4, pan_last4: s.pan_last4, city: s.city, state: s.state },
+    // Exactly what shoppers see (#281)
+    public_details: { name: s.display_name, ...publicSellerDetails(s) },
     pickup_address: pickup
       ? { contact_name: pickup.contact_name, phone: pickup.phone, address_1: pickup.address_1, address_2: pickup.address_2, landmark: pickup.landmark, city: pickup.city, state: pickup.state, pincode: pickup.pincode }
       : null,

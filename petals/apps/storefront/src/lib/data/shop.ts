@@ -75,12 +75,23 @@ export async function listCategoryFilters(categoryId: string): Promise<CategoryF
   }
 }
 
+/** What the law lets shoppers see about a seller before buying (#281). */
+export type SellerDetails = {
+  legal_name: string | null
+  business_type: string | null
+  address: string | null
+  contact: { name: string; phone: string; email: string } | null
+  website: string | null
+  gstin: string | null
+  msme_number: string | null
+}
+
 /** Product page extras (GET /store/v1/products/:id/curation, #84/#204). */
 export type ProductExtras = {
   curation: { is_mikes_pick: boolean; why_picked: string | null; size_fit_note: string | null; size_guide: { columns: string[]; rows: string[][] } | null; returnable: boolean; ships_in_days: number }
   brand: { name: string; handle: string } | null
   // away_until: first day back while the seller is on vacation (#116)
-  seller: { name: string; city: string | null; away_until: string | null } | null
+  seller: { name: string; city: string | null; away_until: string | null; details?: SellerDetails } | null
   low_stock: Record<string, number>
   // By variant: the lowest price in the 30 days before the sale (#280), and the sale price it goes with
   was_prices?: Record<string, { price: number; was: number }>

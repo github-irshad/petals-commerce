@@ -134,6 +134,28 @@ medusaIntegrationTestRunner({
       expect(await sellersOf().listSellerAddresses({ seller_id: shop.sellers.blr })).toHaveLength(1)
     })
 
+    it("shows shoppers the seller's public details, and lets the owner change some of them (#281)", async () => {
+      const details = { contact: { name: "Meera", phone: "9847012345", email: "care@kochicraft.in" }, website: "www.kochicraft.in", msme_number: "UDYAM-KL-01-0012345" }
+      const url = `${base}/public-details`
+      expect((await api.post(url, details).catch(fail)).status).toBe(401)
+      expect((await api.post(url, details, staff).catch(fail)).status).toBe(403)
+      expect((await api.post(url, { ...details, website: "javascript:alert(1)" }, owner).catch(fail)).status).toBe(400)
+      expect((await api.post(url, { ...details, legal_name: "Someone Else" }, owner).catch(fail)).status).toBe(400)
+      const shown = { legal_name: "Kochi Craft LLP", business_type: null, address: "1 Road, x 682001, Kerala", contact: details.contact, website: "https://www.kochicraft.in", gstin: "32ABCDE1234F1Z5", msme_number: "UDYAM-KL-01-0012345" }
+      expect((await api.post(url, details, owner)).data.account.public_details).toEqual({ name: "kochi-craft", ...shown })
+      expect((await account(other)).public_details).toMatchObject({ contact: null, website: null })
+
+      const page = (await api.get(`/store/v1/products/${shop.productIds.Mundu}/curation`, shop.store)).data
+      expect(page.seller).toEqual({ name: "kochi-craft", city: "Kochi", away_until: null, details: shown })
+      // Nothing else about the seller: no last 4s, hashes, bank account, owner's email or pickup contact.
+      expect(JSON.stringify(page)).not.toMatch(/last4|_hash|_encrypted|3333|owner@kochi|919800000000/)
+
+      const who = await shopper(api, shop.store, codes)("9800000041")
+      const placed = await placeOrder(api, getContainer(), shop, ["Mundu"], who)
+      const order = (await api.get(`/store/v1/orders/${placed.orderId}`, who)).data.order
+      expect(order.packages[0].seller_details).toEqual(shown)
+    })
+
     it("changes the password only with the current one", async () => {
       const next = "new-weaver-pass-77"
       expect((await api.post(`${base}/password`, { current_password: "nope-nope-1234", new_password: next }, owner).catch(fail)).status).toBe(400)

@@ -1,5 +1,6 @@
 import "server-only"
 import { backend, getSellerToken } from "./session"
+import type { SellerDetails } from "@lib/data/shop"
 import type { Address } from "./types"
 
 /** Shape of GET /seller/v1/settings/account (docs/api/openapi.json, #131). */
@@ -15,6 +16,8 @@ export type SellerChange = {
 export type AccountSettings = {
   can_edit: boolean
   business: { legal_name: string | null; display_name: string; business_type: string | null; gstin_last4: string | null; pan_last4: string | null; city: string | null; state: string | null }
+  // Exactly what shoppers see on product and order pages (#281)
+  public_details: SellerDetails & { name: string }
   pickup_address: Address | null
   bank: { account_holder: string; account_last4: string; ifsc: string } | null
   payouts: { on_hold: boolean; held_until: string | null }

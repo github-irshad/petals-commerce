@@ -57,7 +57,7 @@ export function PickupForm({ onboarding }: { onboarding: Onboarding }) {
   return (
     <form onSubmit={submit(false)} noValidate className="flex flex-col gap-6">
       <FormFeedback errors={f.errors} message={f.message} />
-      <FormCard intro="The courier picks up your orders here. It also appears as the return address.">
+      <FormCard intro="The courier picks up your orders here. It also appears as the return address. Consumer law asks us to show shoppers your business address: the registered one if you add it below, otherwise this one.">
         <AddressFields prefix="pickup_" value={pickup} onChange={setPickup} errors={f.errors} />
         <label className="flex min-h-11 items-center gap-3 text-body-s">
           <input type="checkbox" checked={separate} onChange={(e) => setSeparate(e.target.checked)} className="h-5 w-5 accent-ink" />

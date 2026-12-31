@@ -50,8 +50,11 @@ const Seller = model
     // Step 4: what they sell decides which documents are required
     selling_categories: model.json().nullable(),
     sells_other_brands: model.boolean().nullable(),
-    // { name, phone, email }: shown to customers with orders (legal requirement)
+    // { name, phone, email }: customer care and complaints, shown to shoppers on product and order pages (legal requirement, #281)
     grievance_contact: model.json().nullable(),
+    // Shown to shoppers too (#281): own website and Udyam (MSME) number, both optional
+    website: model.text().nullable(),
+    msme_number: model.text().nullable(),
     // Admin can turn cash on delivery off for all of this seller's products (#89)
     cod_allowed: model.boolean().default(true),
     // Working days, order cut-off, packing days and own holidays (#116, schema DispatchSettings); null = defaults

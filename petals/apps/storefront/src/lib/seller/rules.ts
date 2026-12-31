@@ -9,6 +9,8 @@ export const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/
 export const PINCODE = /^[1-9][0-9]{5}$/
 export const MOBILE = /^[6-9][0-9]{9}$/
 export const BANK_ACCOUNT = /^[0-9]{9,18}$/
+/** Udyam (MSME) registration number. */
+export const UDYAM = /^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$/
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export const upperNoSpace = (v: string) => v.replace(/\s+/g, "").toUpperCase()

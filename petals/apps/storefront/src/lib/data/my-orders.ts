@@ -2,6 +2,7 @@
 
 import { sdk } from "@lib/config"
 import { getAuthHeaders } from "./cookies"
+import type { SellerDetails } from "./shop"
 
 /*
  * The shopper's orders (#181, #182; API GET /store/v1/orders[/:id]): one
@@ -112,6 +113,7 @@ export type OrderDetail = {
     order_id: string
     seller_name: string | null
     seller_city: string | null
+    seller_details?: SellerDetails | null
     status: PackageStatus
     label: string
     arrives_from: string | null

@@ -1,6 +1,7 @@
 import { ReactNode } from "react"
 import type { ProductExtras } from "@lib/data/shop"
 import { Icon, ProductCard, ProductGrid, ProductGridItem, Signature } from "@modules/ui"
+import { SellerDetailsList } from "@modules/ui/components/seller-details"
 import { DeliveryCheck } from "./delivery-check"
 
 /*
@@ -170,6 +171,11 @@ export function ProductStory({
             <p>This item can&apos;t be returned or exchanged. If it arrives damaged or wrong, tell us within 48 hours with photos and we&apos;ll put it right.</p>
           )}
         </Panel>
+        {extras?.seller?.details && (
+          <Panel title="Seller details">
+            <SellerDetailsList name={extras.seller.name} details={extras.seller.details} />
+          </Panel>
+        )}
         {d && (
           <Panel title="Label details">
             <div className="flex flex-col gap-1.5">

@@ -5,6 +5,7 @@ import { ORDER_GROUP_MODULE } from "../modules/order-group"
 import type OrderGroupModuleService from "../modules/order-group/service"
 import { refusalsForOrder } from "./order-care/refusals"
 import { groupNumber } from "./order-group/number"
+import { PUBLIC_SELLER_FIELDS, publicSellerDetails } from "./seller-public"
 import { SHIPMENT_DETAIL_FIELDS, SHIPMENT_STATUS_FIELDS, shipmentTimeline, shipmentTracking } from "./shipping/shopper-view"
 
 /*
@@ -228,7 +229,7 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
       fields: [
         ...STATUS_FIELDS,
         "created_at",
-        "seller.display_name",
+        ...PUBLIC_SELLER_FIELDS,
         "seller.city",
         "fulfillments.labels.tracking_number",
         "fulfillments.labels.tracking_url",
@@ -305,6 +306,7 @@ export async function myOrderDetail(container: MedusaContainer, customerId: stri
           order_id: o.id as string,
           seller_name: (o.seller?.display_name as string | undefined) ?? null,
           seller_city: (o.seller?.city as string | undefined) ?? null,
+          seller_details: o.seller ? publicSellerDetails(o.seller, container.resolve(ContainerRegistrationKeys.LOGGER)) : null,
           status: s.status,
           label: PACKAGE_LABEL[s.status],
           arrives_from: (t?.arrives_from as string | undefined) ?? null,

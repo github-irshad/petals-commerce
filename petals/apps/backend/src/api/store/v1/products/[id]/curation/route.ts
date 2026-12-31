@@ -6,6 +6,7 @@ import { loadLabReportState, publicLabReport } from "../../../../../../lib/lab-r
 import { awayUntil, parseDispatchSettings, readyDays, type Vacation } from "../../../../../../lib/dispatch"
 import { nextBestBefore } from "../../../../../../lib/batches"
 import { wasPrices } from "../../../../../../lib/price-history"
+import { PUBLIC_SELLER_FIELDS, publicSellerDetails, type PublicSellerSource } from "../../../../../../lib/seller-public"
 
 
 /** The label details a shopper must see (Legal Metrology rules 6(1), 6(10)); never internal fields. */
@@ -29,7 +30,7 @@ function publicDeclaration(p: { product_declaration?: Record<string, any> | null
 /**
  * GET /store/v1/products/:id/curation: what the product page shows beyond
  * the product itself (#84): Mike's pick, why picked, size and fit, size
- * guide, returnable, ships in N days, the seller's name and city, "Only N
+ * guide, returnable, ships in N days, the seller's name, city and legal details (#281), "Only N
  * left" and the old price of a sale per variant, and "Pairs well with" (only products the shopper can
  * see). Only published products in the key's sales channels.
  */
@@ -44,7 +45,7 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
       "product_curation.*",
       "product_brand.name",
       "product_brand.handle",
-      "seller.display_name",
+      ...PUBLIC_SELLER_FIELDS,
       "seller.city",
       "seller.dispatch_settings",
       "seller.status",
@@ -94,7 +95,7 @@ export async function GET(req: MedusaStoreRequest, res: MedusaResponse) {
     // "Ships in" is the slower of the product and the seller's packing time, as at checkout (#116).
     curation: { ...shown, ships_in_days: readyDays(c.ships_in_days as number | undefined, parseDispatchSettings(seller?.dispatch_settings)) },
     brand: brand ? { name: brand.name, handle: brand.handle } : null,
-    seller: seller ? { name: seller.display_name, city: seller.city, away_until: awayUntil(seller) } : null,
+    seller: seller ? { name: seller.display_name, city: seller.city, away_until: awayUntil(seller), details: publicSellerDetails(seller as PublicSellerSource, req.scope.resolve(ContainerRegistrationKeys.LOGGER)) } : null,
     low_stock,
     // The old price each sale price may show (#280)
     was_prices,

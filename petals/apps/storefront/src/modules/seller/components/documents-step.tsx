@@ -95,7 +95,7 @@ export function DocumentsStep({ onboarding: initial }: { onboarding: Onboarding 
     <form onSubmit={submit(false)} noValidate className="flex flex-col gap-6">
       <FormFeedback errors={f.errors} message={f.message} />
 
-      <FormCard intro="What you sell decides which documents we need. The grievance contact is shown to customers with your orders.">
+      <FormCard intro="What you sell decides which documents we need. The grievance contact is shown to shoppers on your product pages and with their orders.">
         {editingProfile ? (
           <>
             <Chips id="selling_categories" legend="What do you sell?" multiple options={SELLING_CATEGORIES} value={p.selling_categories} onChange={(v) => setP({ ...p, selling_categories: v })} error={f.errors.selling_categories} />
