@@ -2,7 +2,7 @@
 
 import { revalidateTag } from "next/cache"
 import { cleanAddress, cleanBank, str, type AddressInput, type BankInput } from "./clean"
-import { GSTIN, passwordProblem, upperNoSpace } from "./rules"
+import { EMAIL, GSTIN, MOBILE, normaliseMobile, passwordProblem, UDYAM, upperNoSpace } from "./rules"
 import { backend, getSellerToken, setSellerToken } from "./session"
 import type { ActionResult } from "./types"
 
@@ -36,6 +36,22 @@ export async function changeBusiness(input: { legal_name: string; display_name: 
   if (!v.city) errors.city = "Enter your city."
   if (gstin && !GSTIN.test(gstin)) errors.gstin = "Enter your 15-character GSTIN, e.g. 32ABCDE1234F1Z5."
   return failed(errors) ?? send("business", v)
+}
+
+/** What shoppers see about the seller (#281): in use at once. */
+export async function changePublicDetails(input: { name: string; phone: string; email: string; website: string; msme_number: string }): Promise<ActionResult> {
+  const contact = { name: str(input.name, 120), phone: normaliseMobile(str(input.phone, 20)), email: str(input.email, 200).toLowerCase() }
+  const website = str(input.website, 200) || null
+  const msme_number = upperNoSpace(str(input.msme_number, 40)) || null
+  const errors: Record<string, string> = {}
+  if (!contact.name) errors.public_name = "Enter who handles customer complaints."
+  if (!MOBILE.test(contact.phone)) errors.public_phone = "Enter a 10-digit mobile number."
+  if (!EMAIL.test(contact.email)) errors.public_email = "Enter an email address like care@business.in."
+  if (website && !/^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}([/?#]\S*)?$/i.test(website)) errors.public_website = "Enter a website address, e.g. www.example.com."
+  if (msme_number && !UDYAM.test(msme_number)) errors.public_msme_number = "Enter a Udyam number like UDYAM-KL-01-0012345."
+  const result = failed(errors) ?? (await send("public-details", { contact, website, msme_number }))
+  if (result.ok) revalidateTag("products", { expire: 0 })
+  return result
 }
 
 export async function changeBank(input: BankInput & { current_password: string }): Promise<ActionResult> {

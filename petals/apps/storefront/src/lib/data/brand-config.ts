@@ -7,6 +7,10 @@ export type BrandConfig = {
   handle: string
   name: string
   domain: string | null
+  // Who runs the shop (EC-282); null until entered in admin
+  legal_name?: string | null
+  head_office_address?: string | null
+  branch_addresses?: string[] | null
   return_window_days: number
   cod_enabled: boolean
   announcement: string | null
@@ -16,7 +20,8 @@ export type BrandConfig = {
   support_phone: string | null
   // WhatsApp chat (#93), +91 and 10 digits; null hides the link
   support_whatsapp?: string | null
-  grievance_officer: { name: string; email: string; address: string } | null
+  // designation and phone are missing on settings saved before EC-282
+  grievance_officer: { name: string; email: string; address: string; designation?: string | null; phone?: string | null } | null
 }
 
 /** What comes off a refund in each case for an order placed now (#267), in the shopper's words. */

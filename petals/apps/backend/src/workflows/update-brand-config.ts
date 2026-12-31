@@ -12,6 +12,9 @@ export type UpdateBrandConfigInput = {
   update: {
     name?: string
     domain?: string | null
+    legal_name?: string | null
+    head_office_address?: string | null
+    branch_addresses?: string[] | null
     theme_key?: string
     return_window_days?: number
     return_rules?: Record<string, unknown> | null
@@ -33,7 +36,8 @@ const updateBrandConfigStep = createStep(
   async ({ id, update }: UpdateBrandConfigInput, { container }) => {
     const service: BrandConfigModuleService = container.resolve(BRAND_CONFIG_MODULE)
     const before = await service.retrieveBrandConfig(id)
-    const after = await service.updateBrandConfigs({ id, ...update })
+    // The generated type calls every JSON column an object; branch_addresses is a list.
+    const after = await service.updateBrandConfigs({ id, ...(update as Record<string, unknown>) })
     // Keep only the changed keys so compensation restores exactly those.
     const previous = Object.fromEntries(
       Object.keys(update).map((key) => [key, before[key as keyof typeof before]])

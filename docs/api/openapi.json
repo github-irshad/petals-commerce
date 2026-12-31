@@ -5031,6 +5031,9 @@
                           ],
                           "format": "date",
                           "description": "First day back while the seller is on vacation. 9999-12-31 when a paused, suspended or closed seller has no day back (#129)."
+                        },
+                        "details": {
+                          "$ref": "#/components/schemas/PublicSellerDetails"
                         }
                       }
                     },
@@ -5040,6 +5043,23 @@
                         "type": "integer"
                       },
                       "description": "variant id → units left"
+                    },
+                    "was_prices": {
+                      "type": "object",
+                      "description": "variant id → the old price its sale price may show: the lowest price in the 30 days before the sale began (#280). Variants without one are left out.",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "price": {
+                            "type": "number",
+                            "description": "₹, the sale price it goes with"
+                          },
+                          "was": {
+                            "type": "number",
+                            "description": "₹"
+                          }
+                        }
+                      }
                     },
                     "pairs_with": {
                       "type": "array",
@@ -6244,7 +6264,7 @@
                           "original_price": {
                             "type": "number",
                             "nullable": true,
-                            "description": "₹, lowest regular price, only when higher than price."
+                            "description": "₹, only on sale: the lowest price in the 30 days before the sale began, when higher than price (E-Commerce Rules 4(13), #280)."
                           },
                           "brand": {
                             "type": "string",
@@ -11615,6 +11635,16 @@
                                     ]
                                   }
                                 }
+                              },
+                              "seller_details": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/components/schemas/PublicSellerDetails"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           }
@@ -19801,6 +19831,101 @@
         }
       }
     },
+    "/seller/v1/settings/public-details": {
+      "post": {
+        "summary": "Change what shoppers see: contact, website, MSME number (#281)",
+        "tags": [
+          "Seller Centre"
+        ],
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "description": "Owner only. In use at once on product and order pages. The names, GSTIN and address change through the business and pickup settings.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "contact",
+                  "website",
+                  "msme_number"
+                ],
+                "properties": {
+                  "contact": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "phone",
+                      "email"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "phone": {
+                        "type": "string",
+                        "description": "10-digit Indian mobile number"
+                      },
+                      "email": {
+                        "type": "string",
+                        "format": "email"
+                      }
+                    }
+                  },
+                  "website": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "https:// is added when left out"
+                  },
+                  "msme_number": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "UDYAM-XX-00-0000000"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/SellerAccountSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
     "/seller/v1/settings/bank": {
       "post": {
         "summary": "Ask to change the payout account (#131)",
@@ -21547,6 +21672,22 @@
           "address": {
             "type": "string",
             "maxLength": 500
+          },
+          "designation": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "description": "Job title (EC-282); missing on settings saved before it."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 21,
+            "description": "EC-282; missing on settings saved before it."
           }
         },
         "required": [
@@ -21675,6 +21816,34 @@
             ],
             "description": "WhatsApp chat for shoppers (#93): +91 and 10 digits; null hides the WhatsApp link",
             "example": "+919847012345"
+          },
+          "legal_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "Registered name of the business that runs the shop (EC-282); null until entered in admin."
+          },
+          "head_office_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "branch_addresses": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "description": "One postal address each; null when there are no branches."
           }
         }
       },
@@ -21931,6 +22100,34 @@
             "maximum": 20,
             "default": 5,
             "description": "Devices a shopper can be signed in on at once (#206)."
+          },
+          "legal_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "Registered name of the business that runs the shop (EC-282); null until entered in admin."
+          },
+          "head_office_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "branch_addresses": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "description": "One postal address each; null when there are no branches."
           }
         }
       },
@@ -24720,6 +24917,22 @@
                 ]
               }
             }
+          },
+          "public_details": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicSellerDetails"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            ],
+            "description": "Exactly what shoppers see (#281)."
           }
         }
       },
@@ -25594,6 +25807,69 @@
           "charge_next_order"
         ],
         "additionalProperties": false
+      },
+      "PublicSellerDetails": {
+        "type": "object",
+        "description": "What shoppers may see about a seller (E-Commerce Rules 5(3)(a), 5(3)(e), 6(5); #281). Never the PAN as such, bank details or the owner's own contacts.",
+        "properties": {
+          "legal_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "business_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "individual, proprietorship, partnership, llp, private_limited or public_limited"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The registered address, or the pickup address when there is no other, as on invoices."
+          },
+          "contact": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Customer care and complaints",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              }
+            }
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gstin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "msme_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Udyam registration number"
+          }
+        }
       }
     }
   }

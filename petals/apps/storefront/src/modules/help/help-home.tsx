@@ -163,7 +163,7 @@ export function whatsappOf(n: string | null | undefined) {
   return m ? { href: `https://wa.me/91${m[1]}`, label: `+91 ${m[1].slice(0, 5)} ${m[1].slice(5)}` } : null
 }
 
-export function StillNeedHelp({ brand, signedIn = false }: { brand: BrandConfig | null; signedIn?: boolean }) {
+export function StillNeedHelp({ brand, signedIn = false, title = "Still need help?", showContactLink = true }: { brand: BrandConfig | null; signedIn?: boolean; title?: string; showContactLink?: boolean }) {
   const cards: { title: string; text: string; cta: string; href: string; icon: string; primary?: boolean; external?: boolean }[] = [
     { title: "Raise a ticket", text: "Best for order problems. A person reads every ticket and keeps it all in one place.", cta: "Report a problem", href: "/help/new", icon: "M4 5h16v11H8l-4 4zM8 9h8M8 12h5", primary: true },
   ]
@@ -175,7 +175,7 @@ export function StillNeedHelp({ brand, signedIn = false }: { brand: BrandConfig 
   return (
     <section aria-labelledby="ct-h" className="flex flex-col gap-3.5">
       <h2 id="ct-h" className="m-0 font-display text-[30px] font-semibold leading-[1.1] sm:text-[38px]">
-        Still need help?
+        {title}
       </h2>
       <div className={`grid grid-cols-1 gap-3 ${cards.length > 3 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
         {cards.map((c) => {
@@ -204,9 +204,11 @@ export function StillNeedHelp({ brand, signedIn = false }: { brand: BrandConfig 
             View my tickets
           </LocalizedClientLink>
         )}
-        <LocalizedClientLink href="/contact" className="text-ink underline underline-offset-2">
-          All the ways to contact us
-        </LocalizedClientLink>
+        {showContactLink && (
+          <LocalizedClientLink href="/contact" className="text-ink underline underline-offset-2">
+            All the ways to contact us
+          </LocalizedClientLink>
+        )}
       </p>
     </section>
   )

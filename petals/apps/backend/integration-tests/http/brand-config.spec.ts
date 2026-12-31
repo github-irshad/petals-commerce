@@ -137,6 +137,42 @@ medusaIntegrationTestRunner({
         expect(store.data.brand_config.return_window_days).toBe(10)
       })
 
+      it("saves our legal details and the officer's phone and designation, and the shop gets them (EC-282)", async () => {
+        const update = {
+          legal_name: "Petals Test Private Limited",
+          head_office_address: "1 Test Road, Kochi, Kerala 682001",
+          branch_addresses: ["2 Branch Road, Kozhikode, Kerala 673001", "3 Side Road, Thrissur, Kerala 680001"],
+          grievance_officer: { name: "Asha Nair", designation: "Grievance Officer", email: "grievance@selectedbymike.in", phone: "+91 98470 12345", address: "1 Test Road, Kochi" },
+        }
+        const { status } = await api.post(`/admin/v1/brand-configs/${configId}`, update, admin)
+        expect(status).toBe(200)
+        const store = await api.get("/store/v1/brand-config", sbmKey)
+        expect(store.data.brand_config).toMatchObject(update)
+
+        // Fewer branches than before, and details can be cleared again.
+        const cleared = { ...update.grievance_officer, designation: null, phone: null }
+        await api.post(`/admin/v1/brand-configs/${configId}`, { legal_name: null, branch_addresses: ["3 Side Road, Thrissur, Kerala 680001"], grievance_officer: cleared }, admin)
+        const after = (await api.get("/store/v1/brand-config", sbmKey)).data.brand_config
+        expect(after).toMatchObject({ legal_name: null, branch_addresses: ["3 Side Road, Thrissur, Kerala 680001"], head_office_address: update.head_office_address })
+        expect(after.grievance_officer).toEqual(cleared)
+      })
+
+      it("rejects legal details that aren't plain text or a phone number", async () => {
+        const officer = { name: "A", email: "a@selectedbymike.in", address: "Kochi" }
+        for (const bad of [
+          { legal_name: "<b>Petals</b>" },
+          { legal_name: "" },
+          { head_office_address: "x".repeat(501) },
+          { branch_addresses: Array(21).fill("Kochi") },
+          { branch_addresses: "Kochi" },
+          { grievance_officer: { ...officer, phone: "call me" } },
+          { grievance_officer: { ...officer, extra: "x", designation: "<i>Boss</i>" } },
+        ]) {
+          const res = await api.post(`/admin/v1/brand-configs/${configId}`, bad, admin).catch(fail)
+          expect(res.status).toBe(400)
+        }
+      })
+
       it("lists configs with their sales channel", async () => {
         const { data } = await api.get("/admin/v1/brand-configs", admin)
         expect(data.brand_configs).toHaveLength(1)

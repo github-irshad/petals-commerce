@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation"
 import { FormEvent, ReactNode, useState } from "react"
 import { STATES } from "@lib/seller/rules"
 import type { AccountSettings, NotificationSettings, SellerChange } from "@lib/seller/settings"
-import { cancelChange, changeBank, changeBusiness, changePassword, changePickup, closeAccount, saveChannels } from "@lib/seller/settings-actions"
+import { cancelChange, changeBank, changeBusiness, changePassword, changePickup, changePublicDetails, closeAccount, saveChannels } from "@lib/seller/settings-actions"
 import { Button, Field } from "@modules/ui"
+import { SellerDetailsList } from "@modules/ui/components/seller-details"
 import { Chips, FormFeedback, Note, SettingsCard, useSellerForm } from "./form-bits"
 import { AddressFields, fromSaved } from "./pickup-form"
 
@@ -153,6 +154,47 @@ export function BusinessSettings({ account }: { account: AccountSettings }) {
           </div>
           <p className="text-body-s text-ink-muted">Our team checks changes against your GST registration before they go on invoices.</p>
           <Actions pending={e.pending} label="Send for checking" onCancel={e.close} />
+        </form>
+      )}
+    </SettingsCard>
+  )
+}
+
+/** What the law makes public (#281), exactly as shoppers see it, and the parts the seller can change. */
+export function PublicDetailsSettings({ account }: { account: AccountSettings }) {
+  const e = useEditor()
+  const { name, ...d } = account.public_details
+  const start = { name: d.contact?.name ?? "", phone: d.contact?.phone ?? "", email: d.contact?.email ?? "", website: d.website ?? "", msme_number: d.msme_number ?? "" }
+  const [v, setV] = useState(start)
+  const set = (k: keyof typeof v) => (ev: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: ev.target.value })
+  const submit = (ev: FormEvent) => {
+    ev.preventDefault()
+    e.run(() => changePublicDetails(v), () => e.saved("Saved. Shoppers see this now."))
+  }
+  return (
+    <SettingsCard title="What shoppers see about you">
+      <p className="text-body-s text-ink-muted">
+        Consumer law asks every online seller to show these before someone buys. They appear on your product pages and on your customers&apos; orders. Your PAN and bank details are never listed (a GSTIN does contain the PAN). The address is your registered address, or your pickup address if you gave no other.
+      </p>
+      <SellerDetailsList name={name} details={d} />
+      <Saved text={e.done} />
+      {!account.can_edit && <OwnerOnly />}
+      {account.can_edit && !e.open && (
+        <Button variant="outline" className="self-start" onClick={() => { setV(start); e.edit() }}>
+          Change contact, website or MSME number
+        </Button>
+      )}
+      {e.open && (
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4 border-t border-line pt-4">
+          <FormFeedback errors={e.errors} message={e.message} />
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+            <Field id="public_name" label="Customer care and complaints contact" className="sm:col-span-2" value={v.name} onChange={set("name")} error={e.errors.public_name} />
+            <Field id="public_phone" label="Customer care phone" prefix="+91" inputMode="tel" value={v.phone} onChange={set("phone")} error={e.errors.public_phone} />
+            <Field id="public_email" label="Customer care email" type="email" value={v.email} onChange={set("email")} error={e.errors.public_email} />
+            <Field id="public_website" label="Website (optional)" inputMode="url" value={v.website} onChange={set("website")} error={e.errors.public_website} />
+            <Field id="public_msme_number" label="MSME (Udyam) number (optional)" autoCapitalize="characters" value={v.msme_number} onChange={set("msme_number")} error={e.errors.public_msme_number} hint="Like UDYAM-KL-01-0012345." />
+          </div>
+          <Actions pending={e.pending} label="Save" onCancel={e.close} />
         </form>
       )}
     </SettingsCard>

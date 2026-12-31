@@ -42,6 +42,9 @@ erDiagram
     text handle UK
     text name
     text domain
+    text legal_name
+    text head_office_address
+    jsonb branch_addresses
     text theme_key
     int return_window_days "default 3 for SBM"
     jsonb return_rules
@@ -140,7 +143,7 @@ Sprint numbers follow the board's build order: Sprint 1 → Seller S1 → Seller
 
 ### 3.1 `brand-config` (board #26) ✅ built
 
-Module `brand_config` in `src/modules/brand-config`. Read it with `getBrandConfigForSalesChannels()` (`src/lib/brand-config.ts`); shoppers get the public fields from `GET /store/v1/brand-config`, admins edit through `GET/POST /admin/v1/brand-configs[/:id]` (Zod whitelist, `updateBrandConfigWorkflow` with compensation). Admin screen (board #194): **Settings → Brands** (`src/admin/routes/settings/brands`) edits name, domain, return window, cash on delivery, support contacts and the grievance officer with inline validation; return and shipping rule JSON stays API-only until their own screens.
+Module `brand_config` in `src/modules/brand-config`. Read it with `getBrandConfigForSalesChannels()` (`src/lib/brand-config.ts`); shoppers get the public fields from `GET /store/v1/brand-config`, admins edit through `GET/POST /admin/v1/brand-configs[/:id]` (Zod whitelist, `updateBrandConfigWorkflow` with compensation). Admin screen (board #194): **Settings → Brands** (`src/admin/routes/settings/brands`) edits name, domain, legal details (EC-282), return window, cash on delivery, support contacts and the grievance officer with inline validation, and warns while a legally required detail is empty or still a placeholder (`src/lib/brand-legal.ts`); return and shipping rule JSON stays API-only until their own screens.
 
 One record per brand. A brand = sales channel + publishable key + this record + a storefront theme.
 
@@ -152,6 +155,8 @@ One record per brand. A brand = sales channel + publishable key + this record + 
 | `handle` | text, unique | `selected-by-mike` |
 | `name` | text | Display name |
 | `domain` | text, nullable | `selectedbymike.in` |
+| `legal_name`, `head_office_address` | text, nullable | Who runs the shop (EC-282, E-Commerce Rules 4(2)); shown in the footer and on the contact and grievance pages, left out while empty |
+| `branch_addresses` | json, nullable | List of postal addresses, up to 20 (EC-282); null = no branches |
 | `theme_key` | text | Which storefront theme file to load |
 | `return_window_days` | number | Default window; products can be stricter |
 | `announcement` | text, nullable | One service fact on the shop's announcement bar (#142); empty = "Hand-picked by Mike · N-day returns" |
@@ -163,7 +168,7 @@ One record per brand. A brand = sales channel + publishable key + this record + 
 | `max_shopper_sessions` | int | Devices a shopper can be signed in on at once (#206), 1 to 20, default 5 |
 | `support_email`, `support_phone` | text | Shown in emails and help |
 | `support_whatsapp` | text, nullable | WhatsApp chat in the help centre (#93), stored as +91 and 10 digits; empty hides the link |
-| `grievance_officer` | json | Name, email, address (legal requirement) |
+| `grievance_officer` | json | `name`, `email`, `address`, and since EC-282 `designation` and `phone` (legal requirement; missing on older rows) |
 | `notification_templates` | json | Template ids per event, per channel |
 
 Link: `sales_channel` 1–1 `brand_config`. Read in routes from the publishable key's sales channel.
@@ -238,7 +243,7 @@ Built in #96: `seller` (handle, display name, legal name, city, state, status; `
 
 **`seller_address`** (prefix `sadr`): pickup and registered addresses. `type` (`pickup`, `registered`), address fields, `pincode`. A pickup address maps to a Medusa stock location.
 
-**`seller_document`** (prefix `sdoc`, built in #100): `id`, `seller`, `type` (`gst_certificate`, `pan_card`, `cancelled_cheque`, `brand_authorisation`, `cosmetic_licence`), `file_key` (generated, private bucket, contents encrypted), `mime_type`, `size_bytes`, `sha256`, `status` (`uploaded`, `accepted`, `rejected`, `replaced`), `review_note`, `reviewed_by`, `reviewed_at`. Seller also gets `selling_categories`, `sells_other_brands`, `grievance_contact`.
+**`seller_document`** (prefix `sdoc`, built in #100): `id`, `seller`, `type` (`gst_certificate`, `pan_card`, `cancelled_cheque`, `brand_authorisation`, `cosmetic_licence`), `file_key` (generated, private bucket, contents encrypted), `mime_type`, `size_bytes`, `sha256`, `status` (`uploaded`, `accepted`, `rejected`, `replaced`), `review_note`, `reviewed_by`, `reviewed_at`. Seller also gets `selling_categories`, `sells_other_brands`, `grievance_contact` (customer care and complaints, public) and, for shoppers (#281), optional `website` and `msme_number` (Udyam).
 
 **`seller_agreement`** (prefix `sagr`, built in #103): `id`, `seller`, `version`, `policy_version_id`, `content_hash` (SHA-256 of the exact text), `signed_at`, `signed_by` (seller user), `signed_name` (typed signature), `ip`, `user_agent`, `esign_reference` (for a future e-sign provider). Append-only. The text lives in the **`policy`** module's `policy_version` (built in #103; v1.0 in `src/legal/seller-agreement-v1.ts`, seeded by the `policy-seller-agreement-v1` migration script). Routes: `GET /seller/v1/agreement`, `POST /seller/v1/agreement/accept` (step 5; submits the application), `GET/POST /admin/v1/policies`.
 
@@ -400,6 +405,22 @@ Amounts are never updated or deleted; corrections are new rows. A payout writes 
 **`audit_price`** (prefix `audp`): `price_set_id`, `price_id`, `slot` (currency, price list, quantities, rules), `value`, `seen_at`. The prices last seen: Medusa deletes the old price before a subscriber hears of the change, so "before" comes from here.
 
 Written by subscribers, never by the request handler directly. Append-only: a database trigger refuses updates and deletes of `audit_event`, and no route offers them. Nothing is purged yet; keep at least 180 days (CERT-In), longer for refunds and price changes.
+
+---
+
+## 7a. `price-history` (board #280, built)
+
+**`price_period`** (prefix `pper`): one stretch of time a variant was on the shop at one price, sale prices included.
+
+| Field | Type | Notes |
+|---|---|---|
+| `variant_id` | text | |
+| `amount` | bigNumber | ₹, what the shopper paid |
+| `on_sale` | boolean | An active public sale list made it lower |
+| `prior_amount` | bigNumber, nullable | On sale only: the lowest price in the 30 days before the sale began, when higher than `amount`. The only old price the shop may show |
+| `from_at`, `to_at` | dateTime | `to_at` empty: the price now (one per variant) |
+
+Written by the `price-history` subscriber and a job every 5 minutes (sales that start or end by date). No row is open while the product is off the shop. Never purged: a price dispute needs it.
 
 ---
 

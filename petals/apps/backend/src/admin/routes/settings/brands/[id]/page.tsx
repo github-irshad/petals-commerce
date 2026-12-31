@@ -1,6 +1,7 @@
-import { Button, Container, Heading, Input, Label, Switch, Text, Textarea, toast } from "@medusajs/ui"
+import { Alert, Button, Container, Heading, Input, Label, Switch, Text, Textarea, toast } from "@medusajs/ui"
 import { FormEvent, useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
+import { legalGaps } from "../../../../../lib/brand-legal"
 import { HOME_FIELDS, toForm, toUpdate, useBrandConfig, useUpdateBrandConfig, validate, type BrandForm } from "../../../../lib/brand-configs"
 
 /** Settings → Brands → one brand: edit its settings (board #194). */
@@ -66,7 +67,24 @@ const BrandEditPage = () => {
     </div>
   )
 
+  const area = (k: "head_office_address" | "branch_addresses" | "officer_address", label: string, hint?: string) => (
+    <div className="flex flex-col gap-y-1">
+      <Label htmlFor={k} size="small" weight="plus">
+        {label}
+      </Label>
+      <Textarea id={k} value={form[k]} onChange={set(k)} onBlur={blur(k)} aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `${k}-error` : undefined} />
+      {errors[k] ? (
+        <Text id={`${k}-error`} size="small" className="text-ui-fg-error">
+          {errors[k]}
+        </Text>
+      ) : (
+        hint && <Text size="small" className="text-ui-fg-subtle">{hint}</Text>
+      )}
+    </div>
+  )
+
   const b = data.brand_config
+  const gaps = legalGaps(b)
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-y-3">
       <Container className="flex flex-col gap-y-1 px-6 py-4">
@@ -79,10 +97,35 @@ const BrandEditPage = () => {
         </Text>
       </Container>
 
+      {gaps.length > 0 && (
+        <Alert variant="warning" data-testid="legal-gaps">
+          <p className="font-medium">Shoppers must be able to see these details by law. Fill them in before launch.</p>
+          <ul className="mt-1 list-disc pl-4">
+            {gaps.map((g) => (
+              <li key={g.label}>
+                {g.label}: {g.problem === "missing" ? "not entered" : "still a placeholder"}
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+
       <Container className="flex flex-col gap-y-4 px-6 py-4">
         <Heading level="h2">Brand</Heading>
         {field("name", "Brand name")}
         {field("domain", "Domain", "Without https://, e.g. selectedbymike.in. Leave empty until the site is live.")}
+      </Container>
+
+      <Container className="flex flex-col gap-y-4 px-6 py-4">
+        <div>
+          <Heading level="h2">Legal details</Heading>
+          <Text size="small" className="text-ui-fg-subtle">
+            Required by the Consumer Protection (E-Commerce) Rules. Shown in the shop&apos;s footer and on the contact and grievance pages. An empty one is left out there.
+          </Text>
+        </div>
+        {field("legal_name", "Legal name", "The registered name of the business that runs the shop.")}
+        {area("head_office_address", "Head office address")}
+        {area("branch_addresses", "Branch addresses", "One address per line. Leave empty if there are no branches.")}
       </Container>
 
       <Container className="flex flex-col gap-y-4 px-6 py-4">
@@ -180,28 +223,14 @@ const BrandEditPage = () => {
         <div>
           <Heading level="h2">Grievance officer</Heading>
           <Text size="small" className="text-ui-fg-subtle">
-            Required by the Consumer Protection (E-Commerce) Rules. Shown on the grievance page.
+            Required by the Consumer Protection (E-Commerce) Rules. Shown in the footer and on the contact and grievance pages.
           </Text>
         </div>
         {field("officer_name", "Name")}
+        {field("officer_designation", "Designation", "The officer's job title, e.g. Grievance Officer or Manager, Customer Care.")}
         {field("officer_email", "Email", undefined, { type: "email" })}
-        <div className="flex flex-col gap-y-1">
-          <Label htmlFor="officer_address" size="small" weight="plus">
-            Postal address
-          </Label>
-          <Textarea
-            id="officer_address"
-            value={form.officer_address}
-            onChange={set("officer_address")}
-            onBlur={blur("officer_address")}
-            aria-invalid={!!errors.officer_address}
-          />
-          {errors.officer_address && (
-            <Text size="small" className="text-ui-fg-error">
-              {errors.officer_address}
-            </Text>
-          )}
-        </div>
+        {field("officer_phone", "Phone", undefined, { inputMode: "tel" })}
+        {area("officer_address", "Postal address")}
       </Container>
 
       <div className="flex justify-end gap-x-2">

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { GrievanceOfficer } from "../../lib/brand-legal"
 
 /** Brand settings for the admin screen (board #194), via /admin/v1/brand-configs. */
 export type BrandConfig = {
@@ -6,6 +7,9 @@ export type BrandConfig = {
   handle: string
   name: string
   domain: string | null
+  legal_name: string | null
+  head_office_address: string | null
+  branch_addresses: string[] | null
   theme_key: string
   return_window_days: number
   cod_enabled: boolean
@@ -16,7 +20,7 @@ export type BrandConfig = {
   support_whatsapp: string | null
   announcement: string | null
   homepage: Partial<Record<HomeKey, string>> | null
-  grievance_officer: { name: string; email: string; address: string } | null
+  grievance_officer: GrievanceOfficer | null
   shipping_rules?: DeliveryRules | null
   dispatch_rules?: { holidays: PlatformHoliday[]; accept_hours?: number } | null
   sales_channel?: { id: string; name: string } | null
@@ -24,7 +28,7 @@ export type BrandConfig = {
 }
 
 export type BrandConfigUpdate = Partial<
-  Pick<BrandConfig, "name" | "domain" | "return_window_days" | "cod_enabled" | "cod_rules" | "max_shopper_sessions" | "announcement" | "homepage" | "support_email" | "support_phone" | "support_whatsapp" | "grievance_officer" | "shipping_rules" | "dispatch_rules">
+  Pick<BrandConfig, "name" | "domain" | "legal_name" | "head_office_address" | "branch_addresses" | "return_window_days" | "cod_enabled" | "cod_rules" | "max_shopper_sessions" | "announcement" | "homepage" | "support_email" | "support_phone" | "support_whatsapp" | "grievance_officer" | "shipping_rules" | "dispatch_rules">
 >
 
 /** No dispatch deadlines run on these days (#116). Date is YYYY-MM-DD. */
@@ -119,6 +123,10 @@ const DOMAIN = /^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/i
 export type BrandForm = {
   name: string
   domain: string
+  legal_name: string
+  head_office_address: string
+  // One address per line
+  branch_addresses: string
   return_window_days: string
   cod_enabled: boolean
   cod_fee: string
@@ -130,7 +138,9 @@ export type BrandForm = {
   support_phone: string
   support_whatsapp: string
   officer_name: string
+  officer_designation: string
   officer_email: string
+  officer_phone: string
   officer_address: string
   homepage: Record<HomeKey, string>
 }
@@ -138,6 +148,9 @@ export type BrandForm = {
 export const toForm = (b: BrandConfig): BrandForm => ({
   name: b.name,
   domain: b.domain ?? "",
+  legal_name: b.legal_name ?? "",
+  head_office_address: b.head_office_address ?? "",
+  branch_addresses: (b.branch_addresses ?? []).join("\n"),
   return_window_days: String(b.return_window_days),
   cod_enabled: b.cod_enabled,
   cod_fee: String(b.cod_rules?.fee ?? 49),
@@ -149,10 +162,15 @@ export const toForm = (b: BrandConfig): BrandForm => ({
   support_phone: b.support_phone ?? "",
   support_whatsapp: b.support_whatsapp ?? "",
   officer_name: b.grievance_officer?.name ?? "",
+  officer_designation: b.grievance_officer?.designation ?? "",
   officer_email: b.grievance_officer?.email ?? "",
+  officer_phone: b.grievance_officer?.phone ?? "",
   officer_address: b.grievance_officer?.address ?? "",
   homepage: Object.fromEntries(HOME_FIELDS.map(([k]) => [k, b.homepage?.[k] ?? ""])) as Record<HomeKey, string>,
 })
+
+const branchList = (f: BrandForm) => f.branch_addresses.split("\n").map((l) => l.trim()).filter(Boolean)
+const anyOfficer = (f: BrandForm) => [f.officer_name, f.officer_designation, f.officer_email, f.officer_phone, f.officer_address].some((v) => v.trim())
 
 /** Same rules as the backend validator, with messages people can act on. */
 export function validate(f: BrandForm): Record<string, string> {
@@ -160,6 +178,14 @@ export function validate(f: BrandForm): Record<string, string> {
   if (!f.name.trim()) e.name = "Enter the brand name."
   if (f.name.trim().length > 120) e.name = "Keep it under 120 characters."
   if (f.domain.trim() && !DOMAIN.test(f.domain.trim())) e.domain = "Enter a domain like selectedbymike.in, without https://."
+  for (const [k, max] of [["legal_name", 200], ["head_office_address", 500], ["officer_designation", 120]] as const) {
+    if (f[k].trim().length > max) e[k] = `Keep it under ${max} characters.`
+    else if (/[<>]/.test(f[k])) e[k] = "Use plain text."
+  }
+  const branches = branchList(f)
+  if (branches.length > 20) e.branch_addresses = "Enter up to 20 branches."
+  else if (branches.some((a) => a.length > 500)) e.branch_addresses = "Keep each address under 500 characters."
+  else if (/[<>]/.test(f.branch_addresses)) e.branch_addresses = "Use plain text."
   const days = Number(f.return_window_days)
   if (!/^\d+$/.test(f.return_window_days.trim()) || days < 0 || days > 365) e.return_window_days = "Enter whole days from 0 to 365. 0 means no returns."
   const fee = Number(f.cod_fee)
@@ -175,8 +201,8 @@ export function validate(f: BrandForm): Record<string, string> {
   if (f.support_phone.trim() && !PHONE.test(f.support_phone.trim())) e.support_phone = "Enter a phone number, e.g. +91 98470 12345."
   // Same rule as the backend: an Indian mobile, with or without +91. Empty hides the WhatsApp link (#93).
   if (f.support_whatsapp.trim() && !/^(\+91|91|0)?[6-9]\d{9}$/.test(f.support_whatsapp.replace(/[\s()-]/g, ""))) e.support_whatsapp = "Enter an Indian mobile number for WhatsApp, e.g. +91 98470 12345, or leave it empty."
-  const anyOfficer = f.officer_name.trim() || f.officer_email.trim() || f.officer_address.trim()
-  if (anyOfficer) {
+  if (anyOfficer(f)) {
+    if (f.officer_phone.trim() && !PHONE.test(f.officer_phone.trim())) e.officer_phone = "Enter a phone number, e.g. +91 98470 12345."
     if (!f.officer_name.trim()) e.officer_name = "Enter the grievance officer's name."
     if (!EMAIL.test(f.officer_email.trim())) e.officer_email = "Enter the grievance officer's email."
     if (!f.officer_address.trim()) e.officer_address = "Enter the postal address (legally required)."
@@ -194,10 +220,13 @@ export function validate(f: BrandForm): Record<string, string> {
 }
 
 export function toUpdate(f: BrandForm): BrandConfigUpdate {
-  const anyOfficer = f.officer_name.trim() || f.officer_email.trim() || f.officer_address.trim()
+  const branches = branchList(f)
   return {
     name: f.name.trim(),
     domain: f.domain.trim() || null,
+    legal_name: f.legal_name.trim() || null,
+    head_office_address: f.head_office_address.trim() || null,
+    branch_addresses: branches.length ? branches : null,
     return_window_days: Number(f.return_window_days),
     cod_enabled: f.cod_enabled,
     max_shopper_sessions: Number(f.max_shopper_sessions),
@@ -210,8 +239,14 @@ export function toUpdate(f: BrandForm): BrandConfigUpdate {
     support_email: f.support_email.trim() || null,
     support_phone: f.support_phone.trim() || null,
     support_whatsapp: f.support_whatsapp.trim() || null,
-    grievance_officer: anyOfficer
-      ? { name: f.officer_name.trim(), email: f.officer_email.trim(), address: f.officer_address.trim() }
+    grievance_officer: anyOfficer(f)
+      ? {
+          name: f.officer_name.trim(),
+          designation: f.officer_designation.trim() || null,
+          email: f.officer_email.trim(),
+          phone: f.officer_phone.trim() || null,
+          address: f.officer_address.trim(),
+        }
       : null,
   }
 }
