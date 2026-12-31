@@ -19842,7 +19842,7 @@
             "sellerBearer": []
           }
         ],
-        "description": "Owner only. In use at once on product and order pages. The names, GSTIN and address change through the business and pickup settings.",
+        "description": "Owner only. In use at once on product and order pages. The names, GSTIN and address change through the business and pickup settings. The old values are kept for our team (EC-305).",
         "requestBody": {
           "required": true,
           "content": {
@@ -23346,6 +23346,95 @@
           },
           "repeat_account": {
             "$ref": "#/components/schemas/RepeatAccountMatches"
+          },
+          "contact_changes": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "What shoppers saw before and after each change the seller made to their public contact, website and MSME number, newest first (EC-305)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "object",
+                  "properties": {
+                    "contact": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "website": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "msme_number": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "after": {
+                  "type": "object",
+                  "properties": {
+                    "contact": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "website": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "msme_number": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "changed_by": {
+                  "type": "string",
+                  "description": "Seller user id"
+                },
+                "changed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
           }
         }
       },

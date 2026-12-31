@@ -177,6 +177,15 @@ const SellerApplicationPage = () => {
           )
         })}
       </Container>
+      {app.contact_changes.length > 0 && (
+        <Container className="flex flex-col gap-y-2 px-6 py-4">
+          <Heading level="h2">Earlier contact details</Heading>
+          <Text size="small" className="text-ui-fg-subtle">What shoppers saw until the seller changed it.</Text>
+          {app.contact_changes.map((c) => (
+            <Text key={c.id} size="small">Until {when(c.changed_at)}: {[c.before.contact?.name, c.before.contact?.email, c.before.contact?.phone, c.before.website, c.before.msme_number].filter(Boolean).join(" · ") || "nothing given"}</Text>
+          ))}
+        </Container>
+      )}
     </div>
   )
 }

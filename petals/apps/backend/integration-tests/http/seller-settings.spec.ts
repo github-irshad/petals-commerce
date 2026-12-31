@@ -156,6 +156,37 @@ medusaIntegrationTestRunner({
       expect(order.packages[0].seller_details).toEqual(shown)
     })
 
+    it("keeps the contact details a seller replaces, and still matches a repeat account on them (EC-305)", async () => {
+      const url = `${base}/public-details`
+      const first = { contact: { name: "Meera", phone: "9847012345", email: "care@kochicraft.in" }, website: null, msme_number: null }
+      const second = { contact: { name: "Someone", phone: "9000000009", email: "throwaway@mail.test" }, website: null, msme_number: null }
+      const kochi = shop.sellers.kochi
+      await api.post(url, first, owner)
+      await api.post(url, first, owner) // Nothing changed: no row.
+      await api.post(url, second, owner)
+      const seen = (await api.get(`/admin/v1/sellers/${kochi}/verification`, admin)).data.contact_changes as Row[]
+      expect(seen).toMatchObject([{ before: first, after: second }, { before: { contact: null }, after: first }])
+      const [user] = await sellersOf().listSellerUsers({ email: "owner@kochi.test" })
+      expect(seen.every((c) => c.changed_by === user.id && c.changed_at)).toBe(true)
+      expect((await api.get(`/admin/v1/sellers/${shop.sellers.blr}/verification`, admin)).data.contact_changes).toEqual([])
+
+      // Suspended after the swap: a new account with the first phone and inbox is still flagged.
+      await sellersOf().updateSellers({ id: kochi, status: "suspended" })
+      await api.post(url, { ...first, contact: { name: "New", phone: "9847012345", email: "Care+new@kochicraft.in" } }, other)
+      const { repeat_account } = (await api.get(`/admin/v1/sellers/${shop.sellers.blr}/verification`, admin)).data
+      expect(repeat_account).toMatchObject([{ seller_id: kochi, status: "suspended", on: ["phone", "email"] }])
+    })
+
+    it("puts the old details back when a later step fails (EC-305)", async () => {
+      const service = sellersOf()
+      const spy = jest.spyOn(Object.getPrototypeOf(service), "updateSellers").mockRejectedValueOnce(new Error("database down"))
+      const details = { contact: { name: "Meera", phone: "9847012345", email: "care@kochicraft.in" }, website: null, msme_number: null }
+      expect((await api.post(`${base}/public-details`, details, owner).catch(fail)).status).toBe(500)
+      spy.mockRestore()
+      expect(await service.listSellerContactChanges({ seller_id: shop.sellers.kochi })).toEqual([])
+      expect((await account()).public_details.contact).toBeNull()
+    })
+
     it("changes the password only with the current one", async () => {
       const next = "new-weaver-pass-77"
       expect((await api.post(`${base}/password`, { current_password: "nope-nope-1234", new_password: next }, owner).catch(fail)).status).toBe(400)

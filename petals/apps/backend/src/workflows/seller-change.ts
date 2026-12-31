@@ -4,6 +4,7 @@ import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/frame
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { panFromGstin, stateFromGstin } from "../lib/indian-ids"
 import { closingBlockers, PAYOUT_HOLD_MS, type BankDetails, type BusinessDetails, type ChangeKind, type ChangeRow, type SellerBusinessChangeType } from "../lib/seller-changes"
+import type { SellerPublicDetailsType } from "../lib/seller-public"
 import { findSellerStockLocation } from "../lib/seller-stock-location"
 import { encrypt, last4, lookupHash } from "../lib/sensitive-data"
 import { SELLER_MODULE } from "../modules/seller"
@@ -13,7 +14,8 @@ import { uniqueOr, type AddressData, type BankStepData } from "./seller-signup"
 
 /*
  * Settings changes by an approved seller (board #131, lifecycles §13). Bank,
- * business and closing wait for our team; the pickup address changes at once.
+ * business and closing wait for our team; the pickup address and the contact
+ * shoppers see change at once.
  */
 
 const CAN_CHANGE = ["approved", "restricted", "paused"]
@@ -331,3 +333,41 @@ export const changeSellerPickupWorkflow = createWorkflow("change-seller-pickup-a
   emitEventStep(transform({ input, changed }, ({ input, changed }) => ({ eventName: "seller.account_notice", data: { seller_id: input.seller_id, what: "pickup", key: changed.address_id } })))
   return new WorkflowResponse(changed)
 })
+
+// ---------------------------------------------------------------------------
+// The contact, website and MSME number shoppers see (#281): in use at once, the old ones kept (EC-305)
+// ---------------------------------------------------------------------------
+
+export type ChangePublicDetailsInput = { seller_id: string; seller_user_id: string; details: SellerPublicDetailsType }
+type SellerPublicFields = { id: string; grievance_contact: Record<string, unknown> | null; website: string | null; msme_number: string | null }
+type PublicDetailsUndo = { change_id: string; previous: SellerPublicFields }
+
+const changePublicDetailsStep = createStep(
+  "change-seller-public-details",
+  async ({ seller_id, seller_user_id, details }: ChangePublicDetailsInput, { container }) =>
+    locked(container, seller_id, async () => {
+      const sellers = sellersOf(container)
+      const { id, grievance_contact, website, msme_number } = await sellers.retrieveSeller(seller_id)
+      const c = grievance_contact as SellerPublicDetailsType["contact"] | null
+      const same = c?.name === details.contact.name && c.phone === details.contact.phone && c.email === details.contact.email && website === details.website && msme_number === details.msme_number
+      if (same) return new StepResponse<{ changed: boolean }, PublicDetailsUndo | null>({ changed: false }, null)
+      const previous: SellerPublicFields = { id, grievance_contact, website, msme_number }
+      // The record first: if the update fails, no old value is lost.
+      const change = await sellers.createSellerContactChanges({ seller_id, before: { contact: grievance_contact, website, msme_number }, after: details, changed_by: seller_user_id })
+      try {
+        await sellers.updateSellers({ id, grievance_contact: details.contact, website: details.website, msme_number: details.msme_number })
+      } catch (e) {
+        await sellers.deleteSellerContactChanges(change.id)
+        throw e
+      }
+      return new StepResponse<{ changed: boolean }, PublicDetailsUndo | null>({ changed: true }, { change_id: change.id, previous })
+    }),
+  async (undo: PublicDetailsUndo | null | undefined, { container }) => {
+    if (!undo) return
+    const sellers = sellersOf(container)
+    await sellers.updateSellers(undo.previous)
+    await sellers.deleteSellerContactChanges(undo.change_id)
+  }
+)
+
+export const changePublicDetailsWorkflow = createWorkflow("change-seller-public-details", (input: ChangePublicDetailsInput) => new WorkflowResponse(changePublicDetailsStep(input)))

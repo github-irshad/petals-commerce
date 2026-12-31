@@ -29,6 +29,7 @@ export type Requirement = {
   notes: string | null
 }
 export type SellerDocument = { id: string; type: string; label: string; status: string; mime_type: string; uploaded_at: string }
+export type PublicContact = { contact: { name?: string; phone?: string; email?: string } | null; website: string | null; msme_number: string | null }
 export type Application = {
   seller: {
     id: string
@@ -53,6 +54,7 @@ export type Application = {
   requirements: Requirement[]
   repeat_account: RepeatMatch[]
   agreements: { version: string; signed_at: string; signed_name: string }[]
+  contact_changes: { id: string; before: PublicContact; after: PublicContact; changed_at: string }[]
   can_approve: boolean
   history: { id: string; type: string; subject_id: string | null; status: string; notes: string | null; checked_by_name: string | null; checked_at: string }[]
 }
