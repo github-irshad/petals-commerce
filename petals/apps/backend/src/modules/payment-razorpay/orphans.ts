@@ -41,6 +41,10 @@ export function razorpayPaymentSource(env: NodeJS.ProcessEnv = process.env): Pay
       const paid = payments.filter((p) => (p.status === "captured" || p.status === "authorized") && p.order_id)
       return { orderIds: new Set(paid.map((p) => p.order_id!)), complete }
     },
+    async isHeld(paymentId) {
+      const p = await client.getPayment(paymentId)
+      return (p.status === "captured" || p.status === "authorized") && !p.amount_refunded
+    },
     async sessionOf(orderId) {
       const order = await client.getOrder(orderId)
       const notes = !Array.isArray(order.notes) ? order.notes : undefined

@@ -53,6 +53,8 @@ export type PaymentWithoutOrderSource = {
   listCaptured(from: Date, to: Date): Promise<{ payments: ProviderPayment[]; complete: boolean }>
   /** Provider orders with a payment that went through (captured or authorised) created in [from, to], from one list. */
   listPaidOrders(from: Date, to: Date): Promise<{ orderIds: Set<string>; complete: boolean }>
+  /** Whether we still have the payment's money, all of it (captured or authorised, nothing refunded). */
+  isHeld(paymentId: string): Promise<boolean>
   /** Our payment session the provider order was made for, or null if it isn't one of ours. */
   sessionOf(providerOrderId: string): Promise<string | null>
   /** The provider payment id kept on a Medusa payment's data. */
