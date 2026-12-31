@@ -21672,6 +21672,22 @@
           "address": {
             "type": "string",
             "maxLength": 500
+          },
+          "designation": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "description": "Job title (EC-282); missing on settings saved before it."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 21,
+            "description": "EC-282; missing on settings saved before it."
           }
         },
         "required": [
@@ -21800,6 +21816,34 @@
             ],
             "description": "WhatsApp chat for shoppers (#93): +91 and 10 digits; null hides the WhatsApp link",
             "example": "+919847012345"
+          },
+          "legal_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "Registered name of the business that runs the shop (EC-282); null until entered in admin."
+          },
+          "head_office_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "branch_addresses": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "description": "One postal address each; null when there are no branches."
           }
         }
       },
@@ -22056,6 +22100,34 @@
             "maximum": 20,
             "default": 5,
             "description": "Devices a shopper can be signed in on at once (#206)."
+          },
+          "legal_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "Registered name of the business that runs the shop (EC-282); null until entered in admin."
+          },
+          "head_office_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "branch_addresses": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "description": "One postal address each; null when there are no branches."
           }
         }
       },

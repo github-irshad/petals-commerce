@@ -5,6 +5,7 @@ import { CodRules } from "../../../../lib/cod"
 
 const jsonObject = z.record(z.string(), z.unknown())
 const homeText = (max: number) => z.string().trim().min(1).max(max).regex(/^[^<>]*$/, "Use plain text.").optional()
+const plainText = (max: number) => z.string().trim().min(1).max(max).regex(/^[^<>]*$/, "Use plain text.")
 const imageUrl = z
   .string()
   .trim()
@@ -17,6 +18,10 @@ export const AdminUpdateBrandConfig = z
   .object({
     name: z.string().trim().min(1).max(120),
     domain: z.string().trim().max(253).nullable(),
+    // Who runs the shop, shown to shoppers (EC-282)
+    legal_name: plainText(200).nullable(),
+    head_office_address: plainText(500).nullable(),
+    branch_addresses: z.array(plainText(500)).max(20).nullable(),
     theme_key: z.string().trim().min(1).max(60),
     return_window_days: z.number().int().min(0).max(365),
     return_rules: jsonObject.nullable(),
@@ -44,6 +49,8 @@ export const AdminUpdateBrandConfig = z
         name: z.string().trim().max(120),
         email: z.email(),
         address: z.string().trim().max(500),
+        designation: plainText(120).nullable().optional(),
+        phone: z.string().trim().regex(/^\+?[0-9 ()-]{6,20}$/, "Enter a phone number.").nullable().optional(),
       })
       .nullable(),
     notification_templates: jsonObject.nullable(),

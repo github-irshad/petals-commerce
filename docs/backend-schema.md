@@ -42,6 +42,9 @@ erDiagram
     text handle UK
     text name
     text domain
+    text legal_name
+    text head_office_address
+    jsonb branch_addresses
     text theme_key
     int return_window_days "default 3 for SBM"
     jsonb return_rules
@@ -140,7 +143,7 @@ Sprint numbers follow the board's build order: Sprint 1 → Seller S1 → Seller
 
 ### 3.1 `brand-config` (board #26) ✅ built
 
-Module `brand_config` in `src/modules/brand-config`. Read it with `getBrandConfigForSalesChannels()` (`src/lib/brand-config.ts`); shoppers get the public fields from `GET /store/v1/brand-config`, admins edit through `GET/POST /admin/v1/brand-configs[/:id]` (Zod whitelist, `updateBrandConfigWorkflow` with compensation). Admin screen (board #194): **Settings → Brands** (`src/admin/routes/settings/brands`) edits name, domain, return window, cash on delivery, support contacts and the grievance officer with inline validation; return and shipping rule JSON stays API-only until their own screens.
+Module `brand_config` in `src/modules/brand-config`. Read it with `getBrandConfigForSalesChannels()` (`src/lib/brand-config.ts`); shoppers get the public fields from `GET /store/v1/brand-config`, admins edit through `GET/POST /admin/v1/brand-configs[/:id]` (Zod whitelist, `updateBrandConfigWorkflow` with compensation). Admin screen (board #194): **Settings → Brands** (`src/admin/routes/settings/brands`) edits name, domain, legal details (EC-282), return window, cash on delivery, support contacts and the grievance officer with inline validation, and warns while a legally required detail is empty or still a placeholder (`src/lib/brand-legal.ts`); return and shipping rule JSON stays API-only until their own screens.
 
 One record per brand. A brand = sales channel + publishable key + this record + a storefront theme.
 
@@ -152,6 +155,8 @@ One record per brand. A brand = sales channel + publishable key + this record + 
 | `handle` | text, unique | `selected-by-mike` |
 | `name` | text | Display name |
 | `domain` | text, nullable | `selectedbymike.in` |
+| `legal_name`, `head_office_address` | text, nullable | Who runs the shop (EC-282, E-Commerce Rules 4(2)); shown in the footer and on the contact and grievance pages, left out while empty |
+| `branch_addresses` | json, nullable | List of postal addresses, up to 20 (EC-282); null = no branches |
 | `theme_key` | text | Which storefront theme file to load |
 | `return_window_days` | number | Default window; products can be stricter |
 | `announcement` | text, nullable | One service fact on the shop's announcement bar (#142); empty = "Hand-picked by Mike · N-day returns" |
@@ -163,7 +168,7 @@ One record per brand. A brand = sales channel + publishable key + this record + 
 | `max_shopper_sessions` | int | Devices a shopper can be signed in on at once (#206), 1 to 20, default 5 |
 | `support_email`, `support_phone` | text | Shown in emails and help |
 | `support_whatsapp` | text, nullable | WhatsApp chat in the help centre (#93), stored as +91 and 10 digits; empty hides the link |
-| `grievance_officer` | json | Name, email, address (legal requirement) |
+| `grievance_officer` | json | `name`, `email`, `address`, and since EC-282 `designation` and `phone` (legal requirement; missing on older rows) |
 | `notification_templates` | json | Template ids per event, per channel |
 
 Link: `sales_channel` 1–1 `brand_config`. Read in routes from the publishable key's sales channel.

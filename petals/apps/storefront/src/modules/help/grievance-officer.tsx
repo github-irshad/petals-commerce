@@ -3,7 +3,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 
 /**
  * The grievance officer band (design canvas "Help", Consumer Protection
- * (E-Commerce) Rules 2020): name, email and address from brand settings,
+ * (E-Commerce) Rules 2020): name, designation, email, phone and address from brand settings,
  * the 48-hour / one-month promise, and the National Consumer Helpline.
  */
 export function GrievanceOfficer({ brand, showFormLink = true, headingLevel = 2 }: { brand: BrandConfig | null; showFormLink?: boolean; headingLevel?: 1 | 2 }) {
@@ -33,12 +33,28 @@ export function GrievanceOfficer({ brand, showFormLink = true, headingLevel = 2 
           <dl className="m-0 grid flex-1 grid-cols-[auto_1fr] content-start gap-x-5 gap-y-2.5 text-[14px] leading-[22px]">
             <dt className="text-band-muted">Name</dt>
             <dd className="m-0">{g.name}</dd>
+            {g.designation && (
+              <>
+                <dt className="text-band-muted">Designation</dt>
+                <dd className="m-0">{g.designation}</dd>
+              </>
+            )}
             <dt className="text-band-muted">Email</dt>
             <dd className="m-0 break-all">
               <a href={`mailto:${g.email}`} className="text-band-ink underline underline-offset-2">
                 {g.email}
               </a>
             </dd>
+            {g.phone && (
+              <>
+                <dt className="text-band-muted">Phone</dt>
+                <dd className="m-0">
+                  <a href={`tel:${g.phone.replace(/[^\d+]/g, "")}`} className="text-band-ink underline underline-offset-2">
+                    {g.phone}
+                  </a>
+                </dd>
+              </>
+            )}
             <dt className="text-band-muted">Address</dt>
             <dd className="m-0">{g.address}</dd>
           </dl>
