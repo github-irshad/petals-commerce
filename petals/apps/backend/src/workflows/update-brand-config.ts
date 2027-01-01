@@ -4,6 +4,7 @@ import {
   StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
+import { replaceJson } from "../lib/replace-json"
 import { BRAND_CONFIG_MODULE } from "../modules/brand-config"
 import type BrandConfigModuleService from "../modules/brand-config/service"
 
@@ -31,13 +32,17 @@ export type UpdateBrandConfigInput = {
   }
 }
 
+/** The update, with each JSON column replaced as a whole rather than merged into the stored one (EC-306). */
+const replacing = (stored: Record<string, unknown>, update: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(update).map(([key, value]) => [key, replaceJson(stored[key], value)]))
+
 const updateBrandConfigStep = createStep(
   "update-brand-config",
   async ({ id, update }: UpdateBrandConfigInput, { container }) => {
     const service: BrandConfigModuleService = container.resolve(BRAND_CONFIG_MODULE)
     const before = await service.retrieveBrandConfig(id)
     // The generated type calls every JSON column an object; branch_addresses is a list.
-    const after = await service.updateBrandConfigs({ id, ...(update as Record<string, unknown>) })
+    const after = await service.updateBrandConfigs({ id, ...replacing(before, update as Record<string, unknown>) })
     // Keep only the changed keys so compensation restores exactly those.
     const previous = Object.fromEntries(
       Object.keys(update).map((key) => [key, before[key as keyof typeof before]])
@@ -49,7 +54,7 @@ const updateBrandConfigStep = createStep(
       return
     }
     const service: BrandConfigModuleService = container.resolve(BRAND_CONFIG_MODULE)
-    await service.updateBrandConfigs({ id: data.id, ...data.previous })
+    await service.updateBrandConfigs({ id: data.id, ...replacing(await service.retrieveBrandConfig(data.id), data.previous) })
   }
 )
 

@@ -4,6 +4,7 @@ import salesChannelSbm from "../../src/migration-scripts/sales-channel-sbm"
 import sbmBrandConfig from "../../src/migration-scripts/sbm-brand-config"
 import { NEWSLETTER_MODULE } from "../../src/modules/newsletter"
 import type NewsletterModuleService from "../../src/modules/newsletter/service"
+import { updateBrandConfigWorkflow } from "../../src/workflows/update-brand-config"
 
 jest.setTimeout(3 * 60 * 1000)
 
@@ -90,6 +91,15 @@ medusaIntegrationTestRunner({
       const [cfg] = (await api.get("/admin/v1/brand-configs", admin)).data.brand_configs
       await api.post(`/admin/v1/brand-configs/${cfg.id}`, { homepage: { hero_heading: "New season, picked by Mike", hero_cta_href: "/categories/bags" } }, admin)
       expect((await api.get("/store/v1/brand-config", store)).data.brand_config.homepage).toEqual({ hero_heading: "New season, picked by Mike", hero_cta_href: "/categories/bags" })
+      // A cleared field goes back to the shop's own words, not to the last saved ones (EC-306).
+      await api.post(`/admin/v1/brand-configs/${cfg.id}`, { homepage: { hero_heading: "Second heading" } }, admin)
+      expect((await api.get("/store/v1/brand-config", store)).data.brand_config.homepage).toEqual({ hero_heading: "Second heading" })
+      // Undoing a save puts back exactly what was there.
+      const save = updateBrandConfigWorkflow(getContainer())
+      const { transaction } = await save.run({ input: { id: cfg.id, update: { homepage: { picks_title: "Picks" } } as never } })
+      expect((await api.get("/store/v1/brand-config", store)).data.brand_config.homepage).toEqual({ picks_title: "Picks" })
+      await save.cancel({ transaction })
+      expect((await api.get("/store/v1/brand-config", store)).data.brand_config.homepage).toEqual({ hero_heading: "Second heading" })
       const bad = (homepage: object) => api.post(`/admin/v1/brand-configs/${cfg.id}`, { homepage }, admin).catch(fail)
       expect((await bad({ hero_heading: "<b>x</b>" })).status).toBe(400)
       expect((await bad({ hero_cta_href: "https://evil.example" })).status).toBe(400)
