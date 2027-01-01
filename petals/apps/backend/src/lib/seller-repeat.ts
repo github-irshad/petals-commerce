@@ -33,8 +33,10 @@ const DETAILS = `
   select seller_id, 'phone' as kind, ${phone("phone")} as value from seller_user where phone is not null
   union select seller_id, 'phone', ${phone("phone")} from seller_address
   union select id, 'phone', ${phone("grievance_contact->>'phone'")} from seller where grievance_contact is not null
+  union select seller_id, 'phone', ${phone("before->'contact'->>'phone'")} from seller_contact_change
   union select seller_id, 'email', ${inbox("email")} from seller_user
   union select id, 'email', ${inbox("grievance_contact->>'email'")} from seller where grievance_contact->>'email' like '%@%'
+  union select seller_id, 'email', ${inbox("before->'contact'->>'email'")} from seller_contact_change where before->'contact'->>'email' like '%@%'
   union select seller_id, 'bank_account', left(ifsc, 4) || ':' || account_number_hash from seller_bank_account
   union select seller_id, 'device', device_hash from seller_device`
 

@@ -19,9 +19,10 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const s = await sellers.retrieveSeller(parseSellerId(req.params.id), {
     relations: ["users", "addresses", "bank_accounts", "documents", "checks", "agreements"],
   })
-  const [repeats, names] = await Promise.all([
+  const [repeats, names, contactChanges] = await Promise.all([
     repeatMatches(req.scope, [s.id]),
     actorNames(req.scope, (s.checks ?? []).filter(Boolean).map((c) => ({ actor_type: "admin", actor_id: c!.checked_by }))),
+    sellers.listSellerContactChanges({ seller_id: s.id }, { select: ["id", "before", "after", "changed_by", "created_at"], order: { created_at: "DESC", id: "DESC" }, take: 20 }),
   ])
   const requirements = verificationRequirements(s as never)
   const owner = (s.users ?? []).find((u) => u?.role === "owner") ?? null
@@ -63,6 +64,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       .filter(Boolean)
       .sort((a, b) => new Date(b!.signed_at).getTime() - new Date(a!.signed_at).getTime())
       .map((a) => ({ version: a!.version, signed_at: a!.signed_at, signed_name: a!.signed_name, content_hash: a!.content_hash, ip: a!.ip })),
+    // What shoppers saw before and after each change by the seller, newest 20 (EC-305)
+    contact_changes: contactChanges.map((c) => ({ id: c.id, before: c.before, after: c.after, changed_by: c.changed_by, changed_at: c.created_at })),
     can_approve: ["submitted", "in_review"].includes(s.status) && allVerified(requirements),
     history: (s.checks ?? [])
       .filter(Boolean)
