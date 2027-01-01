@@ -4,7 +4,7 @@ import ShipmentEvent from "./shipment-event"
 
 /**
  * One package's shipment (#91; lifecycles §0, §2): one row per seller order,
- * written when it ships. `package_status` is the marketplace step Medusa
+ * written when its courier is booked (`ready_to_ship`) or when it ships. `package_status` is the marketplace step Medusa
  * doesn't have (out for delivery, failed attempt, RTO, lost); Medusa's own
  * fulfilment, shipment and delivery are kept in step for money and stock.
  * Moves only through the shipment workflow, which checks the allowed moves.
@@ -33,6 +33,10 @@ const PackageShipment = model
     attempts: model.number().default(0),
     ndr_reason: model.text().nullable(),
     last_event_at: model.dateTime().nullable(),
+    // The booked courier was cancelled before pickup (EC-309): this AWB is void until it is booked or shipped again.
+    booking_cancelled_at: model.dateTime().nullable(),
+    // Why our team must look at it (EC-309, ATTENTION_REASONS); cleared by the next delivery event.
+    attention: model.text().nullable(),
     events: model.hasMany(() => ShipmentEvent, { mappedBy: "package_shipment" }),
   })
   .cascades({ delete: ["events"] })
@@ -41,6 +45,7 @@ const PackageShipment = model
     { on: ["seller_id"] },
     { on: ["package_status"] },
     { on: ["provider", "awb"] },
+    { on: ["attention"], where: "attention IS NOT NULL AND deleted_at IS NULL" },
   ])
 
 export default PackageShipment

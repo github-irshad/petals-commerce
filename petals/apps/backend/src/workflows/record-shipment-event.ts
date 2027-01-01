@@ -63,7 +63,8 @@ const shipmentRecordStep = createStep(
           awb: plan.details.awb,
           tracking_url: plan.details.tracking_url || null,
           package_status: plan.to,
-          shipped_at: new Date(plan.occurred_at),
+          // Booked only (EC-309): it ships when the courier picks it up.
+          shipped_at: plan.to === "shipped" ? new Date(plan.occurred_at) : null,
           last_event_at: new Date(plan.occurred_at),
         } as any)
         shipmentId = row.id

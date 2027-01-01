@@ -24,6 +24,7 @@
     "test": "npm run test:unit -- --passWithNoTests",
     "test:integration": "npm run test:integration:http && npm run test:integration:modules -- --passWithNoTests",
     "check:openapi": "node scripts/check-openapi.mjs",
+    "mock:shiprocket": "node --env-file-if-exists=.env scripts/mock-shiprocket.mjs",
     "db:backup": "node --env-file-if-exists=.env scripts/db-backup.mjs",
     "db:restore-check": "node --env-file-if-exists=.env scripts/db-restore-check.mjs"
   },

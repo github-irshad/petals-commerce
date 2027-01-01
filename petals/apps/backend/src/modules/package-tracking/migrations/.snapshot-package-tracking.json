@@ -597,6 +597,38 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "booking_cancelled_at": {
+          "name": "booking_cancelled_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "attention": {
+          "name": "attention",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamptz",
@@ -693,6 +725,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_package_shipment_provider_awb\" ON \"package_shipment\" (\"provider\", \"awb\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_package_shipment_attention",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_package_shipment_attention\" ON \"package_shipment\" (\"attention\") WHERE attention IS NOT NULL AND deleted_at IS NULL"
         },
         {
           "keyName": "package_shipment_pkey",
@@ -800,7 +841,8 @@
             "rto_delivered",
             "lost",
             "damaged",
-            "cancelled_by_courier"
+            "cancelled_by_courier",
+            "needs_attention"
           ],
           "mappedType": "enum"
         },

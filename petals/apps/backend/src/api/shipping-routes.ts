@@ -1,7 +1,9 @@
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse, MiddlewareRoute } from '@medusajs/framework/http'
-import { validateAndTransformBody } from '@medusajs/framework/http'
+import { validateAndTransformBody, validateAndTransformQuery } from '@medusajs/framework/http'
 import { MedusaError } from '@medusajs/framework/utils'
+import { AdminBookCourier } from '../lib/shipping/booking'
 import { AdminShipPackage, AdminShipmentStep } from '../lib/shipping/package-shipment'
+import { ListParcelProblems } from '../lib/shipping/parcel-problems'
 import { ORDER_GROUP_MODULE } from '../modules/order-group'
 import type OrderGroupModuleService from '../modules/order-group/service'
 
@@ -49,5 +51,15 @@ export const shippingRoutes: MiddlewareRoute[] = [
     method: ['POST'],
     matcher: '/admin/v1/packages/:id/shipment/events',
     middlewares: [validateAndTransformBody(AdminShipmentStep)],
+  },
+  {
+    method: ['POST'],
+    matcher: '/admin/v1/packages/:id/shipment/booking',
+    middlewares: [validateAndTransformBody(AdminBookCourier)],
+  },
+  {
+    method: ['GET'],
+    matcher: '/admin/v1/parcel-problems',
+    middlewares: [validateAndTransformQuery(ListParcelProblems, {})],
   },
 ]

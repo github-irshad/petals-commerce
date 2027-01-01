@@ -33,11 +33,13 @@ export type SellerPack = {
   can_self_ship: boolean
   can_pack: boolean
   can_ship: boolean
+  /** Ours to ship and a courier can be chosen here (EC-309). */
+  can_choose_courier: boolean
   cancel_requested: boolean
   ship_to: { name: string; company: string | null; address_1: string | null; address_2: string | null; city: string | null; state: string | null; postal_code: string | null; phone: string | null } | null
   address_prints: boolean | null
   has_gstin: boolean
-  shipment: { courier_name: string; awb: string; tracking_url: string | null } | null
+  shipment: { courier_name: string; awb: string; tracking_url: string | null; pickup_failed: boolean } | null
   earnings: SellerEarnings | null
 }
 

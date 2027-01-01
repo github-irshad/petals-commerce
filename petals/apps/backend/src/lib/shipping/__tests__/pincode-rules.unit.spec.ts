@@ -1,6 +1,7 @@
 import { DEFAULT_SHIPPING_RULES, parseShippingRules, ShippingRules } from "../../delivery/rules"
 import { takesCod } from "../../delivery/zones"
-import { isFlagged, sameCourier, teamAvoids } from "../pincode-rules"
+import { isFlagged, teamAvoids } from "../pincode-rules"
+import { sameCourier } from "../same-courier"
 
 const { cod_blocked_pincodes: _a, cod_blocked_prefixes: _b, avoid_couriers: _c, ...SAVED_BEFORE } = DEFAULT_SHIPPING_RULES
 

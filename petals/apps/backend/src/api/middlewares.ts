@@ -58,6 +58,7 @@ import { ImportProducts } from './seller/v1/products/import/route'
 import { SellerOrdersQuery } from '../lib/seller-orders'
 import { SellerDeclineOrder } from '../lib/order-care/cancel'
 import { PincodeReportQuery } from '../lib/shipping/pincode-rules'
+import { SellerBookCourier } from '../lib/shipping/booking'
 import { SellerPackOrder, SellerShipOrder } from '../lib/shipping/packing'
 import { StoreListingQuery } from '../lib/store-listing'
 import { SellerProductsQuery } from '../lib/seller-product-list'
@@ -427,6 +428,17 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/seller/v1/orders/:id/ship',
       middlewares: [rateLimit({ name: 'seller-order-ship', windowMs: 60 * 1000, max: 60 }), validateAndTransformBody(SellerShipOrder)],
+    },
+    // The seller chooses and books the courier (EC-309); each call asks an outside service.
+    {
+      method: ['GET'],
+      matcher: '/seller/v1/orders/:id/couriers',
+      middlewares: [rateLimit({ name: 'seller-order-couriers', windowMs: 60 * 1000, max: 30 })],
+    },
+    {
+      method: ['POST'],
+      matcher: '/seller/v1/orders/:id/courier',
+      middlewares: [rateLimit({ name: 'seller-order-courier', windowMs: 60 * 1000, max: 20 }), validateAndTransformBody(SellerBookCourier)],
     },
     {
       method: ['GET'],

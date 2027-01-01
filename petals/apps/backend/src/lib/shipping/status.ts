@@ -35,11 +35,13 @@ export const SHIPMENT_EVENTS = [
   "lost",
   "damaged",
   "cancelled_by_courier",
+  // Something our team must look at; the status stays (EC-309).
+  "needs_attention",
 ] as const
 export type ShipmentEventCode = (typeof SHIPMENT_EVENTS)[number]
 
 /** The package status after each event (lifecycles §3). */
-export const EVENT_STATUS: Record<ShipmentEventCode, TrackedStatus> = {
+export const EVENT_STATUS: Record<Exclude<ShipmentEventCode, "needs_attention">, TrackedStatus> = {
   pickup_scheduled: "ready_to_ship",
   picked_up: "shipped",
   in_transit: "shipped",
@@ -80,6 +82,32 @@ export const INTERIM_MOVES: Partial<Record<TrackedStatus, TrackedStatus[]>> = {
   accepted: ["shipped"],
 }
 
+/**
+ * Couriers skip scans: a parcel can be reported delivered, failed or on its
+ * way back without the steps between (EC-309). Their updates may make these
+ * moves too; people still go one step at a time.
+ */
+export const COURIER_MOVES: Partial<Record<TrackedStatus, TrackedStatus[]>> = {
+  shipped: ["delivered", "delivery_failed", "rto"],
+  out_for_delivery: ["rto", "lost_or_damaged"],
+  delivery_failed: ["delivered", "lost_or_damaged"],
+  rto: ["lost_or_damaged"],
+}
+
+/** Why a parcel needs our team, in our words; each provider maps its own codes to these. */
+export const ATTENTION_REASONS = {
+  pickup_failed: "The courier didn't pick it up",
+  on_hold: "The courier is holding it",
+  untraceable: "The courier can't find it right now",
+  recipient_issue: "A problem with the shopper's details or availability",
+  return_requested: "The courier asked to send it back",
+  partly_delivered: "Only part of it was delivered. Decide on the refund",
+} as const
+export type AttentionReason = keyof typeof ATTENTION_REASONS
+
+/** Nothing more happens to a package in these. */
+const ENDED: TrackedStatus[] = ["delivered", "rto_delivered", "lost_or_damaged", "cancelled"]
+
 /** Events that only confirm the status the package is already in (recorded, no move). */
 const CONFIRMING: ShipmentEventCode[] = ["in_transit", "rto_in_transit", "pickup_scheduled", "cancelled_by_courier"]
 
@@ -101,8 +129,8 @@ export const STATUS_WORDS: Record<TrackedStatus, string> = {
   cancelled: "cancelled",
 }
 
-export function canMove(from: TrackedStatus, to: TrackedStatus): boolean {
-  return ALLOWED_MOVES[from].includes(to) || !!INTERIM_MOVES[from]?.includes(to)
+export function canMove(from: TrackedStatus, to: TrackedStatus, byCourier = false): boolean {
+  return ALLOWED_MOVES[from].includes(to) || !!INTERIM_MOVES[from]?.includes(to) || (byCourier && !!COURIER_MOVES[from]?.includes(to))
 }
 
 /**
@@ -111,13 +139,16 @@ export function canMove(from: TrackedStatus, to: TrackedStatus): boolean {
  * without a move only when it just confirms it (in transit, RTO in transit);
  * anything else not in the allowed moves is rejected.
  */
-export function nextStatus(current: TrackedStatus, event: ShipmentEventCode): MoveResult {
+export function nextStatus(current: TrackedStatus, event: ShipmentEventCode, byCourier = false): MoveResult {
+  if (event === "needs_attention") {
+    return ENDED.includes(current) ? { ok: false, reason: `This package is already ${STATUS_WORDS[current]}.` } : { ok: true, status: current, moved: false }
+  }
   const target = EVENT_STATUS[event]
   if (target === current) {
     if (CONFIRMING.includes(event)) return { ok: true, status: current, moved: false }
     return { ok: false, reason: `This package is already ${STATUS_WORDS[current]}.` }
   }
-  if (!canMove(current, target)) {
+  if (!canMove(current, target, byCourier)) {
     return { ok: false, reason: `A package that is ${STATUS_WORDS[current]} can't become ${STATUS_WORDS[target]}.` }
   }
   return { ok: true, status: target, moved: true }

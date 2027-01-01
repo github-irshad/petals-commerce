@@ -2,8 +2,8 @@ import { ascii } from "../invoicing/pdf"
 
 /*
  * The parcel label page (#115): who it goes to with a large PIN code, who
- * sent it, prepaid or the cash to collect, the box and what's inside. Our
- * courier's own barcode label replaces it once one is connected (#118).
+ * sent it, prepaid or the cash to collect, the box and what's inside. It
+ * names the booked courier; the courier's own barcode label comes later (#118).
  */
 
 export type LabelContent = {
@@ -12,6 +12,8 @@ export type LabelContent = {
   from: { name: string; lines: string[] }
   /** Cash to collect, or null when prepaid. */
   collect: number | null
+  /** The booked courier and its tracking number (EC-309). */
+  courier?: { name: string; awb: string } | null
   box: { weight: number; length: number; width: number; height: number } | null
   items: { title: string; sku: string | null; quantity: number }[]
 }
@@ -37,6 +39,7 @@ export function drawLabel(doc: PDFKit.PDFDocument, l: LabelContent) {
   doc.y = MARGIN
   line(`Order ${t(l.number)}`, 16, "Helvetica-Bold")
   line(l.collect === null ? "PREPAID - collect nothing" : `CASH ON DELIVERY - collect INR ${l.collect.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 13, "Helvetica-Bold")
+  if (l.courier) line(`${t(l.courier.name)} - AWB ${t(l.courier.awb)}`, 13, "Helvetica-Bold")
   rule()
   line("DELIVER TO", 8)
   line(t(l.to.name), 17, "Helvetica-Bold")
