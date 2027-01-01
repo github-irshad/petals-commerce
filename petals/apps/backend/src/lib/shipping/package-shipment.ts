@@ -7,8 +7,10 @@ import { PACKAGE_TRACKING_MODULE } from "../../modules/package-tracking"
 import type PackageTrackingModuleService from "../../modules/package-tracking/service"
 import { loadPackage, type PackageInfo } from "../order-care/package"
 import { assertCourierAllowed, avoidedCouriersFor } from "./pincode-rules"
-import { ManualShipmentDetails, shippingProvider, type ShipmentDetails } from "./provider"
-import { manualStepsFrom, NDR_REASONS, nextStatus, type ManualStep, type ShipmentEventCode, type TrackedStatus } from "./status"
+import { parcelToBook } from "./booking"
+import { BookingError, ManualShipmentDetails, type ShipmentDetails } from "./provider"
+import { bookingProviders, shippingProvider } from "./registry"
+import { ATTENTION_REASONS, manualStepsFrom, NDR_REASONS, nextStatus, type AttentionReason, type ManualStep, type ShipmentEventCode, type TrackedStatus } from "./status"
 
 /*
  * Planning one delivery event for a package (#91): read fresh (under the
@@ -52,6 +54,10 @@ export type ShipmentEventInput = {
   /** Courier, AWB and tracking link: needed when it ships. */
   details?: Partial<ShipmentDetails>
   ndr_reason?: string | null
+  /** With needs_attention: why. */
+  attention?: AttentionReason | null
+  /** Booking: the courier chosen from the provider's options; the cheapest when left out. */
+  courier_id?: string
   note?: string | null
   occurred_at?: string | null
   actor_type: "admin" | "provider" | "seller"
@@ -76,7 +82,10 @@ export type ShipmentPlan = {
   duplicate: boolean
   shipment_id: string | null
   details: ShipmentDetails
+  /** A first or new booking: the shipment row takes this provider, courier and AWB. */
+  new_details: boolean
   ndr_reason: string | null
+  attention: AttentionReason | null
   note: string | null
   occurred_at: string
   idempotency_key: string
@@ -118,22 +127,43 @@ export async function planShipmentEvent(container: MedusaContainer, input: Shipm
   if (!pkg) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Not a package of a grouped order.")
   // Ownership again under the lock: someone else's package is "not found".
   if (input.actor_type === "seller" && (!input.seller_id || pkg.seller_id !== input.seller_id)) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Order not found.")
-  const shipment = await loadShipment(container, input.order_id)
+  const row = await loadShipment(container, input.order_id)
+  // A cancelled booking no longer counts: the package can be booked or shipped another way.
+  const shipment = row?.booking_cancelled_at ? null : row
   const provider = shippingProvider(shipment?.provider ?? input.provider)
   // Our team can move any package's steps by hand, whoever ships it.
   if (shipment && shipment.provider !== input.provider && input.actor_type !== "admin") {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This package is handled by another shipping provider.")
   }
-  const from = trackedStatusOf(pkg, shipment)
-  if (input.actor_type === "seller") await assertSellerCanShip(container, pkg, from)
+  const from = trackedStatusOf(pkg, row)
+  if (input.actor_type === "seller") {
+    if (input.event === "picked_up") await assertSellerCanShip(container, pkg, from)
+    // Booking is checked in parcelToBook; a seller records nothing else.
+    else if (input.event !== "pickup_scheduled") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Our team records that step.")
+  }
 
   let details: ShipmentDetails
   if (shipment) {
+    if (input.event === "pickup_scheduled" && input.actor_type !== "provider") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "A courier is already booked for this package.")
+    if (input.event === "cancelled_by_courier" && input.actor_type === "admin") {
+      if (from !== "ready_to_ship" || !provider.courier) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "The courier can only be cancelled before it picks up the parcel.")
+      await provider.courier.cancel(shipment.awb)
+    }
     details = { courier_name: shipment.courier_name, awb: shipment.awb, tracking_url: shipment.tracking_url ?? "" }
   } else if (input.event === "picked_up") {
     details = await provider.book({ order_id: pkg.order_id, details: input.details })
     // A courier we book follows the PIN-code rules (#117); a seller's own courier is their choice.
     if (input.actor_type !== "seller" && !input.ignore_courier_rule) await assertCourierAllowed(container, pkg.order_id, details.courier_name)
+  } else if (input.event === "pickup_scheduled" && input.actor_type !== "provider" && provider.courier) {
+    // Last check before the booking, which costs money: under the lock, on fresh data.
+    const parcel = await parcelToBook(container, pkg, from)
+    try {
+      details = await provider.book({ order_id: pkg.order_id, parcel, courier_id: input.courier_id })
+    } catch (e) {
+      if (input.actor_type !== "seller" || !(e instanceof BookingError)) throw e
+      container.resolve(ContainerRegistrationKeys.LOGGER).error(`Booking a courier for ${pkg.order_id} failed: ${e.message}`)
+      throw e.toSeller()
+    }
   } else {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Mark the package shipped first, with the courier and AWB.")
   }
@@ -153,10 +183,12 @@ export async function planShipmentEvent(container: MedusaContainer, input: Shipm
     event: input.event,
     raw_code: (input.raw_code ?? input.event).slice(0, 100),
     from,
-    shipment_id: (shipment?.id as string | undefined) ?? null,
+    shipment_id: (row?.id as string | undefined) ?? null,
     details,
+    new_details: !shipment,
     ndr_reason: ndr,
-    note: input.note ?? null,
+    attention: input.event === "needs_attention" ? input.attention ?? "on_hold" : null,
+    note: input.note ?? (details.price ? `${details.courier_name}, ₹${details.price}` : null),
     occurred_at: occurred.toISOString(),
     idempotency_key,
     actor_type: input.actor_type,
@@ -169,7 +201,7 @@ export async function planShipmentEvent(container: MedusaContainer, input: Shipm
     if (seen) return { ...base, to: from, moved: false, duplicate: true, medusa: null }
   }
 
-  const move = nextStatus(from, input.event)
+  const move = nextStatus(from, input.event, input.actor_type === "provider")
   if (!move.ok) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, move.reason)
 
   let medusa: ShipmentPlan["medusa"] = null
@@ -213,7 +245,9 @@ async function shippedUndeliveredFulfilments(container: MedusaContainer, orderId
 /** The shipment row's changes for a move: the new status and the step's time. */
 export function shipmentPatch(plan: ShipmentPlan, attempts: number): Record<string, unknown> {
   const t = new Date(plan.occurred_at)
-  const patch: Record<string, unknown> = { package_status: plan.to, last_event_at: t }
+  const patch: Record<string, unknown> = { package_status: plan.to, last_event_at: t, attention: plan.attention }
+  if (plan.new_details) Object.assign(patch, { provider: plan.provider, courier_name: plan.details.courier_name, awb: plan.details.awb, tracking_url: plan.details.tracking_url || null, booking_cancelled_at: null })
+  if (plan.event === "cancelled_by_courier") patch.booking_cancelled_at = t
   if (!plan.moved) return patch
   switch (plan.to) {
     case "shipped":
@@ -254,10 +288,12 @@ export async function adminShipmentView(container: MedusaContainer, orderId: str
   let steps: ManualStep[] = []
   try {
     status = trackedStatusOf(pkg, shipment)
-    steps = shipment ? manualStepsFrom(status) : manualStepsFrom(status).filter((s) => s === "picked_up")
+    steps = shipment && !shipment.booking_cancelled_at ? manualStepsFrom(status) : manualStepsFrom(status).filter((s) => s === "picked_up")
   } catch {
     status = null
   }
+  const booked = shipment && !shipment.booking_cancelled_at
+  const canBook = status === "ready_to_ship" && !booked && packing?.method === "platform"
   const avoid = steps.includes("picked_up") ? await avoidedCouriersFor(container, orderId) : { pincode: null, couriers: [] }
   return {
     order_id: orderId,
@@ -286,6 +322,9 @@ export async function adminShipmentView(container: MedusaContainer, orderId: str
           ndr_reason: shipment.ndr_reason,
           shipped_at: shipment.shipped_at,
           delivered_at: shipment.delivered_at,
+          booking_cancelled_at: shipment.booking_cancelled_at,
+          attention: shipment.attention,
+          attention_label: ATTENTION_REASONS[shipment.attention as AttentionReason] ?? null,
         }
       : null,
     events: (events as Row[]).map((e) => ({
@@ -301,6 +340,9 @@ export async function adminShipmentView(container: MedusaContainer, orderId: str
       actor_id: e.actor_id,
     })),
     next_steps: steps,
+    // Who can book a courier for it now (EC-309); empty when nobody is set up.
+    book_with: canBook ? bookingProviders().map((p) => ({ id: p.id, name: p.courier.name })) : [],
+    can_cancel_booking: status === "ready_to_ship" && !!booked && !!shippingProvider(shipment!.provider).courier,
     pincode: avoid.pincode,
     avoid_couriers: avoid.couriers,
   }

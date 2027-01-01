@@ -1,6 +1,6 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
-import { SHIPMENT_EVENTS, type ShipmentEventCode } from "./status"
+import { SHIPMENT_EVENTS, type AttentionReason, type NdrReason, type ShipmentEventCode } from "./status"
 
 /*
  * Shipping providers (#91, ADR-003). Code asks a ShippingProvider, never a
@@ -11,19 +11,67 @@ import { SHIPMENT_EVENTS, type ShipmentEventCode } from "./status"
  * - maps its own status codes to our normalised events (lifecycles §3); the
  *   raw code is kept on every event for support.
  * Providers that call a vendor API must use `withTimeout` on every call and
- * verify webhook signatures. No vendor is connected yet; Shiprocket and
- * others plug in here later without touching workflows, routes or pages.
+ * verify their webhooks. Providers are listed in registry.ts; a new one
+ * plugs in there without touching workflows, routes or pages.
  * `self_ship` is a seller sending a package with their own courier (#115).
  */
 
-export type ShipmentDetails = { courier_name: string; awb: string; tracking_url: string }
+export type ShipmentDetails = { courier_name: string; awb: string; tracking_url: string; /** What the courier costs us, when it says so. */ price?: number | null }
 
-export type ProviderEvent = { event: ShipmentEventCode; raw_code: string }
+/** `attention`: why our team must look at it, only with `needs_attention`. */
+export type ProviderEvent = { event: ShipmentEventCode; raw_code: string; attention?: AttentionReason }
+
+type Address = { name: string; phone: string; address_1: string; address_2: string | null; city: string; state: string; pincode: string }
+
+/** One packed package, as a courier needs it. `value` is what the courier collects when `cod`. */
+export type Parcel = {
+  order_id: string
+  ordered_on: string
+  from: Address
+  to: Address
+  box: { weight_g: number; length_cm: number; width_cm: number; height_cm: number }
+  items: { title: string; sku: string; quantity: number; unit_price: number }[]
+  value: number
+  cod: boolean
+  avoid_couriers: string[]
+}
+
+/** One courier that would take a parcel, and its price. `id` is the provider's own. */
+export type CourierOption = { id: string; name: string; price: number; delivery_days: number | null; rating: number | null; by: "road" | "air" | null }
+
+/** A booking that didn't happen: the full reason is for our team, `forSeller` is what a seller can use. */
+export class BookingError extends MedusaError {
+  constructor(message: string, public readonly forSeller = "This courier couldn't be booked just now. Nothing was booked twice. Try again, or choose another courier.") {
+    super(MedusaError.Types.NOT_ALLOWED, message)
+  }
+  /** What a seller is told: nothing about the provider or our account with it. */
+  toSeller() {
+    return new MedusaError(MedusaError.Types.NOT_ALLOWED, this.forSeller)
+  }
+}
+
+/** What a tracking message says about one parcel, oldest step first. */
+export type TrackingUpdate = { awb: string; steps: { raw_code: string; occurred_at: string; ndr_reason: NdrReason | null }[]; /** Its codes we have no meaning for: logged, nothing changes. */ unknown: string[] }
+
+/** A provider that books couriers for us and sends their tracking. */
+export type CourierBooking = {
+  name: string
+  /** Its address: POST /hooks/v1/delivery-updates/<webhook_key>. */
+  webhook_key: string
+  /** Set up on this server? */
+  ready(): boolean
+  /** Couriers that take this parcel and aren't on its avoid list, cheapest first. */
+  options(parcel: Parcel): Promise<CourierOption[]>
+  cancel(awb: string): Promise<void>
+  isGenuine(headers: Record<string, unknown>): boolean
+  readUpdate(body: unknown): TrackingUpdate | null
+}
 
 export interface ShippingProvider {
   id: string
-  /** Books (or, for manual, accepts) the shipment for one package. */
-  book(input: { order_id: string; details?: Partial<ShipmentDetails> }): Promise<ShipmentDetails>
+  /** Books (or, for manual, accepts) the shipment for one package. Safe to repeat: never books the same parcel twice. */
+  book(input: { order_id: string; details?: Partial<ShipmentDetails>; parcel?: Parcel; /** One of its `options`; the cheapest when left out. */ courier_id?: string }): Promise<ShipmentDetails>
+  courier?: CourierBooking
   /** Maps one of the provider's own status codes to a normalised event; null when it means nothing to us. */
   normalise(rawCode: string): ProviderEvent | null
 }
@@ -82,16 +130,6 @@ export const selfShipProvider: ShippingProvider = {
     return { ...parsed.data, tracking_url: parsed.data.tracking_url ?? "" }
   },
   normalise: manualShippingProvider.normalise,
-}
-
-const PROVIDERS: Record<string, ShippingProvider> = { [manualShippingProvider.id]: manualShippingProvider, [selfShipProvider.id]: selfShipProvider }
-
-export const SHIPPING_PROVIDER_IDS = Object.keys(PROVIDERS)
-
-export function shippingProvider(id: string): ShippingProvider {
-  const p = PROVIDERS[id]
-  if (!p) throw new MedusaError(MedusaError.Types.INVALID_DATA, `Unknown shipping provider ${id}.`)
-  return p
 }
 
 /** For providers that call out: every external call gets a timeout (CLAUDE.md). */

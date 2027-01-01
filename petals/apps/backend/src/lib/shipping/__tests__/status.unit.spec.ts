@@ -1,12 +1,13 @@
 import { ALLOWED_MOVES, EVENT_STATUS, manualStepsFrom, nextStatus, PACKAGE_STATUSES, SHIPMENT_EVENTS } from "../status"
-import { manualShippingProvider, shippingProvider } from "../provider"
+import { manualShippingProvider } from "../provider"
+import { shippingProvider } from "../registry"
 import { shipmentTimeline, shipmentTracking } from "../shopper-view"
 import { packageState } from "../../shopper-orders"
 import { trackedStatusOf } from "../package-shipment"
 
 describe("package status moves (lifecycles §2, §3)", () => {
   it("maps every normalised event to a status", () => {
-    for (const e of SHIPMENT_EVENTS) expect(PACKAGE_STATUSES).toContain(EVENT_STATUS[e])
+    for (const e of SHIPMENT_EVENTS) if (e !== "needs_attention") expect(PACKAGE_STATUSES).toContain(EVENT_STATUS[e])
     expect(EVENT_STATUS.delivery_attempted).toBe("delivery_failed")
     expect(EVENT_STATUS.cancelled_by_courier).toBe("ready_to_ship")
   })

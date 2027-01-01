@@ -17,6 +17,7 @@ export const SHIPMENT_DETAIL_FIELDS = [
   "package_shipment.courier_name",
   "package_shipment.awb",
   "package_shipment.tracking_url",
+  "package_shipment.booking_cancelled_at",
   "package_shipment.out_for_delivery_at",
   "package_shipment.failed_at",
   "package_shipment.rto_at",
@@ -43,7 +44,7 @@ const https = (u: unknown) => (typeof u === "string" && /^https:\/\//i.test(u) ?
 
 /** Courier, AWB and link from our shipment; null before it ships. */
 export function shipmentTracking(ship: Row | null | undefined): { number: string; url: string | null; courier: string | null } | null {
-  if (!ship?.awb) return null
+  if (!ship?.awb || ship.booking_cancelled_at) return null
   return { number: String(ship.awb), url: https(ship.tracking_url), courier: (ship.courier_name as string | null) ?? null }
 }
 

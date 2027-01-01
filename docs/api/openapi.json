@@ -6959,6 +6959,187 @@
         }
       }
     },
+    "/seller/v1/orders/{id}/couriers": {
+      "get": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Couriers for a packed box, with prices (EC-309)",
+        "operationId": "sellerListCouriers",
+        "description": "Every courier of the booking providers set up on this server that takes the packed box to its PIN code and isn't on the avoid list, cheapest first. Nothing is booked. Empty: nobody goes there, or no provider is set up.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The couriers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "couriers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "example": "shiprocket"
+                          },
+                          "id": {
+                            "type": "string",
+                            "description": "The provider's own id; send it back to book."
+                          },
+                          "name": {
+                            "type": "string",
+                            "example": "Blue Dart"
+                          },
+                          "price": {
+                            "type": "number",
+                            "description": "₹"
+                          },
+                          "delivery_days": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "rating": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Out of 5."
+                          },
+                          "by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "road",
+                              "air",
+                              null
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not packed, self-shipped, already booked, being cancelled, or no provider answered."
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          },
+          "404": {
+            "description": "Not this seller's order."
+          },
+          "429": {
+            "description": "Too many tries."
+          }
+        }
+      }
+    },
+    "/seller/v1/orders/{id}/courier": {
+      "post": {
+        "tags": [
+          "Seller Centre"
+        ],
+        "summary": "Book the chosen courier (EC-309)",
+        "operationId": "sellerBookCourier",
+        "description": "Books one of /couriers for the packed box and asks for its pickup. The order stays packed until the courier's tracking says it was picked up. With a real account this charges the provider's wallet, which we pay. Repeating it after a failure continues where it stopped and never books twice.",
+        "security": [
+          {
+            "sellerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "provider",
+                  "courier_id"
+                ],
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "example": "shiprocket"
+                  },
+                  "courier_id": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "example": "1"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The order now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerPack"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not packed, self-shipped, already booked, being cancelled, or the courier refused; the message says what to do."
+          },
+          "401": {
+            "description": "Not signed in as a seller."
+          },
+          "403": {
+            "description": "Seller not approved yet, suspended, or email not confirmed."
+          },
+          "404": {
+            "description": "Not this seller's order."
+          },
+          "429": {
+            "description": "Too many tries."
+          }
+        }
+      }
+    },
     "/seller/v1/orders/{id}/documents": {
       "get": {
         "tags": [
@@ -15094,6 +15275,25 @@
                               "type": "string",
                               "format": "date-time",
                               "nullable": true
+                            },
+                            "booking_cancelled_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true,
+                              "description": "The booked courier was cancelled before pickup; this AWB is void."
+                            },
+                            "attention": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Why our team must look at it; null when nothing is wrong."
+                            },
+                            "attention_label": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           }
                         },
@@ -15119,7 +15319,8 @@
                                   "rto_delivered",
                                   "lost",
                                   "damaged",
-                                  "cancelled_by_courier"
+                                  "cancelled_by_courier",
+                                  "needs_attention"
                                 ]
                               },
                               "raw_code": {
@@ -15256,6 +15457,25 @@
                               }
                             }
                           }
+                        },
+                        "book_with": {
+                          "type": "array",
+                          "description": "Providers that can book a courier for it now (EC-309).",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "example": "shiprocket"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "can_cancel_booking": {
+                          "type": "boolean"
                         }
                       }
                     }
@@ -15435,6 +15655,25 @@
                               "type": "string",
                               "format": "date-time",
                               "nullable": true
+                            },
+                            "booking_cancelled_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true,
+                              "description": "The booked courier was cancelled before pickup; this AWB is void."
+                            },
+                            "attention": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Why our team must look at it; null when nothing is wrong."
+                            },
+                            "attention_label": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           }
                         },
@@ -15460,7 +15699,8 @@
                                   "rto_delivered",
                                   "lost",
                                   "damaged",
-                                  "cancelled_by_courier"
+                                  "cancelled_by_courier",
+                                  "needs_attention"
                                 ]
                               },
                               "raw_code": {
@@ -15540,6 +15780,25 @@
                               "damaged"
                             ]
                           }
+                        },
+                        "book_with": {
+                          "type": "array",
+                          "description": "Providers that can book a courier for it now (EC-309).",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "example": "shiprocket"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "can_cancel_booking": {
+                          "type": "boolean"
                         }
                       }
                     }
@@ -15725,6 +15984,25 @@
                               "type": "string",
                               "format": "date-time",
                               "nullable": true
+                            },
+                            "booking_cancelled_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true,
+                              "description": "The booked courier was cancelled before pickup; this AWB is void."
+                            },
+                            "attention": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Why our team must look at it; null when nothing is wrong."
+                            },
+                            "attention_label": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           }
                         },
@@ -15750,7 +16028,8 @@
                                   "rto_delivered",
                                   "lost",
                                   "damaged",
-                                  "cancelled_by_courier"
+                                  "cancelled_by_courier",
+                                  "needs_attention"
                                 ]
                               },
                               "raw_code": {
@@ -15830,6 +16109,25 @@
                               "damaged"
                             ]
                           }
+                        },
+                        "book_with": {
+                          "type": "array",
+                          "description": "Providers that can book a courier for it now (EC-309).",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "example": "shiprocket"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "can_cancel_booking": {
+                          "type": "boolean"
                         }
                       }
                     }
@@ -15846,6 +16144,689 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/packages/{id}/shipment/booking": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Book a courier for a packed package (EC-309)",
+        "operationId": "adminBookPackageCourier",
+        "description": "Books the cheapest courier that serves the route and that the PIN-code rules don't avoid, and asks for its pickup. The package stays ready_to_ship until the courier's tracking says it was picked up. With a real account this charges the provider's wallet. Repeating it after a failure continues where it stopped. Not packed, self-shipped, already booked, being cancelled, or a provider that isn't set up: 400.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The package (seller order) id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "provider"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "example": "shiprocket"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The package's shipment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shipment": {
+                      "type": "object",
+                      "properties": {
+                        "order_id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "placed",
+                            "accepted",
+                            "ready_to_ship",
+                            "shipped",
+                            "out_for_delivery",
+                            "delivered",
+                            "delivery_failed",
+                            "rto",
+                            "rto_delivered",
+                            "lost_or_damaged",
+                            "cancelled"
+                          ],
+                          "nullable": true
+                        },
+                        "shipment": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "type": "string",
+                              "example": "manual"
+                            },
+                            "courier_name": {
+                              "type": "string"
+                            },
+                            "awb": {
+                              "type": "string"
+                            },
+                            "tracking_url": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "package_status": {
+                              "type": "string",
+                              "enum": [
+                                "placed",
+                                "accepted",
+                                "ready_to_ship",
+                                "shipped",
+                                "out_for_delivery",
+                                "delivered",
+                                "delivery_failed",
+                                "rto",
+                                "rto_delivered",
+                                "lost_or_damaged",
+                                "cancelled"
+                              ]
+                            },
+                            "attempts": {
+                              "type": "integer"
+                            },
+                            "ndr_reason": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "shipped_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "delivered_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "booking_cancelled_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true,
+                              "description": "The booked courier was cancelled before pickup; this AWB is void."
+                            },
+                            "attention": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Why our team must look at it; null when nothing is wrong."
+                            },
+                            "attention_label": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "event": {
+                                "type": "string",
+                                "enum": [
+                                  "pickup_scheduled",
+                                  "picked_up",
+                                  "in_transit",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_attempted",
+                                  "rto_initiated",
+                                  "rto_in_transit",
+                                  "rto_delivered",
+                                  "lost",
+                                  "damaged",
+                                  "cancelled_by_courier",
+                                  "needs_attention"
+                                ]
+                              },
+                              "raw_code": {
+                                "type": "string"
+                              },
+                              "status_before": {
+                                "type": "string",
+                                "enum": [
+                                  "placed",
+                                  "accepted",
+                                  "ready_to_ship",
+                                  "shipped",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_failed",
+                                  "rto",
+                                  "rto_delivered",
+                                  "lost_or_damaged",
+                                  "cancelled"
+                                ]
+                              },
+                              "status_after": {
+                                "type": "string",
+                                "enum": [
+                                  "placed",
+                                  "accepted",
+                                  "ready_to_ship",
+                                  "shipped",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_failed",
+                                  "rto",
+                                  "rto_delivered",
+                                  "lost_or_damaged",
+                                  "cancelled"
+                                ]
+                              },
+                              "ndr_reason": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "note": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "occurred_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "actor_type": {
+                                "type": "string",
+                                "enum": [
+                                  "admin",
+                                  "provider",
+                                  "seller"
+                                ]
+                              },
+                              "actor_id": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "next_steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "picked_up",
+                              "out_for_delivery",
+                              "delivered",
+                              "delivery_attempted",
+                              "rto_initiated",
+                              "rto_delivered",
+                              "lost",
+                              "damaged"
+                            ]
+                          }
+                        },
+                        "book_with": {
+                          "type": "array",
+                          "description": "Providers that can book a courier for it now (EC-309).",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "example": "shiprocket"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "can_cancel_booking": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Cancel a booked courier before pickup (EC-309)",
+        "operationId": "adminCancelPackageCourier",
+        "description": "Calls the courier off; the package stays ready_to_ship and can be packed differently, booked again or shipped another way. Once it is picked up: 400.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The package (seller order) id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The package's shipment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shipment": {
+                      "type": "object",
+                      "properties": {
+                        "order_id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "placed",
+                            "accepted",
+                            "ready_to_ship",
+                            "shipped",
+                            "out_for_delivery",
+                            "delivered",
+                            "delivery_failed",
+                            "rto",
+                            "rto_delivered",
+                            "lost_or_damaged",
+                            "cancelled"
+                          ],
+                          "nullable": true
+                        },
+                        "shipment": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "type": "string",
+                              "example": "manual"
+                            },
+                            "courier_name": {
+                              "type": "string"
+                            },
+                            "awb": {
+                              "type": "string"
+                            },
+                            "tracking_url": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "package_status": {
+                              "type": "string",
+                              "enum": [
+                                "placed",
+                                "accepted",
+                                "ready_to_ship",
+                                "shipped",
+                                "out_for_delivery",
+                                "delivered",
+                                "delivery_failed",
+                                "rto",
+                                "rto_delivered",
+                                "lost_or_damaged",
+                                "cancelled"
+                              ]
+                            },
+                            "attempts": {
+                              "type": "integer"
+                            },
+                            "ndr_reason": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "shipped_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "delivered_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "booking_cancelled_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true,
+                              "description": "The booked courier was cancelled before pickup; this AWB is void."
+                            },
+                            "attention": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Why our team must look at it; null when nothing is wrong."
+                            },
+                            "attention_label": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "event": {
+                                "type": "string",
+                                "enum": [
+                                  "pickup_scheduled",
+                                  "picked_up",
+                                  "in_transit",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_attempted",
+                                  "rto_initiated",
+                                  "rto_in_transit",
+                                  "rto_delivered",
+                                  "lost",
+                                  "damaged",
+                                  "cancelled_by_courier",
+                                  "needs_attention"
+                                ]
+                              },
+                              "raw_code": {
+                                "type": "string"
+                              },
+                              "status_before": {
+                                "type": "string",
+                                "enum": [
+                                  "placed",
+                                  "accepted",
+                                  "ready_to_ship",
+                                  "shipped",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_failed",
+                                  "rto",
+                                  "rto_delivered",
+                                  "lost_or_damaged",
+                                  "cancelled"
+                                ]
+                              },
+                              "status_after": {
+                                "type": "string",
+                                "enum": [
+                                  "placed",
+                                  "accepted",
+                                  "ready_to_ship",
+                                  "shipped",
+                                  "out_for_delivery",
+                                  "delivered",
+                                  "delivery_failed",
+                                  "rto",
+                                  "rto_delivered",
+                                  "lost_or_damaged",
+                                  "cancelled"
+                                ]
+                              },
+                              "ndr_reason": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "note": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "occurred_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "actor_type": {
+                                "type": "string",
+                                "enum": [
+                                  "admin",
+                                  "provider",
+                                  "seller"
+                                ]
+                              },
+                              "actor_id": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "next_steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "picked_up",
+                              "out_for_delivery",
+                              "delivered",
+                              "delivery_attempted",
+                              "rto_initiated",
+                              "rto_delivered",
+                              "lost",
+                              "damaged"
+                            ]
+                          }
+                        },
+                        "book_with": {
+                          "type": "array",
+                          "description": "Providers that can book a courier for it now (EC-309).",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "example": "shiprocket"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "can_cancel_booking": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/v1/parcel-problems": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Parcels the courier has a problem with (EC-309)",
+        "operationId": "adminListParcelProblems",
+        "description": "Parcels whose latest courier message needs a person, longest waiting first. A parcel leaves the list with its next delivery event.",
+        "security": [
+          {
+            "adminBearer": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "order_id": {
+                            "type": "string"
+                          },
+                          "courier_name": {
+                            "type": "string"
+                          },
+                          "awb": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "example": "out_for_delivery"
+                          },
+                          "attention": {
+                            "type": "string",
+                            "enum": [
+                              "pickup_failed",
+                              "on_hold",
+                              "untraceable",
+                              "recipient_issue",
+                              "return_requested",
+                              "partly_delivered"
+                            ]
+                          },
+                          "attention_label": {
+                            "type": "string"
+                          },
+                          "since": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           }
         }
       }
@@ -24402,6 +25383,10 @@
           "can_ship": {
             "type": "boolean"
           },
+          "can_choose_courier": {
+            "type": "boolean",
+            "description": "Packed for our courier and none booked yet: choose one from /couriers (EC-309). False where no booking provider is set up; our team books by hand."
+          },
           "cancel_requested": {
             "type": "boolean"
           },
@@ -24467,6 +25452,10 @@
               "tracking_url": {
                 "type": "string",
                 "nullable": true
+              },
+              "pickup_failed": {
+                "type": "boolean",
+                "description": "The courier came or should have come and didn't take it."
               }
             }
           },

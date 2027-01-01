@@ -52,6 +52,14 @@ stateDiagram-v2
   delivery_failed --> rto: attempts used up / shopper refused
   shipped --> lost_or_damaged: courier reports loss or damage
   rto --> rto_delivered: back at the seller
+  shipped --> delivered: courier skipped scans (its updates only)
+  shipped --> delivery_failed: courier skipped scans (its updates only)
+  shipped --> rto: courier skipped scans (its updates only)
+  out_for_delivery --> rto: courier's updates only
+  delivery_failed --> delivered: courier's updates only
+  out_for_delivery --> lost_or_damaged: courier's updates only
+  delivery_failed --> lost_or_damaged: courier's updates only
+  rto --> lost_or_damaged: courier's updates only
   delivered --> [*]
   rto_delivered --> [*]
   cancelled --> [*]
@@ -98,6 +106,7 @@ Every shipping provider (aggregator, courier or self-ship) is mapped to this one
 | `rto_delivered` | `rto_delivered` |
 | `lost` / `damaged` | `lost_or_damaged` |
 | `cancelled_by_courier` | stays `ready_to_ship` (seller re-books) |
+| `needs_attention` | unchanged; our team looks at it (parcel problems, EC-309) |
 
 Events can arrive late or twice: each is applied once (idempotency on provider + AWB + event + time) and never moves a package backwards.
 
@@ -106,6 +115,9 @@ Events can arrive late or twice: each is applied once (idempotency on provider +
 - **Stored:** module `package_tracking`: `package_shipment` (one per seller order: provider, courier, AWB, https tracking link, `package_status`, step times, failed attempts and the latest NDR reason) and the append-only `shipment_event` log (normalised event, raw provider code, status before and after, who recorded it, unique idempotency key). Rules in `src/lib/shipping/status.ts`; every move goes through the `record-shipment-event` workflow under the bag's lock (the same lock cancellations take), with a compare-and-set on the status, so two clicks or a cancel at the same moment can't both win.
 - **Providers:** `manual` and `self_ship` (`src/lib/shipping/provider.ts`). `manual`: our team enters the courier, AWB and https tracking link on the order page in admin (**Shipping** panel) and moves the steps by hand: Shipped, Out for delivery, Delivered, Delivery failed (reason required), Send back to seller (RTO), Back with the seller, Lost or Damaged. Only the next allowed steps are offered and the server checks them again. `self_ship` (#115): the seller packs, then enters their courier and tracking number, which moves only `ready_to_ship → shipped`, and not while a cancel request is open; our team moves the later steps in the same panel. Aggregators plug in behind the same interface (ADR-003).
 - **Packing (#115):** `accepted → ready_to_ship` is the seller's **Mark as packed** (workflow `pack-package`, table `package_packing`); it creates the Medusa fulfilment.
+- **Booked couriers (EC-309, 1 Jan 2027):** for a packed `platform` package the seller chooses a courier by price in Seller Centre (`GET /seller/v1/orders/:id/couriers`, then `POST …/courier`); our team can book the cheapest one from the Shipping panel. Couriers on the avoid list aren't offered. The booking provider (Shiprocket first, `src/lib/shipping/shiprocket/`; others plug into `registry.ts`, and the seller's list shows every provider that is set up) books it and asks for the pickup; the `package_shipment` row is written then, still `ready_to_ship`. Its tracking comes to `POST /hooks/v1/delivery-updates/:key`, is checked against a shared token, queued, and applied step by step: repeated and late steps change nothing, and each message's scan history fills in messages we missed. Couriers skip scans, so their updates alone may make the extra moves in §2 (`COURIER_MOVES`); a package with no pickup scan is first marked picked up. A courier cancelled before pickup (by them or us) voids the AWB (`booking_cancelled_at`) and the package can be booked again. While a courier is booked the seller can't change the box. Cancelling the package calls the courier off.
+- **Parcel problems (EC-309):** our statuses are our own; a provider's codes are only translated to them. A code that isn't a step but needs a person becomes the event `needs_attention` with our reason (`ATTENTION_REASONS`: pickup failed, on hold, untraceable, recipient issue, return requested, partly delivered). The status stays, the parcel is listed under admin → Cancellations and refunds → **Parcel problems**, and its next delivery event takes it off. A partly delivered parcel never moves by itself, because the refund is a person's decision. A code we don't know is logged and changes nothing. A message about a shopper's return (`is_return`) is ignored until return pickups are built: it must never move the original order.
+- **Trying it without an account:** Shiprocket's sandbox only takes requests from its own web page, so development uses our own mock of its API (`npm run mock:shiprocket`, steps in `petals/apps/backend/README.md`). A real account is refused unless `SHIPROCKET_ALLOW_REAL_BOOKINGS=true`. Not built yet: Shiprocket's own label, returns picked up by a courier, answering failed deliveries, and a check for parcels whose last message never came.
 - **Team fallback:** the team's Shipped step in admin also covers accepting and packing, for a seller who can't use Seller Centre: a `placed` or `accepted` package can be marked shipped directly (`INTERIM_MOVES`). Sellers never skip a step.
 - **Medusa kept in step:** Shipped creates the Medusa fulfilment (unless packed already) and its shipment with the courier label (shipped email, #46); Delivered marks it delivered (delivered email, return window starts). Medusa can't cancel a shipped fulfilment, so for `rto_delivered` and `lost_or_damaged` the Medusa fulfilment stays `shipped` and our `package_status` is the truth (table above says `canceled`; refunds for these come with the RTO and lost-package refund work). Medusa's own admin "mark shipped / delivered" is refused on grouped orders.
 - **GST invoice (#90):** issued in the seller's name when they print it for the box (`ready_to_ship`), or at the latest when it moves to `shipped`; cancelling a packed package credits it (architecture §3.4).

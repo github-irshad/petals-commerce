@@ -2,7 +2,7 @@ import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import type { AdminOrder, DetailWidgetProps } from "@medusajs/framework/types"
 import { Button, Container, Heading, Input, Label, Select, StatusBadge, Text, Textarea, toast } from "@medusajs/ui"
 import { useState } from "react"
-import { NDR_REASONS, STATUS_LABEL, STEP_LABEL, useShipment, useShipmentStep, useShipPackage, type ManualStep, type ShipmentStatus } from "../lib/shipping"
+import { NDR_REASONS, STATUS_LABEL, STEP_LABEL, useBooking, useShipment, useShipmentStep, useShipPackage, type ManualStep, type ShipmentStatus } from "../lib/shipping"
 
 /**
  * Shipping panel on a seller order (#91): our team enters the courier, AWB
@@ -26,6 +26,7 @@ const OrderShipping = ({ data }: DetailWidgetProps<AdminOrder>) => {
   const { data: panel, isLoading, isError, error } = useShipment(data.id)
   const ship = useShipPackage(data.id)
   const step = useShipmentStep(data.id)
+  const booking = useBooking(data.id)
   const [form, setForm] = useState({ courier_name: "", awb: "", tracking_url: "", note: "" })
   const [ndr, setNdr] = useState("not_home")
   const [note, setNote] = useState("")
@@ -37,7 +38,8 @@ const OrderShipping = ({ data }: DetailWidgetProps<AdminOrder>) => {
   // Not a package (an ungrouped order or a multi-seller checkout record): nothing to ship here.
   if (!panel) return null
   const done = (msg: string) => ({ onSuccess: () => { toast.success(msg); setPending(null); setNote("") }, onError: (e: unknown) => toast.error((e as Error).message) })
-  const canShip = panel.next_steps.includes("picked_up")
+  const booked = !!panel.shipment && panel.status === "ready_to_ship" && !panel.shipment.booking_cancelled_at
+  const canShip = panel.next_steps.includes("picked_up") && !booked
   const later = panel.next_steps.filter((s): s is Exclude<ManualStep, "picked_up"> => s !== "picked_up")
   const s = panel.shipment
   const p = panel.packing
@@ -54,7 +56,7 @@ const OrderShipping = ({ data }: DetailWidgetProps<AdminOrder>) => {
 
       {s && (
         <Text size="small">
-          {s.courier_name} · AWB {s.awb}
+          {s.courier_name} · AWB {s.awb}{s.booking_cancelled_at ? " (cancelled)" : ""}
           {s.tracking_url && (
             <>
               {" · "}
@@ -65,10 +67,29 @@ const OrderShipping = ({ data }: DetailWidgetProps<AdminOrder>) => {
         </Text>
       )}
 
+      {s?.attention_label && !s.booking_cancelled_at && <Text size="small" weight="plus" className="text-ui-fg-error">Needs you: {s.attention_label}.</Text>}
+
       {p && (
         <Text size="small">
-          Box {p.length_cm} × {p.width_cm} × {p.height_cm} cm, {p.weight_g} g (charged as {p.chargeable_g} g) · {p.method === "self_ship" ? "The seller ships it with their own courier and adds the tracking." : "Book our courier for this box."}
+          Box {p.length_cm} × {p.width_cm} × {p.height_cm} cm, {p.weight_g} g (charged as {p.chargeable_g} g) · {p.method === "self_ship" ? "The seller ships it with their own courier and adds the tracking." : "Ships with our courier."}
         </Text>
+      )}
+
+      {panel.book_with.map((b) => (
+        <div key={b.id} className="flex flex-col gap-y-2 rounded-md border p-3">
+          <Text size="small" className="text-ui-fg-subtle">The seller chooses the courier in Seller Centre. You can book the cheapest one for them here. Tracking then updates by itself.</Text>
+          <Button size="small" className="self-start" isLoading={booking.isPending} onClick={() => booking.mutate(b.id, done("Courier booked."))}>Book courier with {b.name}</Button>
+        </div>
+      ))}
+
+      {booked && (
+        <div className="flex flex-col gap-y-2 rounded-md border p-3">
+          <Text size="small" className="text-ui-fg-subtle">Courier booked, waiting for pickup. It moves to Shipped when the courier scans it.</Text>
+          <div className="flex flex-wrap gap-2">
+            {panel.can_cancel_booking && <Button size="small" variant="secondary" isLoading={booking.isPending} onClick={() => booking.mutate(null, done("Courier cancelled."))}>Cancel courier</Button>}
+            {s?.tracking_url && <Button size="small" variant="secondary" isLoading={ship.isPending} onClick={() => ship.mutate({ courier_name: s.courier_name, awb: s.awb, tracking_url: s.tracking_url! }, done("Package marked shipped."))}>Mark shipped by hand</Button>}
+          </div>
+        </div>
       )}
 
       {canShip && (
@@ -149,7 +170,7 @@ const OrderShipping = ({ data }: DetailWidgetProps<AdminOrder>) => {
           <Text size="small" weight="plus">Delivery events</Text>
           {panel.events.map((e) => (
             <Text key={e.id} size="small" className="text-ui-fg-subtle">
-              {when(e.occurred_at)} · {STATUS_LABEL[e.status_after] ?? e.status_after}
+              {when(e.occurred_at)} · {e.event === "needs_attention" ? "Problem reported" : STATUS_LABEL[e.status_after] ?? e.status_after}
               {e.ndr_reason ? ` · ${NDR_REASONS.find(([v]) => v === e.ndr_reason)?.[1] ?? e.ndr_reason}` : ""}
               {e.note ? ` · ${e.note}` : ""} · {e.actor_type === "admin" ? "our team" : e.actor_type} ({e.raw_code})
             </Text>

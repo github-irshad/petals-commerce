@@ -8,6 +8,7 @@ import type { SellerEarnings, SellerPack, ShipMethod } from "@lib/seller/pack"
 import { PACKAGE_FIELDS, PACKAGE_LABEL, readPackage, type PackageField, type PackageText } from "@lib/seller/package-size"
 import { Button, Field } from "@modules/ui"
 import { buttonClasses } from "@modules/ui/components/button"
+import { ChooseCourier } from "./choose-courier"
 import { FormFeedback, Note, useSellerForm } from "./form-bits"
 
 /** With paise, so the lines add up to the total. */
@@ -80,7 +81,7 @@ export function PackAndShip({ data }: { data: SellerPack }) {
       () => packOrder(o.order_id, box, method),
       () => {
         setEditing(false)
-        setDone(packed ? "Changes saved. If you printed the label already, print it again." : "Packed. Print the label and invoice next.")
+        setDone(packed ? "Changes saved. If you printed the label already, print it again." : method === "platform" ? "Packed. Your next step is below." : "Packed. Print the label and invoice next.")
         router.refresh()
       }
     )
@@ -103,7 +104,7 @@ export function PackAndShip({ data }: { data: SellerPack }) {
   }
 
   const modes: { id: ShipMethod; title: string; text: string }[] = [
-    { id: "platform", title: "Ship with Selected by Mike", text: "Our team books the courier and adds the tracking number. Keep the box ready for pickup." },
+    { id: "platform", title: "Ship with Selected by Mike", text: "We pay the courier and the tracking updates by itself. Keep the box ready for pickup." },
     { id: "self_ship", title: "Self-ship", text: data.can_self_ship ? "You book and pay your own courier, then add the tracking number here." : "Not for cash on delivery orders: our courier collects the cash." },
   ]
 
@@ -181,13 +182,25 @@ export function PackAndShip({ data }: { data: SellerPack }) {
                   {packing.length} × {packing.width} × {packing.height} cm, {kg(packing.weight)} · charged as {kg(packing.chargeable_weight)}
                   <span className="block text-ink-muted">{modes.find((m) => m.id === packing.method)?.title}</span>
                 </p>
-                {packed && (
+                {packed && data.can_pack && (
                   <button type="button" onClick={change} className="min-h-11 self-start text-body-s underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
                     Change the box or how it ships
                   </button>
                 )}
               </Card>
             )
+          )}
+
+          {data.can_choose_courier && !editing && (
+            <ChooseCourier
+              // A corrected box has other prices.
+              key={packing ? [packing.weight, packing.length, packing.width, packing.height].join() : ""}
+              orderId={o.order_id}
+              onBooked={(name) => {
+                setDone(`${name} is booked. Print the label now, with the tracking number on it, and keep the box ready.`)
+                router.refresh()
+              }}
+            />
           )}
 
           {data.ship_to && !editing && (
@@ -209,7 +222,8 @@ export function PackAndShip({ data }: { data: SellerPack }) {
             </Card>
           )}
 
-          {packed && !editing && packing?.method === "platform" && <Note>Waiting for pickup. Our team books the courier and adds the tracking number.</Note>}
+          {packed && !editing && packing?.method === "platform" && !data.can_choose_courier && !data.shipment && <Note>Waiting for a courier. Our team books it and adds the tracking number.</Note>}
+          {packed && data.shipment?.pickup_failed && <Note tone="alert">The courier didn&apos;t pick up the box. Keep it ready: they try again, and our team is checking.</Note>}
           {packed && !editing && data.can_ship && (
             <form onSubmit={ship} noValidate>
               <fieldset disabled={pending} className="min-w-0">
@@ -231,7 +245,7 @@ export function PackAndShip({ data }: { data: SellerPack }) {
             <Card title="Tracking">
               <p className="break-words text-body-s">
                 {data.shipment.courier_name} · {data.shipment.awb}
-                <span className="block text-ink-muted">{o.label}</span>
+                <span className="block text-ink-muted">{packed ? "Booked. Waiting for the courier to pick it up." : o.label}</span>
               </p>
               {data.shipment.tracking_url && (
                 <a href={data.shipment.tracking_url} target="_blank" rel="noopener noreferrer" className="min-h-11 content-center self-start text-body-s underline underline-offset-2">

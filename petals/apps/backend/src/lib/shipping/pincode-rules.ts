@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { z } from "@medusajs/framework/zod"
 import { deliveryRulesFor } from "../delivery"
 import type { ShippingRulesType } from "../delivery/rules"
+import { sameCourier } from "./same-courier"
 
 /*
  * What past deliveries say about a PIN code (#117, lifecycles §5): how many
@@ -27,13 +28,6 @@ type Row = Record<string, any>
 type Knex = { raw: (sql: string, params?: unknown[]) => Promise<{ rows: Row[] }> }
 const pg = (container: MedusaContainer) => container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as unknown as Knex
 const since = (now: Date) => new Date(now.getTime() - PINCODE_RULES.lookback_days * 86_400_000)
-
-/** "Blue Dart Surface" and "bluedart" are the same courier. */
-const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "")
-export const sameCourier = (given: string, avoided: string) => {
-  const a = plain(avoided)
-  return a.length > 0 && plain(given).includes(a)
-}
 
 export type AvoidedCourier = { courier: string; why: "team" | "doorstep" }
 

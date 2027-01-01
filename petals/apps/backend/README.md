@@ -60,3 +60,14 @@ Join our [Discord server](https://discord.com/invite/medusajs) to meet other com
 - [Twitter](https://twitter.com/medusajs)
 - [LinkedIn](https://www.linkedin.com/company/medusajs)
 - [Medusa Blog](https://medusajs.com/blog/)
+
+## Trying the delivery flow with the mock Shiprocket (EC-309)
+
+Shiprocket's sandbox only takes requests from its own web page, so development talks to our own mock of its API: `integration-tests/helpers/shiprocket-mock.ts`. It answers in the shapes Shiprocket documents, with the couriers and prices its sandbox listed on 1 Jan 2027. Nothing is booked or charged. The tests use the same mock.
+
+1. In `.env`, set the five `SHIPROCKET_` values to the mock's ones from `.env.template`, in place of any Shiprocket email and password there: the mock needs no real ones.
+2. Run `npm run mock:shiprocket` here, next to `npm run dev`.
+3. Buy something as a shopper (Razorpay's test window works as usual), then in Seller Centre accept the order, pack it with "Ship with Selected by Mike", choose a courier by price and book it.
+4. Open http://localhost:9050 and move the parcel: one step, or a whole journey (delivered, second try, refused, lost, held, pickup missed, courier cancels). The order follows for the shopper, the seller and our team. The same page can make the next booking fail (courier refuses, wallet too low, no courier, pickup refused).
+
+The mock keeps its parcels in `.cache/mock-shiprocket.json`; delete the file to start again. It shows that our side works, not that Shiprocket does: before launch, send one or two small real parcels.

@@ -3,6 +3,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, createWorkflow, StepResponse, transform, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { acquireLockStep, cancelOrderFulfillmentWorkflow, createOrderFulfillmentWorkflow, releaseLockStep } from "@medusajs/medusa/core-flows"
 import { loadPackage } from "../lib/order-care/package"
+import { loadShipment } from "../lib/shipping/package-shipment"
 import { chargeableWeight, rulesForOrder, type SellerPackOrderType } from "../lib/shipping/packing"
 import { PACKAGE_TRACKING_MODULE } from "../modules/package-tracking"
 import type PackageTrackingModuleService from "../modules/package-tracking/service"
@@ -18,6 +19,8 @@ const recordPackingStep = createStep("record-package-packing", async (input: Pac
   if (pkg.status === "placed") throw no("Accept this order first.")
   if (pkg.status === "cancelled") throw no("This order was cancelled. Don't pack it.")
   if (pkg.status !== "accepted" && pkg.status !== "packed") throw no("This order has already moved on.")
+  const booked = await loadShipment(container as MedusaContainer, pkg.order_id)
+  if (booked && !booked.booking_cancelled_at) throw no("A courier is already booked for this box. Ask our team to cancel it before you change anything.")
   const { box } = input
   // The seller's own courier would be holding cash that belongs to the shopper's order, so COD goes with ours.
   if (box.method === "self_ship" && pkg.cod) throw no("Cash on delivery orders ship with our courier, which collects the cash.")

@@ -1,6 +1,7 @@
 import { printable } from "../label"
 import { chargeableWeight, SellerPackOrder, SellerShipOrder, suggestedBox } from "../packing"
-import { selfShipProvider, shippingProvider } from "../provider"
+import { selfShipProvider } from "../provider"
+import { shippingProvider } from "../registry"
 
 describe("pack and ship (#115)", () => {
   it("charges the higher of actual and volumetric weight", () => {

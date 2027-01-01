@@ -20,6 +20,7 @@ import type { PackageStatus } from "../shopper-orders"
 import { drawLabel, printable, type LabelContent } from "./label"
 import { SelfShipDetails } from "./provider"
 import { loadShipment } from "./package-shipment"
+import { bookingProviders } from "./registry"
 
 /*
  * Pack and ship (#115, lifecycles §2 accepted → ready to ship → shipped):
@@ -203,6 +204,7 @@ export async function sellerPackView(container: MedusaContainer, sellerId: strin
   ])
   const boxes: PackageItem[] = ((row.items ?? []) as Row[]).filter(Boolean).map((i) => ({ quantity: Number(i.quantity), weight: i.variant?.weight, length: i.variant?.length, width: i.variant?.width, height: i.variant?.height }))
   const cancelRequested = requests.length > 0
+  const booked = shipment && !shipment.booking_cancelled_at ? shipment : null
   return {
     order,
     packing: packing ? packingView(packing) : null,
@@ -212,14 +214,17 @@ export async function sellerPackView(container: MedusaContainer, sellerId: strin
     volumetric_divisor: rules.volumetric_divisor,
     max_weight: rules.max_package_g,
     can_self_ship: !order.cod,
-    can_pack: order.status === "accepted" || order.status === "packed",
+    // Not once a courier is booked for this box (EC-309).
+    can_pack: order.status === "accepted" || (order.status === "packed" && !booked),
     can_ship: order.status === "packed" && packing?.method === "self_ship" && !cancelRequested,
+    // The seller chooses a courier of ours and books it (EC-309); false where none is set up: our team books by hand.
+    can_choose_courier: order.status === "packed" && packing?.method === "platform" && !cancelRequested && !booked && bookingProviders().length > 0,
     cancel_requested: cancelRequested,
     ship_to: shipTo,
     // The label prints Latin letters only; anything else is written by hand from the address above.
     address_prints: shipTo ? Object.values(shipTo).every((v) => !v || printable(v)) : null,
     has_gstin: !!row.seller?.gstin_encrypted,
-    shipment: shipment ? { courier_name: shipment.courier_name as string, awb: shipment.awb as string, tracking_url: (shipment.tracking_url as string | null) || null } : null,
+    shipment: booked ? { courier_name: booked.courier_name as string, awb: booked.awb as string, tracking_url: (booked.tracking_url as string | null) || null, pickup_failed: booked.attention === "pickup_failed" } : null,
     earnings: terms ? earningsOf(row, pkg.items, terms, order) : null,
   }
 }
@@ -235,6 +240,7 @@ export async function packageLabelPdf(container: MedusaContainer, sellerId: stri
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, order.status === "placed" || order.status === "accepted" ? "Pack this order first, then print its label." : "The label is no longer available for this order.")
   }
   let { invoice } = await packageDocuments(container, order.order_id)
+  const shipment = await loadShipment(container, order.order_id)
   if (!invoice && row.seller?.gstin_encrypted) invoice = await issuePackageInvoice(container, order.order_id)
   const pickup = ((row.seller?.addresses ?? []) as Row[]).find((x) => x?.type === "pickup") ?? ((row.seller?.addresses ?? []) as Row[]).find((x) => x?.type === "registered")
   const label: LabelContent = {
@@ -246,6 +252,7 @@ export async function packageLabelPdf(container: MedusaContainer, sellerId: stri
     },
     // Cash on delivery: the courier collects this package's whole share.
     collect: order.cod ? pkg.allocation : null,
+    courier: shipment && !shipment.booking_cancelled_at ? { name: String(shipment.courier_name), awb: String(shipment.awb) } : null,
     box: packing ? packingView(packing) : null,
     items: order.items.map((i) => ({ title: [i.title, i.variant].filter(Boolean).join(", "), sku: i.sku, quantity: i.quantity })),
   }
