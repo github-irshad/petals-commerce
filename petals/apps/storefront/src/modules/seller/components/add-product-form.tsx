@@ -168,6 +168,8 @@ export function AddProductForm({ catalogue, prefill, tips = {} }: { catalogue: C
     care_phone: prefill.care.phone,
     care_email: prefill.care.email,
     care_address: prefill.care.address,
+    warranty: "",
+    warranty_text: "",
   })
   const [lab, setLab] = useState({ lab_name: "", nabl_certificate_no: "", report_date: "", batch_no: "" })
   const [labFile, setLabFile] = useState<File | null>(null)
@@ -228,6 +230,8 @@ export function AddProductForm({ catalogue, prefill, tips = {} }: { catalogue: C
       if (legal.country !== "IN" && (!legal.importer_name.trim() || !legal.importer_address.trim())) e["l-importer"] = "Made outside India: enter the importer's name and address."
       if (!(Number(legal.qty_value) > 0)) e["l-qty"] = "Enter the net quantity."
       if (!legal.care_name.trim() || !legal.care_phone.trim() || !legal.care_email.trim() || !legal.care_address.trim()) e["l-care"] = "Fill in customer care name, phone, email and address."
+      if (!legal.warranty) e["l-warranty"] = "Say whether the product has a warranty."
+      else if (legal.warranty === "yes" && !legal.warranty_text.trim()) e["l-warranty-text"] = "Enter what the warranty covers and for how long."
       if (beauty && (!lab.lab_name.trim() || !lab.nabl_certificate_no.trim() || !lab.report_date || !lab.batch_no.trim() || !labFile)) e["lab"] = "Skin and hair care need the lab report details and its PDF."
       if (!photos.length) e["photos"] = "Add at least one photo. Five are best."
     }
@@ -265,6 +269,7 @@ export function AddProductForm({ catalogue, prefill, tips = {} }: { catalogue: C
           importer: legal.country !== "IN" ? { name: legal.importer_name, address: legal.importer_address } : null,
           net_quantity: { value: Number(legal.qty_value), unit: legal.qty_unit },
           consumer_care: { name: legal.care_name, phone: legal.care_phone, email: legal.care_email, address: legal.care_address },
+          warranty: legal.warranty === "none" ? "No warranty" : legal.warranty === "yes" ? legal.warranty_text : "",
         },
       })
       if (r.sessionExpired) return router.push(`/${countryCode}/seller/login?expired=1`)
@@ -440,6 +445,22 @@ export function AddProductForm({ catalogue, prefill, tips = {} }: { catalogue: C
               <Field label="Customer care phone" inputMode="tel" maxLength={20} value={legal.care_phone} onChange={(e) => setLegal({ ...legal, care_phone: e.target.value })} />
               <Field label="Customer care email" type="email" maxLength={200} value={legal.care_email} onChange={(e) => setLegal({ ...legal, care_email: e.target.value })} />
               <Field label="Customer care address" maxLength={400} value={legal.care_address} onChange={(e) => setLegal({ ...legal, care_address: e.target.value })} />
+              <SelectField
+                id="l-warranty"
+                label="Warranty or guarantee"
+                value={legal.warranty}
+                options={[
+                  ["none", "No warranty"],
+                  ["yes", "It has a warranty"],
+                ]}
+                onChange={(e) => setLegal({ ...legal, warranty: e.target.value })}
+                error={err("l-warranty")}
+              />
+              {legal.warranty === "yes" && (
+                <div className="sm:col-span-2">
+                  <TextArea id="l-warranty-text" label="What it covers" rows={3} max={500} value={legal.warranty_text} onChange={(v) => setLegal({ ...legal, warranty_text: v })} error={err("l-warranty-text")} hint="What is covered, for how long, and how to claim. Shoppers see this on the product page." />
+                </div>
+              )}
             </div>
           </Section>
 

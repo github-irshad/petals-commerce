@@ -35,6 +35,7 @@ const LEGAL = [
   "care_address",
   "importer_name",
   "importer_address",
+  "warranty",
 ] as const
 const REQUIRED = ["product_ref", "title", "price", "mrp"]
 
@@ -281,6 +282,7 @@ export function planImport(text: string, set: ResolvedAttributeSet, categoryId: 
         ...(party("manufacturer_name", "manufacturer_address") ? { manufacturer: party("manufacturer_name", "manufacturer_address") } : {}),
         ...(party("importer_name", "importer_address") ? { importer: party("importer_name", "importer_address") } : {}),
         ...(g("country_of_origin") ? { country_of_origin: g("country_of_origin") } : {}),
+        ...(g("warranty") ? { warranty: g("warranty") } : {}),
         ...(qty !== undefined || g("net_quantity_unit") ? { net_quantity: { value: qty, unit: g("net_quantity_unit").toLowerCase() } } : {}),
         ...(["care_name", "care_phone", "care_email", "care_address"].some((c) => g(c))
           ? { consumer_care: { name: g("care_name"), phone: g("care_phone"), email: g("care_email"), address: g("care_address") } }

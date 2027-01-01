@@ -4123,6 +4123,14 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "warranty": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500,
+                    "description": "Warranty terms, or \"No warranty\" (EC-285); null when not said yet."
                   }
                 }
               }
@@ -4413,6 +4421,14 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "warranty": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500,
+                    "description": "Warranty terms, or \"No warranty\" (EC-285); null when not said yet."
                   }
                 }
               }
@@ -5205,6 +5221,14 @@
                         "dimensions": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "warranty": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 500,
+                          "description": "Warranty terms, or \"No warranty\" (EC-285); null when not said yet."
                         }
                       }
                     },
@@ -11896,6 +11920,38 @@
                         "id": {
                           "type": "string",
                           "description": "Only for a signed-in shopper: opens it in My tickets (#93)"
+                        },
+                        "copy": {
+                          "type": "object",
+                          "description": "The complaint as recorded (EC-283, rule 4(5)), for the person who filed it. Only in this answer: guests can't look it up later.",
+                          "properties": {
+                            "filed_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string",
+                              "format": "email"
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "order_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "description": {
+                              "type": "string"
+                            }
+                          }
                         }
                       }
                     }

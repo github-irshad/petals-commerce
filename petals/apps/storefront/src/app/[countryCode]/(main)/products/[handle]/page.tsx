@@ -4,7 +4,7 @@ import { listProducts } from "@lib/data/products"
 import { getRegion, listRegions } from "@lib/data/regions"
 import ProductView from "@modules/product-page"
 import { getProductAttributes, getProductExtras } from "@lib/data/shop"
-import { getBrandConfig } from "@lib/data/brand-config"
+import { getBrandConfig, getRefundTerms } from "@lib/data/brand-config"
 import { HttpTypes } from "@medusajs/types"
 import { isVariantInStock } from "@lib/util/inventory"
 import {
@@ -126,11 +126,12 @@ export default async function ProductPage(props: Props) {
     notFound()
   }
 
-  const [origin, extras, attributes, brand] = await Promise.all([
+  const [origin, extras, attributes, brand, refundTerms] = await Promise.all([
     getSiteOrigin(),
     getProductExtras(pricedProduct.id),
     getProductAttributes(pricedProduct.id),
     getBrandConfig(),
+    getRefundTerms(),
   ])
   const structuredData = buildProductStructuredData({
     product: pricedProduct,
@@ -156,7 +157,7 @@ export default async function ProductPage(props: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: toJsonLd([structuredData, breadcrumbs]) }}
       />
-      <ProductView product={pricedProduct} extras={extras} attributes={attributes} returnWindowDays={brand?.return_window_days ?? null} countryCode={params.countryCode} />
+      <ProductView product={pricedProduct} extras={extras} attributes={attributes} returnWindowDays={brand?.return_window_days ?? null} refundTerms={refundTerms} codEnabled={!!brand?.cod_enabled} countryCode={params.countryCode} />
     </>
   )
 }

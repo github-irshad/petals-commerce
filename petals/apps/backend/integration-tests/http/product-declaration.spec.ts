@@ -78,6 +78,11 @@ medusaIntegrationTestRunner({
       expect(early.status).toBe(400)
       expect(early.data.message).toContain("Legal details missing")
 
+      // Codes that aren't a country, and warranty text (EC-285)
+      for (const country_of_origin of ["ZZ", "QQ", "IND"]) expect((await api.post(`/seller/v1/products/${productId}/declaration`, { country_of_origin }, seller).catch(fail)).status).toBe(400)
+      expect((await api.post(`/seller/v1/products/${productId}/declaration`, { warranty: "<b>1 year</b>" }, seller).catch(fail)).status).toBe(400)
+      expect((await api.post(`/seller/v1/products/${productId}/declaration`, { warranty: "No warranty" }, seller)).data.declaration.warranty).toBe("No warranty")
+
       const partial = await api.post(`/seller/v1/products/${productId}/declaration`, { generic_name: "Cotton saree", country_of_origin: "cn" }, seller)
       expect(partial.data.declaration.country_of_origin).toBe("CN")
       expect(partial.data.missing.join(" ")).toContain("importer")

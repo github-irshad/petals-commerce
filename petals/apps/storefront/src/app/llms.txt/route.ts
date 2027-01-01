@@ -40,6 +40,7 @@ URLs are prefixed with a two-letter country code that sets currency and pricing,
 ${links.join("\n")}
 - Search: ${base}/search?q={query}
 - [How Mike selects](${base}/how-mike-selects)
+- [How products are ordered](${base}/how-products-are-ordered)
 - [Help centre: questions and answers](${base}/help)
 
 ## Buying
