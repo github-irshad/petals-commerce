@@ -17,7 +17,8 @@ import { RAZORPAY_PROVIDER_ID } from "./payment-providers"
  *    Razorpay, so this happens only if Razorpay says it was paid in full;
  * 2. place the order (idempotent, under Medusa's lock on the cart);
  * 3. if the order can't be placed, Medusa's cart-completion compensation
- *    refunds the recorded payment in full.
+ *    refunds the recorded payment in full. If that refund fails, the bag
+ *    keeps its recorded payment and the next runs try again.
  * Bags still being paid for are left alone until they have been quiet for
  * `quietMinutes`, so this never races a shopper who is still checking out.
  */
@@ -48,7 +49,7 @@ export async function reconcileRazorpayCarts(container: MedusaContainer, { quiet
       filters: { provider_id: RAZORPAY_PROVIDER_ID, created_at: { $gte: since }, updated_at: { $lte: quietBefore } },
       pagination: { take: PAGE, skip, order: { created_at: "ASC", id: "ASC" } },
     })
-    open.push(...(data as unknown as Session[]).filter((s) => !s.payment))
+    open.push(...(data as unknown as Session[]))
     if (data.length < PAGE) break
   }
   if (!open.length) return { placed: 0, refunded: 0 }
@@ -88,10 +89,42 @@ export async function reconcileRazorpayCarts(container: MedusaContainer, { quiet
       placed++
       logger.warn(`Cart ${cartId} was paid but had no order; order placed by the payment check.`)
     } catch (e) {
-      // Medusa's compensation has refunded the captured payment.
+      // Medusa's compensation refunds the captured payment, and only logs it when that fails.
+      const { data } = await query.graph({ entity: "refund", fields: ["id"], filters: { payment_id: payment.id } })
+      if (!data.length) {
+        logger.error(`Cart ${cartId} was paid but the order couldn't be placed (${(e as Error).message}), and refunding payment ${payment.id} failed; the next run tries again.`)
+        continue
+      }
       refunded++
       logger.warn(`Cart ${cartId} was paid but the order couldn't be placed (${(e as Error).message}); payment ${payment.id} refunded.`)
     }
   }
   return { placed, refunded }
+}
+
+/**
+ * True when the bag has a payment recorded earlier, no order, and the
+ * provider says that money is no longer with us. When the provider can't be
+ * asked, the record stands: stopping here would refund a good payment.
+ */
+export async function paymentGone(container: MedusaContainer, cartId: string): Promise<boolean> {
+  const source = razorpayPaymentSource()
+  if (!source) return false
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const { data: links } = await query.graph({ entity: "cart_payment_collection", fields: ["payment_collection_id"], filters: { cart_id: cartId } })
+  const collectionId = (links[0] as { payment_collection_id?: string } | undefined)?.payment_collection_id
+  if (!collectionId) return false
+  const [{ data: sessions }, { data: orders }] = await Promise.all([
+    query.graph({ entity: "payment_session", fields: ["data", "payment.id"], filters: { payment_collection_id: collectionId, provider_id: RAZORPAY_PROVIDER_ID } }),
+    query.graph({ entity: "order_cart", fields: ["order_id"], filters: { cart_id: cartId } }),
+  ])
+  const recorded = (sessions as unknown as Session[]).find((s) => s.payment)
+  const paymentId = source.paymentIdOf(recorded?.data)
+  if (!paymentId || orders.length) return false
+  try {
+    return !(await source.isHeld(paymentId))
+  } catch (e) {
+    container.resolve(ContainerRegistrationKeys.LOGGER).warn(`Couldn't ask about payment ${paymentId} of cart ${cartId}: ${(e as Error).message}`)
+    return false
+  }
 }

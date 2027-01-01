@@ -147,6 +147,16 @@ class RazorpayProviderService extends AbstractPaymentProvider<RazorpayOptions> {
     return { data }
   }
 
+  /** True only when Razorpay says this payment, of exactly this amount, has been refunded in full. */
+  private async allReturned(paymentId: string, paise: number): Promise<boolean> {
+    try {
+      const payment = await this.client_.getPayment(paymentId)
+      return payment.amount === paise && payment.amount_refunded === payment.amount
+    } catch {
+      return false
+    }
+  }
+
   async refundPayment(input: RefundPaymentInput): Promise<RefundPaymentOutput> {
     const data = input.data as SessionData | undefined
     if (!data?.razorpay_payment_id) throw new MedusaError(MedusaError.Types.INVALID_DATA, "No Razorpay payment to refund.")
@@ -163,7 +173,17 @@ class RazorpayProviderService extends AbstractPaymentProvider<RazorpayOptions> {
       // Razorpay never takes a receipt twice: the caller has to come back with a new key.
       if (made.length) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, REFUND_FAILED_AT_PROVIDER)
     }
-    const refund = await this.client_.refundPayment(data.razorpay_payment_id, toPaise(num(input.amount)), { session_id: String(data.session_id ?? ""), ...(receipt ? { refund_key: receipt } : {}) }, receipt)
+    const paise = toPaise(num(input.amount))
+    let refund: Awaited<ReturnType<RazorpayClient["refundPayment"]>>
+    try {
+      refund = await this.client_.refundPayment(data.razorpay_payment_id, paise, { session_id: String(data.session_id ?? ""), ...(receipt ? { refund_key: receipt } : {}) }, receipt)
+    } catch (e) {
+      // Medusa's own refund, when an order can't be placed, has a new key (its refund id)
+      // on every try. If the money all went back and only the answer was lost, it is done: otherwise the bag would
+      // count as paid for ever and couldn't be paid again. Package refunds have our own keys and never come here.
+      if ((!receipt || receipt.startsWith("ref_")) && (await this.allReturned(data.razorpay_payment_id, paise))) return { data }
+      throw e
+    }
     return { data: { ...data, last_refund: { ...toProviderRefund(refund), receipt: receipt ?? null } } }
   }
 

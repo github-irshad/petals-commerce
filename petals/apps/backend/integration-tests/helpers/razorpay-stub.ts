@@ -7,7 +7,7 @@ import crypto from "node:crypto"
  * Orders and their payments live in `rzp`; the test decides what was paid.
  */
 export type RzpPayment = { id: string; amount: number; currency: string; status: string; order_id: string; amount_refunded: number; created_at: number }
-export const rzp = { orders: new Map<string, { id: string; amount: number; currency: string; notes: Record<string, string>; receipt: string }>(), payments: new Map<string, RzpPayment[]>(), calls: [] as string[], refunds: [] as number[], refundStatus: "processed", tooMany: 0, failRefunds: 0, timeoutAfterRefund: 0, refundRows: new Map<string, { id: string; amount: number; receipt: string | null; status: string }[]>() }
+export const rzp = { orders: new Map<string, { id: string; amount: number; currency: string; notes: Record<string, string>; receipt: string }>(), payments: new Map<string, RzpPayment[]>(), calls: [] as string[], refunds: [] as number[], refundStatus: "processed", tooMany: 0, broken: null as null | { status: number; times: number }, failRefunds: 0, timeoutAfterRefund: 0, downAfterTimeout: 0, refundRows: new Map<string, { id: string; amount: number; receipt: string | null; status: string }[]>() }
 let seq = 0
 const realFetch = global.fetch
 export function stubRazorpay() {
@@ -17,8 +17,10 @@ export function stubRazorpay() {
   rzp.refunds = []
   rzp.refundStatus = "processed"
   rzp.tooMany = 0
+  rzp.broken = null
   rzp.failRefunds = 0
   rzp.timeoutAfterRefund = 0
+  rzp.downAfterTimeout = 0
   rzp.refundRows.clear()
   jest.spyOn(global, "fetch").mockImplementation(async (input: any, init?: any) => {
     const url = String(input?.url ?? input)
@@ -28,6 +30,10 @@ export function stubRazorpay() {
     rzp.calls.push(`${method} ${path}`)
     expect(init?.headers?.authorization).toBe(`Basic ${Buffer.from("rzp_test_dummy:dummy-secret").toString("base64")}`)
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
+    if (rzp.broken && rzp.broken.times > 0) {
+      rzp.broken.times--
+      return json(rzp.broken.status, { error: { description: "BAD_REQUEST_ERROR from Razorpay" } })
+    }
     if (rzp.tooMany > 0) {
       rzp.tooMany--
       return json(429, { error: { description: "Too many requests" } })
@@ -83,6 +89,7 @@ export function stubRazorpay() {
       // The refund went through, but the answer never arrives (our 10 s timeout).
       if (rzp.timeoutAfterRefund > 0) {
         rzp.timeoutAfterRefund--
+        if (rzp.downAfterTimeout) rzp.broken = { status: 502, times: rzp.downAfterTimeout }
         throw new DOMException("The operation was aborted due to timeout", "TimeoutError")
       }
       return json(200, refund)
