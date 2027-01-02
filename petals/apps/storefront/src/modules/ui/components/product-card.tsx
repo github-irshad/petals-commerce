@@ -5,6 +5,7 @@ import { clx } from "./clx"
 import { Icon } from "./icon"
 import { MikesPickBadge } from "./mikes-pick-badge"
 import { Price } from "./price"
+import { LinkLoading } from "@modules/layout/components/page-loading"
 import { WishlistHeart } from "@modules/wishlist/heart"
 
 /**
@@ -72,6 +73,7 @@ export function ProductCard({
             <span className="text-body-s text-ink-muted">Price coming soon</span>
           )}
         </span>
+        <LinkLoading />
       </Link>
       {p.id ? (
         <span className="absolute right-1 top-1">

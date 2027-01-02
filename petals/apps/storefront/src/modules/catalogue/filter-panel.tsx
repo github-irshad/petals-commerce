@@ -1,7 +1,8 @@
 "use client"
 
-import { useParams, useRouter, useSearchParams } from "next/navigation"
+import { useParams, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
+import { useLoadingRouter } from "@modules/layout/components/page-loading"
 import { Icon } from "@modules/ui"
 import type { FilterGroup } from "./filters"
 
@@ -13,12 +14,12 @@ import type { FilterGroup } from "./filters"
  */
 
 function useFilterUrl(basePath: string) {
-  const router = useRouter()
+  const router = useLoadingRouter()
   const search = useSearchParams()
   const { countryCode } = useParams<{ countryCode: string }>()
   const go = (qs: URLSearchParams) => {
     qs.delete("page")
-    router.push(`/${countryCode}${basePath}${qs.size ? `?${qs}` : ""}`, { scroll: false })
+    router.push(`/${countryCode}${basePath}${qs.size ? `?${qs}` : ""}`)
   }
   const has = (key: string, value: string) => search.getAll(key).includes(value)
   const toggle = (key: string, value: string, single = false) => {

@@ -170,7 +170,7 @@ Every shopper and seller screen handles all ten states. Never a blank screen, a 
 | # | State | What it looks like | Example copy |
 |---|---|---|---|
 | 1 | **Empty** | Caps label, serif title, one line of help, one primary and optional secondary button | "Your bag is empty." / "Nothing saved yet." / "No orders yet." |
-| 2 | **Loading** | Skeletons in the final layout: `photo-bg` 4:5 tiles and `surface-200` text bars. No spinners for page content. `aria-busy` and a hidden "Loading products" label | — |
+| 2 | **Loading** | Skeletons in the final layout: `photo-bg` 4:5 tiles and `surface-200` text bars. No spinners for page content. `aria-busy` and a hidden "Loading products" label. Between pages, a thin cognac line at the top of the shop from 150 ms after a click, sort, filter or search until the page is there (`PageLoading`; in new links use `LocalizedClientLink` or put `<LinkLoading />` inside, and `useLoadingRouter` instead of `router.push`). Not every page has a skeleton: with a `loading.tsx` an unknown address answers 200 instead of 404, so product pages don't have one | — |
 | 3 | **Error** | Friendly title, what to do next, "Try again". Error sent to Sentry, never shown raw. 404 and 503 get full pages | "The store is down for a short update. Your bag and wishlist are saved." |
 | 4 | **No internet** | Full-page or inline notice, retries automatically when the connection returns | "Check your Wi-Fi or mobile data…" |
 | 5 | **Slow network** | After ~5 s keep the skeleton and add a quiet notice with Retry | "This is taking longer than usual. Your connection may be slow; we're still trying." |
