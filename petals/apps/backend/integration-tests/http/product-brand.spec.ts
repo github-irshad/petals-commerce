@@ -64,7 +64,7 @@ medusaIntegrationTestRunner({
       other = tokenFor(container, SELLER_ACTOR, ub.id, await identity(ub.email))
       const adminUser = await container.resolve(Modules.USER).createUsers({ email: "mike@test.local" })
       admin = tokenFor(container, "user", adminUser.id, await identity("mike@test.local"))
-      const categories = await container.resolve(Modules.PRODUCT).listProductCategories({ handle: ["womens-wear", "bags"] })
+      const categories = await container.resolve(Modules.PRODUCT).listProductCategories({ handle: ["womens-clothing", "womens-bags"] })
       cats = Object.fromEntries(categories.map((c) => [c.handle, c.id]))
     })
 
@@ -91,9 +91,9 @@ medusaIntegrationTestRunner({
     const brand = (id: string, name: string | null, who = seller) => api.post(`/seller/v1/products/${id}/brand`, { name }, who)
 
     it("lets sellers set a brand, shares it across spellings and shows it in the shop", async () => {
-      const kurta = await create(seller, "Linen kurta", "womens-wear")
-      const top = await create(seller, "Cotton top", "womens-wear")
-      const bag = await create(other, "Leather tote", "bags")
+      const kurta = await create(seller, "Linen kurta", "womens-clothing")
+      const top = await create(seller, "Cotton top", "womens-clothing")
+      const bag = await create(other, "Leather tote", "womens-bags")
 
       expect((await brand(kurta, "Fabindia")).data.brand).toEqual({ name: "Fabindia", handle: "fabindia" })
       // Same brand, different spelling: reuses the first one's name.
@@ -110,8 +110,10 @@ medusaIntegrationTestRunner({
         { name: "Fabindia", handle: "fabindia", product_count: 2 },
         { name: "Hidesign", handle: "hidesign", product_count: 1 },
       ])
-      const inBags = (await api.get(`/store/v1/brands?category_id=${cats.bags}`, store)).data.brands
+      const inBags = (await api.get(`/store/v1/brands?category_id=${cats["womens-bags"]}`, store)).data.brands
       expect(inBags.map((b: { handle: string }) => b.handle)).toEqual(["hidesign"])
+      // Search looks at brands too, also with a mistake in it (EC-337).
+      for (const q of ["hidesign", "hidesing tote"]) expect((await api.get(`/store/v1/products?q=${encodeURIComponent(q)}`, store)).data.products.map((p: { id: string }) => p.id)).toEqual([bag])
 
       const page = (await api.get(`/store/v1/products/${kurta}/curation`, store)).data
       expect(page.brand).toEqual({ name: "Fabindia", handle: "fabindia" })
@@ -128,7 +130,7 @@ medusaIntegrationTestRunner({
     })
 
     it("refuses bad names, other sellers and pending products; admins can set and clear", async () => {
-      const kurta = await create(seller, "Linen kurta", "womens-wear")
+      const kurta = await create(seller, "Linen kurta", "womens-clothing")
       expect((await brand(kurta, "").catch(fail)).status).toBe(400)
       expect((await brand(kurta, "<script>").catch(fail)).status).toBe(400)
       expect((await brand(kurta, "x".repeat(61)).catch(fail)).status).toBe(400)

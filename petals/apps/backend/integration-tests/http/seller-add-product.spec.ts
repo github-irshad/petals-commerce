@@ -65,7 +65,7 @@ medusaIntegrationTestRunner({
       const skin = data.categories.find((c: { handle: string }) => c.handle === "skin-care")
       expect(skin.attribute_set).toMatchObject({ handle: "skin-care", requires_lab_report: true })
       expect(skin.attribute_set.attributes.find((a: { code: string }) => a.code === "skin_type")).toMatchObject({ is_required: true, type: "multi_select" })
-      const womens = data.categories.find((c: { handle: string }) => c.handle === "womens-wear")
+      const womens = data.categories.find((c: { handle: string }) => c.handle === "womens-clothing")
       expect(womens.attribute_set.attributes.filter((a: { is_variant_axis: boolean }) => a.is_variant_axis).map((a: { code: string }) => a.code)).toEqual(["size", "colour"])
 
       const created = await api.post(
@@ -87,13 +87,20 @@ medusaIntegrationTestRunner({
       const { data: p } = await api.get(`/admin/products/${id}?fields=hs_code,metadata`, admin)
       expect(p.product).toMatchObject({ hs_code: "6211", metadata: { seller_pick_note: "Breathes in Kochi heat" } })
 
+      // A main category only groups its sub-categories; a product can't sit in it directly (EC-334).
+      const main = data.categories.find((c: { handle: string }) => c.handle === "womens-wear").id
+      const inMain = await api.post("/seller/v1/products", { title: "X", category_id: main, options: [{ title: "Size", values: ["S"] }], variants: [{ title: "S", options: { Size: "S" }, price: 1, quantity: 1 }] }, seller).catch(fail)
+      expect([inMain.status, inMain.data.message]).toEqual([400, "Choose one of the shop's categories."])
+      const moved = await api.post(`/seller/v1/products/${created.data.product.id}`, { category_id: main }, seller).catch(fail)
+      expect([moved.status, moved.data.message]).toEqual([400, "Choose one of the shop's categories."])
+
       const badHsn = await api.post("/seller/v1/products", { title: "X", category_id: womens.id, hs_code: "62a", options: [{ title: "Size", values: ["S"] }], variants: [{ title: "S", options: { Size: "S" }, price: 1, quantity: 1 }] }, seller).catch(fail)
       expect(badHsn.status).toBe(400)
     })
 
     it("needs the category's required details before review; sellers set them on their own products", async () => {
       const { data } = await api.get("/seller/v1/catalogue", seller)
-      const womens = data.categories.find((c: { handle: string }) => c.handle === "womens-wear")
+      const womens = data.categories.find((c: { handle: string }) => c.handle === "womens-clothing")
       const id = (
         await api.post(
           "/seller/v1/products",

@@ -6121,7 +6121,7 @@
               "minLength": 2,
               "maxLength": 80
             },
-            "description": "Search in title, subtitle and description."
+            "description": "Every word must be in the product's name, subtitle, description, brand or categories. A word no product has is corrected to the closest one in the shop (EC-337)."
           },
           {
             "name": "min_price",
@@ -6224,7 +6224,7 @@
               ],
               "default": "featured"
             },
-            "description": "featured = Mike's picks first, then newest."
+            "description": "featured = Mike's picks first, then newest. With `q`, products with every word in their name come before those that only mention them."
           },
           {
             "name": "limit",
@@ -7477,8 +7477,8 @@
         "tags": [
           "Catalogue"
         ],
-        "summary": "The shop's categories (#295)",
-        "description": "Top-level categories with at least one product a shopper can see (in them or a sub-category), in menu order. Rate-limited.",
+        "summary": "The shop's main categories and their sub-categories (#295, EC-334)",
+        "description": "Main categories with at least one product a shopper can see (in them or below them), each with its sub-categories, in menu order. Rate-limited.",
         "operationId": "storeListShopCategories",
         "security": [
           {
@@ -7507,10 +7507,6 @@
                           "handle": {
                             "type": "string"
                           },
-                          "label": {
-                            "type": "string",
-                            "description": "Short name for the header."
-                          },
                           "product_count": {
                             "type": "integer",
                             "description": "Products a shopper can see, sub-categories included."
@@ -7522,6 +7518,32 @@
                           "in_header": {
                             "type": "boolean",
                             "description": "False when it isn't in the menu or the top bar is already full."
+                          },
+                          "children": {
+                            "type": "array",
+                            "description": "Its sub-categories with at least one product a shopper can see.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "handle": {
+                                  "type": "string"
+                                },
+                                "product_count": {
+                                  "type": "integer",
+                                  "description": "Products a shopper can see, sub-categories included."
+                                },
+                                "in_menu": {
+                                  "type": "boolean",
+                                  "description": "False when switched off in admin: keep it out of the menus, but not out of the search filter or the footer."
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -7568,6 +7590,10 @@
                           },
                           "name": {
                             "type": "string"
+                          },
+                          "label": {
+                            "type": "string",
+                            "description": "With its main category: \"Women: Bags\"."
                           },
                           "handle": {
                             "type": "string"
@@ -7630,7 +7656,8 @@
                                   }
                                 }
                               }
-                            }
+                            },
+                            "description": "Null for a main category such as Women: products go in its sub-categories."
                           }
                         }
                       }
@@ -9633,7 +9660,7 @@
         "tags": [
           "Admin"
         ],
-        "summary": "All top-level categories and whether the shop shows them (#295)",
+        "summary": "All main categories with their sub-categories, and whether the shop shows them (#295, EC-334)",
         "operationId": "adminListShopCategories",
         "security": [
           {
@@ -9665,10 +9692,6 @@
                           "handle": {
                             "type": "string"
                           },
-                          "label": {
-                            "type": "string",
-                            "description": "Short name for the header."
-                          },
                           "product_count": {
                             "type": "integer",
                             "description": "Products a shopper can see, sub-categories included."
@@ -9688,6 +9711,40 @@
                           "live": {
                             "type": "boolean",
                             "description": "Shoppers see it in the menus now."
+                          },
+                          "children": {
+                            "type": "array",
+                            "description": "Its sub-categories. They can't be live while their main category is hidden.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "handle": {
+                                  "type": "string"
+                                },
+                                "product_count": {
+                                  "type": "integer",
+                                  "description": "Products a shopper can see, sub-categories included."
+                                },
+                                "available": {
+                                  "type": "boolean",
+                                  "description": "False when the category itself is inactive or internal."
+                                },
+                                "hidden": {
+                                  "type": "boolean",
+                                  "description": "Hidden from the menus by an admin."
+                                },
+                                "live": {
+                                  "type": "boolean",
+                                  "description": "Shoppers see it in the menus now."
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -9708,8 +9765,8 @@
         "tags": [
           "Admin"
         ],
-        "summary": "Show or hide a category in the shop's menus (#295)",
-        "description": "Only the menus change: the category page and its products stay on sale.",
+        "summary": "Show or hide a main category or a sub-category in the shop's menus (#295, EC-334)",
+        "description": "Only the menus change: the category page and its products stay on sale. Hiding a main category also takes its sub-categories out of the menus.",
         "operationId": "adminUpdateShopCategory",
         "security": [
           {
@@ -9768,17 +9825,13 @@
                         "handle": {
                           "type": "string"
                         },
-                        "label": {
-                          "type": "string",
-                          "description": "Short name for the header."
-                        },
                         "product_count": {
                           "type": "integer",
                           "description": "Products a shopper can see, sub-categories included."
                         },
                         "in_header": {
                           "type": "boolean",
-                          "description": "False when the top bar is already full."
+                          "description": "Main categories only. False when the top bar is already full."
                         },
                         "available": {
                           "type": "boolean",
@@ -9791,6 +9844,40 @@
                         "live": {
                           "type": "boolean",
                           "description": "Shoppers see it in the menus now."
+                        },
+                        "children": {
+                          "type": "array",
+                          "description": "Main categories only.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "handle": {
+                                "type": "string"
+                              },
+                              "product_count": {
+                                "type": "integer",
+                                "description": "Products a shopper can see, sub-categories included."
+                              },
+                              "available": {
+                                "type": "boolean",
+                                "description": "False when the category itself is inactive or internal."
+                              },
+                              "hidden": {
+                                "type": "boolean",
+                                "description": "Hidden from the menus by an admin."
+                              },
+                              "live": {
+                                "type": "boolean",
+                                "description": "Shoppers see it in the menus now."
+                              }
+                            }
+                          }
                         }
                       }
                     }
@@ -9806,7 +9893,7 @@
             "description": "Not signed in."
           },
           "404": {
-            "description": "Not a top-level category."
+            "description": "Not a main category or one of its sub-categories."
           }
         }
       }

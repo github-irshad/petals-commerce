@@ -48,7 +48,7 @@ export default async function sbmCatalogueStructure({ container }: { container: 
   })
   const byHandle = new Map(existing.map((c) => [c.handle, c as { id: string; attribute_set?: { id: string } | null }]))
 
-  for (const seed of [...CATEGORIES].sort((a, b) => Number(!!a.parent) - Number(!!b.parent))) {
+  for (const seed of CATEGORIES) {
     let category = byHandle.get(seed.handle)
     if (!category) {
       const parentId = seed.parent ? byHandle.get(seed.parent)?.id : undefined
@@ -63,7 +63,7 @@ export default async function sbmCatalogueStructure({ container }: { container: 
       byHandle.set(seed.handle, category)
       logger.info(`Created category "${seed.name}".`)
     }
-    if (!category.attribute_set) {
+    if (!category.attribute_set && seed.attributeSet) {
       await link.create({
         [Modules.PRODUCT]: { product_category_id: category.id },
         [ATTRIBUTE_SET_MODULE]: { attribute_set_id: setIds.get(seed.attributeSet)! },

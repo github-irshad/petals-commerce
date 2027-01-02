@@ -88,7 +88,7 @@ medusaIntegrationTestRunner({
     })
 
     it("returns category filters, inherited by child categories", async () => {
-      const mens = await api.get(`/store/v1/product-categories/${await category("mens-wear")}/filters`, key)
+      const mens = await api.get(`/store/v1/product-categories/${await category("mens-clothing")}/filters`, key)
       expect(mens.data.filters.map((f: { code: string }) => f.code)).toEqual(["size", "colour", "fabric", "fit"])
 
       // Fabrics has its own set even though its parent (Ethnic wear) uses Apparel.
@@ -98,7 +98,7 @@ medusaIntegrationTestRunner({
       const { result } = await createProductCategoriesWorkflow(getContainer()).run({
         input: {
           product_categories: [
-            { name: "Dresses", handle: "dresses", is_active: true, parent_category_id: await category("womens-wear") },
+            { name: "Dresses", handle: "dresses", is_active: true, parent_category_id: await category("womens-clothing") },
           ],
         },
       })

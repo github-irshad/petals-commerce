@@ -102,12 +102,12 @@ export function BulkUpload({ categories }: { categories: CatalogueCategory[] }) 
             setResult(null)
             setFile(null)
           }}
-          options={categories.map((c) => [c.id, c.name])}
+          options={categories.map((c) => [c.id, c.label])}
         />
         {set && (
           <>
             <a href={`/api/seller/products/import/template?category_id=${catId}`} download className={`${buttonClasses("outline")} self-start`}>
-              Download {cat.name} template (CSV)
+              Download {cat.label} template (CSV)
             </a>
             <details className="text-body-s">
               <summary className="min-h-11 cursor-pointer content-center font-medium underline underline-offset-2">What goes in each column</summary>

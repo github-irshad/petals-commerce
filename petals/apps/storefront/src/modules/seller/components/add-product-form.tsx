@@ -339,7 +339,7 @@ export function AddProductForm({ catalogue, prefill, tips = {} }: { catalogue: C
       <FormFeedback errors={errors} message={message} />
 
       <Section n={1} title="Category">
-        <Chips id="cat" legend="Category" options={categories.map((c) => [c.id, c.name])} value={catId ? [catId] : []} onChange={(v) => pickCategory(v[0])} error={err("cat")} />
+        <Chips id="cat" legend="Category" options={categories.map((c) => [c.id, c.label])} value={catId ? [catId] : []} onChange={(v) => pickCategory(v[0])} error={err("cat")} />
       </Section>
 
       {set && (

@@ -1,6 +1,7 @@
 import { getAttributeSetForCategory, getAttributeSetForProduct } from "../lib/attributes"
 import { createStep, createWorkflow, StepResponse, transform, when, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
+import type { MedusaContainer } from "@medusajs/framework/types"
 import { createProductsWorkflow, updateProductsWorkflow, updateProductVariantsWorkflow, uploadFilesWorkflow } from "@medusajs/medusa/core-flows"
 import { PACKAGE_KEYS, packageOf, type PackageSize } from "../lib/package-size"
 import SellerProductLink from "../links/seller-product"
@@ -90,13 +91,26 @@ export type CreateSellerProductInput = {
   }
 }
 
-const checkCategoryStep = createStep("check-seller-product-category", async (input: { category_id: string; stock: number }, { container }) => {
+/**
+ * The category a seller picked, or a 400. A main category such as Women has
+ * no product details of its own, only sub-categories: the product belongs in
+ * one of those (EC-334).
+ */
+async function checkCategory(container: MedusaContainer, id: string) {
   const [category] = await container
     .resolve(Modules.PRODUCT)
-    .listProductCategories({ id: input.category_id, is_active: true, is_internal: false }, { select: ["id"] })
-  if (!category) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Choose one of the shop's categories.")
+    .listProductCategories({ id, is_active: true, is_internal: false }, { select: ["id"], relations: ["category_children"] })
+  const set = category ? await getAttributeSetForCategory(container, id) : null
+  if (!category || (!set && category.category_children.length > 0)) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Choose one of the shop's categories.")
+  }
+  return set
+}
+
+const checkCategoryStep = createStep("check-seller-product-category", async (input: { category_id: string; stock: number }, { container }) => {
+  const set = await checkCategory(container, input.category_id)
   // Skin and hair care: stock comes from batches added after the product is saved (#110).
-  if (input.stock > 0 && (await getAttributeSetForCategory(container, input.category_id))?.tracks_batches) {
+  if (input.stock > 0 && set?.tracks_batches) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Stock for this category is added by batch after you save the product. Leave stock at 0.")
   }
   return new StepResponse(undefined)
@@ -170,12 +184,7 @@ export type UpdateSellerProductInput = {
 
 const checkEditStep = createStep("check-seller-product-edit", async (input: UpdateSellerProductInput, { container }) => {
   await assertSellerOwnsProduct(container, input.seller_id, input.product_id)
-  if (input.update.category_id) {
-    const [category] = await container
-      .resolve(Modules.PRODUCT)
-      .listProductCategories({ id: input.update.category_id, is_active: true, is_internal: false }, { select: ["id"] })
-    if (!category) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Choose one of the shop's categories.")
-  }
+  if (input.update.category_id) await checkCategory(container, input.update.category_id)
   const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "product",
     fields: ["listing.status"],

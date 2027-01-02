@@ -14,6 +14,8 @@ export type CatalogueAttribute = {
 export type CatalogueCategory = {
   id: string
   name: string
+  /** With its main category: "Women: Bags". */
+  label: string
   handle: string
   parent_id: string | null
   attribute_set: { handle: string; name: string; requires_lab_report: boolean; tracks_batches: boolean; min_shelf_life_months: number; attributes: CatalogueAttribute[] } | null

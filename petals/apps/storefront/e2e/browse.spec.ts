@@ -40,6 +40,45 @@ test("a click shows at once that the next page is loading (EC-338)", async ({ pa
   await expect(line).toHaveCount(0)
 })
 
+test("All products is one click away on a computer and a phone (EC-335)", async ({ page }) => {
+  for (const width of [1280, 393]) {
+    await page.setViewportSize({ width, height: 850 })
+    await page.goto("/in")
+    if (width < 1024) await page.getByRole("button", { name: "Menu", exact: true }).click()
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "All products" }).click()
+    await expect(page.getByRole("heading", { level: 1, name: "Everything Mike picked" })).toBeVisible()
+  }
+})
+
+test("the top bar opens a category's sub-categories with the keyboard (EC-334)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto("/in")
+  const bar = page.getByRole("navigation", { name: "Main" })
+  const arrow = bar.getByRole("button", { name: "Women categories" })
+  await arrow.focus()
+  await page.keyboard.press("Enter")
+  await expect(arrow).toHaveAttribute("aria-expanded", "true")
+  await page.keyboard.press("Escape")
+  await expect(bar.getByRole("link", { name: "Bags" })).toHaveCount(0)
+  await expect(arrow).toBeFocused()
+
+  await bar.getByRole("link", { name: "Women", exact: true }).hover()
+  await bar.getByRole("link", { name: "Bags" }).click()
+  await expect(page.getByRole("heading", { level: 1, name: "Bags" })).toBeVisible()
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Women" })).toBeVisible()
+})
+
+test("a tap outside closes the phone menu and opens nothing under it (EC-334)", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await page.goto("/in/store")
+  await page.getByRole("button", { name: "Menu", exact: true }).click()
+  const menu = page.getByRole("navigation", { name: "Main" })
+  await expect(menu.getByRole("list", { name: "Men", exact: true }).getByRole("link", { name: "Bags" })).toBeVisible()
+  await page.mouse.click(410, 1100)
+  await expect(menu).toHaveCount(0)
+  await expect(page).toHaveURL(/\/in\/store$/)
+})
+
 test("a product shows a resized photo, its price and its sizes", async ({ page }) => {
   await page.goto("/in/products/sbm-demo-handloom-cotton-kurta")
   await expect(page.getByRole("heading", { level: 1, name: "Handloom cotton kurta" })).toBeVisible()

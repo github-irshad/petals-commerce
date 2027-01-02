@@ -1,7 +1,9 @@
-import { arrangeCategories, type CategoryRow } from "../shop-categories"
+import { arrangeCategories, inMenuOrder, type CategoryNode, type CategoryRow } from "../shop-categories"
 
-const row = (handle: string, over: Partial<CategoryRow> = {}): CategoryRow => ({ id: `pcat_${handle}`, name: handle, handle, is_active: true, is_internal: false, metadata: null, product_count: 1, ...over })
+const row = (handle: string, over: Partial<CategoryRow> = {}): CategoryRow => ({ id: `pcat_${handle}`, name: handle, handle, parent_id: null, is_active: true, is_internal: false, metadata: null, product_count: 1, ...over })
+const sub = (handle: string, parent: string, over: Partial<CategoryRow> = {}) => row(handle, { parent_id: `pcat_${parent}`, ...over })
 const names = (rows: { handle: string }[]) => rows.map((r) => r.handle)
+const live = (rows: { handle: string; live: boolean }[]) => names(rows.filter((r) => r.live))
 
 describe("arrangeCategories", () => {
   it("puts ranked categories first and keeps the catalogue's order for the rest", () => {
@@ -16,7 +18,7 @@ describe("arrangeCategories", () => {
       row("inactive", { is_active: false }),
       row("internal", { is_internal: true }),
     ])
-    expect(names(all.filter((c) => c.live))).toEqual(["ok"])
+    expect(live(all)).toEqual(["ok"])
   })
 
   it("fills the header with six, not counting the ones that don't show", () => {
@@ -24,4 +26,30 @@ describe("arrangeCategories", () => {
     expect(names(all.filter((c) => c.in_header))).toEqual(["1", "2", "3", "4", "5", "6"])
     expect(all.find((c) => c.handle === "7")).toMatchObject({ live: true, in_header: false })
   })
+
+  it("shows each sub-category by the same rules, under its main category", () => {
+    const [women] = arrangeCategories([row("women"), sub("bags", "women"), sub("shoes", "women", { product_count: 0 }), sub("belts", "women", { metadata: { nav_hidden: true } })])
+    expect(names(women.children)).toEqual(["bags", "shoes", "belts"])
+    expect(live(women.children)).toEqual(["bags"])
+  })
+
+  it("hides the sub-categories of a hidden or inactive main category", () => {
+    const [hidden] = arrangeCategories([row("women", { metadata: { nav_hidden: true } }), sub("bags", "women")])
+    expect(live(hidden.children)).toEqual([])
+    expect(hidden.children[0]).toMatchObject({ hidden: false, available: true })
+    const [inactive] = arrangeCategories([row("women", { is_active: false }), sub("bags", "women")])
+    expect(inactive.children[0]).toMatchObject({ available: false, live: false })
+  })
+
+  it("leaves out a main category when every sub-category with products is hidden", () => {
+    const off = { metadata: { nav_hidden: true } }
+    expect(live(arrangeCategories([row("women"), sub("bags", "women", off), sub("shoes", "women", { product_count: 0 })]))).toEqual([])
+    expect(live(arrangeCategories([row("women"), sub("bags", "women", off), sub("shoes", "women")]))).toEqual(["women"])
+  })
+})
+
+it("inMenuOrder lists each sub-category after its parent and says where it is", () => {
+  const node = (id: string, parent: string | null, rank: number, nav?: number): CategoryNode => ({ id, name: id, handle: id, parent_category_id: parent, rank, metadata: nav ? { nav_rank: nav } : null })
+  const all = inMenuOrder([node("Men", null, 0, 2), node("Women", null, 1, 1), node("Bags", "Women", 1), node("Ethnic", "Women", 0), node("Fabrics", "Ethnic", 0), node("Belts", "Men", 0)])
+  expect(all.map((c) => c.label)).toEqual(["Women", "Women: Ethnic", "Women: Fabrics", "Women: Bags", "Men", "Men: Belts"])
 })

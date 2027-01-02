@@ -1,5 +1,9 @@
 const path = require("path")
 
+/** A token that also works see-through: `bg-ink/30` for a dimmed page. A plain variable gives no colour at all there. */
+const withAlpha = (token) => ({ opacityValue }) =>
+  /^[\d.]+$/.test(opacityValue ?? "") ? `color-mix(in srgb, var(${token}) ${Number(opacityValue) * 100}%, transparent)` : `var(${token})`
+
 module.exports = {
   darkMode: "class",
   presets: [require("@medusajs/ui-preset")],
@@ -23,12 +27,12 @@ module.exports = {
       // Values live in src/styles/globals.css as CSS variables.
       colors: {
         "surface-0": "var(--surface-0)",
-        "surface-100": "var(--surface-100)",
+        "surface-100": withAlpha("--surface-100"),
         "surface-200": "var(--surface-200)",
         "photo-bg": "var(--photo-bg)",
         line: "var(--line)",
         "line-strong": "var(--line-strong)",
-        ink: "var(--ink)",
+        ink: withAlpha("--ink"),
         "ink-muted": "var(--ink-muted)",
         band: "var(--band)",
         "band-ink": "var(--band-ink)",

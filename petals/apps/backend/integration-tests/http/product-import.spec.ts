@@ -57,9 +57,9 @@ medusaIntegrationTestRunner({
       ])
       seller = tokenFor(container, SELLER_ACTOR, ua.id, await identity(ua.email))
       other = tokenFor(container, SELLER_ACTOR, ub.id, await identity(ub.email))
-      const cats = await container.resolve(Modules.PRODUCT).listProductCategories({ handle: ["skin-care", "womens-wear"] })
+      const cats = await container.resolve(Modules.PRODUCT).listProductCategories({ handle: ["skin-care", "womens-clothing"] })
       skinCat = cats.find((c) => c.handle === "skin-care")!.id
-      shirtCat = cats.find((c) => c.handle === "womens-wear")!.id
+      shirtCat = cats.find((c) => c.handle === "womens-clothing")!.id
     })
 
     const HEADER =

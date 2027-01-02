@@ -79,7 +79,7 @@ medusaIntegrationTestRunner({
       const adminUser = await container.resolve(Modules.USER).createUsers({ email: "mike@test.local" })
       admin = tokenFor(container, "user", adminUser.id, await identity("mike@test.local"))
 
-      const cats = await container.resolve(Modules.PRODUCT).listProductCategories({ handle: ["skin-care", "ethnic-wear"] })
+      const cats = await container.resolve(Modules.PRODUCT).listProductCategories({ handle: ["skin-care", "womens-ethnic-wear"] })
       const cat = (h: string) => cats.find((c) => c.handle === h)!.id
       const create = async (title: string, category: string) =>
         (
@@ -95,7 +95,7 @@ medusaIntegrationTestRunner({
           )
         ).data.product.id as string
       oil = await create("Kumkumadi face oil", "skin-care")
-      saree = await create("Kasavu saree", "ethnic-wear")
+      saree = await create("Kasavu saree", "womens-ethnic-wear")
       await declare(api, oil, admin)
       await declare(api, saree, admin)
       // Required details for their categories (#109).
