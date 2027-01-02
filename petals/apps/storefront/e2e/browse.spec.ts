@@ -68,6 +68,29 @@ test("the top bar opens a category's sub-categories with the keyboard (EC-334)",
   await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Women" })).toBeVisible()
 })
 
+test("the top bar never runs over the logo or the icons, however long the names are (EC-342)", async ({ page }) => {
+  const overlaps = () =>
+    page.evaluate(() => {
+      const shown = (s: string) => Array.from(document.querySelectorAll(s)).filter((e) => e.checkVisibility({ checkVisibilityCSS: true })).map((e) => e.getBoundingClientRect())
+      const others = shown('[data-testid="nav-store-link"], header a[aria-label="Search"]')
+      return shown('nav[aria-label="Main"] a').filter((a) => others.some((b) => a.left < b.right && b.left < a.right)).length
+    })
+  await page.goto("/in")
+  const names = page.getByRole("navigation", { name: "Main" }).getByRole("link")
+  for (const width of [1024, 1280, 1366, 1440, 1728]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(names).toHaveText(["All products", "Women", "Men", "Hair and skin"])
+    expect(await overlaps()).toBe(0)
+  }
+  // As if the shop had more and longer categories.
+  await page.locator('nav[aria-label="Main"] a').evaluateAll((links) => links.slice(1).forEach((l) => (l.textContent = "Footwear, bags and accessories")))
+  for (const width of [1728, 1366, 1024]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect.poll(async () => [await overlaps(), (await names.count()) < 4]).toEqual([0, true])
+    await expect(names.first()).toHaveText("All products")
+  }
+})
+
 test("a tap outside closes the phone menu and opens nothing under it (EC-334)", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 })
   await page.goto("/in/store")
