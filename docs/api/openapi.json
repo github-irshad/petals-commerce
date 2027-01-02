@@ -7477,8 +7477,8 @@
         "tags": [
           "Catalogue"
         ],
-        "summary": "Categories for the shop's menus (#295)",
-        "description": "Top-level categories with at least one product a shopper can see (in them or a sub-category), without the ones hidden in admin, in menu order. Rate-limited.",
+        "summary": "The shop's categories (#295)",
+        "description": "Top-level categories with at least one product a shopper can see (in them or a sub-category), in menu order. Rate-limited.",
         "operationId": "storeListShopCategories",
         "security": [
           {
@@ -7515,9 +7515,13 @@
                             "type": "integer",
                             "description": "Products a shopper can see, sub-categories included."
                           },
+                          "in_menu": {
+                            "type": "boolean",
+                            "description": "False when switched off in admin: keep it out of the menus, but not out of the search filter or the footer."
+                          },
                           "in_header": {
                             "type": "boolean",
-                            "description": "False when the top bar is already full."
+                            "description": "False when it isn't in the menu or the top bar is already full."
                           }
                         }
                       }

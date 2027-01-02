@@ -46,8 +46,8 @@ export async function listShopBrands(categoryId?: string): Promise<{ name: strin
   }
 }
 
-/** Categories for the menus (#295): only those with products, minus the ones hidden in admin, in the admin's order. */
-export type ShopCategory = { id: string; name: string; handle: string; label: string; product_count: number; in_header: boolean }
+/** Every category with a live product (#295), in the admin's order. `in_menu` is false for one the admin switched off: leave it out of menus, keep it where shoppers look for it (search filter, footer). */
+export type ShopCategory = { id: string; name: string; handle: string; label: string; product_count: number; in_menu: boolean; in_header: boolean }
 export async function listShopCategories(): Promise<ShopCategory[]> {
   try {
     const { categories } = await sdk.client.fetch<{ categories: ShopCategory[] }>("/store/v1/shop-categories", {
