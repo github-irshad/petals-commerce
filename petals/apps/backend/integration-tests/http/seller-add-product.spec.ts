@@ -65,7 +65,7 @@ medusaIntegrationTestRunner({
       const skin = data.categories.find((c: { handle: string }) => c.handle === "skin-care")
       expect(skin.attribute_set).toMatchObject({ handle: "skin-care", requires_lab_report: true })
       expect(skin.attribute_set.attributes.find((a: { code: string }) => a.code === "skin_type")).toMatchObject({ is_required: true, type: "multi_select" })
-      const womens = data.categories.find((c: { handle: string }) => c.handle === "womens-wear")
+      const womens = data.categories.find((c: { handle: string }) => c.handle === "womens-clothing")
       expect(womens.attribute_set.attributes.filter((a: { is_variant_axis: boolean }) => a.is_variant_axis).map((a: { code: string }) => a.code)).toEqual(["size", "colour"])
 
       const created = await api.post(
@@ -93,7 +93,7 @@ medusaIntegrationTestRunner({
 
     it("needs the category's required details before review; sellers set them on their own products", async () => {
       const { data } = await api.get("/seller/v1/catalogue", seller)
-      const womens = data.categories.find((c: { handle: string }) => c.handle === "womens-wear")
+      const womens = data.categories.find((c: { handle: string }) => c.handle === "womens-clothing")
       const id = (
         await api.post(
           "/seller/v1/products",

@@ -103,16 +103,25 @@ export const ATTRIBUTE_SETS: AttributeSetSeed[] = [
   },
 ]
 
-export type CategorySeed = { handle: string; name: string; attributeSet: string; parent?: string }
+/** `attributeSet` is missing for a main category: products go in its sub-categories. */
+export type CategorySeed = { handle: string; name: string; attributeSet?: string; parent?: string }
 
+/** Three main categories and their sub-categories (EC-334), in menu order, parents first. Bags for everyone go in both Women and Men. */
 export const CATEGORIES: CategorySeed[] = [
-  { handle: "mens-wear", name: "Men's wear", attributeSet: "apparel" },
-  { handle: "womens-wear", name: "Women's wear", attributeSet: "apparel" },
-  { handle: "ethnic-wear", name: "Ethnic wear", attributeSet: "apparel" },
-  { handle: "fabrics", name: "Fabrics", attributeSet: "fabrics", parent: "ethnic-wear" },
-  { handle: "footwear", name: "Footwear", attributeSet: "footwear" },
-  { handle: "bags", name: "Bags", attributeSet: "bags" },
-  { handle: "accessories", name: "Accessories", attributeSet: "accessories" },
-  { handle: "skin-care", name: "Skin care", attributeSet: "skin-care" },
-  { handle: "hair-care", name: "Hair care", attributeSet: "hair-care" },
+  { handle: "womens-wear", name: "Women" },
+  { handle: "mens-wear", name: "Men" },
+  { handle: "hair-and-skin", name: "Hair and skin" },
+  ...[
+    { parent: "womens-wear", prefix: "womens" },
+    { parent: "mens-wear", prefix: "mens" },
+  ].flatMap(({ parent, prefix }) => [
+    { handle: `${prefix}-clothing`, name: "Clothing", attributeSet: "apparel", parent },
+    { handle: `${prefix}-ethnic-wear`, name: "Ethnic wear", attributeSet: "apparel", parent },
+    { handle: `${prefix}-footwear`, name: "Footwear", attributeSet: "footwear", parent },
+    { handle: `${prefix}-bags`, name: "Bags", attributeSet: "bags", parent },
+    { handle: `${prefix}-accessories`, name: "Accessories", attributeSet: "accessories", parent },
+  ]),
+  { handle: "fabrics", name: "Fabrics", attributeSet: "fabrics", parent: "womens-ethnic-wear" },
+  { handle: "hair-care", name: "Hair care", attributeSet: "hair-care", parent: "hair-and-skin" },
+  { handle: "skin-care", name: "Skin care", attributeSet: "skin-care", parent: "hair-and-skin" },
 ]

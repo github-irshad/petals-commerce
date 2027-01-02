@@ -1,33 +1,25 @@
 import type { ExecArgs } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { CATEGORIES } from "../lib/catalogue"
 
 /**
- * Board #142: which categories the shop header shows, in what order and
- * with what short label. Stored on each category's metadata (`nav_rank`,
- * `nav_label`), so the admin can change it on the category page; the
- * header never hard-codes categories. Only fills in categories that have
- * no nav settings yet.
+ * The order of the main categories in the shop's menus (board #142, EC-334).
+ * Stored on each category's metadata (`nav_rank`), so the admin can change it
+ * on the category page; the header never hard-codes categories. Only fills in
+ * categories that have no order yet. Sub-categories follow the catalogue's own order.
  */
-const HEADER = [
-  { handle: "womens-wear", label: "Women" },
-  { handle: "mens-wear", label: "Men" },
-  { handle: "ethnic-wear", label: "Ethnic" },
-  { handle: "footwear", label: "Footwear" },
-  { handle: "bags", label: "Bags" },
-  { handle: "skin-care", label: "Skin care" },
-]
+const ORDER = CATEGORIES.filter((c) => !c.parent).map((c) => c.handle)
 
 export default async function sbmShopNavigation({ container }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const products = container.resolve(Modules.PRODUCT)
-  const found = await products.listProductCategories({ handle: HEADER.map((h) => h.handle) }, { select: ["id", "handle", "metadata"] })
+  const found = await products.listProductCategories({ handle: ORDER }, { select: ["id", "handle", "metadata"] })
   let set = 0
   for (const c of found) {
     const meta = (c.metadata ?? {}) as Record<string, unknown>
     if (meta.nav_rank !== undefined) continue
-    const i = HEADER.findIndex((h) => h.handle === c.handle)
-    await products.updateProductCategories(c.id, { metadata: { ...meta, nav_rank: i + 1, nav_label: HEADER[i].label } })
+    await products.updateProductCategories(c.id, { metadata: { ...meta, nav_rank: ORDER.indexOf(c.handle) + 1 } })
     set++
   }
-  logger.info(`Shop header: ${set} categories given nav settings.`)
+  logger.info(`Shop header: ${set} main categories put in order.`)
 }

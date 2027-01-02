@@ -42,7 +42,7 @@ export default async function Home(props: { params: Promise<{ countryCode: strin
   ])
   const home = brand?.homepage ?? {}
 
-  const tiles = categories.filter((c) => c.in_header).map((c) => ({ label: c.label, href: `/categories/${c.handle}` }))
+  const tiles = categories.filter((c) => c.in_header).map((c) => ({ label: c.name, href: `/categories/${c.handle}` }))
 
   const homeUrl = `${origin}/${countryCode}`
   const structuredData = [

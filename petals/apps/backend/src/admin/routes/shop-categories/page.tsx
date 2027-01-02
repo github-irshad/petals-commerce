@@ -1,15 +1,18 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { Button, Container, Heading, StatusBadge, Switch, Table, Text, toast } from "@medusajs/ui"
+import { Fragment } from "react"
 import { Link } from "react-router-dom"
-import { categoryState, useShopCategories, useShowCategory, type ShopCategory } from "../../lib/shop-categories"
+import { categoryState, useShopCategories, useShowCategory, type ShopCategory, type ShopSubCategory } from "../../lib/shop-categories"
 
-function Row({ c }: { c: ShopCategory }) {
+/** A main category, or one of its sub-categories when `parent` is given. */
+function Row({ c, parent }: { c: ShopCategory | ShopSubCategory; parent?: ShopCategory }) {
   const show = useShowCategory()
-  const state = categoryState(c)
+  const state = categoryState(c, parent)
+  const label = parent ? `${parent.name}: ${c.name}` : c.name
   return (
     <Table.Row>
       <Table.Cell>
-        <Link to={`/categories/${c.id}`} className="text-ui-fg-interactive hover:underline">{c.name}</Link>
+        <Link to={`/categories/${c.id}`} className={`text-ui-fg-interactive hover:underline ${parent ? "ml-6" : "font-medium"}`}>{c.name}</Link>
       </Table.Cell>
       <Table.Cell>{c.product_count}</Table.Cell>
       <Table.Cell>
@@ -17,14 +20,14 @@ function Row({ c }: { c: ShopCategory }) {
       </Table.Cell>
       <Table.Cell>
         <Switch
-          aria-label={`Show ${c.name} in the shop`}
+          aria-label={`Show ${label} in the shop`}
           checked={!c.hidden}
           disabled={show.isPending || !c.available}
           onCheckedChange={(shown) =>
             show.mutate(
               { id: c.id, shown },
               {
-                onSuccess: () => toast.success(!shown ? `${c.name} is hidden from the menus.` : c.product_count ? `${c.name} is on the menus.` : `${c.name} will show once it has a live product.`),
+                onSuccess: () => toast.success(!shown ? `${label} is hidden from the menus.` : parent?.hidden ? `${label} will show once ${parent.name} is switched on.` : c.product_count ? `${label} is on the menus.` : `${label} will show once it has a live product.`),
                 onError: (e) => toast.error((e as Error).message),
               }
             )
@@ -43,7 +46,7 @@ const ShopCategoriesPage = () => {
       <div className="flex flex-col gap-y-1 px-6 py-4">
         <Heading>Shop categories</Heading>
         <Text size="small" className="max-w-2xl text-ui-fg-subtle">
-          A category appears in the shop by itself once it has a product shoppers can see. Switch it off to keep it out of the top bar, phone menu and homepage. Its products stay on sale, and shoppers still find it in the search filter and the footer. Changes reach the shop in a minute or two.
+          A category appears in the shop by itself once it has a product shoppers can see. Switch it off to keep it out of the top bar, phone menu and homepage; switching off a main category also hides everything under it. Its products stay on sale, and shoppers still find it in the search filter and the footer. Changes reach the shop in a minute or two.
         </Text>
       </div>
       {isLoading ? (
@@ -67,7 +70,12 @@ const ShopCategoriesPage = () => {
           </Table.Header>
           <Table.Body>
             {data.categories.map((c) => (
-              <Row key={c.id} c={c} />
+              <Fragment key={c.id}>
+                <Row c={c} />
+                {c.children.map((s) => (
+                  <Row key={s.id} c={s} parent={c} />
+                ))}
+              </Fragment>
             ))}
           </Table.Body>
         </Table>

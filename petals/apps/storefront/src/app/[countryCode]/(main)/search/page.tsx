@@ -31,7 +31,7 @@ export default async function SearchPage(props: Props) {
 
   // All of them, also the ones switched off for the menus: their products are in the results (EC-339).
   const categories = await listShopCategories()
-  const options = categories.map((c) => ({ value: c.handle, label: c.name, id: c.id }))
+  const options = categories.flatMap((c) => [{ value: c.handle, label: c.name, id: c.id }, ...c.children.map((s) => ({ value: s.handle, label: `${c.name}: ${s.name}`, id: s.id }))])
   const picked = typeof sp.category === "string" ? options.find((o) => o.value === sp.category) : undefined
   const filters = await buildFilters(sp, picked?.id, { categories: options.map(({ value, label }) => ({ value, label })) })
 
@@ -53,7 +53,7 @@ export default async function SearchPage(props: Props) {
           <SearchNoResults
             query={q}
             countryCode={countryCode}
-            suggestions={categories.filter((c) => c.in_menu).slice(0, 4).map((c) => ({ label: c.label, href: `/${countryCode}/categories/${c.handle}` }))}
+            suggestions={categories.filter((c) => c.in_menu).slice(0, 4).map((c) => ({ label: c.name, href: `/${countryCode}/categories/${c.handle}` }))}
             picks={picks?.cards ?? []}
           />
         ))

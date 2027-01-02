@@ -43,7 +43,7 @@ medusaIntegrationTestRunner({
         },
       }
 
-      const categories = await container.resolve(Modules.PRODUCT).listProductCategories({ handle: ["womens-wear", "fabrics", "ethnic-wear", "skin-care"] })
+      const categories = await container.resolve(Modules.PRODUCT).listProductCategories({ handle: ["womens-clothing", "fabrics", "womens-ethnic-wear", "skin-care"] })
       cats = Object.fromEntries(categories.map((c) => [c.handle, c.id]))
       const p = (title: string, category: string, price: number, sizes: string[], opts: { status?: ProductStatus; channel?: string } = {}) => ({
         title,
@@ -57,12 +57,12 @@ medusaIntegrationTestRunner({
         input: {
           additional_data: { seller_id: await ensureDemoSeller(container) },
           products: [
-            p("Linen kurta", "womens-wear", 1800, ["S", "M"]),
-            p("Cotton kurta", "womens-wear", 900, ["L"]),
+            p("Linen kurta", "womens-clothing", 1800, ["S", "M"]),
+            p("Cotton kurta", "womens-clothing", 900, ["L"]),
             p("Kasavu fabric", "fabrics", 2400, ["2.5 m"]),
             p("Face oil", "skin-care", 1450, ["30 ml"]),
-            p("Draft kurta", "womens-wear", 500, ["S"], { status: ProductStatus.DRAFT }),
-            p("Other brand kurta", "womens-wear", 700, ["S"], { channel: otherChannel.id }),
+            p("Draft kurta", "womens-clothing", 500, ["S"], { status: ProductStatus.DRAFT }),
+            p("Other brand kurta", "womens-clothing", 700, ["S"], { channel: otherChannel.id }),
           ],
         },
       })
@@ -76,22 +76,22 @@ medusaIntegrationTestRunner({
       const all = await list("?sort=price_asc")
       expect(titles(all)).toEqual(["Cotton kurta", "Face oil", "Linen kurta", "Kasavu fabric"])
       expect(all.count).toBe(4)
-      expect(all.products[2]).toEqual(expect.objectContaining({ title: "Linen kurta", price: 1800, original_price: null, is_mikes_pick: false, category: "Women's wear", why_picked: null, hover_image: null }))
+      expect(all.products[2]).toEqual(expect.objectContaining({ title: "Linen kurta", price: 1800, original_price: null, is_mikes_pick: false, category: "Clothing", why_picked: null, hover_image: null }))
 
       const page = await list("?sort=price_desc&limit=2&offset=1")
       expect(titles(page)).toEqual(["Linen kurta", "Face oil"])
       expect(page.count).toBe(4)
 
       // A category includes its sub-categories (fabrics sits under ethnic wear).
-      expect(titles(await list(`?category_id=${cats["ethnic-wear"]}`))).toEqual(["Kasavu fabric"])
-      expect(titles(await list(`?category_id=${cats["womens-wear"]}&sort=price_asc`))).toEqual(["Cotton kurta", "Linen kurta"])
+      expect(titles(await list(`?category_id=${cats["womens-ethnic-wear"]}`))).toEqual(["Kasavu fabric"])
+      expect(titles(await list(`?category_id=${cats["womens-clothing"]}&sort=price_asc`))).toEqual(["Cotton kurta", "Linen kurta"])
       expect(titles(await list("?q=KURTA&sort=price_asc"))).toEqual(["Cotton kurta", "Linen kurta"])
       expect(titles(await list("?min_price=1000&max_price=2000&sort=price_asc"))).toEqual(["Face oil", "Linen kurta"])
     })
 
     it("filters by size within a category, Mike's picks and sales", async () => {
-      expect(titles(await list(`?category_id=${cats["womens-wear"]}&attr[size]=M`))).toEqual(["Linen kurta"])
-      expect(titles(await list(`?category_id=${cats["womens-wear"]}&attr[size]=M&attr[size]=L&sort=price_asc`))).toEqual(["Cotton kurta", "Linen kurta"])
+      expect(titles(await list(`?category_id=${cats["womens-clothing"]}&attr[size]=M`))).toEqual(["Linen kurta"])
+      expect(titles(await list(`?category_id=${cats["womens-clothing"]}&attr[size]=M&attr[size]=L&sort=price_asc`))).toEqual(["Cotton kurta", "Linen kurta"])
 
       // Stored attribute values (multi-select), not product options.
       await api.post(`/admin/v1/products/${ids["Face oil"]}/attributes`, { values: { skin_type: ["Dry", "Normal"], key_ingredients: "Saffron" } }, admin)
@@ -119,7 +119,7 @@ medusaIntegrationTestRunner({
     it("refuses bad filters", async () => {
       const get = (qs: string) => api.get(`/store/v1/products${qs}`, store).catch(fail)
       expect((await get("?attr[size]=M")).status).toBe(400) // needs a category
-      expect((await get(`?category_id=${cats["womens-wear"]}&attr[skin_type]=Dry`)).status).toBe(400)
+      expect((await get(`?category_id=${cats["womens-clothing"]}&attr[skin_type]=Dry`)).status).toBe(400)
       expect((await get("?limit=500")).status).toBe(400)
       expect((await get("?sort=random")).status).toBe(400)
       expect((await get("?q=%25%25")).data.products).toEqual([]) // % is literal, not a wildcard

@@ -45,7 +45,7 @@ export async function actorNames(container: MedusaContainer, rows: Row[]): Promi
 
 /** What each kind of id is called where our team can read it. Names come from today's data, also for an item deleted since. */
 const NAMED: { prefix: string; entity: string; fields: string[]; name: (row: Record<string, any>) => string | null | undefined }[] = [
-  { prefix: "pcat_", entity: "product_category", fields: ["id", "name"], name: (r) => r.name },
+  { prefix: "pcat_", entity: "product_category", fields: ["id", "name", "parent_category.name"], name: (r) => (r.parent_category ? `${r.parent_category.name}: ${r.name}` : r.name) },
   { prefix: "prod_", entity: "product", fields: ["id", "title"], name: (r) => r.title },
   { prefix: "variant_", entity: "product_variant", fields: ["id", "title", "product.title"], name: (r) => [r.product?.title, r.title].filter(Boolean).join(", ") },
   { prefix: "sel_", entity: "seller", fields: ["id", "display_name"], name: (r) => r.display_name },

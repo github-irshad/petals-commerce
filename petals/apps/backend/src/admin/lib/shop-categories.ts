@@ -1,17 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-/** The shop's category menu (#295), via /admin/v1/shop-categories. */
-export type ShopCategory = {
+/** The shop's category menu (#295, EC-334), via /admin/v1/shop-categories. */
+export type ShopSubCategory = {
   id: string
   name: string
   handle: string
-  label: string
   product_count: number
   available: boolean
   hidden: boolean
   live: boolean
-  in_header: boolean
 }
+export type ShopCategory = ShopSubCategory & { in_header: boolean; children: ShopSubCategory[] }
 const KEY = ["sbm-shop-categories"]
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -32,10 +31,12 @@ export function useShowCategory() {
   })
 }
 
-/** What shoppers see now, in one line. */
-export function categoryState(c: ShopCategory): { color: "green" | "grey" | "orange"; text: string } {
+/** What shoppers see now, in one line. `parent` is the main category of a sub-category. */
+export function categoryState(c: ShopSubCategory | ShopCategory, parent?: ShopCategory): { color: "green" | "grey" | "orange"; text: string } {
   if (!c.available) return { color: "grey", text: "Category is switched off" }
   if (c.hidden) return { color: "grey", text: "Hidden by you" }
+  if (parent?.hidden) return { color: "grey", text: `Hidden with ${parent.name}` }
   if (!c.product_count) return { color: "orange", text: "Waiting for a live product" }
-  return { color: "green", text: c.in_header ? "Showing" : "Showing, but not in the top bar (it is full)" }
+  if (!c.live) return { color: "grey", text: "Everything in it is hidden" }
+  return { color: "green", text: "in_header" in c && !c.in_header ? "Showing, but not in the top bar (it is full)" : "Showing" }
 }
