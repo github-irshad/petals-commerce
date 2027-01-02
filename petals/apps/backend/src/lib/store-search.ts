@@ -55,8 +55,10 @@ export function matches(word: string) {
         or exists (select 1 from product_category_product sc
           join product_category c on c.id = sc.product_category_id and c.deleted_at is null and c.is_active and not c.is_internal
           join product_category up on up.id = any(string_to_array(c.mpath, '.')) and up.deleted_at is null
-          where sc.product_id = p.id and up.name ~* ?))`,
-      bind: [name, text, text, text, text],
+          where sc.product_id = p.id and up.name ~* ?
+            -- "skin" means Skin care, not everything in Hair and skin.
+            and (up.id = c.id or not exists (select 1 from product_category kid where kid.parent_category_id = up.id and kid.deleted_at is null and kid.name ~* ?))))`,
+      bind: [name, text, text, text, text, text],
     },
   }
 }

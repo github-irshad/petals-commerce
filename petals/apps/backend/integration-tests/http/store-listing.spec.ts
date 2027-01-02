@@ -122,6 +122,8 @@ medusaIntegrationTestRunner({
       expect((await find("kurtas for women", "&sort=price_asc"))).toEqual(["Cotton kurta", "Linen kurta"])
       expect(await find("skin care")).toEqual(["Face oil"])
       expect(await find("men")).toEqual([]) // not "women"
+      expect(await find("skin")).toEqual(["Face oil"])
+      expect(await find("hair")).toEqual([]) // not everything in "Hair and skin"
       expect(await find("kurta saree")).toEqual([])
 
       expect(await find("lnien")).toEqual(["Linen kurta"])
