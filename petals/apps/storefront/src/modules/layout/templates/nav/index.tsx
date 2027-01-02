@@ -33,9 +33,11 @@ export default async function Nav() {
     href: `/categories/${c.handle}`,
     children: c.children.filter((s) => s.in_menu).map((s) => ({ label: s.name, href: `/categories/${s.handle}` })),
   })
-  const header = categories.filter((c) => c.in_header).map(toLink)
+  // Always there, also while no category has products (EC-335).
+  const all: NavLink = { label: "All products", href: "/store" }
+  const header = [all, ...categories.filter((c) => c.in_header).map(toLink)]
   // The phone menu has room for all of them.
-  const links = categories.filter((c) => c.in_menu).map(toLink)
+  const links = [all, ...categories.filter((c) => c.in_menu).map(toLink)]
 
   return (
     <>

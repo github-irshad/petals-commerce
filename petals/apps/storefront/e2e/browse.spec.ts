@@ -40,6 +40,16 @@ test("a click shows at once that the next page is loading (EC-338)", async ({ pa
   await expect(line).toHaveCount(0)
 })
 
+test("All products is one click away on a computer and a phone (EC-335)", async ({ page }) => {
+  for (const width of [1280, 393]) {
+    await page.setViewportSize({ width, height: 850 })
+    await page.goto("/in")
+    if (width < 1024) await page.getByRole("button", { name: "Menu", exact: true }).click()
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "All products" }).click()
+    await expect(page.getByRole("heading", { level: 1, name: "Everything Mike picked" })).toBeVisible()
+  }
+})
+
 test("the top bar opens a category's sub-categories with the keyboard (EC-334)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto("/in")
