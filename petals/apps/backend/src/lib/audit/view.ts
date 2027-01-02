@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
+import { groupNumber } from "../order-group/number"
 import { SELLER_MODULE } from "../../modules/seller"
 import type SellerModuleService from "../../modules/seller/service"
 
@@ -40,4 +41,29 @@ export async function actorNames(container: MedusaContainer, rows: Row[]): Promi
     people.length ? sellers.listSellerUsers({ id: people }, { select: ["id"], relations: ["seller"], take: people.length, withDeleted: true }) : [],
   ])
   return new Map<string, string>([...admins.map((u) => [u.id, u.email] as [string, string]), ...sellerUsers.map((u) => [u.id, (u as unknown as { seller?: { display_name?: string } }).seller?.display_name ?? "Seller"] as [string, string])])
+}
+
+/** What each kind of id is called where our team can read it. Names come from today's data, also for an item deleted since. */
+const NAMED: { prefix: string; entity: string; fields: string[]; name: (row: Record<string, any>) => string | null | undefined }[] = [
+  { prefix: "pcat_", entity: "product_category", fields: ["id", "name"], name: (r) => r.name },
+  { prefix: "prod_", entity: "product", fields: ["id", "title"], name: (r) => r.title },
+  { prefix: "variant_", entity: "product_variant", fields: ["id", "title", "product.title"], name: (r) => [r.product?.title, r.title].filter(Boolean).join(", ") },
+  { prefix: "sel_", entity: "seller", fields: ["id", "display_name"], name: (r) => r.display_name },
+  { prefix: "bcfg_", entity: "brand_config", fields: ["id", "name"], name: (r) => r.name },
+  { prefix: "order_", entity: "order", fields: ["id", "order_group.display_id"], name: (r) => (r.order_group?.display_id ? groupNumber(r.order_group.display_id) : null) },
+]
+
+/** What the ids in the list are, by name: a category, product, seller or order number. Anything else stays an id. */
+export async function itemNames(container: MedusaContainer, rows: { entity_id?: string | null }[]): Promise<Map<string, string>> {
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const all = Array.from(new Set(rows.map((r) => r.entity_id).filter((id): id is string => !!id)))
+  const found = await Promise.all(
+    NAMED.map(async ({ prefix, entity, fields, name }) => {
+      const ids = all.filter((id) => id.startsWith(prefix))
+      if (!ids.length) return []
+      const { data } = await query.graph({ entity, fields, filters: { id: ids }, withDeleted: true } as never)
+      return (data as Record<string, any>[]).map((r) => [r.id, name(r)] as const)
+    })
+  )
+  return new Map(found.flat().filter((f): f is [string, string] => !!f[1]))
 }

@@ -21,9 +21,29 @@ const money = (v: Record<string, unknown> | null) => {
 const what = (e: AuditEvent) => {
   if (e.kind === "price") return `${PRICE[e.action] ?? words(e.action)}: ${money(e.before)} → ${money(e.after)}`
   if (e.kind === "refund") return `Refund of ${money(e.after)}`
+  const changed = changes(e)
+  if (changed.length) return `${changed.slice(0, 2).join("; ")}${changed.length > 2 ? `; and ${changed.length - 2} more` : ""}`
   const values = Object.values((e.after?.values as Record<string, unknown>) ?? {}).join(", ")
   const text = words(e.action.replace(/^admin\./, ""))
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}${values ? `: ${values}` : ""}`
+}
+/** The settings that changed, old and new, in the words of the admin screens. */
+const SETTINGS: Record<string, { label: string; on?: string; off?: string }> = {
+  shown: { label: "Shop menu", on: "Shown", off: "Hidden" },
+  cod_allowed: { label: "Cash on delivery" },
+  cod_enabled: { label: "Cash on delivery" },
+  is_mikes_pick: { label: "Mike's pick", on: "Yes", off: "No" },
+  returnable: { label: "Can be returned", on: "Yes", off: "No" },
+}
+const changes = (e: AuditEvent) => {
+  const old = (e.before?.changed ?? {}) as Record<string, unknown>
+  const now = (e.after?.changed ?? {}) as Record<string, unknown>
+  return Object.keys(now).map((k) => {
+    const s = SETTINGS[k]
+    const say = (v: unknown) => (v === true ? (s?.on ?? "On") : v === false ? (s?.off ?? "Off") : v == null ? "not set" : String(v))
+    const label = s?.label ?? words(k)
+    return `${label.charAt(0).toUpperCase()}${label.slice(1)}: ${say(old[k])} → ${say(now[k])}`
+  })
 }
 const who = (e: AuditEvent) => (e.actor_name ? `${e.actor_name}` : e.actor_id?.startsWith("apk_") ? "API key" : WHO[e.actor_type])
 
@@ -44,7 +64,13 @@ const EventDrawer = ({ event, onClose }: { event: AuditEvent | null; onClose: ()
           <>
             <Line label="When" value={when(event.occurred_at)} />
             <Line label="Who" value={`${who(event)} (${WHO[event.actor_type]}${event.actor_id ? `, ${event.actor_id}` : ""})`} />
-            <Line label="On" value={event.entity_id ? `${words(event.entity_type ?? "")} ${event.entity_id}` : null} />
+            <Line label="Changed item" value={event.entity_id ? `${event.entity_name ? `${event.entity_name} · ` : ""}${words(event.entity_type ?? "")} ${event.entity_id}` : null} />
+            {changes(event).length > 0 && (
+              <div className="flex flex-col">
+                <Text size="small" className="text-ui-fg-subtle">Before → after</Text>
+                {changes(event).map((c) => <Text key={c} size="small" className="break-words">{c}</Text>)}
+              </div>
+            )}
             <Line label="Request" value={event.after?.request as string} />
             <Line label="Fields sent" value={(event.after?.fields as string[] | undefined)?.join(", ")} />
             <Line label="For" value={event.after?.for as string} />
@@ -102,14 +128,14 @@ const AuditTrailPage = () => {
       {isLoading ? <Text className="px-6 py-8 text-ui-fg-subtle">Loading…</Text> : isError ? <Text className="px-6 py-8 text-ui-fg-error">{(error as Error).message}</Text> : rows.length === 0 ? <Text className="px-6 py-8 text-ui-fg-subtle">Nothing found.</Text> : (
         <>
           <Table>
-            <Table.Header><Table.Row><Table.HeaderCell>When</Table.HeaderCell><Table.HeaderCell>Who</Table.HeaderCell><Table.HeaderCell>What</Table.HeaderCell><Table.HeaderCell>On</Table.HeaderCell></Table.Row></Table.Header>
+            <Table.Header><Table.Row><Table.HeaderCell>When</Table.HeaderCell><Table.HeaderCell>Who</Table.HeaderCell><Table.HeaderCell>What</Table.HeaderCell><Table.HeaderCell>Changed item</Table.HeaderCell></Table.Row></Table.Header>
             <Table.Body>
               {rows.map((e) => (
                 <Table.Row key={e.id} className="cursor-pointer" onClick={() => setOpen(e)}>
                   <Table.Cell className="whitespace-nowrap">{when(e.occurred_at)}</Table.Cell>
                   <Table.Cell>{who(e)}</Table.Cell>
                   <Table.Cell className="whitespace-normal">{what(e)}</Table.Cell>
-                  <Table.Cell className="max-w-56 truncate">{e.entity_id ?? "–"}</Table.Cell>
+                  <Table.Cell className="max-w-56 truncate">{e.entity_name ?? e.entity_id ?? "–"}</Table.Cell>
                 </Table.Row>
               ))}
             </Table.Body>

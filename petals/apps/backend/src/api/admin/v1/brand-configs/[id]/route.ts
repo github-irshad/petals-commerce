@@ -1,5 +1,6 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
+import { noteChange } from "../../../../../lib/audit/change"
 import { updateBrandConfigWorkflow } from "../../../../../workflows/update-brand-config"
 import type { AdminUpdateBrandConfigType } from "../validators"
 
@@ -26,9 +27,12 @@ export async function POST(
   req: AuthenticatedMedusaRequest<AdminUpdateBrandConfigType>,
   res: MedusaResponse
 ) {
-  await load(req, req.params.id)
+  const before = await load(req, req.params.id)
   await updateBrandConfigWorkflow(req.scope).run({
     input: { id: req.params.id, update: req.validatedBody },
   })
-  res.json({ brand_config: await load(req, req.params.id) })
+  const brand_config = await load(req, req.params.id)
+  const sent = (from: object) => Object.fromEntries(Object.entries(from).filter(([k]) => k in req.validatedBody))
+  noteChange(req, sent(before), sent(brand_config))
+  res.json({ brand_config })
 }

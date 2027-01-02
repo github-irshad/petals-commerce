@@ -22433,13 +22433,20 @@
                               "null"
                             ]
                           },
+                          "entity_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "What the id is called today: a category, product, seller, brand or order number. Null for anything else."
+                          },
                           "before": {
                             "type": [
                               "object",
                               "null"
                             ],
                             "additionalProperties": true,
-                            "description": "Old price."
+                            "description": "Old price. For an admin action on a setting, `changed` holds the old switches and numbers."
                           },
                           "after": {
                             "type": [
@@ -22447,7 +22454,7 @@
                               "null"
                             ],
                             "additionalProperties": true,
-                            "description": "New price, refund amount, or for admin actions the request, the names of the fields sent and short safe values."
+                            "description": "New price, refund amount, or for admin actions the request, the names of the fields sent, short safe values, and in `changed` the new switches and numbers."
                           },
                           "ip": {
                             "type": [

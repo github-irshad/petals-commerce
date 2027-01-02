@@ -12,6 +12,7 @@ export type AuditEvent = {
   action: string
   entity_type: string | null
   entity_id: string | null
+  entity_name: string | null
   before: Record<string, unknown> | null
   after: Record<string, unknown> | null
   ip: string | null

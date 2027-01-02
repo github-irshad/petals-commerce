@@ -63,6 +63,41 @@ medusaIntegrationTestRunner({
       expect(JSON.stringify(rows)).not.toContain("9811111111")
     })
 
+    it("says what a settings change was before and after, and names the item (EC-340)", async () => {
+      const [category] = await getContainer().resolve(Modules.PRODUCT).createProductCategories([{ name: "Test shawls", is_active: true }])
+      for (const shown of [false, true]) await api.post(`/admin/v1/shop-categories/${category.id}`, { shown }, admin)
+      const rows = await until(`id=${category.id}`, (r) => r.length > 1)
+      expect(rows.map((r) => [r.entity_name, r.before.changed, r.after.changed])).toEqual([
+        ["Test shawls", { shown: false }, { shown: true }],
+        ["Test shawls", { shown: true }, { shown: false }],
+      ])
+
+      const brand = (await api.get("/admin/v1/brand-configs", admin)).data.brand_configs[0] as Row
+      await api.post(`/admin/v1/brand-configs/${brand.id}`, { return_window_days: brand.return_window_days + 1, support_phone: "9811111111" }, admin)
+      const [saved] = await until(`id=${brand.id}`, (r) => r.length > 0)
+      expect(saved).toMatchObject({ entity_name: brand.name, before: { changed: { return_window_days: brand.return_window_days } }, after: { changed: { return_window_days: brand.return_window_days + 1 } } })
+      expect(JSON.stringify(saved)).not.toContain("9811111111")
+
+      const [seller] = (await api.get("/admin/v1/sellers", admin)).data.sellers as Row[]
+      await api.post(`/admin/v1/sellers/${seller.id}/cod`, { cod_allowed: false }, admin)
+      const [cod] = await until(`id=${seller.id}`, (r) => r.length > 0)
+      expect(cod).toMatchObject({ entity_name: seller.display_name, before: { changed: { cod_allowed: true } }, after: { changed: { cod_allowed: false } } })
+
+      const { product } = await variant("Saree")
+      await api.post(`/admin/v1/products/${product}/curation`, { is_mikes_pick: true, why_picked: "Soft" }, admin)
+      const [pick] = await until(`id=${product}`, (r) => r.length > 0)
+      expect(pick).toMatchObject({ entity_name: "Saree", before: { changed: { is_mikes_pick: false } }, after: { changed: { is_mikes_pick: true } } })
+    })
+
+    it("names an order by the number shoppers see", async () => {
+      const asha = await signUp("9811111111")
+      const { group } = await placeOrder(api, getContainer(), shop, ["Saree"], asha)
+      const order = (group.allocations[0] as Row).order_id as string
+      await api.post(`/admin/orders/${order}`, { metadata: { note: "x" } }, admin)
+      const [row] = await until(`id=${order}`, (r) => r.length > 0)
+      expect(row.entity_name).toMatch(/^SBM-\d+$/)
+    })
+
     it("logs a price change with the old and new price and who made it, once", async () => {
       const { product, id } = await variant("Saree")
       const audit: AuditLogModuleService = getContainer().resolve(AUDIT_LOG_MODULE)

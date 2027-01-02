@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events"
 import { auditAdminActions } from "../audit/context"
 import { describeAdminAction, isAudited } from "../audit/admin-action"
+import { changedSettings } from "../audit/change"
 import { diffPrices, planPrices, seenPrice } from "../audit/prices"
 import { auditFilters, AuditEventsQuery } from "../audit/view"
 
@@ -44,6 +45,15 @@ describe("admin actions in the audit trail (#49)", () => {
     expect((await run(true, 200)).after.outcome).toBeUndefined()
     expect((await run(false, 200)).after.outcome).toMatch(/^unknown/)
     expect(await run(true, 403)).toBeUndefined()
+  })
+
+  it("keeps the old and new value of switches and numbers that changed, never text", () => {
+    expect(changedSettings({ shown: true }, { shown: false })).toEqual({ before: { shown: true }, after: { shown: false } })
+    expect(changedSettings({ shown: true }, { shown: true })).toBeNull()
+    expect(changedSettings({ support_phone: "9811111111", rules: null }, { support_phone: "9822222222", rules: { fee: 40, name: "Asha", slabs: [{ local: 50 }] } })).toEqual({
+      before: { "rules.fee": null, "rules.slabs.0.local": null },
+      after: { "rules.fee": 40, "rules.slabs.0.local": 50 },
+    })
   })
 
   it("never keeps text that could be personal or secret", () => {
