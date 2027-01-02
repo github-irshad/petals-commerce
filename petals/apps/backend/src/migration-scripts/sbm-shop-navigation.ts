@@ -3,10 +3,9 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { CATEGORIES } from "../lib/catalogue"
 
 /**
- * The order of the main categories in the shop's menus (board #142, EC-334).
- * Stored on each category's metadata (`nav_rank`), so the admin can change it
- * on the category page; the header never hard-codes categories. Only fills in
- * categories that have no order yet. Sub-categories follow the catalogue's own order.
+ * The first order of the main categories in the shop's menus (board #142, EC-334),
+ * in `nav_rank` of their metadata. sbm-top-order then copies it to Medusa's own
+ * order, which the menus and the admin use (EC-349).
  */
 const ORDER = CATEGORIES.filter((c) => !c.parent).map((c) => c.handle)
 
