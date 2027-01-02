@@ -11,7 +11,7 @@ import { visibleProductsWhere } from "./store-listing"
  * for the order of the main ones.
  */
 
-/** The top bar has room for this many; the rest are in the phone menu and the footer. */
+/** The top bar never gets more than this many, and the shop shows only those that fit (EC-342); the rest are in the phone menu and the footer. */
 const HEADER_LIMIT = 6
 
 export const UpdateShopCategory = z.object({ shown: z.boolean() }).strict()
