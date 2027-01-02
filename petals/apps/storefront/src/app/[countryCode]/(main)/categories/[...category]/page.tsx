@@ -1,10 +1,11 @@
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { sdk } from "@lib/config"
-import { listShopProducts } from "@lib/data/shop"
+import { listShopCategories, listShopProducts } from "@lib/data/shop"
 import { buildBreadcrumbs, toJsonLd } from "@lib/util/product-structured-data"
 import { metaDescription, pageMetadata } from "@lib/util/seo"
 import { getSiteOrigin } from "@lib/util/site"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Listing, PAGE_SIZE, parsePage, parseSort } from "@modules/catalogue/listing"
 import { buildFilters } from "@modules/catalogue/build-filters"
 
@@ -47,7 +48,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   })
 }
 
-/** Category page (board #144, design canvas "Listing"). Server-rendered. */
+/** Category page (board #144, design canvas "Listing"). Server-rendered. A main category also links to its sub-categories (EC-334). */
 export default async function CategoryPage(props: Props) {
   const { category, countryCode } = await props.params
   const sp = await props.searchParams
@@ -55,7 +56,8 @@ export default async function CategoryPage(props: Props) {
   if (!c) notFound()
   const sort = parseSort(sp.sort)
   const page = parsePage(sp.page)
-  const filters = await buildFilters(sp, c.id)
+  const [filters, categories] = await Promise.all([buildFilters(sp, c.id), listShopCategories()])
+  const subs = categories.find((m) => m.id === c.id)?.children ?? []
 
   // "Load more" shows pages 1..N, fetched in parallel, so the URL alone rebuilds the list.
   const results = await Promise.all(
@@ -79,6 +81,21 @@ export default async function CategoryPage(props: Props) {
         kicker={`Shop · ${count} ${count === 1 ? "product" : "products"}`}
         title={c.name}
         intro={c.description}
+        above={
+          subs.length > 0 && (
+            <nav aria-label={`${c.name} categories`} className="flex flex-wrap gap-2 pt-2">
+              {subs.map((s) => (
+                <LocalizedClientLink
+                  key={s.id}
+                  href={`/categories/${s.handle}`}
+                  className="inline-flex min-h-11 items-center border border-line bg-surface-0 px-4 text-body-s text-ink hover:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+                >
+                  {s.name}
+                </LocalizedClientLink>
+              ))}
+            </nav>
+          )
+        }
         cards={cards}
         count={count}
         sort={sort}

@@ -1,8 +1,9 @@
 import Image from "next/image"
 import { announcementText, getBrandConfig } from "@lib/data/brand-config"
-import { listShopCategories } from "@lib/data/shop"
+import { listShopCategories, type ShopCategory } from "@lib/data/shop"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import BagLink from "@modules/layout/components/bag-link"
+import CategoryBar from "@modules/layout/components/category-bar"
 import ShopMenu, { type NavLink } from "@modules/layout/components/shop-menu"
 import { Icon, IconName } from "@modules/ui"
 
@@ -10,8 +11,9 @@ import { Icon, IconName } from "@modules/ui"
  * Shop header (board #142, design canvas "Home"): announcement bar on the
  * band, then a sticky header. From 1024 px: categories, wordmark and
  * search/account/wishlist/bag. Below: menu, wordmark, search and bag.
- * Categories come from the catalogue, never a fixed list: only those with
- * products, minus the ones hidden in admin > Shop categories (#295).
+ * Main categories open their sub-categories (EC-334). They come from the
+ * catalogue, never a fixed list: only those with products, minus the ones
+ * hidden in admin > Shop categories (#295).
  */
 
 function IconLink({ href, label, icon }: { href: string; label: string; icon: IconName }) {
@@ -26,9 +28,14 @@ const Bag = () => <BagLink />
 
 export default async function Nav() {
   const [brand, categories] = await Promise.all([getBrandConfig(), listShopCategories()])
-  const header: NavLink[] = categories.filter((c) => c.in_header).map((c) => ({ label: c.label, href: `/categories/${c.handle}` }))
+  const toLink = (c: ShopCategory): NavLink => ({
+    label: c.name,
+    href: `/categories/${c.handle}`,
+    children: c.children.filter((s) => s.in_menu).map((s) => ({ label: s.name, href: `/categories/${s.handle}` })),
+  })
+  const header = categories.filter((c) => c.in_header).map(toLink)
   // The phone menu has room for all of them.
-  const links: NavLink[] = categories.filter((c) => c.in_menu).map((c) => ({ label: c.name, href: `/categories/${c.handle}` }))
+  const links = categories.filter((c) => c.in_menu).map(toLink)
 
   return (
     <>
@@ -37,13 +44,7 @@ export default async function Nav() {
         <header className="relative border-b border-line bg-surface-100">
           {/* 1024–1365 px: wordmark left, categories centred. From 1366 px: categories left, wordmark centred (design canvas). */}
           <div className="mx-auto hidden max-w-[1440px] items-center justify-between gap-6 px-8 py-[18px] lg:flex xl:px-12">
-            <nav aria-label="Main" className="order-2 flex min-w-0 flex-auto flex-nowrap justify-center gap-x-5 min-[1366px]:order-1 min-[1366px]:flex-1 min-[1366px]:basis-0 min-[1366px]:justify-start min-[1366px]:gap-x-6">
-              {header.map((l) => (
-                <LocalizedClientLink key={l.href} href={l.href} className="whitespace-nowrap py-1.5 text-label uppercase text-ink underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
-                  {l.label}
-                </LocalizedClientLink>
-              ))}
-            </nav>
+            <CategoryBar links={header} className="order-2 flex min-w-0 flex-auto flex-nowrap justify-center gap-x-5 min-[1366px]:order-1 min-[1366px]:flex-1 min-[1366px]:basis-0 min-[1366px]:justify-start min-[1366px]:gap-x-6" />
             <LocalizedClientLink href="/" aria-label="Selected by Mike, home" className="order-1 shrink-0 min-[1366px]:order-2" data-testid="nav-store-link">
               <Image src="/brand/sbm-wordmark-horizontal-ink.svg" alt="" width={204} height={34} priority className="h-[34px] w-auto" />
             </LocalizedClientLink>

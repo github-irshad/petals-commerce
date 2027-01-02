@@ -1,6 +1,7 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { getAttributeSetForCategory } from "../../../../lib/attributes"
+import { inMenuOrder, type CategoryNode } from "../../../../lib/shop-categories"
 import { getSellerContext } from "../../../../lib/seller-context"
 import { brandSalesChannelIds } from "../../../../lib/seller-stock-location"
 import { getBrandConfigForSalesChannels } from "../../../../lib/brand-config"
@@ -17,17 +18,17 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({
     entity: "product_category",
-    fields: ["id", "name", "handle", "parent_category_id", "rank"],
+    fields: ["id", "name", "handle", "parent_category_id", "rank", "metadata"],
     filters: { is_active: true, is_internal: false },
   })
   const categories = await Promise.all(
-    (data as { id: string; name: string; handle: string; parent_category_id: string | null; rank: number }[])
-      .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
+    inMenuOrder(data as CategoryNode[])
       .map(async (c) => {
         const set = await getAttributeSetForCategory(req.scope, c.id)
         return {
           id: c.id,
           name: c.name,
+          label: c.label,
           handle: c.handle,
           parent_id: c.parent_category_id,
           attribute_set: set

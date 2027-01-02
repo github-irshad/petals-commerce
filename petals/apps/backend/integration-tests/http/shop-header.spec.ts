@@ -45,26 +45,26 @@ medusaIntegrationTestRunner({
       expect((await api.post(`/admin/v1/brand-configs/${id}`, { announcement: "x".repeat(121) }, admin).catch(fail)).status).toBe(400)
     })
 
-    it("marks the launch header categories in order, without overwriting the admin's choices", async () => {
-      const { data } = await api.get("/store/product-categories?fields=handle,metadata&limit=50", store)
+    it("puts the main categories in order, without overwriting the admin's choices", async () => {
+      const { data } = await api.get("/store/product-categories?fields=name,handle,metadata&limit=50", store)
       const marked = data.product_categories
         .filter((c: { metadata: Record<string, unknown> | null }) => typeof c.metadata?.nav_rank === "number")
         .sort((a: any, b: any) => a.metadata.nav_rank - b.metadata.nav_rank)
-        .map((c: { metadata: { nav_label: string } }) => c.metadata.nav_label)
-      expect(marked).toEqual(["Women", "Men", "Ethnic", "Footwear", "Bags", "Skin care"])
+        .map((c: { name: string }) => c.name)
+      expect(marked).toEqual(["Women", "Men", "Hair and skin"])
 
       const products = getContainer().resolve(Modules.PRODUCT)
-      const [bags] = await products.listProductCategories({ handle: "bags" })
-      await products.updateProductCategories(bags.id, { metadata: { nav_rank: 9, nav_label: "Bags & totes" } })
+      const [men] = await products.listProductCategories({ handle: "mens-wear" })
+      await products.updateProductCategories(men.id, { metadata: { nav_rank: 9 } })
       await sbmShopNavigation({ container: getContainer() } as never)
-      const [after] = await products.listProductCategories({ handle: "bags" }, { select: ["metadata"] })
-      expect(after.metadata).toMatchObject({ nav_rank: 9, nav_label: "Bags & totes" })
+      const [after] = await products.listProductCategories({ handle: "mens-wear" }, { select: ["metadata"] })
+      expect(after.metadata).toMatchObject({ nav_rank: 9 })
     })
 
     describe("shop categories (#295)", () => {
-      const add = async (title: string, handle: string, status: ProductStatus = ProductStatus.PUBLISHED) => {
+      const add = async (title: string, handle: string | string[], status: ProductStatus = ProductStatus.PUBLISHED) => {
         const container = getContainer()
-        const [category] = await container.resolve(Modules.PRODUCT).listProductCategories({ handle })
+        const found = await container.resolve(Modules.PRODUCT).listProductCategories({ handle })
         const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "brand_config", fields: ["sales_channel.id"] })
         const { result } = await createProductsWorkflow(container).run({
           input: {
@@ -73,7 +73,7 @@ medusaIntegrationTestRunner({
               {
                 title,
                 status,
-                category_ids: [category.id],
+                category_ids: found.map((c) => c.id),
                 options: [{ title: "Size", values: ["One"] }],
                 variants: [{ title: "One", options: { Size: "One" }, manage_inventory: false, prices: [{ currency_code: "inr", amount: 500 }] }],
                 sales_channels: [{ id: data[0].sales_channel!.id }],
@@ -81,48 +81,65 @@ medusaIntegrationTestRunner({
             ],
           },
         })
-        return { product: result[0].id, category: category.id }
+        return { product: result[0].id, category: found[0].id }
       }
-      const shown = async () => (await api.get("/store/v1/shop-categories", store)).data.categories as { handle: string; label: string; product_count: number; in_menu: boolean; in_header: boolean }[]
-      const handles = async () => (await shown()).filter((c) => c.in_menu).map((c) => c.handle)
+      type Listed = { id: string; name: string; handle: string; product_count: number; in_menu: boolean; in_header?: boolean; children: Listed[] }
+      const shown = async () => (await api.get("/store/v1/shop-categories", store)).data.categories as Listed[]
+      /** What the menus show: "Women" with its sub-categories. */
+      const menu = async () => Object.fromEntries((await shown()).filter((c) => c.in_menu).map((c) => [c.name, c.children.filter((s) => s.in_menu).map((s) => s.name)]))
+      const inAdmin = async (handle: string) => (await api.get("/admin/v1/shop-categories", admin)).data.categories.flatMap((c: Listed) => [c, ...c.children]).find((c: Listed) => c.handle === handle)
 
       it("shows a category only while shoppers can see a product in it or a sub-category", async () => {
         expect(await shown()).toEqual([])
-        await add("Draft bag", "bags", ProductStatus.DRAFT)
+        await add("Draft bag", "womens-bags", ProductStatus.DRAFT)
         expect(await shown()).toEqual([])
 
         const { product } = await add("Hair oil", "hair-care")
-        expect(await shown()).toEqual([expect.objectContaining({ handle: "hair-care", label: "Hair care", product_count: 1, in_header: true })])
+        expect(await shown()).toEqual([expect.objectContaining({ name: "Hair and skin", product_count: 1, in_header: true, children: [expect.objectContaining({ handle: "hair-care", product_count: 1, in_menu: true })] })])
 
-        // Fabrics is under Ethnic wear, which has a header position; hair care doesn't, so it follows.
+        // Fabrics is a level deeper: it counts for Ethnic wear. A bag for everyone is one product, in both.
         await add("Kasavu fabric", "fabrics")
-        expect(await handles()).toEqual(["ethnic-wear", "hair-care"])
+        await add("Jute shopper", ["womens-bags", "mens-bags"])
+        expect(await menu()).toEqual({ Women: ["Ethnic wear", "Bags"], Men: ["Bags"], "Hair and skin": ["Hair care"] })
+        expect(Object.keys(await menu())).toEqual(["Women", "Men", "Hair and skin"])
+        expect((await shown())[0].product_count).toBe(2)
 
         await getContainer().resolve(Modules.PRODUCT).updateProducts(product, { status: ProductStatus.DRAFT })
-        expect(await handles()).toEqual(["ethnic-wear"])
+        expect(Object.keys(await menu())).toEqual(["Women", "Men"])
       })
 
-      it("lets the admin hide and show a category, keeping its other settings and its products on sale", async () => {
+      it("lets the admin hide and show a sub-category, keeping its products on sale", async () => {
         const { category } = await add("Face oil", "skin-care")
         await add("Hair oil", "hair-care")
-        const row = async () => (await api.get("/admin/v1/shop-categories", admin)).data.categories.find((c: { id: string }) => c.id === category)
-        expect(await row()).toMatchObject({ product_count: 1, hidden: false, live: true })
-        expect((await api.get("/admin/v1/shop-categories", admin)).data.categories.find((c: { handle: string }) => c.handle === "footwear")).toMatchObject({ product_count: 0, live: false })
+        expect(await inAdmin("skin-care")).toMatchObject({ product_count: 1, hidden: false, live: true })
+        expect(await inAdmin("mens-footwear")).toMatchObject({ product_count: 0, live: false })
 
         const { data } = await api.post(`/admin/v1/shop-categories/${category}`, { shown: false }, admin)
-        expect(data.category).toMatchObject({ hidden: true, live: false, label: "Skin care" })
-        expect(await handles()).toEqual(["hair-care"])
+        expect(data.category).toMatchObject({ hidden: true, live: false, name: "Skin care" })
+        expect(await menu()).toEqual({ "Hair and skin": ["Hair care"] })
         // Still sent for the search filter and the footer (EC-339).
-        expect((await shown()).find((c) => c.handle === "skin-care")).toMatchObject({ in_menu: false, in_header: false, product_count: 1 })
+        expect((await shown())[0].children.find((c) => c.handle === "skin-care")).toMatchObject({ in_menu: false, product_count: 1 })
         expect((await api.get(`/store/v1/products?category_id=${category}`, store)).data.count).toBe(1)
 
         await api.post(`/admin/v1/shop-categories/${category}`, { shown: true }, admin)
-        expect(await handles()).toEqual(["skin-care", "hair-care"])
-        const [after] = await getContainer().resolve(Modules.PRODUCT).listProductCategories({ id: category }, { select: ["metadata"] })
-        expect(after.metadata).toMatchObject({ nav_rank: 6, nav_label: "Skin care" })
+        expect(await menu()).toEqual({ "Hair and skin": ["Hair care", "Skin care"] })
       })
 
-      it("refuses shoppers, unknown fields and sub-categories", async () => {
+      it("hides a main category with everything under it, and keeps its other settings", async () => {
+        await add("Linen shirt", "mens-clothing")
+        const { id } = await inAdmin("mens-wear")
+        await api.post(`/admin/v1/shop-categories/${id}`, { shown: false }, admin)
+        expect(await menu()).toEqual({})
+        expect(await inAdmin("mens-clothing")).toMatchObject({ hidden: false, live: false })
+        expect(await shown()).toEqual([expect.objectContaining({ in_menu: false, in_header: false, children: [expect.objectContaining({ in_menu: false })] })])
+
+        await api.post(`/admin/v1/shop-categories/${id}`, { shown: true }, admin)
+        expect(await menu()).toEqual({ Men: ["Clothing"] })
+        const [after] = await getContainer().resolve(Modules.PRODUCT).listProductCategories({ id }, { select: ["metadata"] })
+        expect(after.metadata).toMatchObject({ nav_rank: 2 })
+      })
+
+      it("refuses shoppers, unknown fields and categories deeper than the menu", async () => {
         const [fabrics] = await getContainer().resolve(Modules.PRODUCT).listProductCategories({ handle: "fabrics" })
         const url = `/admin/v1/shop-categories/${fabrics.id}`
         expect((await api.get("/admin/v1/shop-categories").catch(fail)).status).toBe(401)

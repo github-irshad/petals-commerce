@@ -61,7 +61,7 @@ export function Listing({
   query?: Record<string, string[]>
   /** Wording when nothing is found without filters (default: the category message). */
   empty?: { title: string; text: string }
-  /** Shown under the heading, e.g. the search box. */
+  /** Shown under the heading: the search box, or a main category's sub-categories. */
   above?: React.ReactNode
   /** Replaces the whole empty area when nothing is found and no filter is on (search, #147). */
   noResults?: React.ReactNode

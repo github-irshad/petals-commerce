@@ -47,14 +47,17 @@ export async function listShopBrands(categoryId?: string): Promise<{ name: strin
 }
 
 /** Every category with a live product (#295), in the admin's order. `in_menu` is false for one the admin switched off: leave it out of menus, keep it where shoppers look for it (search filter, footer). */
-export type ShopCategory = { id: string; name: string; handle: string; label: string; product_count: number; in_menu: boolean; in_header: boolean }
+export type ShopSubCategory = { id: string; name: string; handle: string; product_count: number; in_menu: boolean }
+/** A main category (Women) with its sub-categories (Clothing, Bags…), only those with products. */
+export type ShopCategory = ShopSubCategory & { in_header: boolean; children: ShopSubCategory[] }
 export async function listShopCategories(): Promise<ShopCategory[]> {
   try {
     const { categories } = await sdk.client.fetch<{ categories: ShopCategory[] }>("/store/v1/shop-categories", {
       next: { revalidate: 60, tags: ["categories"] },
       cache: "force-cache",
     })
-    return categories
+    // An answer saved before an update has no sub-categories yet.
+    return categories.map((c) => ({ ...c, children: c.children ?? [] }))
   } catch {
     return []
   }

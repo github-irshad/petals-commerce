@@ -10,12 +10,16 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
  * (EC-282), from brand settings.
  */
 
-type Col = { title: string; links: { label: string; href: string }[] }
+/** `under` is the main category a sub-category link belongs to. */
+type Col = { title: string; links: { label: string; href: string; under?: string }[] }
 
 export default async function Footer() {
   const [brand, categories] = await Promise.all([getBrandConfig(), listShopCategories()])
   // Also the categories switched off for the menus (EC-339). "Shop everything" keeps the column useful with few categories, or none.
-  const shop = [{ label: "Shop everything", href: "/store" }, ...categories.map((c) => ({ label: c.name, href: `/categories/${c.handle}` }))]
+  const shop: Col["links"] = [{ label: "Shop everything", href: "/store" }, ...categories.flatMap((c) => [
+      { label: c.name, href: `/categories/${c.handle}` },
+      ...c.children.map((s) => ({ label: s.name, href: `/categories/${s.handle}`, under: c.name })),
+    ])]
   const cols: Col[] = [
     { title: "Shop", links: shop },
     {
@@ -76,7 +80,8 @@ export default async function Footer() {
                 <LocalizedClientLink
                   key={l.href}
                   href={l.href}
-                  className="text-body-s text-ink-muted underline-offset-2 hover:text-ink hover:underline"
+                  aria-label={l.under ? `${l.under}: ${l.label}` : undefined}
+                  className={`${l.under ? "pl-3 " : ""}text-body-s text-ink-muted underline-offset-2 hover:text-ink hover:underline`}
                 >
                   {l.label}
                 </LocalizedClientLink>
