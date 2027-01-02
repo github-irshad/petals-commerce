@@ -4,8 +4,8 @@ import { Listing, PAGE_SIZE, parsePage, parseSort } from "@modules/catalogue/lis
 import { buildFilters } from "@modules/catalogue/build-filters"
 
 export const generateMetadata = metadataFor({
-  title: "Shop everything",
-  description: "Clothing, footwear, bags, skin and hair care: everything Mike has picked, from brands we trust and verified sellers.",
+  title: "All products",
+  description: "Every product Mike has hand-picked, from brands we trust and verified sellers.",
   path: "/store",
 })
 
@@ -27,7 +27,7 @@ export default async function StorePage(props: {
   return (
     <Listing
       basePath="/store"
-      crumbs={[{ label: "Home", href: "/" }, { label: "Shop everything" }]}
+      crumbs={[{ label: "Home", href: "/" }, { label: "All products" }]}
       kicker={`Shop · ${count} ${count === 1 ? "product" : "products"}`}
       title="Everything Mike picked"
       intro="Every product here was chosen by Mike and is sold by a verified seller."
