@@ -65,7 +65,24 @@ test("the top bar opens a category's sub-categories with the keyboard (EC-334)",
   await bar.getByRole("link", { name: "Women", exact: true }).hover()
   await bar.getByRole("link", { name: "Bags" }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Bags" })).toBeVisible()
-  await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Women" })).toBeVisible()
+  await expect(page.getByRole("link", { name: /leather tote/ })).toBeVisible()
+})
+
+test("Bags under Men opens the bags page with the Men filter on (EC-343)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto("/in")
+  const bar = page.getByRole("navigation", { name: "Main" })
+  await bar.getByRole("link", { name: "Men", exact: true }).hover()
+  await bar.getByRole("link", { name: "Bags" }).click()
+  await expect(page.getByRole("heading", { level: 1, name: "Bags" })).toBeVisible()
+  const filter = page.getByRole("group", { name: "Suitable for" })
+  await expect(filter.getByRole("button", { name: "Men", exact: true })).toHaveAttribute("aria-pressed", "true")
+  const tote = page.getByRole("link", { name: /leather tote/ })
+  await expect(page.getByRole("link", { name: /Jute shopper/ })).toBeVisible()
+  await expect(tote).toHaveCount(0)
+  // Without the filter, every bag.
+  await filter.getByRole("button", { name: "Men", exact: true }).click()
+  await expect(tote).toBeVisible()
 })
 
 test("the top bar never runs over the logo or the icons, however long the names are (EC-342)", async ({ page }) => {

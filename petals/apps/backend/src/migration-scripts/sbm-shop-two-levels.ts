@@ -10,12 +10,12 @@ import sbmShopNavigation from "./sbm-shop-navigation"
  * EC-334: an older database has nine categories side by side. This puts them
  * under Women, Men and Hair and skin. Records move and keep their id, so
  * category fees and the admin's switches stay with them. What doesn't say who
- * it is for (ethnic wear, footwear, bags, accessories) goes in both Women and
- * Men; the admin can take a product out of one. Every step checks what is
+ * it is for (ethnic wear) goes in both Women and Men; the admin can take a
+ * product out of one. Footwear, bags and accessories stay (sbm-suitable-for). Every step checks what is
  * there first, so it can run again after a failure. On a new database it
  * changes nothing. Runs after sbm-shop-navigation (alphabetical order).
  */
-const SPLIT = ["ethnic-wear", "footwear", "bags", "accessories"]
+const SPLIT = ["ethnic-wear"]
 const OLD_NAMES: Record<string, string> = { "womens-wear": "Women's wear", "mens-wear": "Men's wear" }
 
 type Category = { id: string; name: string; handle: string; parent_category_id: string | null; rank: number; metadata: Record<string, unknown> | null; products?: { id: string }[]; attribute_set?: { id: string } | null }

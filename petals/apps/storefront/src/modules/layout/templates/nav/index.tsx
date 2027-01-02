@@ -1,6 +1,6 @@
 import Image from "next/image"
 import { announcementText, getBrandConfig } from "@lib/data/brand-config"
-import { listShopCategories, type ShopCategory } from "@lib/data/shop"
+import { categoryHref, listShopCategories, type ShopCategory } from "@lib/data/shop"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import BagLink from "@modules/layout/components/bag-link"
 import CategoryBar from "@modules/layout/components/category-bar"
@@ -11,7 +11,7 @@ import { Icon, IconName } from "@modules/ui"
  * Shop header (board #142, design canvas "Home"): announcement bar on the
  * band, then a sticky header. From 1024 px: categories, wordmark and
  * search/account/wishlist/bag. Below: menu, wordmark, search and bag.
- * Main categories open their sub-categories (EC-334). They come from the
+ * Main categories open their sub-categories (EC-334), with Bags and other shared ones filtered for it (EC-343). They come from the
  * catalogue, never a fixed list: only those with products, minus the ones
  * hidden in admin > Shop categories (#295).
  */
@@ -31,13 +31,13 @@ export default async function Nav() {
   const toLink = (c: ShopCategory): NavLink => ({
     label: c.name,
     href: `/categories/${c.handle}`,
-    children: c.children.filter((s) => s.in_menu).map((s) => ({ label: s.name, href: `/categories/${s.handle}` })),
+    children: c.children.filter((s) => s.in_menu).map((s) => ({ label: s.name, href: categoryHref(s) })),
   })
   // Always there, also while no category has products (EC-335).
   const all: NavLink = { label: "All products", href: "/store" }
   const header = [all, ...categories.filter((c) => c.in_header).map(toLink)]
   // The phone menu has room for all of them.
-  const links = [all, ...categories.filter((c) => c.in_menu).map(toLink)]
+  const links = [all, ...categories.filter((c) => c.in_menu && !c.shared).map(toLink)]
 
   return (
     <>

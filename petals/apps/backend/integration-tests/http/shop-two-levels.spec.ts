@@ -60,7 +60,7 @@ medusaIntegrationTestRunner({
       for (const c of CATEGORIES) expect([c.handle, after.get(c.handle)]).toEqual([c.handle, expect.objectContaining({ name: c.name, parent: c.parent ?? null, set: c.attributeSet ?? null })])
 
       // Records moved, so fees set for a category still find it.
-      expect(after.get("womens-bags")!.id).toBe(ids.bags)
+      expect(after.get("womens-ethnic-wear")!.id).toBe(ids["ethnic-wear"])
       expect(after.get("fabrics")!.mpath).toBe([ids["womens-wear"], ids["ethnic-wear"], ids.fabrics].join("."))
       expect(after.get("hair-care")!.mpath).toBe([after.get("hair-and-skin")!.id, ids["hair-care"]].join("."))
 
@@ -68,13 +68,18 @@ medusaIntegrationTestRunner({
       expect(products).toEqual({
         "womens-clothing": ["In womens-wear"],
         "mens-clothing": ["In mens-wear"],
-        ...Object.fromEntries(["ethnic-wear", "footwear", "bags", "accessories"].flatMap((h) => [`womens-${h}`, `mens-${h}`].map((n) => [n, [`In ${h}`]]))),
+        "womens-ethnic-wear": ["In ethnic-wear"],
+        "mens-ethnic-wear": ["In ethnic-wear"],
+        // One category for everyone (EC-343).
+        footwear: ["In footwear"],
+        bags: ["In bags"],
+        accessories: ["In accessories"],
         fabrics: ["In fabrics"],
         "hair-care": ["In hair-care"],
         "skin-care": ["In skin-care"],
       })
       // What the admin had switched off stays off, in both places.
-      expect([...after].filter(([, c]) => c.hidden).map(([h]) => h).sort()).toEqual(["mens-bags", "mens-wear", "womens-bags"])
+      expect([...after].filter(([, c]) => c.hidden).map(([h]) => h).sort()).toEqual(["bags", "mens-wear"])
       for (const parent of ["womens-wear", "mens-wear", "hair-and-skin"]) {
         expect([...after].filter(([, c]) => c.parent === parent).map(([h]) => h)).toEqual(CATEGORIES.filter((c) => c.parent === parent).map((c) => c.handle))
       }

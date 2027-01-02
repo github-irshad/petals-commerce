@@ -93,7 +93,7 @@ Goals in order: a working app locally (after Seller S5), then the dev server (Sp
 
 ### Categories at launch
 
-Three main categories (EC-334): **Women** and **Men**, each with clothing, ethnic wear, footwear, bags and accessories (fabrics under women's ethnic wear), and **Hair and skin** with hair care and skin care. A product for everyone can be in both Women and Men.
+Three main categories (EC-334): **Women** and **Men**, each with clothing and ethnic wear (fabrics under women's ethnic wear), and **Hair and skin** with hair care and skin care. **Footwear**, **bags** and **accessories** are one category each (EC-343): the product says who it is suitable for (women, men or both), and the menus list it under Women and Men, where it opens with that filter on.
 
 ### In scope (MVP + seller side)
 

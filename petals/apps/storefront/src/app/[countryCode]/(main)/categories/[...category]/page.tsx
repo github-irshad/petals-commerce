@@ -1,7 +1,7 @@
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { sdk } from "@lib/config"
-import { listShopCategories, listShopProducts } from "@lib/data/shop"
+import { categoryHref, listShopCategories, listShopProducts } from "@lib/data/shop"
 import { buildBreadcrumbs, toJsonLd } from "@lib/util/product-structured-data"
 import { metaDescription, pageMetadata } from "@lib/util/seo"
 import { getSiteOrigin } from "@lib/util/site"
@@ -87,7 +87,7 @@ export default async function CategoryPage(props: Props) {
               {subs.map((s) => (
                 <LocalizedClientLink
                   key={s.id}
-                  href={`/categories/${s.handle}`}
+                  href={categoryHref(s)}
                   className="inline-flex min-h-11 items-center border border-line bg-surface-0 px-4 text-body-s text-ink hover:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
                 >
                   {s.name}

@@ -18,5 +18,6 @@ export async function POST(req: AuthenticatedMedusaRequest<UpdateShopCategoryTyp
   })
   noteChange(req, { shown: data[0].metadata?.nav_hidden !== true }, { shown: req.validatedBody.shown })
   const all = await listShopCategories(req.scope, await shopChannelIds(req.scope))
-  res.json({ category: all.flatMap((c) => [c, ...c.children]).find((c) => c.id === data[0].id) })
+  // A shared category is also under Women and Men; answer with the whole one.
+  res.json({ category: [...all, ...all.flatMap((c) => c.children)].find((c) => c.id === data[0].id) })
 }
