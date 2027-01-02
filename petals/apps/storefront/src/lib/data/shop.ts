@@ -47,9 +47,17 @@ export async function listShopBrands(categoryId?: string): Promise<{ name: strin
 }
 
 /** Every category with a live product (#295), in the admin's order. `in_menu` is false for one the admin switched off: leave it out of menus, keep it where shoppers look for it (search filter, footer). */
-export type ShopSubCategory = { id: string; name: string; handle: string; product_count: number; in_menu: boolean }
-/** A main category (Women) with its sub-categories (Clothing, Bags…), only those with products. */
-export type ShopCategory = ShopSubCategory & { in_header: boolean; children: ShopSubCategory[] }
+export type ShopSubCategory = { id: string; name: string; handle: string; product_count: number; in_menu: boolean; suitable_for: string | null }
+/**
+ * A main category (Women) with its sub-categories (Clothing, Bags…), only
+ * those with products. `shared` ones (Bags, EC-343) come last: the menus list
+ * them under Women and Men, where `suitable_for` says which products to show.
+ */
+export type ShopCategory = Omit<ShopSubCategory, "suitable_for"> & { in_header: boolean; shared: boolean; children: ShopSubCategory[] }
+/** The category's page; Bags under Men opens Bags with the Men filter on. */
+export const categoryHref = (c: { handle: string; suitable_for?: string | null }) =>
+  `/categories/${c.handle}${c.suitable_for ? `?${new URLSearchParams({ "attr[suitable_for]": c.suitable_for })}` : ""}`
+
 export async function listShopCategories(): Promise<ShopCategory[]> {
   try {
     const { categories } = await sdk.client.fetch<{ categories: ShopCategory[] }>("/store/v1/shop-categories", {

@@ -21,7 +21,7 @@ type DemoProduct = {
   handle: string
   title: string
   /** One sub-category, or several for an item for everyone. */
-  category: string | string[]
+  category: string
   /** GST product type (Apparel, Footwear, Fabrics) or none for the 18% default */
   type?: "Apparel" | "Footwear" | "Fabrics"
   price: number
@@ -46,11 +46,11 @@ const DEMO: DemoProduct[] = [
   { handle: "kasavu-set-mundu", title: "Kasavu set mundu", category: "womens-ethnic-wear", type: "Apparel", price: 2800, axis: { title: "Size", values: ["Free size"] }, attributes: { fabric: "Cotton", care: "Hand wash, starch lightly" }, description: "Classic Kerala off-white with a gold kasavu border." },
   { handle: "chanderi-saree-fabric", title: "Chanderi silk saree", category: "fabrics", type: "Fabrics", price: 4200, axis: { title: "Colour", values: ["Ivory", "Rose"] }, attributes: { fabric: "Chanderi", weave: "Handloom", length_m: 5.5, width_cm: 112, blouse_piece: true }, description: "Featherlight Chanderi with a small buti all over. Blouse piece included." },
   { handle: "cotton-dress-material", title: "Handloom cotton dress material", category: "fabrics", type: "Fabrics", price: 1650, axis: { title: "Colour", values: ["Indigo", "Mustard"] }, attributes: { fabric: "Cotton", weave: "Handloom", length_m: 2.5, width_cm: 110, blouse_piece: false }, description: "Enough for a kurta. Pre-washed, so it won't shrink on you." },
-  { handle: "leather-kolhapuri", title: "Leather Kolhapuri chappal", category: ["womens-footwear", "mens-footwear"], type: "Footwear", price: 1890, axis: { title: "Size", values: ["UK 6", "UK 7", "UK 8", "UK 9"] }, attributes: { upper_material: "Leather", sole_material: "Leather", closure: "Slip-on" }, description: "Vegetable-tanned leather, hand-stitched in Kolhapur. Softens with wear." },
-  { handle: "suede-loafers", title: "Suede loafers", category: "mens-footwear", type: "Footwear", price: 3990, axis: { title: "Size", values: ["UK 7", "UK 8", "UK 9", "UK 10"] }, attributes: { upper_material: "Suede", sole_material: "Rubber", closure: "Slip-on" }, description: "Unlined suede with a grippy rubber sole for Indian roads." },
-  { handle: "leather-tote", title: "Full-grain leather tote", category: "womens-bags", price: 6490, axis: { title: "Colour", values: ["Tan", "Black"] }, attributes: { material: "Leather", closure: "Magnetic", dimensions: "38 × 12 × 30", compartments: 3 }, description: "The one leather tote you'll actually keep. Hand-stitched handles." },
-  { handle: "jute-shopper", title: "Jute shopper", category: ["womens-bags", "mens-bags"], price: 890, axis: { title: "Colour", values: ["Natural"] }, attributes: { material: "Jute", closure: "Open", dimensions: "40 × 15 × 35", compartments: 1 }, description: "Sturdy everyday bag with cotton-lined handles." },
-  { handle: "leather-belt", title: "Leather belt", category: ["womens-accessories", "mens-accessories"], price: 1290, axis: { title: "Colour", values: ["Tan", "Brown"] }, attributes: { type: "Belt", material: "Full-grain leather, brass buckle" }, description: "Cut from a single strip of leather. Brass buckle that won't flake." },
+  { handle: "leather-kolhapuri", title: "Leather Kolhapuri chappal", category: "footwear", type: "Footwear", price: 1890, axis: { title: "Size", values: ["UK 6", "UK 7", "UK 8", "UK 9"] }, attributes: { suitable_for: ["Women", "Men"], upper_material: "Leather", sole_material: "Leather", closure: "Slip-on" }, description: "Vegetable-tanned leather, hand-stitched in Kolhapur. Softens with wear." },
+  { handle: "suede-loafers", title: "Suede loafers", category: "footwear", type: "Footwear", price: 3990, axis: { title: "Size", values: ["UK 7", "UK 8", "UK 9", "UK 10"] }, attributes: { suitable_for: ["Men"], upper_material: "Suede", sole_material: "Rubber", closure: "Slip-on" }, description: "Unlined suede with a grippy rubber sole for Indian roads." },
+  { handle: "leather-tote", title: "Full-grain leather tote", category: "bags", price: 6490, axis: { title: "Colour", values: ["Tan", "Black"] }, attributes: { suitable_for: ["Women"], material: "Leather", closure: "Magnetic", dimensions: "38 × 12 × 30", compartments: 3 }, description: "The one leather tote you'll actually keep. Hand-stitched handles." },
+  { handle: "jute-shopper", title: "Jute shopper", category: "bags", price: 890, axis: { title: "Colour", values: ["Natural"] }, attributes: { suitable_for: ["Women", "Men"], material: "Jute", closure: "Open", dimensions: "40 × 15 × 35", compartments: 1 }, description: "Sturdy everyday bag with cotton-lined handles." },
+  { handle: "leather-belt", title: "Leather belt", category: "accessories", price: 1290, axis: { title: "Colour", values: ["Tan", "Brown"] }, attributes: { suitable_for: ["Women", "Men"], type: "Belt", material: "Full-grain leather, brass buckle" }, description: "Cut from a single strip of leather. Brass buckle that won't flake." },
   { handle: "kumkumadi-face-oil", title: "Kumkumadi face oil", category: "skin-care", price: 1450, axis: { title: "Size", values: ["30 ml"] }, attributes: { skin_type: ["Dry", "Normal"], concern: ["Dullness", "Pigmentation"], key_ingredients: "Saffron, sandalwood, vetiver" }, description: "An Ayurvedic night oil. A few drops on damp skin." },
   { handle: "bhringraj-hair-oil", title: "Bhringraj hair oil", category: "hair-care", price: 650, axis: { title: "Size", values: ["100 ml"] }, attributes: { hair_type: ["Straight", "Wavy", "Curly"], concern: ["Hair fall", "Dryness"], key_ingredients: "Bhringraj, amla, coconut oil" }, description: "Warm a little and massage into the scalp before washing." },
 ]
@@ -67,7 +67,7 @@ export default async function seedSbmDemo({ container }: ExecArgs) {
   const [{ data: channels }, { data: categories }, { data: types }, { data: profiles }, { data: existing }] =
     await Promise.all([
       query.graph({ entity: "sales_channel", fields: ["id"], filters: { name: SBM.salesChannel.name } }),
-      query.graph({ entity: "product_category", fields: ["id", "handle"], filters: { handle: [...new Set(DEMO.flatMap((p) => p.category))] } }),
+      query.graph({ entity: "product_category", fields: ["id", "handle"], filters: { handle: [...new Set(DEMO.map((p) => p.category))] } }),
       query.graph({ entity: "product_type", fields: ["id", "value"], filters: { value: ["Apparel", "Footwear", "Fabrics"] } }),
       query.graph({ entity: "shipping_profile", fields: ["id"], filters: { type: "default" } }),
       query.graph({ entity: "product", fields: ["handle"], filters: { handle: ALL.map((p) => `sbm-demo-${p.handle}`) } }),
@@ -95,7 +95,7 @@ export default async function seedSbmDemo({ container }: ExecArgs) {
             status: ProductStatus.PUBLISHED,
             metadata: { demo: true },
             type_id: demo.type ? typeId.get(demo.type) : undefined,
-            category_ids: [demo.category].flat().map((handle) => categoryId.get(handle)!),
+            category_ids: [categoryId.get(demo.category)!],
             shipping_profile_id: profiles[0].id,
             sales_channels: [{ id: channels[0].id }],
             options: [{ title: demo.axis.title, values: demo.axis.values }],

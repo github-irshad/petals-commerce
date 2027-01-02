@@ -48,6 +48,24 @@ describe("arrangeCategories", () => {
   })
 })
 
+describe("shared categories (EC-343)", () => {
+  const rows = (bags: Partial<CategoryRow> = {}, women: Partial<CategoryRow> = {}) =>
+    arrangeCategories([row("bags", { product_count: 3, suits: { Women: 3 }, ...bags }), row("womens-wear", { product_count: 3, ...women }), row("mens-wear"), sub("shirts", "mens-wear")])
+
+  it("are listed under Women and Men with their own counts, after the main categories", () => {
+    const all = rows()
+    expect(all.map((c) => [c.handle, c.shared, c.live, c.in_header])).toEqual([["womens-wear", false, true, true], ["mens-wear", false, true, true], ["bags", true, true, false]])
+    expect(all[0].children).toEqual([expect.objectContaining({ handle: "bags", suitable_for: "Women", product_count: 3, live: true })])
+    expect(all[1].children.map((c) => [c.handle, c.product_count, c.live])).toEqual([["shirts", 1, true], ["bags", 0, false]])
+  })
+
+  it("don't show when hidden, or when their only main category is", () => {
+    const off = { metadata: { nav_hidden: true } }
+    expect(live(rows(off))).toEqual(["mens-wear"])
+    expect(live(rows({}, off))).toEqual(["mens-wear"])
+  })
+})
+
 it("inMenuOrder lists each sub-category after its parent and says where it is", () => {
   const node = (id: string, parent: string | null, rank: number, nav?: number): CategoryNode => ({ id, name: id, handle: id, parent_category_id: parent, rank, metadata: nav ? { nav_rank: nav } : null })
   const all = inMenuOrder([node("Men", null, 0, 2), node("Women", null, 1, 1), node("Bags", "Women", 1), node("Ethnic", "Women", 0), node("Fabrics", "Ethnic", 0), node("Belts", "Men", 0)])

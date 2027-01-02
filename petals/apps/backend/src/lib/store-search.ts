@@ -1,9 +1,10 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { suitsSql } from "./suitable-for"
 
 /**
  * Shop search (EC-337): every word must be found in the product's name, its
- * texts, its brand or its categories ("women linen shirt"). A word no product
+ * texts, its brand, its categories or who it suits ("women linen shirt"). A word no product
  * has is taken for a typing mistake and becomes the nearest word the shop
  * does have ("shrit" finds shirts).
  *
@@ -57,8 +58,9 @@ export function matches(word: string) {
           join product_category up on up.id = any(string_to_array(c.mpath, '.')) and up.deleted_at is null
           where sc.product_id = p.id and up.name ~* ?
             -- "skin" means Skin care, not everything in Hair and skin.
-            and (up.id = c.id or not exists (select 1 from product_category kid where kid.parent_category_id = up.id and kid.deleted_at is null and kid.name ~* ?))))`,
-      bind: [name, text, text, text, text, text],
+            and (up.id = c.id or not exists (select 1 from product_category kid where kid.parent_category_id = up.id and kid.deleted_at is null and kid.name ~* ?)))
+        or ${suitsSql("suits.name ~* ?")})`,
+      bind: [name, text, text, text, text, text, text],
     },
   }
 }

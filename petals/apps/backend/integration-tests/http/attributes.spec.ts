@@ -91,6 +91,10 @@ medusaIntegrationTestRunner({
       const mens = await api.get(`/store/v1/product-categories/${await category("mens-clothing")}/filters`, key)
       expect(mens.data.filters.map((f: { code: string }) => f.code)).toEqual(["size", "colour", "fabric", "fit"])
 
+      // Who it suits comes first (EC-343).
+      const bags = await api.get(`/store/v1/product-categories/${await category("bags")}/filters`, key)
+      expect(bags.data.filters[0]).toMatchObject({ code: "suitable_for", label: "Suitable for", type: "multi_select", options: ["Women", "Men"] })
+
       // Fabrics has its own set even though its parent (Ethnic wear) uses Apparel.
       const fabrics = await api.get(`/store/v1/product-categories/${await category("fabrics")}/filters`, key)
       expect(fabrics.data.filters.map((f: { code: string }) => f.code)).toEqual(["colour", "fabric", "weave"])

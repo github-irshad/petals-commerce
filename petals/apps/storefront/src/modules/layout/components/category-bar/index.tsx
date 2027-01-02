@@ -1,7 +1,7 @@
 "use client"
 
 import { usePathname } from "next/navigation"
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import type { NavLink } from "@modules/layout/components/shop-menu"
 import { Icon } from "@modules/ui"
@@ -12,6 +12,7 @@ const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outli
  * The main categories in the top bar (EC-334). The name opens the category's
  * page; its sub-categories drop down on hover, or with the arrow button for
  * keyboard and touch. Escape, a click outside or leaving closes the list.
+ * Only as many as fit beside the logo show; the rest are in the footer.
  */
 export default function CategoryBar({ links, className }: { links: NavLink[]; className?: string }) {
   const [open, setOpen] = useState<string | null>(null)
@@ -28,6 +29,24 @@ export default function CategoryBar({ links, className }: { links: NavLink[]; cl
     document.addEventListener("pointerdown", onDown)
     return () => document.removeEventListener("pointerdown", onDown)
   }, [open])
+  // How many links fit; null until measured, when the bar cuts off instead of running over the logo.
+  const [fits, setFits] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const nav = bar.current
+    if (!nav) return
+    const measure = () => {
+      if (!nav.clientWidth) return
+      const gap = parseFloat(getComputedStyle(nav).columnGap) || 0
+      let end = -gap
+      const over = Array.from(nav.children).findIndex((item) => (end += gap + item.getBoundingClientRect().width) > nav.clientWidth)
+      setFits(over < 0 ? nav.children.length : over)
+    }
+    measure()
+    // Also when the web font arrives and the words change width.
+    const observer = new ResizeObserver(measure)
+    for (const el of [nav, ...Array.from(nav.children)]) observer.observe(el)
+    return () => observer.disconnect()
+  }, [links])
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== "Escape" || !open) return
     e.currentTarget.querySelector<HTMLButtonElement>("button")?.focus()
@@ -35,14 +54,15 @@ export default function CategoryBar({ links, className }: { links: NavLink[]; cl
   }
 
   return (
-    <nav ref={bar} aria-label="Main" className={className}>
-      {links.map((l) => {
+    <nav ref={bar} aria-label="Main" className={`${className ?? ""} ${fits === null ? "overflow-x-clip" : ""}`}>
+      {links.map((l, i) => {
         const shown = open === l.href
         const id = `menu-${l.href.split("/").pop()}`
         return (
           <div
             key={l.href}
-            className="relative flex items-center"
+            // Out of the row but still there to measure.
+            className={`${fits !== null && i >= fits ? "invisible absolute" : "relative"} flex shrink-0 items-center`}
             onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(l.children?.length ? l.href : null)}
             onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(null)}
             // Tab to somewhere else. Only this list: a click in another one first takes the focus from here.

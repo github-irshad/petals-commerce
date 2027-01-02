@@ -4,6 +4,7 @@ import { z } from "@medusajs/framework/zod"
 import { getAttributeSetForCategory } from "./attributes"
 import { NOT_SELLING } from "./dispatch"
 import { matches, searchTerms } from "./store-search"
+import { audienceOf, suitsSql } from "./suitable-for"
 import { isoDate, todayInIndia } from "./delivery/dates"
 
 /**
@@ -75,7 +76,7 @@ const ORDER: Record<StoreListingQueryType["sort"], string> = {
 /**
  * WHERE clauses (alias p = product) for products a shopper can see: published,
  * not deleted, not from a seller on vacation today (#116) or paused (#129), in the key's sales channels and, optionally, in a category or
- * any of its sub-categories. Shared by the listing and the brand list.
+ * any of its sub-categories; Women also has the bags, shoes and accessories that suit women (EC-343). Shared by the listing and the brand list.
  */
 export async function visibleProductsWhere(container: MedusaContainer, channelIds: string[], categoryId?: string) {
   const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
@@ -90,15 +91,15 @@ export async function visibleProductsWhere(container: MedusaContainer, channelId
   const bind: any[] = [channelIds, NOT_SELLING, today, today]
   if (categoryId) {
     const [root] = await knex("product_category")
-      .select("mpath")
+      .select("mpath", "handle")
       .where({ id: categoryId, is_active: true, is_internal: false })
       .whereNull("deleted_at")
     if (!root) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Category not found.")
-    where.push(
-      `exists (select 1 from product_category_product pcp join product_category c on c.id = pcp.product_category_id
+    const inTree = `exists (select 1 from product_category_product pcp join product_category c on c.id = pcp.product_category_id
         where pcp.product_id = p.id and c.deleted_at is null and c.is_active and not c.is_internal and (c.mpath = ? or c.mpath like ?))`
-    )
-    bind.push(root.mpath, `${root.mpath}.%`)
+    const audience = audienceOf(root.handle)
+    where.push(audience ? `(${inTree} or ${suitsSql("suits.name = ?")})` : inTree)
+    bind.push(root.mpath, `${root.mpath}.%`, ...(audience ? [audience] : []))
   }
   return { where, bind }
 }

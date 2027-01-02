@@ -21,6 +21,12 @@ export type AttributeSetSeed = { handle: string; name: string; requires_lab_repo
 const SIZES_APPAREL = ["XS", "S", "M", "L", "XL", "XXL"]
 const SIZES_FOOTWEAR = ["UK 3", "UK 4", "UK 5", "UK 6", "UK 7", "UK 8", "UK 9", "UK 10", "UK 11", "UK 12"]
 
+/** The field that says who a product is for, in categories shared by women and men (EC-343). */
+export const SUITABLE_FOR = "suitable_for"
+/** The main categories a shared category is listed under, with the answer that puts a product there. */
+export const AUDIENCES: Record<string, string> = { "womens-wear": "Women", "mens-wear": "Men" }
+const suitableFor: AttributeSeed = { code: SUITABLE_FOR, label: "Suitable for", type: "multi_select", options: Object.values(AUDIENCES), is_required: true, is_filterable: true }
+
 export const ATTRIBUTE_SETS: AttributeSetSeed[] = [
   {
     handle: "apparel",
@@ -38,6 +44,7 @@ export const ATTRIBUTE_SETS: AttributeSetSeed[] = [
     handle: "footwear",
     name: "Footwear",
     attributes: [
+      suitableFor,
       { code: "size", label: "Size", type: "select", options: SIZES_FOOTWEAR, is_variant_axis: true, is_filterable: true },
       { code: "colour", label: "Colour", type: "text", is_variant_axis: true, is_filterable: true },
       { code: "upper_material", label: "Upper", type: "select", options: ["Leather", "Suede", "Canvas", "Synthetic", "Fabric"], is_required: true, is_filterable: true },
@@ -49,6 +56,7 @@ export const ATTRIBUTE_SETS: AttributeSetSeed[] = [
     handle: "bags",
     name: "Bags",
     attributes: [
+      suitableFor,
       { code: "colour", label: "Colour", type: "text", is_variant_axis: true, is_filterable: true },
       { code: "material", label: "Material", type: "select", options: ["Leather", "Canvas", "Jute", "Cotton", "Synthetic"], is_required: true, is_filterable: true },
       { code: "closure", label: "Closure", type: "select", options: ["Zip", "Magnetic", "Button", "Drawstring", "Open"] },
@@ -72,6 +80,7 @@ export const ATTRIBUTE_SETS: AttributeSetSeed[] = [
     handle: "accessories",
     name: "Accessories",
     attributes: [
+      suitableFor,
       { code: "colour", label: "Colour", type: "text", is_variant_axis: true, is_filterable: true },
       { code: "type", label: "Type", type: "select", options: ["Belt", "Wallet", "Watch", "Sunglasses", "Jewellery", "Scarf", "Cap"], is_required: true, is_filterable: true },
       { code: "material", label: "Material", type: "text" },
@@ -106,20 +115,24 @@ export const ATTRIBUTE_SETS: AttributeSetSeed[] = [
 /** `attributeSet` is missing for a main category: products go in its sub-categories. */
 export type CategorySeed = { handle: string; name: string; attributeSet?: string; parent?: string }
 
-/** Three main categories and their sub-categories (EC-334), in menu order, parents first. Bags for everyone go in both Women and Men. */
+/**
+ * Three main categories and their sub-categories (EC-334), in menu order,
+ * parents first. Footwear, bags and accessories have no parent: the menus
+ * list them under Women and Men, by who each product suits (EC-343).
+ */
 export const CATEGORIES: CategorySeed[] = [
   { handle: "womens-wear", name: "Women" },
   { handle: "mens-wear", name: "Men" },
   { handle: "hair-and-skin", name: "Hair and skin" },
+  { handle: "footwear", name: "Footwear", attributeSet: "footwear" },
+  { handle: "bags", name: "Bags", attributeSet: "bags" },
+  { handle: "accessories", name: "Accessories", attributeSet: "accessories" },
   ...[
     { parent: "womens-wear", prefix: "womens" },
     { parent: "mens-wear", prefix: "mens" },
   ].flatMap(({ parent, prefix }) => [
     { handle: `${prefix}-clothing`, name: "Clothing", attributeSet: "apparel", parent },
     { handle: `${prefix}-ethnic-wear`, name: "Ethnic wear", attributeSet: "apparel", parent },
-    { handle: `${prefix}-footwear`, name: "Footwear", attributeSet: "footwear", parent },
-    { handle: `${prefix}-bags`, name: "Bags", attributeSet: "bags", parent },
-    { handle: `${prefix}-accessories`, name: "Accessories", attributeSet: "accessories", parent },
   ]),
   { handle: "fabrics", name: "Fabrics", attributeSet: "fabrics", parent: "womens-ethnic-wear" },
   { handle: "hair-care", name: "Hair care", attributeSet: "hair-care", parent: "hair-and-skin" },
