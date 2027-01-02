@@ -1,5 +1,6 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
+import { noteChange } from "../../../../../../lib/audit/change"
 import { CURATION_DEFAULTS, type SaveCurationType } from "../../../../../../lib/curation"
 import { saveProductCurationWorkflow } from "../../../../../../workflows/product-curation"
 
@@ -25,6 +26,9 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
 
 /** POST /admin/v1/products/:id/curation: change any of the curation fields. */
 export async function POST(req: AuthenticatedMedusaRequest<SaveCurationType>, res: MedusaResponse) {
+  const before = await load(req)
   await saveProductCurationWorkflow(req.scope).run({ input: { product_id: req.params.id, curation: req.validatedBody } })
-  res.json(await load(req))
+  const saved = await load(req)
+  noteChange(req, before.curation, saved.curation)
+  res.json(saved)
 }

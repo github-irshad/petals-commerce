@@ -6,6 +6,7 @@ import { getBaseURL } from "@lib/util/env"
 import CartMismatchBanner from "@modules/layout/components/cart-mismatch-banner"
 import Footer from "@modules/layout/templates/footer"
 import Nav from "@modules/layout/templates/nav"
+import PageLoading from "@modules/layout/components/page-loading"
 import MiniBag from "@modules/layout/components/mini-bag"
 import { getWishlistIds } from "@lib/data/wishlist"
 import { WishlistProvider } from "@modules/wishlist/provider"
@@ -20,6 +21,7 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
 
   return (
     <>
+      <PageLoading />
       <Nav />
       {customer && cart && (
         <CartMismatchBanner customer={customer} cart={cart} />

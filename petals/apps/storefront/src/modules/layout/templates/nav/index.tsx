@@ -28,7 +28,7 @@ export default async function Nav() {
   const [brand, categories] = await Promise.all([getBrandConfig(), listShopCategories()])
   const header: NavLink[] = categories.filter((c) => c.in_header).map((c) => ({ label: c.label, href: `/categories/${c.handle}` }))
   // The phone menu has room for all of them.
-  const links: NavLink[] = categories.map((c) => ({ label: c.name, href: `/categories/${c.handle}` }))
+  const links: NavLink[] = categories.filter((c) => c.in_menu).map((c) => ({ label: c.name, href: `/categories/${c.handle}` }))
 
   return (
     <>

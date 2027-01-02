@@ -5,6 +5,7 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { randomUUID } from "node:crypto"
 import { clientIp } from "../rate-limit"
 import { describeAdminAction, isAudited } from "./admin-action"
+import { notedChange } from "./change"
 import { priceSnapshot } from "./price-snapshot"
 import type { SeenPrice } from "./prices"
 
@@ -113,7 +114,9 @@ export function auditAdminActions(req: MedusaRequest, res: MedusaResponse, next:
     const answered = res.writableFinished
     if (answered && res.statusCode >= 400) return
     const action = describeAdminAction(req.method, path, req.body)
-    const data = { ...action, ...actor, after: answered ? action.after : { ...action.after, outcome: "unknown: the connection closed before the answer" }, occurred_at, dedupe_key: `admin:${randomUUID()}` }
+    const change = notedChange(req)
+    const after = { ...action.after, ...(change ? { changed: change.after } : {}), ...(answered ? {} : { outcome: "unknown: the connection closed before the answer" }) }
+    const data = { ...action, ...actor, before: change ? { changed: change.before } : null, after, occurred_at, dedupe_key: `admin:${randomUUID()}` }
     bus
       .emit({ name: ADMIN_ACTION_EVENT, data }, { attempts: 5, backoff: { type: "exponential", delay: 1000 } })
       .catch((e: Error) => logger.error(`Audit trail: couldn't send ${data.action}: ${e.message}`))

@@ -1,7 +1,8 @@
 "use client"
 
-import { useParams, useRouter, useSearchParams } from "next/navigation"
+import { useParams, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
+import { useLoadingRouter } from "@modules/layout/components/page-loading"
 import { Icon } from "@modules/ui"
 
 /**
@@ -9,7 +10,7 @@ import { Icon } from "@modules/ui"
  * CLAUDE.md), keeps the category, drops other filters and the page.
  */
 export default function SearchBox({ initial }: { initial: string }) {
-  const router = useRouter()
+  const router = useLoadingRouter()
   const search = useSearchParams()
   const { countryCode } = useParams<{ countryCode: string }>()
   const [q, setQ] = useState(initial)
@@ -24,7 +25,7 @@ export default function SearchBox({ initial }: { initial: string }) {
       const category = search.get("category")
       if (category) next.set("category", category)
       if (q.trim()) next.set("q", q.trim().slice(0, 80))
-      router.replace(`/${countryCode}/search${next.size ? `?${next}` : ""}`, { scroll: false })
+      router.replace(`/${countryCode}/search${next.size ? `?${next}` : ""}`)
     }, 400)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run on typing only

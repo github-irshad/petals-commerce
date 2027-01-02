@@ -4,7 +4,7 @@ import type { AdminAction } from "../lib/audit/admin-action"
 import { AUDIT_LOG_MODULE } from "../modules/audit-log"
 import type AuditLogModuleService from "../modules/audit-log/service"
 
-type Data = AdminAction & AuditActor & { occurred_at: string; dedupe_key: string }
+type Data = AdminAction & AuditActor & { before?: Record<string, unknown> | null; occurred_at: string; dedupe_key: string }
 
 /** Every admin change goes in the audit trail (#49). A failed write is tried again by the event queue. */
 export default async function auditAdminAction({ event, container }: SubscriberArgs<Data>) {

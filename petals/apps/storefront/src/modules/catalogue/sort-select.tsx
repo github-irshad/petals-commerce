@@ -1,10 +1,11 @@
 "use client"
 
-import { useParams, useRouter, useSearchParams } from "next/navigation"
+import { useParams, useSearchParams } from "next/navigation"
+import { useLoadingRouter } from "@modules/layout/components/page-loading"
 
 /** Sort control: changes ?sort= and goes back to the first page. */
 export default function SortSelect({ basePath, value, options }: { basePath: string; value: string; options: [string, string][] }) {
-  const router = useRouter()
+  const router = useLoadingRouter()
   const search = useSearchParams()
   const { countryCode } = useParams<{ countryCode: string }>()
   return (
@@ -18,7 +19,7 @@ export default function SortSelect({ basePath, value, options }: { basePath: str
           qs.delete("page")
           if (e.target.value === "featured") qs.delete("sort")
           else qs.set("sort", e.target.value)
-          router.push(`/${countryCode}${basePath}${qs.size ? `?${qs}` : ""}`, { scroll: false })
+          router.push(`/${countryCode}${basePath}${qs.size ? `?${qs}` : ""}`)
         }}
         className="h-11 rounded-sm border border-line-strong bg-surface-0 px-3 text-body-s text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
       >

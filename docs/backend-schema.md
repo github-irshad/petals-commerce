@@ -399,7 +399,7 @@ Amounts are never updated or deleted; corrections are new rows. A payout writes 
 | `actor_id` | text, nullable | |
 | `action` | text | `admin.sellers.verification.decision`, `price.changed` / `price.added` / `price.removed`, `refund.made` |
 | `entity_type`, `entity_id` | text, nullable | What was changed: `variant`, `refund`, `sellers`… |
-| `before`, `after` | json, nullable | Prices and refund amounts. Admin actions keep the request path, the names of the fields sent and short safe values (status, decision, amount), never free text, contact details or secrets |
+| `before`, `after` | json, nullable | Prices and refund amounts. Admin actions keep the request path, the names of the fields sent and short safe values (status, decision, amount), never free text, contact details or secrets. Shop categories, brand settings, a seller's cash on delivery and product curation also keep the switches and numbers that changed, old and new, under `changed` (`src/lib/audit/change.ts`) |
 | `ip`, `user_agent` | text, nullable | Team and sellers only, never shoppers |
 | `dedupe_key` | text, unique, nullable | An event delivered twice is kept once |
 | `occurred_at` | dateTime | |
