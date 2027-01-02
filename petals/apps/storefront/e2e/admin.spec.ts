@@ -68,3 +68,62 @@ test("the team checks a seller's application and approves it", async ({ page, pl
   await seller.waitForURL(/\/seller\/dashboard/)
   await context.close()
 })
+
+test("the team changes who an accessory is suitable for, and its other details stay (EC-345)", async ({ page }) => {
+  await page.goto(`${ADMIN}/app/login`)
+  await page.getByPlaceholder("Email").fill(ADMIN_EMAIL)
+  await page.getByPlaceholder("Password").fill(PASSWORD)
+  await page.getByRole("button", { name: /Continue/ }).click()
+  await page.waitForURL(/\/app\/(?!login)/)
+
+  const find = async (q: string) => (await (await page.request.get(`${ADMIN}/admin/products?q=${encodeURIComponent(q)}&fields=id`)).json()).products[0].id as string
+  const details = async (id: string) => (await (await page.request.get(`${ADMIN}/admin/v1/products/${id}/attributes`)).json()).attributes as { code: string; value: unknown }[]
+  const belt = await find("Leather belt")
+  const before = await details(belt)
+
+  await page.goto(`${ADMIN}/app/products/${belt}`)
+  const save = page.getByRole("heading", { name: "Suitable for" }).locator("..").getByRole("button", { name: "Save" })
+  const women = page.getByRole("checkbox", { name: "Women", exact: true })
+  const men = page.getByRole("checkbox", { name: "Men", exact: true })
+  await expect(men).toBeChecked()
+  await expect(save).toBeDisabled()
+  await women.click()
+  await men.click()
+  await expect(page.getByText("Choose at least one.")).toBeVisible()
+  await expect(save).toBeDisabled()
+  await women.click()
+  await save.click()
+  await expect(page.getByText(/^Suitable for Women\./).first()).toBeVisible()
+  expect(await details(belt)).toEqual(before.map((a) => (a.code === "suitable_for" ? { ...a, value: ["Women"] } : a)))
+
+  await men.click()
+  await save.click()
+  await expect(page.getByText(/^Suitable for Women and Men\./).first()).toBeVisible()
+  expect(await details(belt)).toEqual(before)
+
+  // Hair oil has no such field.
+  await page.goto(`${ADMIN}/app/products/${await find("hair oil")}`)
+  await expect(page.getByRole("heading", { name: "Brand", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Suitable for" })).toHaveCount(0)
+})
+
+test("Medusa's Categories page shows each level further to the right (EC-346), and Shop categories has a switch for each side (EC-348)", async ({ page }) => {
+  await page.goto(`${ADMIN}/app/login`)
+  await page.getByPlaceholder("Email").fill(ADMIN_EMAIL)
+  await page.getByPlaceholder("Password").fill(PASSWORD)
+  await page.getByRole("button", { name: /Continue/ }).click()
+  await page.waitForURL(/\/app\/(?!login)/)
+
+  await page.goto(`${ADMIN}/app/categories`)
+  const row = (handle: string) => page.getByRole("row").filter({ has: page.getByText(`/${handle}`, { exact: true }) })
+  await row("womens-wear").getByRole("button").first().click()
+  await row("womens-ethnic-wear").getByRole("button").first().click()
+  const left = async (handle: string, name: string) => (await row(handle).getByText(name, { exact: true }).boundingBox())!.x
+  const [main, sub, deeper] = [await left("womens-wear", "Women"), await left("womens-ethnic-wear", "Ethnic wear"), await left("fabrics", "Fabrics")]
+  expect(sub - main).toBeGreaterThan(20)
+  expect(deeper - sub).toBeGreaterThan(20)
+
+  await page.goto(`${ADMIN}/app/shop-categories`)
+  await expect(page.getByRole("switch", { name: "Show Women: Accessories in the shop" })).toBeChecked()
+  await expect(page.getByRole("switch", { name: "Show Men: Accessories in the shop" })).toBeChecked()
+})
