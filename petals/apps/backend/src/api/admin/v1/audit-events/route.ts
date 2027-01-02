@@ -1,5 +1,5 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { actorNames, auditFilters, type AuditEventsQueryType } from "../../../../lib/audit/view"
+import { actorNames, auditFilters, itemNames, type AuditEventsQueryType } from "../../../../lib/audit/view"
 import { AUDIT_LOG_MODULE } from "../../../../modules/audit-log"
 import type AuditLogModuleService from "../../../../modules/audit-log/service"
 
@@ -17,11 +17,11 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     take: q.limit,
     skip: q.offset,
   })
-  const names = await actorNames(req.scope, rows)
+  const [names, items] = await Promise.all([actorNames(req.scope, rows), itemNames(req.scope, rows)])
   res.setHeader("Cache-Control", "no-store")
   res.json({
     events: rows.map(({ id, kind, actor_type, actor_id, action, entity_type, entity_id, before, after, ip, user_agent, occurred_at }) => ({
-      id, kind, actor_type, actor_id, actor_name: names.get(actor_id ?? "") ?? null, action, entity_type, entity_id, before, after, ip, user_agent, occurred_at,
+      id, kind, actor_type, actor_id, actor_name: names.get(actor_id ?? "") ?? null, action, entity_type, entity_id, entity_name: items.get(entity_id ?? "") ?? null, before, after, ip, user_agent, occurred_at,
     })),
     count,
     limit: q.limit,
