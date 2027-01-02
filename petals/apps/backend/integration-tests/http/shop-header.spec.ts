@@ -167,7 +167,18 @@ medusaIntegrationTestRunner({
         expect(await list(`category_id=${idOf("Men")}`)).toEqual(["Jute shopper", "Linen shirt", "Messenger bag"])
         expect(await list("q=men%20bag")).toEqual(["Jute shopper", "Messenger bag"])
 
-        // One switch for the whole category.
+        // A switch for each side (EC-348).
+        const url = `/admin/v1/shop-categories/${category}`
+        await api.post(url, { shown: false, suitable_for: "Women" }, admin)
+        expect(await menu()).toEqual({ Men: ["Clothing", "Bags"] })
+        await api.post(url, { shown: false, suitable_for: "Men" }, admin)
+        expect(await menu()).toEqual({ Men: ["Clothing"] })
+        await api.post(url, { shown: true, suitable_for: "Women" }, admin)
+        expect(await menu()).toEqual({ Women: ["Bags"], Men: ["Clothing"] })
+        expect((await api.post(url, { shown: true, suitable_for: "Dogs" }, admin).catch(fail)).status).toBe(400)
+        expect((await api.post(`/admin/v1/shop-categories/${idOf("Men")}`, { shown: false, suitable_for: "Men" }, admin).catch(fail)).status).toBe(400)
+
+        // Without a side, both.
         const { data } = await api.post(`/admin/v1/shop-categories/${category}`, { shown: false }, admin)
         expect(data.category).toMatchObject({ name: "Bags", shared: true, hidden: true, live: false, product_count: 3 })
         expect(await menu()).toEqual({ Men: ["Clothing"] })
