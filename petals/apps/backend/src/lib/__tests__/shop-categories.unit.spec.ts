@@ -6,8 +6,8 @@ const names = (rows: { handle: string }[]) => rows.map((r) => r.handle)
 const live = (rows: { handle: string; live: boolean }[]) => names(rows.filter((r) => r.live))
 
 describe("arrangeCategories", () => {
-  it("puts ranked categories first and keeps the catalogue's order for the rest", () => {
-    expect(names(arrangeCategories([row("c"), row("b", { metadata: { nav_rank: 2 } }), row("d"), row("a", { metadata: { nav_rank: 1 } })]))).toEqual(["a", "b", "c", "d"])
+  it("keeps the order of the Categories page", () => {
+    expect(names(arrangeCategories([row("c"), row("a"), row("b")]))).toEqual(["c", "a", "b"])
   })
 
   it("shows only active categories with products that aren't hidden", () => {
@@ -75,7 +75,7 @@ describe("shared categories (EC-343)", () => {
 })
 
 it("inMenuOrder lists each sub-category after its parent and says where it is", () => {
-  const node = (id: string, parent: string | null, rank: number, nav?: number): CategoryNode => ({ id, name: id, handle: id, parent_category_id: parent, rank, metadata: nav ? { nav_rank: nav } : null })
-  const all = inMenuOrder([node("Men", null, 0, 2), node("Women", null, 1, 1), node("Bags", "Women", 1), node("Ethnic", "Women", 0), node("Fabrics", "Ethnic", 0), node("Belts", "Men", 0)])
+  const node = (id: string, parent: string | null, rank: number): CategoryNode => ({ id, name: id, handle: id, parent_category_id: parent, rank })
+  const all = inMenuOrder([node("Men", null, 1), node("Women", null, 0), node("Bags", "Women", 1), node("Ethnic", "Women", 0), node("Fabrics", "Ethnic", 0), node("Belts", "Men", 0)])
   expect(all.map((c) => c.label)).toEqual(["Women", "Women: Ethnic", "Women: Fabrics", "Women: Bags", "Men", "Men: Belts"])
 })

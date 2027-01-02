@@ -9,8 +9,7 @@ import { audienceOf } from "./suitable-for"
  * The shop's category menu (#295, EC-334): main categories such as Women,
  * each with its sub-categories. One shows only while a shopper can see at
  * least one product in it or below it, and only if the admin hasn't hidden
- * it. Settings live on the category's metadata: `nav_hidden`, and `nav_rank`
- * for the order of the main ones.
+ * it (`nav_hidden` in its metadata). The order is that of Medusa's Categories page.
  *
  * A shared category (Bags, EC-343) has no parent and isn't in the top bar:
  * it is listed under Women and Men while it has a product that suits them,
@@ -36,9 +35,6 @@ export type CategoryRow = {
   suits?: Record<string, number> | null
 }
 
-const navRank = (c: { metadata: Record<string, unknown> | null }) => (typeof c.metadata?.nav_rank === "number" ? c.metadata.nav_rank : Infinity)
-const byNavRank = (a: { metadata: Record<string, unknown> | null }, b: { metadata: Record<string, unknown> | null }) => (navRank(a) === navRank(b) ? 0 : navRank(a) - navRank(b))
-
 /** Under which of "Women" and "Men" a shared category is hidden. `nav_hidden` is from before each had its own switch, and means all. */
 export const hiddenFor = (metadata: Record<string, unknown> | null): string[] =>
   metadata?.nav_hidden === true ? Object.values(AUDIENCES) : Array.isArray(metadata?.nav_hidden_for) ? metadata.nav_hidden_for : []
@@ -54,7 +50,7 @@ export function arrangeCategories(rows: CategoryRow[]) {
     available: parentAvailable && r.is_active && !r.is_internal,
     hidden: r.metadata?.nav_hidden === true,
   })
-  const top = rows.filter((r) => !r.parent_id).sort(byNavRank)
+  const top = rows.filter((r) => !r.parent_id)
   const shared = top.filter((r) => r.suits)
   const mains = top
     .filter((r) => !r.suits)
@@ -134,14 +130,14 @@ export async function listShopCategories(container: MedusaContainer, channelIds:
   return arrangeCategories(rows as CategoryRow[])
 }
 
-export type CategoryNode = { id: string; name: string; handle: string; parent_category_id: string | null; rank: number; metadata: Record<string, unknown> | null }
+export type CategoryNode = { id: string; name: string; handle: string; parent_category_id: string | null; rank: number }
 
 /** All categories in the menu's order, each sub-category right after its parent, with a name that says where it is: "Women: Bags". */
 export function inMenuOrder(nodes: CategoryNode[]): (CategoryNode & { label: string })[] {
   const below = (parent: string | null, main?: string): (CategoryNode & { label: string })[] =>
     nodes
       .filter((n) => n.parent_category_id === parent)
-      .sort((a, b) => (parent ? 0 : byNavRank(a, b)) || a.rank - b.rank || a.name.localeCompare(b.name))
+      .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
       .flatMap((n) => [{ ...n, label: main ? `${main}: ${n.name}` : n.name }, ...below(n.id, main ?? n.name)])
   return below(null)
 }

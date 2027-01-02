@@ -44,9 +44,15 @@ const ShopCategoriesPage = () => {
   return (
     <Container className="p-0">
       <div className="flex flex-col gap-y-1 px-6 py-4">
-        <Heading>Shop categories</Heading>
+        <div className="flex items-center justify-between gap-x-3">
+          <Heading>Shop categories</Heading>
+          <div className="flex gap-x-2">
+            <Button size="small" variant="secondary" asChild><Link to="/categories/organize">Change order</Link></Button>
+            <Button size="small" variant="secondary" asChild><Link to="/categories/create">Add a category</Link></Button>
+          </div>
+        </div>
         <Text size="small" className="max-w-2xl text-ui-fg-subtle">
-          A category appears in the shop by itself once it has a product shoppers can see. Switch it off to keep it out of the top bar, phone menu and homepage; switching off a main category also hides everything under it. Bags, footwear and accessories are one category each, listed under Women and Men by what each product is suitable for, with a switch for each side. Products of a hidden category stay on sale, and shoppers still find it in the search filter and the footer. The top bar shows the main categories that fit beside the logo; the phone menu and the footer have them all. Changes reach the shop in a minute or two.
+          A category appears in the shop by itself once it has a product shoppers can see. Switch it off to keep it out of the top bar, phone menu and homepage; switching off a main category also hides everything under it. Bags, footwear and accessories are one category each, listed under Women and Men by what each product is suitable for, with a switch for each side. Products of a hidden category stay on sale, and shoppers still find it in the search filter and the footer. The top bar shows the main categories that fit beside the logo; the phone menu and the footer have them all. Click a name to rename it. Changes reach the shop in a minute or two.
         </Text>
       </div>
       {isLoading ? (

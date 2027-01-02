@@ -7,6 +7,7 @@ import sbmBrandConfig from "../../src/migration-scripts/sbm-brand-config"
 import sbmCatalogueStructure from "../../src/migration-scripts/sbm-catalogue-structure"
 import { setProductAttributesWorkflow } from "../../src/workflows/set-product-attributes"
 import sbmShopNavigation from "../../src/migration-scripts/sbm-shop-navigation"
+import sbmTopOrder from "../../src/migration-scripts/sbm-top-order"
 
 jest.setTimeout(3 * 60 * 1000)
 
@@ -24,6 +25,7 @@ medusaIntegrationTestRunner({
       await sbmBrandConfig({ container } as never)
       await sbmCatalogueStructure({ container } as never)
       await sbmShopNavigation({ container } as never)
+      await sbmTopOrder({ container } as never)
       const { data: keys } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "api_key", fields: ["token", "sales_channels.brand_config.id"], filters: { type: "publishable" } })
       store = { headers: { "x-publishable-api-key": keys.find((k) => k.sales_channels?.some((sc) => (sc as { brand_config?: unknown } | null)?.brand_config))!.token } }
       const user = await container.resolve(Modules.USER).createUsers({ email: "mike@test.local" })
@@ -144,6 +146,16 @@ medusaIntegrationTestRunner({
         expect(await menu()).toEqual({ Men: ["Clothing"] })
         const [after] = await getContainer().resolve(Modules.PRODUCT).listProductCategories({ id }, { select: ["metadata"] })
         expect(after.metadata).toMatchObject({ nav_rank: 2 })
+      })
+
+      it("follows the order of Medusa's Categories page (EC-349)", async () => {
+        await add("Linen shirt", "mens-clothing")
+        await add("Cotton dress", "womens-clothing")
+        await add("Hair oil", "hair-care")
+        expect(Object.keys(await menu())).toEqual(["Women", "Men", "Hair and skin"])
+        const { id } = await inAdmin("hair-and-skin")
+        await api.post(`/admin/product-categories/${id}`, { rank: 0 }, admin)
+        expect(Object.keys(await menu())).toEqual(["Hair and skin", "Women", "Men"])
       })
 
       it("lists a shared category under Women and Men by who its products suit (EC-343)", async () => {
