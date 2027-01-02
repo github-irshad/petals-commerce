@@ -11,6 +11,22 @@ const regionMapCache = {
   regionMapUpdated: Date.now(),
 }
 
+/**
+ * `npm run dev` starts the shop and the backend together, and the shop is ready
+ * first. In development, wait for the backend instead of showing an error (EC-347).
+ */
+async function fetchWhenUp(url: string, init: RequestInit) {
+  const giveUp = Date.now() + (process.env.NODE_ENV === "development" ? 90_000 : 0)
+  for (;;) {
+    try {
+      return await fetch(url, init)
+    } catch (e) {
+      if (Date.now() >= giveUp) throw e
+      await new Promise((again) => setTimeout(again, 1000))
+    }
+  }
+}
+
 async function getRegionMap(cacheId: string) {
   const { regionMap, regionMapUpdated } = regionMapCache
 
@@ -25,7 +41,7 @@ async function getRegionMap(cacheId: string) {
     regionMapUpdated < Date.now() - 3600 * 1000
   ) {
     // Fetch regions from Medusa. We can't use the JS client here because middleware is running on Edge and the client needs a Node environment.
-    const response = await fetch(`${BACKEND_URL}/store/regions`, {
+    const response = await fetchWhenUp(`${BACKEND_URL}/store/regions`, {
       method: "GET",
       headers: {
         "x-publishable-api-key": PUBLISHABLE_API_KEY!,
