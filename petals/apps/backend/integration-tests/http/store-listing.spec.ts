@@ -116,6 +116,27 @@ medusaIntegrationTestRunner({
       expect(titles(await list("?max_price=2000&sort=price_asc"))).toContain("Kasavu fabric")
     })
 
+    it("searches every word in the name, texts and categories, and forgives a typing mistake (EC-337)", async () => {
+      const find = async (q: string, more = "") => titles(await list(`?q=${encodeURIComponent(q)}${more}`))
+      expect((await find("kurta linen"))).toEqual(["Linen kurta"])
+      expect((await find("kurtas for women", "&sort=price_asc"))).toEqual(["Cotton kurta", "Linen kurta"])
+      expect(await find("skin care")).toEqual(["Face oil"])
+      expect(await find("men")).toEqual([]) // not "women"
+      expect(await find("kurta saree")).toEqual([])
+
+      expect(await find("lnien")).toEqual(["Linen kurta"])
+      expect(await find("kutra", "&sort=price_asc")).toEqual(["Cotton kurta", "Linen kurta"])
+      // The mistake is judged against the whole shop, so a filter that leaves nothing stays empty.
+      expect(await find("kutra", `&category_id=${cats["skin-care"]}`)).toEqual([])
+      expect(await find("trousers")).toEqual([])
+
+      // In the name comes before only mentioned, also before Mike's picks.
+      await getContainer().resolve(Modules.PRODUCT).updateProducts(ids["Face oil"], { description: "Keep it off your linen kurta." })
+      await api.post(`/admin/v1/products/${ids["Face oil"]}/curation`, { is_mikes_pick: true }, admin)
+      expect(await find("linen")).toEqual(["Linen kurta", "Face oil"])
+      expect(await find("linen", "&sort=price_asc")).toEqual(["Face oil", "Linen kurta"])
+    })
+
     it("refuses bad filters", async () => {
       const get = (qs: string) => api.get(`/store/v1/products${qs}`, store).catch(fail)
       expect((await get("?attr[size]=M")).status).toBe(400) // needs a category
