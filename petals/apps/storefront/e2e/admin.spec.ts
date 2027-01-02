@@ -68,3 +68,41 @@ test("the team checks a seller's application and approves it", async ({ page, pl
   await seller.waitForURL(/\/seller\/dashboard/)
   await context.close()
 })
+
+test("the team changes who an accessory is suitable for, and its other details stay (EC-345)", async ({ page }) => {
+  await page.goto(`${ADMIN}/app/login`)
+  await page.getByPlaceholder("Email").fill(ADMIN_EMAIL)
+  await page.getByPlaceholder("Password").fill(PASSWORD)
+  await page.getByRole("button", { name: /Continue/ }).click()
+  await page.waitForURL(/\/app\/(?!login)/)
+
+  const find = async (q: string) => (await (await page.request.get(`${ADMIN}/admin/products?q=${encodeURIComponent(q)}&fields=id`)).json()).products[0].id as string
+  const details = async (id: string) => (await (await page.request.get(`${ADMIN}/admin/v1/products/${id}/attributes`)).json()).attributes as { code: string; value: unknown }[]
+  const belt = await find("Leather belt")
+  const before = await details(belt)
+
+  await page.goto(`${ADMIN}/app/products/${belt}`)
+  const save = page.getByRole("heading", { name: "Suitable for" }).locator("..").getByRole("button", { name: "Save" })
+  const women = page.getByRole("checkbox", { name: "Women", exact: true })
+  const men = page.getByRole("checkbox", { name: "Men", exact: true })
+  await expect(men).toBeChecked()
+  await expect(save).toBeDisabled()
+  await women.click()
+  await men.click()
+  await expect(page.getByText("Choose at least one.")).toBeVisible()
+  await expect(save).toBeDisabled()
+  await women.click()
+  await save.click()
+  await expect(page.getByText(/^Suitable for Women\./).first()).toBeVisible()
+  expect(await details(belt)).toEqual(before.map((a) => (a.code === "suitable_for" ? { ...a, value: ["Women"] } : a)))
+
+  await men.click()
+  await save.click()
+  await expect(page.getByText(/^Suitable for Women and Men\./).first()).toBeVisible()
+  expect(await details(belt)).toEqual(before)
+
+  // Hair oil has no such field.
+  await page.goto(`${ADMIN}/app/products/${await find("hair oil")}`)
+  await expect(page.getByRole("heading", { name: "Brand", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Suitable for" })).toHaveCount(0)
+})
