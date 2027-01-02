@@ -28,7 +28,7 @@ export default function HowProductsAreOrderedPage() {
         <p className="text-label uppercase text-ink-muted">Shopping here</p>
         <h1 className="font-display text-display-l-phone sm:text-display-l">How products are ordered</h1>
         <p className="text-body-l text-ink-muted">
-          You choose the order with Sort by. It works the same in every category and in search. The reasons below are listed from most to least important.
+          You choose the order with Sort by. It works the same in every category; search adds one reason, explained at the end. The reasons below are listed from most to least important.
         </p>
       </div>
       <dl className="flex flex-col divide-y divide-line border-y border-line">
@@ -57,7 +57,7 @@ export default function HowProductsAreOrderedPage() {
         <p className="text-body text-ink-muted">
           Sellers can&apos;t pay for a higher place. We don&apos;t rank sellers: who sells a product, what we earn from it and what you looked at before make no difference.
         </p>
-        <p className="text-body text-ink-muted">Search shows the products that match your words, in the same order as our lists. Filters only hide products; they don&apos;t move any up.</p>
+        <p className="text-body text-ink-muted">Search shows the products that have all your words in their name, description, brand or category. In Mike&apos;s order, products with your words in their name come first; after that, and with every other choice, the order is the same as in our lists. If no product has a word you typed, we look for the closest word we do have. Filters only hide products; they don&apos;t move any up.</p>
       </div>
       <LocalizedClientLink href="/how-mike-selects" className="self-start text-body underline underline-offset-2">
         How Mike selects

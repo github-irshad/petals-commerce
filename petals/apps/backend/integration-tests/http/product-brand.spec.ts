@@ -112,6 +112,8 @@ medusaIntegrationTestRunner({
       ])
       const inBags = (await api.get(`/store/v1/brands?category_id=${cats["womens-bags"]}`, store)).data.brands
       expect(inBags.map((b: { handle: string }) => b.handle)).toEqual(["hidesign"])
+      // Search looks at brands too, also with a mistake in it (EC-337).
+      for (const q of ["hidesign", "hidesing tote"]) expect((await api.get(`/store/v1/products?q=${encodeURIComponent(q)}`, store)).data.products.map((p: { id: string }) => p.id)).toEqual([bag])
 
       const page = (await api.get(`/store/v1/products/${kurta}/curation`, store)).data
       expect(page.brand).toEqual({ name: "Fabindia", handle: "fabindia" })

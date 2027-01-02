@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { z } from "@medusajs/framework/zod"
 import { getAttributeSetForCategory } from "./attributes"
 import { NOT_SELLING } from "./dispatch"
+import { matches, searchTerms } from "./store-search"
 import { isoDate, todayInIndia } from "./delivery/dates"
 
 /**
@@ -58,15 +59,14 @@ export type ProductCard = {
   original_price: number | null
 }
 
-const like = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
-
 /**
  * Shoppers are told what decides this order, most important reason first
  * (E-Commerce Rules 5(3)(f), EC-284). When you change it, change the page too:
  * storefront/src/app/[countryCode]/(main)/how-products-are-ordered/page.tsx.
  */
 const ORDER: Record<StoreListingQueryType["sort"], string> = {
-  featured: "v.is_mikes_pick desc, v.created_at desc, v.id",
+  // In a search, products with the words in their name come before those that only mention them (EC-337).
+  featured: "v.in_name desc, v.is_mikes_pick desc, v.created_at desc, v.id",
   newest: "v.created_at desc, v.id",
   price_asc: "v.effective asc nulls last, v.id",
   price_desc: "v.effective desc nulls last, v.id",
@@ -168,9 +168,18 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
     bind.push(onlyIds)
   }
 
+  const inName: string[] = []
+  const inNameBind: string[] = []
   if (q.q) {
-    where.push("(p.title ilike ? or p.subtitle ilike ? or p.description ilike ?)")
-    bind.push(like(q.q), like(q.q), like(q.q))
+    // Words are corrected against the whole shop, so a filter never changes what was searched for.
+    const terms = (await searchTerms(container, q.q, await visibleProductsWhere(container, channelIds))).map(matches)
+    if (!terms.length) return { products: [] as ProductCard[], count: 0, limit: q.limit, offset: q.offset }
+    for (const t of terms) {
+      where.push(t.anywhere.sql)
+      bind.push(...t.anywhere.bind)
+      inName.push(t.inName.sql)
+      inNameBind.push(...t.inName.bind)
+    }
   }
 
   const outer: string[] = []
@@ -188,7 +197,7 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
 
   const sql = `
     with visible as (
-      select p.id, p.handle, p.title, p.thumbnail, p.created_at
+      select p.id, p.handle, p.title, p.thumbnail, p.created_at, ${inName.join(" and ") || "true"} as in_name
       from product p
       where ${where.join(" and ")}
     ),
@@ -231,7 +240,7 @@ export async function listStoreProducts(container: MedusaContainer, channelIds: 
     order by ${ORDER[q.sort]}
     limit ? offset ?`
 
-  const { rows } = await knex.raw(sql, [...bind, ...outerBind, q.limit, q.offset])
+  const { rows } = await knex.raw(sql, [...inNameBind, ...bind, ...outerBind, q.limit, q.offset])
   const products: ProductCard[] = rows.map((r: Record<string, any>) => {
     return {
       id: r.id,

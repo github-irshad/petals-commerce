@@ -6121,7 +6121,7 @@
               "minLength": 2,
               "maxLength": 80
             },
-            "description": "Search in title, subtitle and description."
+            "description": "Every word must be in the product's name, subtitle, description, brand or categories. A word no product has is corrected to the closest one in the shop (EC-337)."
           },
           {
             "name": "min_price",
@@ -6224,7 +6224,7 @@
               ],
               "default": "featured"
             },
-            "description": "featured = Mike's picks first, then newest."
+            "description": "featured = Mike's picks first, then newest. With `q`, products with every word in their name come before those that only mention them."
           },
           {
             "name": "limit",

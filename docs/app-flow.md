@@ -232,7 +232,7 @@ Left column from 1024 px; below that a "Filter (n)" button opens a full-height s
 
 ### Search (built, #146)
 
-`/search` uses the category layout with a search box under the title: results update 400 ms after typing stops (`router.replace`, focus stays in the box; no loading screen swap). Needs 2+ characters; searches title, subtitle and description (`GET /store/v1/products?q=`). Filters: a Category choice (one at a time) plus the shared filters; a category's own filters (size, type…) appear only once a category is picked. Query, category, filters, sort and page are all in the URL. Empty query → "What are you looking for?"; no results → "Nothing for \"…\" yet" with a link to Mike's picks (the full no-results page with suggestions and request-a-product is #147).
+`/search` uses the category layout with a search box under the title: results update 400 ms after typing stops (`router.replace`, focus stays in the box; no loading screen swap). Needs 2+ characters; every word must be in the name, subtitle, description, brand or a category (`GET /store/v1/products?q=`, `backend/src/lib/store-search.ts`, EC-337); a word no product has is corrected to the closest one in the shop; in Mike's order, products with the words in their name come first. Filters: a Category choice (one at a time) plus the shared filters; a category's own filters (size, type…) appear only once a category is picked. Query, category, filters, sort and page are all in the URL. Empty query → "What are you looking for?"; no results → "Nothing for \"…\" yet" with a link to Mike's picks (the full no-results page with suggestions and request-a-product is #147).
 
 ### No results (built, #147)
 
