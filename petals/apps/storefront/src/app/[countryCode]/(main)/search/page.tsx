@@ -29,6 +29,7 @@ export default async function SearchPage(props: Props) {
   const sort = parseSort(sp.sort)
   const page = parsePage(sp.page)
 
+  // All of them, also the ones switched off for the menus: their products are in the results (EC-339).
   const categories = await listShopCategories()
   const options = categories.map((c) => ({ value: c.handle, label: c.name, id: c.id }))
   const picked = typeof sp.category === "string" ? options.find((o) => o.value === sp.category) : undefined
@@ -52,7 +53,7 @@ export default async function SearchPage(props: Props) {
           <SearchNoResults
             query={q}
             countryCode={countryCode}
-            suggestions={categories.slice(0, 4).map((c) => ({ label: c.label, href: `/${countryCode}/categories/${c.handle}` }))}
+            suggestions={categories.filter((c) => c.in_menu).slice(0, 4).map((c) => ({ label: c.label, href: `/${countryCode}/categories/${c.handle}` }))}
             picks={picks?.cards ?? []}
           />
         ))

@@ -83,8 +83,8 @@ medusaIntegrationTestRunner({
         })
         return { product: result[0].id, category: category.id }
       }
-      const shown = async () => (await api.get("/store/v1/shop-categories", store)).data.categories as { handle: string; label: string; product_count: number; in_header: boolean }[]
-      const handles = async () => (await shown()).map((c) => c.handle)
+      const shown = async () => (await api.get("/store/v1/shop-categories", store)).data.categories as { handle: string; label: string; product_count: number; in_menu: boolean; in_header: boolean }[]
+      const handles = async () => (await shown()).filter((c) => c.in_menu).map((c) => c.handle)
 
       it("shows a category only while shoppers can see a product in it or a sub-category", async () => {
         expect(await shown()).toEqual([])
@@ -112,6 +112,8 @@ medusaIntegrationTestRunner({
         const { data } = await api.post(`/admin/v1/shop-categories/${category}`, { shown: false }, admin)
         expect(data.category).toMatchObject({ hidden: true, live: false, label: "Skin care" })
         expect(await handles()).toEqual(["hair-care"])
+        // Still sent for the search filter and the footer (EC-339).
+        expect((await shown()).find((c) => c.handle === "skin-care")).toMatchObject({ in_menu: false, in_header: false, product_count: 1 })
         expect((await api.get(`/store/v1/products?category_id=${category}`, store)).data.count).toBe(1)
 
         await api.post(`/admin/v1/shop-categories/${category}`, { shown: true }, admin)

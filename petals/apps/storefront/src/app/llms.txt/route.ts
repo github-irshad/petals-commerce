@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   )
 
   const links = [
-    ...categories.map((c) => `- [${c.name}](${base}/categories/${c.handle})`),
+    ...categories.filter((c) => c.in_menu).map((c) => `- [${c.name}](${base}/categories/${c.handle})`),
     ...collections.map((c) => `- [${c.title}](${base}/collections/${c.handle})`),
   ]
 

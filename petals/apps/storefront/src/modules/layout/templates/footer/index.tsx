@@ -14,7 +14,7 @@ type Col = { title: string; links: { label: string; href: string }[] }
 
 export default async function Footer() {
   const [brand, categories] = await Promise.all([getBrandConfig(), listShopCategories()])
-  // "Shop everything" keeps the column useful with few categories, or none.
+  // Also the categories switched off for the menus (EC-339). "Shop everything" keeps the column useful with few categories, or none.
   const shop = [{ label: "Shop everything", href: "/store" }, ...categories.map((c) => ({ label: c.name, href: `/categories/${c.handle}` }))]
   const cols: Col[] = [
     { title: "Shop", links: shop },

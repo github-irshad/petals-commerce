@@ -43,7 +43,7 @@ const ShopCategoriesPage = () => {
       <div className="flex flex-col gap-y-1 px-6 py-4">
         <Heading>Shop categories</Heading>
         <Text size="small" className="max-w-2xl text-ui-fg-subtle">
-          A category appears in the shop by itself once it has a product shoppers can see. Switch it off to keep it out of the menus, homepage and search filter; its products stay on sale. Changes reach the shop in a minute or two.
+          A category appears in the shop by itself once it has a product shoppers can see. Switch it off to keep it out of the top bar, phone menu and homepage. Its products stay on sale, and shoppers still find it in the search filter and the footer. Changes reach the shop in a minute or two.
         </Text>
       </div>
       {isLoading ? (
