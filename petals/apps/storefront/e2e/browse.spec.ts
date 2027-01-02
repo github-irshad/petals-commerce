@@ -20,6 +20,26 @@ test("lists and search explain their order beside Sort by", async ({ page }) => 
   }
 })
 
+test("a click shows at once that the next page is loading (EC-338)", async ({ page }) => {
+  await page.goto("/in/store")
+  const line = page.getByTestId("page-loading")
+  await expect(line).toHaveCount(0)
+  // The shop's server takes a while to answer.
+  await page.route((url) => url.searchParams.has("_rsc"), async (route) => {
+    await new Promise((r) => setTimeout(r, 1500))
+    await route.continue().catch(() => {})
+  })
+  await page.getByLabel("Sort by").selectOption("price_asc")
+  await expect(line).toBeVisible({ timeout: 1000 })
+  await page.waitForURL(/sort=price_asc/)
+  await expect(line).toHaveCount(0)
+
+  await page.getByRole("link", { name: /Leather belt/ }).first().click()
+  await expect(line).toBeVisible({ timeout: 1000 })
+  await expect(page.getByRole("heading", { level: 1, name: "Leather belt" })).toBeVisible()
+  await expect(line).toHaveCount(0)
+})
+
 test("a product shows a resized photo, its price and its sizes", async ({ page }) => {
   await page.goto("/in/products/sbm-demo-handloom-cotton-kurta")
   await expect(page.getByRole("heading", { level: 1, name: "Handloom cotton kurta" })).toBeVisible()

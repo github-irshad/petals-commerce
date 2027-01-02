@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import React from "react"
+import { LinkLoading } from "@modules/layout/components/page-loading"
 
 /**
  * Use this component to create a Next.js `<Link />` that persists the current country code in the url,
@@ -25,6 +26,7 @@ const LocalizedClientLink = ({
   return (
     <Link href={`/${countryCode}${href}`} {...props}>
       {children}
+      <LinkLoading />
     </Link>
   )
 }
