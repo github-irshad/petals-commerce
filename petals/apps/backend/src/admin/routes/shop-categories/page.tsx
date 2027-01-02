@@ -4,10 +4,10 @@ import { Fragment } from "react"
 import { Link } from "react-router-dom"
 import { categoryState, useShopCategories, useShowCategory, type ShopCategory, type ShopSubCategory } from "../../lib/shop-categories"
 
-/** A main category, or one of its sub-categories when `parent` is given. */
-function Row({ c, parent }: { c: ShopCategory | ShopSubCategory; parent?: ShopCategory }) {
+/** A main category, one of its sub-categories when `parent` is given, or a shared category with the main ones it shows `under`. */
+function Row({ c, parent, under }: { c: ShopCategory | ShopSubCategory; parent?: ShopCategory; under?: string[] }) {
   const show = useShowCategory()
-  const state = categoryState(c, parent)
+  const state = categoryState(c, parent, under)
   const label = parent ? `${parent.name}: ${c.name}` : c.name
   return (
     <Table.Row>
@@ -46,7 +46,7 @@ const ShopCategoriesPage = () => {
       <div className="flex flex-col gap-y-1 px-6 py-4">
         <Heading>Shop categories</Heading>
         <Text size="small" className="max-w-2xl text-ui-fg-subtle">
-          A category appears in the shop by itself once it has a product shoppers can see. Switch it off to keep it out of the top bar, phone menu and homepage; switching off a main category also hides everything under it. Its products stay on sale, and shoppers still find it in the search filter and the footer. The top bar shows the main categories that fit beside the logo; the phone menu and the footer have them all. Changes reach the shop in a minute or two.
+          A category appears in the shop by itself once it has a product shoppers can see. Switch it off to keep it out of the top bar, phone menu and homepage; switching off a main category also hides everything under it. Bags, footwear and accessories are one category each, listed under Women and Men by what each product is suitable for. Products of a hidden category stay on sale, and shoppers still find it in the search filter and the footer. The top bar shows the main categories that fit beside the logo; the phone menu and the footer have them all. Changes reach the shop in a minute or two.
         </Text>
       </div>
       {isLoading ? (
@@ -71,8 +71,8 @@ const ShopCategoriesPage = () => {
           <Table.Body>
             {data.categories.map((c) => (
               <Fragment key={c.id}>
-                <Row c={c} />
-                {c.children.map((s) => (
+                <Row c={c} under={c.shared ? data.categories.filter((m) => m.children.some((s) => s.id === c.id && s.live)).map((m) => m.name) : undefined} />
+                {c.children.filter((s) => !s.suitable_for).map((s) => (
                   <Row key={s.id} c={s} parent={c} />
                 ))}
               </Fragment>

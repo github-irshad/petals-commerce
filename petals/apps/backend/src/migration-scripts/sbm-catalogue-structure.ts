@@ -5,18 +5,10 @@ import { ATTRIBUTE_SET_MODULE } from "../modules/attribute-set"
 import type AttributeSetModuleService from "../modules/attribute-set/service"
 import { ATTRIBUTE_SETS, CATEGORIES } from "../lib/catalogue"
 
-/**
- * Launch categories and their attribute sets (board #27). Idempotent: sets,
- * attributes and categories are matched by handle/code and only missing ones
- * are created. Runs after sbm-brand-config (alphabetical order).
- */
-export default async function sbmCatalogueStructure({ container }: { container: MedusaContainer }) {
+/** The attribute sets and their attributes, each only when missing. Returns the sets' ids by handle. */
+export async function addAttributeSets(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
-  const query = container.resolve(ContainerRegistrationKeys.QUERY)
-  const link = container.resolve(ContainerRegistrationKeys.LINK)
   const sets: AttributeSetModuleService = container.resolve(ATTRIBUTE_SET_MODULE)
-
-  // 1. Attribute sets and their attributes
   const setIds = new Map<string, string>()
   for (const seed of ATTRIBUTE_SETS) {
     let [set] = await sets.listAttributeSets({ handle: seed.handle }, { relations: ["attributes"] })
@@ -39,8 +31,21 @@ export default async function sbmCatalogueStructure({ container }: { container: 
       )
     }
   }
+  return setIds
+}
 
-  // 2. Categories (parents first) and their set links
+/**
+ * Launch categories and their attribute sets (board #27). Idempotent: sets,
+ * attributes and categories are matched by handle/code and only missing ones
+ * are created. Runs after sbm-brand-config (alphabetical order).
+ */
+export default async function sbmCatalogueStructure({ container }: { container: MedusaContainer }) {
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const link = container.resolve(ContainerRegistrationKeys.LINK)
+  const setIds = await addAttributeSets(container)
+
+  // Categories (parents first) and their set links
   const { data: existing } = await query.graph({
     entity: "product_category",
     fields: ["id", "handle", "attribute_set.id"],

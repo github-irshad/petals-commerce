@@ -7541,9 +7541,20 @@
                                 "in_menu": {
                                   "type": "boolean",
                                   "description": "False when switched off in admin: keep it out of the menus, but not out of the search filter or the footer."
+                                },
+                                "suitable_for": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "Set when this is a shared category listed for the products that suit women or men: filter its page with attr[suitable_for] on this value (EC-343)."
                                 }
                               }
                             }
+                          },
+                          "shared": {
+                            "type": "boolean",
+                            "description": "One category for everyone, such as Bags. It comes after the main categories and is also in the children of Women and Men (EC-343)."
                           }
                         }
                       }
@@ -9742,9 +9753,20 @@
                                 "live": {
                                   "type": "boolean",
                                   "description": "Shoppers see it in the menus now."
+                                },
+                                "suitable_for": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "Set when this is a shared category listed for the products that suit women or men: filter its page with attr[suitable_for] on this value (EC-343)."
                                 }
                               }
                             }
+                          },
+                          "shared": {
+                            "type": "boolean",
+                            "description": "One category for everyone, such as Bags. It comes after the main categories and is also in the children of Women and Men (EC-343)."
                           }
                         }
                       }
@@ -9875,9 +9897,20 @@
                               "live": {
                                 "type": "boolean",
                                 "description": "Shoppers see it in the menus now."
+                              },
+                              "suitable_for": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Set when this is a shared category listed for the products that suit women or men: filter its page with attr[suitable_for] on this value (EC-343)."
                               }
                             }
                           }
+                        },
+                        "shared": {
+                          "type": "boolean",
+                          "description": "One category for everyone, such as Bags. It comes after the main categories and is also in the children of Women and Men (EC-343)."
                         }
                       }
                     }
