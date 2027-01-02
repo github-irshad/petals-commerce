@@ -106,3 +106,24 @@ test("the team changes who an accessory is suitable for, and its other details s
   await expect(page.getByRole("heading", { name: "Brand", exact: true })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Suitable for" })).toHaveCount(0)
 })
+
+test("Medusa's Categories page shows each level further to the right (EC-346), and Shop categories has a switch for each side (EC-348)", async ({ page }) => {
+  await page.goto(`${ADMIN}/app/login`)
+  await page.getByPlaceholder("Email").fill(ADMIN_EMAIL)
+  await page.getByPlaceholder("Password").fill(PASSWORD)
+  await page.getByRole("button", { name: /Continue/ }).click()
+  await page.waitForURL(/\/app\/(?!login)/)
+
+  await page.goto(`${ADMIN}/app/categories`)
+  const row = (handle: string) => page.getByRole("row").filter({ has: page.getByText(`/${handle}`, { exact: true }) })
+  await row("womens-wear").getByRole("button").first().click()
+  await row("womens-ethnic-wear").getByRole("button").first().click()
+  const left = async (handle: string, name: string) => (await row(handle).getByText(name, { exact: true }).boundingBox())!.x
+  const [main, sub, deeper] = [await left("womens-wear", "Women"), await left("womens-ethnic-wear", "Ethnic wear"), await left("fabrics", "Fabrics")]
+  expect(sub - main).toBeGreaterThan(20)
+  expect(deeper - sub).toBeGreaterThan(20)
+
+  await page.goto(`${ADMIN}/app/shop-categories`)
+  await expect(page.getByRole("switch", { name: "Show Women: Accessories in the shop" })).toBeChecked()
+  await expect(page.getByRole("switch", { name: "Show Men: Accessories in the shop" })).toBeChecked()
+})

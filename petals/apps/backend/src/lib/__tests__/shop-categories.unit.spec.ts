@@ -64,6 +64,14 @@ describe("shared categories (EC-343)", () => {
     expect(live(rows(off))).toEqual(["mens-wear"])
     expect(live(rows({}, off))).toEqual(["mens-wear"])
   })
+
+  it("can be hidden under Women only (EC-348)", () => {
+    const all = rows({ suits: { Women: 2, Men: 1 }, metadata: { nav_hidden_for: ["Women"] } })
+    expect(live(all)).toEqual(["mens-wear", "bags"])
+    expect(all[0].children[0]).toMatchObject({ handle: "bags", hidden: true, live: false })
+    expect(all[1].children[1]).toMatchObject({ handle: "bags", hidden: false, live: true })
+    expect(all[2]).toMatchObject({ handle: "bags", hidden: false, live: true })
+  })
 })
 
 it("inMenuOrder lists each sub-category after its parent and says where it is", () => {

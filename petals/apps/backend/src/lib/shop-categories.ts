@@ -13,13 +13,14 @@ import { audienceOf } from "./suitable-for"
  * for the order of the main ones.
  *
  * A shared category (Bags, EC-343) has no parent and isn't in the top bar:
- * it is listed under Women and Men while it has a product that suits them.
+ * it is listed under Women and Men while it has a product that suits them,
+ * and can be hidden under each on its own: `nav_hidden_for` (EC-348).
  */
 
 /** The top bar never gets more than this many, and the shop shows only those that fit (EC-342); the rest are in the phone menu and the footer. */
 const HEADER_LIMIT = 6
 
-export const UpdateShopCategory = z.object({ shown: z.boolean() }).strict()
+export const UpdateShopCategory = z.object({ shown: z.boolean(), suitable_for: z.enum(Object.values(AUDIENCES) as [string, ...string[]]).optional() }).strict()
 export type UpdateShopCategoryType = z.infer<typeof UpdateShopCategory>
 
 export type CategoryRow = {
@@ -37,6 +38,10 @@ export type CategoryRow = {
 
 const navRank = (c: { metadata: Record<string, unknown> | null }) => (typeof c.metadata?.nav_rank === "number" ? c.metadata.nav_rank : Infinity)
 const byNavRank = (a: { metadata: Record<string, unknown> | null }, b: { metadata: Record<string, unknown> | null }) => (navRank(a) === navRank(b) ? 0 : navRank(a) - navRank(b))
+
+/** Under which of "Women" and "Men" a shared category is hidden. `nav_hidden` is from before each had its own switch, and means all. */
+export const hiddenFor = (metadata: Record<string, unknown> | null): string[] =>
+  metadata?.nav_hidden === true ? Object.values(AUDIENCES) : Array.isArray(metadata?.nav_hidden_for) ? metadata.nav_hidden_for : []
 
 /** Main categories with their sub-categories, then the shared ones, and who shows, from rows already in the catalogue's own order. */
 export function arrangeCategories(rows: CategoryRow[]) {
@@ -58,7 +63,7 @@ export function arrangeCategories(rows: CategoryRow[]) {
       const audience = audienceOf(r.handle)
       const subs = [
         ...rows.filter((s) => s.parent_id === r.id).map((s) => ({ ...view(s, main.available), suitable_for: null as string | null })),
-        ...(audience ? shared.map((s) => ({ ...view(s, main.available), product_count: s.suits![audience] ?? 0, suitable_for: audience as string | null })) : []),
+        ...(audience ? shared.map((s) => ({ ...view(s, main.available), product_count: s.suits![audience] ?? 0, hidden: hiddenFor(s.metadata).includes(audience), suitable_for: audience as string | null })) : []),
       ]
       const filled = subs.filter((s) => s.available && s.product_count > 0)
       // With every filled sub-category hidden, there is nothing to open under it.
@@ -73,7 +78,7 @@ export function arrangeCategories(rows: CategoryRow[]) {
     })
   return [
     ...mains,
-    ...shared.map((r) => ({ ...view(r), live: mains.some((m) => m.children.some((c) => c.id === r.id && c.live)), shared: true, in_header: false, children: [] as (typeof mains)[number]["children"] })),
+    ...shared.map((r) => ({ ...view(r), hidden: Object.values(AUDIENCES).every((a) => hiddenFor(r.metadata).includes(a)), live: mains.some((m) => m.children.some((c) => c.id === r.id && c.live)), shared: true, in_header: false, children: [] as (typeof mains)[number]["children"] })),
   ]
 }
 

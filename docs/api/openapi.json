@@ -9788,7 +9788,7 @@
           "Admin"
         ],
         "summary": "Show or hide a main category or a sub-category in the shop's menus (#295, EC-334)",
-        "description": "Only the menus change: the category page and its products stay on sale. Hiding a main category also takes its sub-categories out of the menus.",
+        "description": "Only the menus change: the category page and its products stay on sale. Hiding a main category also takes its sub-categories out of the menus. With suitable_for, a shared category such as Bags changes only under Women or Men (EC-348); without it, under both.",
         "operationId": "adminUpdateShopCategory",
         "security": [
           {
@@ -9821,6 +9821,14 @@
                 "properties": {
                   "shown": {
                     "type": "boolean"
+                  },
+                  "suitable_for": {
+                    "type": "string",
+                    "enum": [
+                      "Women",
+                      "Men"
+                    ],
+                    "description": "Shared categories only."
                   }
                 }
               }

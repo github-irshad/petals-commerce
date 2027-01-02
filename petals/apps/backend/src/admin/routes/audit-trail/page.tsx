@@ -30,6 +30,8 @@ const what = (e: AuditEvent) => {
 /** The settings that changed, old and new, in the words of the admin screens. */
 const SETTINGS: Record<string, { label: string; on?: string; off?: string }> = {
   shown: { label: "Shop menu", on: "Shown", off: "Hidden" },
+  shown_women: { label: "Shop menu, under Women", on: "Shown", off: "Hidden" },
+  shown_men: { label: "Shop menu, under Men", on: "Shown", off: "Hidden" },
   cod_allowed: { label: "Cash on delivery" },
   cod_enabled: { label: "Cash on delivery" },
   is_mikes_pick: { label: "Mike's pick", on: "Yes", off: "No" },
